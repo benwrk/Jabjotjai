@@ -204,4 +204,46 @@ class MonitorModelTest {
         model.feed(EcgRecord(0, 5_000, listOf(10), listOf(4)))
         assertEquals(FrameTiming(10, 5_000), model.snapshot().ecgTiming)
     }
+
+    // A gap as CaptureSession writes it: just before the first frame after it, with both ends' sensor times.
+    private fun gap(stream: String, fromTNs: Long, toTNs: Long) =
+        GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
+
+    @Test
+    fun keepsEachWaveformsRecordedGapsOnTheStrapsClock() {
+        val model = MonitorModel()
+        model.feed(
+            EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)),
+            AccRecord(0, 1, listOf(10, 20), listOf(0, 0), listOf(0, 0), listOf(0, 0)),
+            gap(RawStreams.ECG, fromTNs = 20, toTNs = 50),
+            EcgRecord(0, 2, listOf(50, 60), listOf(3, 4)),
+            gap(RawStreams.ACC, fromTNs = 20, toTNs = 70),
+            AccRecord(0, 2, listOf(70, 80), listOf(0, 0), listOf(0, 0), listOf(0, 0)),
+            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2),
+        )
+        val snapshot = model.snapshot()
+        assertEquals(listOf(SensorGap(20, 50)), snapshot.ecgGaps)
+        assertEquals(listOf(SensorGap(20, 70)), snapshot.accGaps)
+    }
+
+    @Test
+    fun aGapIsKeptAsLongAsTheSamplesAroundIt() {
+        val model = MonitorModel(keepNs = 100)
+        model.feed(EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)), gap(RawStreams.ECG, 20, 50), EcgRecord(0, 2, listOf(50, 60), listOf(3, 4)))
+        assertEquals(listOf(SensorGap(20, 50)), model.snapshot().ecgGaps)
+        // 210 - 100 = 110: the gap ended before anything still kept.
+        model.feed(EcgRecord(0, 3, listOf(200, 210), listOf(5, 6)))
+        assertEquals(emptyList<SensorGap>(), model.snapshot().ecgGaps)
+    }
+
+    @Test
+    fun aStrapClockGoingBackLeavesNoGapToMisplace() {
+        val model = MonitorModel(keepNs = 1_000)
+        model.feed(EcgRecord(0, 1, listOf(500, 510), listOf(1, 2)), gap(RawStreams.ECG, 510, 600), EcgRecord(0, 2, listOf(600, 610), listOf(3, 4)))
+        assertEquals(listOf(SensorGap(510, 600)), model.snapshot().ecgGaps)
+        // Reconnected on a new run of the clock: this gap ends before it starts, and the one before is
+        // on the old run, where the new run's times would reach it later and read a gap that is not there.
+        model.feed(gap(RawStreams.ECG, 610, 20), EcgRecord(0, 3, listOf(20, 30), listOf(5, 6)))
+        assertEquals(emptyList<SensorGap>(), model.snapshot().ecgGaps)
+    }
 }

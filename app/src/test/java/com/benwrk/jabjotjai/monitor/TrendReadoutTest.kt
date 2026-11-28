@@ -1,7 +1,9 @@
 package com.benwrk.jabjotjai.monitor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrendReadoutTest {
@@ -74,5 +76,33 @@ class TrendReadoutTest {
         val earlier = trend(5 * s to 55)
         val current = trend(20 * s to 70)
         assertEquals(TrendPoint(5 * s, 55), nearestTrendPoint(listOf(earlier, current), 6 * s, 0, 30 * s, withinNs = 2 * s))
+    }
+
+    @Test
+    fun aBreakLastsFromWhereItStartsUntilTheNextValue() {
+        val trend = trend(10 * s to 60, 12 * s to TrendSnapshot.BREAK, 20 * s to 64)
+        assertFalse(inTrendBreak(listOf(trend), 11 * s))
+        assertTrue(inTrendBreak(listOf(trend), 12 * s))
+        assertTrue(inTrendBreak(listOf(trend), 19 * s))
+        assertFalse(inTrendBreak(listOf(trend), 20 * s))
+        assertFalse(inTrendBreak(listOf(trend), 25 * s))
+    }
+
+    @Test
+    fun theTimeBetweenAnEarlierFileAndTheCurrentOneIsABreak() {
+        // An earlier file ends with a break (MonitorModel.endEarlier); the current one starts later.
+        val earlier = trend(5 * s to 55, 6 * s to TrendSnapshot.BREAK)
+        val current = trend(20 * s to 70)
+        assertTrue(inTrendBreak(listOf(earlier, current), 10 * s))
+        assertFalse(inTrendBreak(listOf(earlier, current), 21 * s))
+    }
+
+    @Test
+    fun aBreakNotYetEndedLastsToNowAndNoValuesWithoutABreakIsNotOne() {
+        // Disconnected at 12 s, and nothing since.
+        assertTrue(inTrendBreak(listOf(trend(10 * s to 60, 12 * s to TrendSnapshot.BREAK)), 30 * s))
+        // Values stopped coming, but nothing broke the line: only no value.
+        assertFalse(inTrendBreak(listOf(trend(10 * s to 60)), 30 * s))
+        assertFalse(inTrendBreak(listOf(TrendSnapshot.EMPTY), 30 * s))
     }
 }

@@ -267,13 +267,15 @@ private class Bands(
 /**
  * The chart: its graphs top to bottom (see [chartGraphs]), each as tall as its rows. Each signal's
  * automatic scale fits its shortest graph, so the trace fits in every graph of it. A cascade's
- * label and calibration pulse are drawn once, on its top graph, where its strip starts.
+ * label and calibration pulse are drawn once, on its top graph, where its strip starts. A finger
+ * held anywhere on it is read by every graph at once, each at that place across it (see [holdToRead]).
  */
 @Composable
 private fun Waveforms(bands: Bands, modifier: Modifier) {
     val graphs = chartGraphs(bands.settings.value.rows)
     val heightsMm = remember(graphs) { mutableStateMapOf<Int, Float>() }
-    Column(modifier) {
+    val heldX = remember { mutableStateOf<Float?>(null) }
+    Column(modifier.holdToRead(heldX)) {
         graphs.forEachIndexed { index, graph ->
             val graphModifier = Modifier.weight(graph.rows.toFloat()).onSizeChanged { size ->
                 heightsMm[index] = size.height / bands.pxPerMm
@@ -281,19 +283,19 @@ private fun Waveforms(bands: Bands, modifier: Modifier) {
                     graphs.indices.filter { graphs[it].signal == graph.signal }.minOf { heightsMm[it] ?: Float.MAX_VALUE }
             }
             when (graph.signal) {
-                RowSignal.ECG -> EcgBand(bands, graph, graphModifier)
+                RowSignal.ECG -> EcgBand(bands, graph, heldX, graphModifier)
                 RowSignal.HR -> TrendBand(
                     stringResource(R.string.monitor_hr_trend, graph.span.minutes), stringResource(R.string.monitor_bpm), bands.settings.value.heartRateFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.heartRate, bands.trends.value.heartRateTrend) }, bands, graph,
-                    MonitorColors.Ecg, step = 10, minRange = 40, dots = false, graphModifier,
+                    MonitorColors.Ecg, step = 10, minRange = 40, dots = false, heldX, graphModifier,
                 )
                 RowSignal.RR -> TrendBand(
                     stringResource(R.string.monitor_rr_trend, graph.span.minutes), stringResource(R.string.monitor_ms), bands.settings.value.rrFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.rr, bands.trends.value.rrTrend) }, bands, graph,
-                    MonitorColors.Text, step = 100, minRange = 400, dots = true, graphModifier,
+                    MonitorColors.Text, step = 100, minRange = 400, dots = true, heldX, graphModifier,
                 )
-                RowSignal.ACC -> AccBand(bands, ACC_AXES, bands.scales.getValue(RowSignal.ACC), graph, graphModifier)
+                RowSignal.ACC -> AccBand(bands, ACC_AXES, bands.scales.getValue(RowSignal.ACC), graph, heldX, graphModifier)
                 else -> {
                     val axis = ACC_AXES.first { it.signal == graph.signal }
-                    AccBand(bands, listOf(axis), bands.scales.getValue(axis.signal), graph, graphModifier)
+                    AccBand(bands, listOf(axis), bands.scales.getValue(axis.signal), graph, heldX, graphModifier)
                 }
             }
         }
@@ -301,7 +303,7 @@ private fun Waveforms(bands: Bands, modifier: Modifier) {
 }
 
 @Composable
-private fun EcgBand(bands: Bands, graph: ChartGraph, modifier: Modifier) {
+private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modifier: Modifier) {
     val scale = bands.ecgScale.value
     val gain = ScaleLadder.ECG.mmPerUnit(scale.index)
     val label = stringResource(
@@ -325,6 +327,21 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, modifier: Modifier) {
             modifier = Modifier.fillMaxSize(),
         )
         if (bands.settings.value.calibrationPulse && graph.cascadeIndex == 0) CalibrationPulse(bands, graph.speed, Modifier.fillMaxSize())
+        WaveReadout(
+            snapshot = bands.snapshot,
+            nowMonoNs = bands.frameClock,
+            heldX = heldX,
+            channels = listOf(WaveChannel(name = null) { it.ecg }),
+            timing = { it.ecgTiming },
+            gaps = { it.ecgGaps },
+            unit = stringResource(R.string.monitor_uv),
+            pxPerMm = bands.pxPerMm,
+            mmPerSecond = { graph.speed.mmPerSecond },
+            cascadeIndex = graph.cascadeIndex,
+            cascadeSize = graph.cascadeSize,
+            color = MonitorColors.Ecg,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -333,7 +350,7 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, modifier: Modifier) {
  * its true level (gravity included) relative to the others, and one axis alone is centred on its own.
  */
 @Composable
-private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScale>, graph: ChartGraph, modifier: Modifier) {
+private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScale>, graph: ChartGraph, heldX: State<Float?>, modifier: Modifier) {
     val scale = bandScale.value
     val title = stringResource(R.string.monitor_acc_label)
     val scaleText = stringResource(R.string.monitor_acc_scale, plainNumber(ScaleLadder.ACC.mmPerUnit(scale.index))) +
@@ -364,6 +381,21 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        WaveReadout(
+            snapshot = bands.snapshot,
+            nowMonoNs = bands.frameClock,
+            heldX = heldX,
+            channels = axes.map { WaveChannel(it.name, it.trace) },
+            timing = { it.accTiming },
+            gaps = { it.accGaps },
+            unit = stringResource(R.string.monitor_mg),
+            pxPerMm = bands.pxPerMm,
+            mmPerSecond = { graph.speed.mmPerSecond },
+            cascadeIndex = graph.cascadeIndex,
+            cascadeSize = graph.cascadeSize,
+            color = MonitorColors.Text,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -572,8 +604,8 @@ private fun rememberPxPerMm(): Float {
 
 /**
  * A heart-rate or RR graph with its label, given once on a cascade's top graph. A line breaks after
- * [TREND_JOIN_NS] without a value, as heart rate comes about once a second. Holding a finger on it
- * reads the value under the finger, in [unit] (see [TrendReadout]).
+ * [TREND_JOIN_NS] without a value, as heart rate comes about once a second. A finger held on the
+ * chart, at [heldX] across it, reads the value there, in [unit] (see [TrendReadout]).
  */
 @Composable
 private fun TrendBand(
@@ -587,6 +619,7 @@ private fun TrendBand(
     step: Int,
     minRange: Int,
     dots: Boolean,
+    heldX: State<Float?>,
     modifier: Modifier,
 ) {
     Band(label = { if (graph.cascadeIndex == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) }, modifier) {
@@ -596,6 +629,7 @@ private fun TrendBand(
             TrendReadout(
                 trends,
                 bands.frameClock,
+                heldX,
                 graph,
                 unit,
                 filter,

@@ -23,6 +23,9 @@ class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
 /** When the latest frame of a stream was received, and the sensor time of its last sample. */
 data class FrameTiming(val lastSampleTNs: Long, val receivedMonoNs: Long)
 
+/** A recorded gap in a waveform stream, from its last sample before to its first after, on the strap's clock. */
+data class SensorGap(val fromTNs: Long, val toTNs: Long)
+
 /** The latest heart-rate record, as the strap reported it. */
 data class HeartRate(val bpm: Int, val lastRrMs: Int?, val contact: Boolean?, val receivedMonoNs: Long)
 
@@ -35,6 +38,9 @@ data class MonitorSnapshot(
     val accZ: TraceSnapshot,
     val ecgTiming: FrameTiming?,
     val accTiming: FrameTiming?,
+    /** The recorded gaps that reach into the ECG and accelerometer samples kept (see [SensorGaps]). */
+    val ecgGaps: List<SensorGap> = emptyList(),
+    val accGaps: List<SensorGap> = emptyList(),
     val heartRate: HeartRate?,
     val batteryPercentage: Int?,
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
@@ -91,6 +97,8 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private val accX = SampleSeries()
     private val accY = SampleSeries()
     private val accZ = SampleSeries()
+    private val ecgGaps = SensorGaps()
+    private val accGaps = SensorGaps()
 
     private var header: HeaderRecord? = null
     private var ecgTiming: FrameTiming? = null
@@ -126,13 +134,19 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 is HeaderRecord -> header = record
                 is EcgRecord -> {
                     ecg.append(record.tNs, record.uV, keepNs)
-                    record.tNs.lastOrNull()?.let { ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs) }
+                    record.tNs.lastOrNull()?.let {
+                        ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
+                        ecgGaps.trim(it, keepNs)
+                    }
                 }
                 is AccRecord -> {
                     accX.append(record.tNs, record.xMg, keepNs)
                     accY.append(record.tNs, record.yMg, keepNs)
                     accZ.append(record.tNs, record.zMg, keepNs)
-                    record.tNs.lastOrNull()?.let { accTiming = accArrival.timing(accTiming, it, record.monoNs) }
+                    record.tNs.lastOrNull()?.let {
+                        accTiming = accArrival.timing(accTiming, it, record.monoNs)
+                        accGaps.trim(it, keepNs)
+                    }
                 }
                 is HrRecord -> {
                     heartRate = HeartRate(
@@ -156,9 +170,13 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
                 is GapRecord -> {
                     gaps++
-                    if (record.stream == RawStreams.HR) {
-                        beats.restart()
-                        breakTrends(record.fromMonoNs)
+                    when (record.stream) {
+                        RawStreams.HR -> {
+                            beats.restart()
+                            breakTrends(record.fromMonoNs)
+                        }
+                        RawStreams.ECG -> ecgGaps.add(record)
+                        RawStreams.ACC -> accGaps.add(record)
                     }
                 }
                 is EndRecord -> ended = true
@@ -206,6 +224,8 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         accZ = accZ.snapshot(),
         ecgTiming = ecgTiming,
         accTiming = accTiming,
+        ecgGaps = ecgGaps.snapshot(),
+        accGaps = accGaps.snapshot(),
         heartRate = heartRate,
         batteryPercentage = batteryPercentage,
         connection = connection,
@@ -279,6 +299,36 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
         start = 0
         end = count
     }
+}
+
+/**
+ * The recorded gaps of one waveform stream that reach into the samples kept. A gap is written when
+ * its stream resumes, just before the first frame after it, so one still under way is not here.
+ */
+internal class SensorGaps {
+    private val gaps = ArrayList<SensorGap>()
+
+    /**
+     * Keeps [record]'s span. A strap whose clock went back on reconnecting gives a gap that ends
+     * before it starts, on two different runs of its clock, which places nothing, so it is not kept.
+     */
+    fun add(record: GapRecord) {
+        val from = record.fromTNs ?: return
+        val to = record.toTNs ?: return
+        if (to > from) gaps += SensorGap(from, to)
+    }
+
+    /**
+     * After a frame whose last sample is at [newestTNs]: drops the gaps that ended more than [keepNs]
+     * before it, as the samples are, and any that end after it. On one run of the strap's clock a gap
+     * ends at a sample already received, so a gap ending later is from a run before the clock went
+     * back, and would otherwise be read against the new run's times.
+     */
+    fun trim(newestTNs: Long, keepNs: Long) {
+        gaps.removeAll { it.toTNs < newestTNs - keepNs || it.toTNs > newestTNs }
+    }
+
+    fun snapshot(): List<SensorGap> = gaps.toList()
 }
 
 /** Time since the capture started, from the header's monotonic stamp, in whole seconds; null before the header is read. */

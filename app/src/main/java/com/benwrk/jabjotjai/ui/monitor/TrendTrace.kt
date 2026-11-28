@@ -1,27 +1,16 @@
 package com.benwrk.jabjotjai.ui.monitor
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -34,12 +23,12 @@ import com.benwrk.jabjotjai.monitor.Sweep
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendMotion
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
+import com.benwrk.jabjotjai.monitor.inTrendBreak
 import com.benwrk.jabjotjai.monitor.nearestTrendPoint
 import com.benwrk.jabjotjai.monitor.trendRange
 import com.benwrk.jabjotjai.monitor.trendTimeAt
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
-import java.text.SimpleDateFormat
 import java.util.Date
 
 /**
@@ -168,15 +157,18 @@ internal fun trendWindowStart(nowNs: Long, graph: ChartGraph): Long {
 }
 
 /**
- * While a finger is held on a heart-rate or RR graph, a line under it and the value of [trends]
- * nearest it, followed by [unit], with the time it was received in the phone's time format;
- * moving the finger moves both, and lifting it takes them away. Where no value is near the finger,
- * only the time shows. [wallMsAt] turns a time on the phone's monotonic clock into wall-clock time.
+ * While a finger is held on the chart, at [heldX] across it, a line there on this heart-rate or RR
+ * graph and the value of [trends] nearest it, followed by [unit], with the time it was received in
+ * the phone's time format; moving the finger moves both, and lifting it takes them away. Where no
+ * value is near the finger, the graph says gap if its line is broken there (see [inTrendBreak]), and
+ * otherwise gives only the time. [wallMsAt] turns a time on the phone's monotonic clock into
+ * wall-clock time.
  */
 @Composable
 fun TrendReadout(
     trends: () -> List<TrendSnapshot>,
     nowMonoNs: State<Long>,
+    heldX: State<Float?>,
     graph: ChartGraph,
     unit: String,
     filter: TrendFilter,
@@ -184,48 +176,29 @@ fun TrendReadout(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    var held by remember { mutableStateOf<Offset?>(null) }
     val textMeasurer = rememberTextMeasurer()
-    val context = LocalContext.current
-    // From the composition's configuration, so a change of language reformats the time.
-    val locale = LocalConfiguration.current.locales[0]
-    val timeFormat = remember(context, locale) {
-        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, if (DateFormat.is24HourFormat(context)) "Hms" else "hms"), locale)
-    }
+    val timeFormat = rememberReadoutTimeFormat(milliseconds = false)
     val withValue = stringResource(R.string.monitor_trend_readout)
-    val withoutValue = stringResource(R.string.monitor_trend_readout_time)
-    Canvas(
-        modifier.pointerInput(graph) {
-            detectDragGesturesAfterLongPress(
-                onDragStart = { held = it },
-                onDragEnd = { held = null },
-                onDragCancel = { held = null },
-                onDrag = { change, _ -> held = change.position },
-            )
-        },
-    ) {
-        val at = held ?: return@Canvas
+    val inGapText = stringResource(R.string.monitor_readout_gap)
+    val timeOnly = stringResource(R.string.monitor_readout_time)
+    Canvas(modifier) {
         if (size.width <= 0f) return@Canvas
+        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
         val now = nowMonoNs.value
-        val x = at.x.coerceIn(0f, size.width)
         val t = trendTimeAt(x / size.width, now, graph)
         val reachNs = (READOUT_REACH.toPx() / size.width * graph.span.ns).toLong()
-        val point = nearestTrendPoint(trends(), t, trendWindowStart(now, graph), now, reachNs, filter)
-        drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
-
-        val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) } ?: return@Canvas
-        val text = if (point != null) String.format(withValue, point.value, unit, time) else String.format(withoutValue, time)
-        val label = textMeasurer.measure(text, TextStyle(color = MonitorColors.Text, fontSize = 12.sp, fontFamily = MonitorMono))
-        val padding = 4.dp.toPx()
-        val boxWidth = label.size.width + 2 * padding
-        val left = (x - boxWidth / 2).coerceIn(0f, (size.width - boxWidth).coerceAtLeast(0f))
-        drawRoundRect(TIP_BACKGROUND, Offset(left, padding), Size(boxWidth, label.size.height + 2 * padding), CornerRadius(4.dp.toPx()))
-        drawText(label, topLeft = Offset(left + padding, 2 * padding))
+        val shown = trends()
+        val point = nearestTrendPoint(shown, t, trendWindowStart(now, graph), now, reachNs, filter)
+        val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) }
+        val text = when {
+            time == null -> null
+            point != null -> String.format(withValue, point.value, unit, time)
+            inTrendBreak(shown, t) -> String.format(inGapText, time)
+            else -> String.format(timeOnly, time)
+        }
+        drawReadout(x, text, color, textMeasurer)
     }
 }
-
-/** How far either side of the finger a value is still read as the one under it. */
-private val READOUT_REACH = 12.dp
 
 /** How strongly a value sent without skin contact is drawn, against one sent with it. */
 private const val NO_CONTACT_ALPHA = 0.35f
