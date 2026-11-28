@@ -334,13 +334,25 @@ The shape so far, from the owner:
 - **Locked, everything ignores touches but the lock**, the stop button included, since one bump
   could otherwise open the question to stop and a second answer it.
 
-Still open: whether the screen dims while locked; keeping the slide clear of Android's back
-gesture, which in landscape is a slide inward from the right edge (the test phone's gesture zone
-there is its outer 59 px, `dumpsys window`, 2026-11-28), either by placing the button inside it or
-by excluding the button from the gesture as the timeline does, though how much an app may exclude
-is not yet checked against Android's documentation; and whether to suggest the system's app pinning
-for the other edge gestures. Done when those are chosen, the locked monitor ignores touches on the
-test phone through a session of exercise, and `docs/spec.md` says how to lock and unlock it.
+- **Dimming while locked is a choice in the cog menu.**
+- **The slide is kept clear of Android's back gesture** by excluding the button from it, as the
+  timeline does. In landscape the back gesture is a slide inward from the right edge, and the test
+  phone's gesture zone there is its outer 59 px (`dumpsys window`, 2026-11-28). An app may exclude
+  up to 200 dp of an edge's height (`View.setSystemGestureExclusionRects`, as summarised from
+  developer.android.com, 2026-11-28; to be read word for word before relying on it), so one button
+  fits. Should that fail on the phone, unlocking falls back to a slide-to-unlock control away from
+  the edges, as the owner describes Samsung's Game mode showing when idle.
+- **No app pinning for now.** Home and quick switch, slides up from the bottom edge, are the one
+  thing the lock cannot stop: "Apps can't opt out of these gestures as they can with the back
+  gesture" (developer.android.com/develop/ui/views/touch-and-input/gestures/gesturenav, read
+  2026-11-28). Only pinning would. But leaving the app does not stop a capture, so a stray slide
+  costs the view, not the recording, while pinning asks the user to confirm each time
+  (`Activity.startLockTask`, as summarised from its reference, 2026-11-28) and has its own way out.
+  On the test phone it is not switched on (`lock_to_app_enabled` unset, 2026-11-28). Worth
+  revisiting if stray slides turn out to matter during exercise.
+
+Done when the locked monitor ignores touches on the test phone through a session of exercise, the
+slide has been tried with the back gesture on, and `docs/spec.md` says how to lock and unlock it.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
