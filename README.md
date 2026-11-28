@@ -1,21 +1,21 @@
 # Jabjotjai
 
 <p align="center">
-  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape, reaching the screen's edges under the camera: two cascaded ECG rows, 5-minute heart-rate and RR trends broken where the recording resumed, and the accelerometer's Z axis, with the strap's status in the bar above" width="900">
+  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape, reaching the screen's edges under the camera: two cascaded ECG rows, 5-minute heart-rate and RR trends broken where the recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
 </p>
 
 **A Holter-style recorder for a chest-strap ECG sensor.**
 
 Works with a Polar H10 · Android 13+ · No account · No internet access · Early prerelease
 
-It records everything the strap sends, ECG, beat-to-beat (RR) intervals, heart rate and motion,
+It records everything the sensor sends, ECG, beat-to-beat (RR) intervals, heart rate and motion,
 continuously, through exercise, sleep and everything in between, and keeps it, as received, on your
-phone. It works with the Polar H10 chest strap, and has only been tested on a Samsung Galaxy S25
-with Android 17. Jabjotjai is not affiliated with Polar.
+device. It works with the Polar H10 heart rate sensor, and has only been tested on a Samsung
+Galaxy S25 with Android 17. Jabjotjai is not affiliated with Polar.
 
 ## Get the app
 
-You need a Polar H10 chest strap. Download `jabjotjai-<version>.apk` from the
+You need a Polar H10 sensor on its chest strap. Download `jabjotjai-<version>.apk` from the
 [latest release](https://github.com/benwrk/Jabjotjai/releases/latest), the newest on the list
 while every release is still a prerelease, and open it on a phone running Android 13 or later. A
 newer version installs over an older one and keeps your recordings; never uninstall to update,
@@ -23,7 +23,7 @@ because uninstalling deletes them.
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, then dragging the timeline back into an earlier file of a resumed recording while the monitor follows, and playing on from there" width="400"></td>
+    <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, then dragging the timeline back to before a recording resumed while the monitor follows, and playing on from there" width="400"></td>
     <td><img src="docs/screenshots/monitor-fast-slow.png" alt="The same ECG at 25 mm/s and at 6.25 mm/s, above heart-rate and RR trends" width="400"></td>
     <td rowspan="3"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: fast and slow ECG above heart-rate and RR trends" width="170"></td>
   </tr>
@@ -33,7 +33,7 @@ because uninstalling deletes them.
   </tr>
   <tr>
     <td><img src="docs/screenshots/cascaded-ecg.png" alt="Five ECG rows cascaded into one long sweep" width="400"></td>
-    <td><img src="docs/screenshots/strap-picker.png" alt="Picking the strap from a scan of nearby straps" width="400"></td>
+    <td><img src="docs/screenshots/strap-picker.png" alt="Picking the sensor from a scan of nearby sensors" width="400"></td>
   </tr>
 </table>
 
@@ -42,7 +42,7 @@ because uninstalling deletes them.
 **Watch it live, like a bedside monitor**
 
 - **ECG, motion and heart rate on one screen**: the ECG sweep, the accelerometer's X, Y and Z
-  traces, the heart rate beside a heart that flashes at every beat the strap reports, and the last
+  traces, the heart rate beside a heart that flashes at every beat the sensor reports, and the last
   RR interval.
 - **Read it the way a monitor is read**: sweep speed from 6.25 to 50 mm/s and ECG gain from ×0.25
   to ×4 of 10 mm/mV, or automatic scaling, with a 1 mV calibration pulse that follows both. The
@@ -51,11 +51,11 @@ because uninstalling deletes them.
   single axis, heart rate or RR intervals. A row can be a graph of its own, with its own speed,
   or join the row above into one taller graph, or cascade on from it into one long sweep, the way
   a bedside monitor folds a long ECG strip across its screen.
-- **Heart-rate and RR trends**: rows that plot the values the strap reported across 1 to 60
+- **Heart-rate and RR trends**: rows that plot the values the sensor reported across 1 to 60
   minutes, sweeping like the waveforms or scrolling with the newest value at the edge. They reach
   back through a recording that resumed, with the time in between shown as a break.
 - **Stray values do not flatten the trends**: the heart-rate and RR rows scale to the middle 98%
-  of their values, leave out or dim values the strap sent without skin contact, and keep RR
+  of their values, leave out or dim values the sensor sent without skin contact, and keep RR
   intervals beyond a limit you choose off the scale. A value left off the scale is marked at its
   edge, and the recording keeps every value.
 - **Read the value under your finger**: hold a finger on a heart-rate or RR row to see the value
@@ -78,20 +78,21 @@ because uninstalling deletes them.
 **Keeps recording when you are not looking**
 
 - **Runs in the background** until you stop it, with a notification showing heart rate, RR
-  interval, connection, gaps, the strap's battery and skin contact. It is shown on the lock
-  screen, and the app asks for it to be shown as a Live Update where the phone supports one.
+  interval, connection, gaps, the sensor's battery and skin contact. It is shown on the lock
+  screen, and the app asks for it to be shown as a Live Update where the device supports one.
 - **Swiping the app away does not stop a recording.** After an app update the recording resumes
   by itself. If the app is stopped any other way, it offers to resume the recording the next time
   it is opened, and the time in between is kept as a gap.
 - **Warns you about battery optimisation**, which can end an overnight recording, while it is
-  switched on, and a tap on the warning asks Android to let the app run unrestricted.
+  switched on, and a tap on the warning asks the operating system to let the app run
+  unrestricted.
 
 **Honest data**
 
-- **Nothing is filtered, cleaned or downsampled.** Every sample is written to the phone as it
-  arrives, so a crash costs seconds, not the night.
+- **Nothing is filtered, cleaned or downsampled.** Every sample is written to the device as
+  it arrives, so a crash costs seconds, not the night.
 - **A dropout is recorded as a gap**, never stitched over, so it cannot pass for a real event.
-- **Timestamps are kept as the strap delivered them**, alongside the phone's own clocks.
+- **Timestamps are kept as the sensor delivered them**, alongside the device's own clocks.
 - **Plain, documented files**: one JSON object per line, described in
   [`docs/raw-format.md`](docs/raw-format.md).
 
@@ -118,8 +119,8 @@ Each release's notes, generated from its changes, are on the
 
 - **No data collected, no data shared.** The app does not request internet access, and there is
   no account.
-- **Recordings stay on your phone**, in the app's private storage, and are excluded from Android's
-  cloud backup.
+- **Recordings stay on your device**, in the app's private storage, and are excluded from
+  Android's cloud backup.
 - **Uninstalling deletes every recording.** There is no export yet (see below), so keep the app
   installed and update it in place.
 
@@ -128,7 +129,7 @@ Each release's notes, generated from its changes, are on the
 |           |                                                                                                                                                                                           |
 |-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Version   | An early prerelease; see the [latest release](https://github.com/benwrk/Jabjotjai/releases/latest)                                                                                        |
-| Requires  | Android 13 or later, and a Polar H10 chest strap                                                                                                                                          |
+| Requires  | Android 13 or later, and a Polar H10 heart rate sensor                                                                                                                                    |
 | Tested on | Samsung Galaxy S25, Android 17, One UI 9.0                                                                                                                                                |
 | Install   | The APK from [Releases](https://github.com/benwrk/Jabjotjai/releases): `jabjotjai-<version>.apk` is the release build, `jabjotjai-<version>-debug.apk` the debug build of the same commit |
 
@@ -139,19 +140,19 @@ your recordings.
 
 | Permission                                    | Why                                                                           |
 |-----------------------------------------------|-------------------------------------------------------------------------------|
-| Nearby devices (Bluetooth)                    | Finding and connecting to the strap. Never used for location.                 |
+| Nearby devices (Bluetooth)                    | Finding and connecting to the sensor. Never used for location.                |
 | Notifications                                 | The recording's notification, shown while it runs.                            |
 | Foreground service, wake lock                 | Keeping the recording running with the screen off.                            |
-| Ignore battery optimisations                  | Asking Android, when you tap the amber battery icon, to let recordings run.   |
+| Ignore battery optimisations                  | Asking, when you tap the amber battery icon, to let recordings run.           |
 | Companion device presence, background running | Declared by a library the app includes; the app's own code does not use them. |
 
 **Not there yet**
 
 - **No list of past recordings, no viewer and no export.** Recordings are kept in the app's private
-  storage, and nothing can get them off the phone yet.
-- **No guided setup beyond Android's own battery optimisation.** Battery management a phone's
-  maker adds on top of it is not covered.
-- **No beat detection of its own.** The flash and the beep follow the beats the strap reports.
+  storage, and nothing can get them off the device yet.
+- **No guided setup beyond the operating system's own battery optimisation.** Battery management
+  a device's maker adds on top of it is not covered.
+- **No beat detection of its own.** The flash and the beep follow the beats the sensor reports.
 
 What each version does is in [`docs/spec.md`](docs/spec.md).
 
