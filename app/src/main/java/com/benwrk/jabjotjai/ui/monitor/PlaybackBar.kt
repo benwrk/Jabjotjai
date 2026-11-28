@@ -150,8 +150,17 @@ fun PlaybackBar(
                     )
                 }
                 LiveButton(live, onLive)
-                Credit(Modifier.weight(1f))
-                BeepVolume(settings, onSettings)
+                // What is left once every control either side has its full size: the beep's speaker, its
+                // volume slider, and the credit in whatever then remains. On a narrow screen the slider gives
+                // way, down to none, so the controls after it are never squeezed; in portrait on the test
+                // phone they were, leaving the cog a target 14 dp wide (2026-11-28).
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val slider = volumeSliderWidth(maxWidth)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Credit(Modifier.weight(1f))
+                        BeepVolume(settings, onSettings, slider)
+                    }
+                }
                 SpeedButton(playback, onSpeed)
                 SmallIconButton(R.drawable.ic_settings, stringResource(R.string.display_open), onOpenSettings)
             }
@@ -213,17 +222,35 @@ private fun ThinSlider(
 
 @Composable
 private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(BUTTON_SIZE)) {
         Icon(painterResource(icon), contentDescription = description, tint = MonitorColors.Secondary, modifier = Modifier.size(20.dp))
     }
 }
 
+/** The size of each of the playback bar's icon buttons. */
+internal val BUTTON_SIZE = 36.dp
+
+/** The volume slider's width when there is room for it. */
+internal val VOLUME_SLIDER_WIDTH = 72.dp
+
+/** The narrowest the volume slider is drawn; with less room the speaker shows alone. */
+internal val MIN_VOLUME_SLIDER_WIDTH = 32.dp
+
+/**
+ * The volume slider's width when the speaker and the slider have [available] between them: the full
+ * width where it fits, less where it does not, and null, for no slider, below the narrowest that is
+ * still usable.
+ */
+internal fun volumeSliderWidth(available: Dp): Dp? =
+    (available - BUTTON_SIZE).coerceAtMost(VOLUME_SLIDER_WIDTH).takeIf { it >= MIN_VOLUME_SLIDER_WIDTH }
+
 /**
  * Mute and volume for the beat beep, like a video player's: the speaker mutes or unmutes, and the
- * slider shows nothing while muted. Unmuting a volume left near nothing brings it back to full.
+ * slider, [sliderWidth] wide or left out where it is null, shows nothing while muted. Unmuting a
+ * volume left near nothing brings it back to full.
  */
 @Composable
-private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings) -> DisplaySettings) -> Unit) {
+private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings) -> DisplaySettings) -> Unit, sliderWidth: Dp?) {
     SmallIconButton(
         icon = if (settings.beep) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
         description = stringResource(if (settings.beep) R.string.playback_beep_mute else R.string.playback_beep_unmute),
@@ -237,6 +264,7 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
             }
         },
     )
+    if (sliderWidth == null) return
     val description = stringResource(R.string.playback_beep_volume)
     ThinSlider(
         value = if (settings.beep) settings.beepVolume else 0f,
@@ -245,7 +273,7 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
             onSettings { if (volume > 0f) it.copy(beep = true, beepVolume = volume) else it.copy(beep = false) }
         },
         dot = 8.dp,
-        modifier = Modifier.width(72.dp).semantics { contentDescription = description },
+        modifier = Modifier.width(sliderWidth).semantics { contentDescription = description },
     )
 }
 
@@ -303,7 +331,7 @@ private const val MIN_UNMUTED_VOLUME = 0.1f
 @Composable
 private fun JumpButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     val tint = if (enabled) MonitorColors.Secondary else MonitorColors.Secondary.copy(alpha = 0.38f)
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(BUTTON_SIZE)) {
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
             // The arrow's circle is centred a twelfth of the icon below its middle.
