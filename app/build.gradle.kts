@@ -88,6 +88,24 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Tests that need a device run on an emulator Gradle starts itself, never on a phone that
+        // is plugged in, so a test run cannot touch the test phone's recordings (decision 0021).
+        // Run with `./gradlew api37DebugAndroidTest`. API 37.0 with 4 KB pages is what the test
+        // phone runs (`ro.build.version.sdk_full` 37.0, `getconf PAGE_SIZE` 4096, probed
+        // 2026-11-28); Google publishes API 37.1 and 37.2 images only with 16 KB pages. The AOSP
+        // image keeps SystemUI, which the notification tests need and an ATD image leaves out.
+        managedDevices {
+            localDevices {
+                create("api37") {
+                    device = "Pixel 6"
+                    sdkVersion = 37
+                    systemImageSource = "aosp"
+                    require64Bit = true
+                }
+            }
+        }
+    }
 }
 
 dependencies {
