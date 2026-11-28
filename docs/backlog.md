@@ -318,6 +318,19 @@ live, though that overrides each row's own choice; and the timeline shading the 
 knob to live. Done when the owner has chosen, a glance tells past from live on the test phone, and
 `docs/spec.md` says what each part of the monitor shows in the past.
 
+## Lock the monitor against accidental touches
+
+During exercise, or any capture where the phone is handled or bumped, a stray touch on the monitor
+can scrub the timeline, open the cog menu or ask to stop. The monitor keeps the screen on
+(`MonitorScreen.kt`), so it is exposed the whole time. The owner's idea (2026-11-28): a lock that
+makes the chart ignore touches until it is deliberately unlocked. Open: how it is locked and
+unlocked (a held or slid control, say, so a bump cannot undo it); whether the screen also dims
+while locked; and whether Android's own gestures at the screen's edges, which an app can shield
+only partly, should be covered by suggesting the system's app pinning (how much an app can shield
+is not yet checked against Android's documentation). Done when the owner has chosen, the locked
+monitor ignores touches on the test phone through a session of exercise, and `docs/spec.md` says
+how to lock and unlock it.
+
 ## Keep the heart-rate scale from jumping when a value moves by one
 
 The heart-rate row's scale is worked out again from the values in view (`trendRange`, in steps of
