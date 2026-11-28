@@ -24,7 +24,7 @@ import java.io.File
  *
  * @throws java.io.IOException if a file cannot be read
  */
-fun nothingRecorded(recording: Recording): Boolean = recording.files.all { holdsNoFrame(it.file, it.header) }
+fun nothingRecorded(recording: Recording): Boolean = recording.segments.all { holdsNoFrame(it.file, it.header) }
 
 private fun holdsNoFrame(file: File, header: HeaderRecord): Boolean {
     val decode = RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)

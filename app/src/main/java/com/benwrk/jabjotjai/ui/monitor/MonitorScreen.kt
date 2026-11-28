@@ -165,13 +165,14 @@ fun MonitorScreen(
     val scales = mapOf(RowSignal.ECG to ecgScale, RowSignal.ACC to accScale) + axisScales
     // Heart-rate and RR rows draw on the capture's own reading, which holds its whole history.
     val trends = remember { derivedStateOf { live.value.snapshot } }
-    // The history of the files this capture continues: only ever this capture's, never a late result for another.
+    // The history of the segments this recording continues: only ever this segment's, never a late
+    // result for another.
     val earlierTrends = Capture.earlierTrends.collectAsState()
-    val session = running.file.nameWithoutExtension
-    val earlier = remember(session) { derivedStateOf { earlierTrends.value.takeIf { it.session == session } ?: EarlierTrends.None } }
-    // The whole resumed capture's start, once its earlier files are read; until then, this file's.
-    val captureStartNs = (earlier.value as? EarlierTrends.Read)?.files?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
-    val bands = remember(pxPerMm, session) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, scales, bandMm) }
+    val segment = running.file.nameWithoutExtension
+    val earlier = remember(segment) { derivedStateOf { earlierTrends.value.takeIf { it.segment == segment } ?: EarlierTrends.None } }
+    // The whole recording's start, once its earlier segments are read; until then, this segment's.
+    val captureStartNs = (earlier.value as? EarlierTrends.Read)?.segments?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
+    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, scales, bandMm) }
     val playheadAtSecond = playback.value.positionNs(secondsClock.value)
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
     // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the

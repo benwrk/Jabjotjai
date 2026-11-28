@@ -20,7 +20,7 @@ import com.benwrk.jabjotjai.raw.Stamp
  *
  * Not thread-safe: the owner calls it from one thread.
  */
-class CaptureSession(private val writer: RawWriter) {
+class SegmentCapture(private val writer: RawWriter) {
 
     private data class LastFrame(val monoNs: Long, val tNs: Long?)
 

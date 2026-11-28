@@ -17,63 +17,74 @@ import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
 
-/** How one raw file of a recording ended, as its last lines and the note beside it tell. */
-sealed interface FileEnding {
+/** How one segment of a recording ended, as its file's last lines and the note beside it tell. */
+sealed interface SegmentEnding {
     /** Closed by the app with its `end` record; [reason] as stored, such as `user_stop`. */
-    data class Ended(val reason: String) : FileEnding
+    data class Ended(val reason: String) : SegmentEnding
 
     /** Ended without its `end` record, and noted afterwards (decision `0013`). */
-    data class Noted(val note: EndingNote) : FileEnding
+    data class Noted(val note: EndingNote) : SegmentEnding
 
     /**
-     * Neither: the file is still being written, or it ended before the app wrote ending notes, or
-     * the app has not looked at it since.
+     * Neither: the segment is still being written, or it ended before the app wrote ending notes,
+     * or the app has not looked at it since.
      */
-    data object Open : FileEnding
+    data object Open : SegmentEnding
 
     /** Its ending note is there but cannot be read. */
-    data class NoteUnreadable(val message: String) : FileEnding
+    data class NoteUnreadable(val message: String) : SegmentEnding
 }
 
 /**
- * One raw file, as its first and last lines tell: [last] is when it received its last complete
- * line, or null if it holds only its header.
+ * One segment, as the first and last lines of its [file] tell: [last] is when it received its
+ * last complete line, or null if it holds only its header.
  */
-data class RecordingFile(val file: File, val header: HeaderRecord, val bytes: Long, val last: Stamp?, val ending: FileEnding) {
-    val session: String get() = header.segment
+data class Segment(val file: File, val header: HeaderRecord, val bytes: Long, val last: Stamp?, val ending: SegmentEnding) {
+    val id: String get() = header.segment
 
     /** Its last moment on the wall clock: its last line, or its start if it has none after the header. */
     val lastWallMs: Long get() = last?.wallMs ?: header.start.wallMs
 }
 
 /**
- * A capture with every file it was resumed into (decision `0013`), oldest first: the unit the user
- * sees, starts, deletes and restores. Its [session] is its first file's.
+ * Everything from Start to Stop: the first segment and every segment it was resumed into (decision
+ * `0013`), oldest first. The unit the user sees, starts, deletes and restores; its [id] is its
+ * first segment's.
  */
-data class Recording(val files: List<RecordingFile>) {
+data class Recording(val segments: List<Segment>) {
     init {
-        require(files.isNotEmpty()) { "a recording has at least one file" }
+        require(segments.isNotEmpty()) { "a recording has at least one segment" }
     }
 
-    val session: String get() = files.first().session
-    val startWallMs: Long get() = files.first().header.start.wallMs
+    val id: String get() = segments.first().id
+    val startWallMs: Long get() = segments.first().header.start.wallMs
 
-    /** Its last moment on the wall clock, which the phone's clock being set can move. */
-    val lastWallMs: Long get() = files.last().lastWallMs
+    /** Its last moment on the wall clock, which the device's clock being set can move. */
+    val lastWallMs: Long get() = segments.last().lastWallMs
 
-    /** From its first file's start to its last file's last line; never negative, whatever the clock did. */
+    /** From its first segment's start to its last segment's last line; never negative, whatever the clock did. */
     val durationMs: Long get() = (lastWallMs - startWallMs).coerceAtLeast(0L)
 
-    /** The strap its last file connected to. */
-    val sensor: Sensor get() = files.last().header.sensor
-    val resumes: Int get() = files.size - 1
-    val ending: FileEnding get() = files.last().ending
-    val bytes: Long get() = files.sumOf { it.bytes }
+    /** The sensor its last segment connected to. */
+    val sensor: Sensor get() = segments.last().header.sensor
 
-    /** Its first file continues a capture whose file is not here, so its start is missing. */
-    val startMissing: Boolean get() = files.first().header.continues != null
+    /** How many times the app was stopped and then resumed it: one fewer than its segments. */
+    val interruptions: Int get() = segments.size - 1
 
-    fun holds(file: File): Boolean = files.any { it.file == file }
+    /**
+     * The time not recorded between its segments: from each segment's last line to the next one's
+     * start, on the wall clock. Dropouts within a segment are not counted: they are found by reading
+     * the segment's gap records, which needs the whole file.
+     */
+    val interruptedMs: Long get() = segments.zipWithNext { earlier, later -> (later.header.start.wallMs - earlier.lastWallMs).coerceAtLeast(0L) }.sum()
+
+    val ending: SegmentEnding get() = segments.last().ending
+    val bytes: Long get() = segments.sumOf { it.bytes }
+
+    /** Its first segment continues one whose file is not here, so its beginning is missing. */
+    val beginningMissing: Boolean get() = segments.first().header.continues != null
+
+    fun holds(file: File): Boolean = segments.any { it.file == file }
 }
 
 /** A raw file that cannot be listed, and why. It is reported, never dropped. */
@@ -94,11 +105,11 @@ object RecordingIndex {
 
     fun read(rawDirectory: File): RecordingList {
         val files = rawDirectory.listFiles { file -> file.isFile && file.name.endsWith(RawFiles.SUFFIX) }.orEmpty().sortedBy { it.name }
-        val read = mutableListOf<RecordingFile>()
+        val read = mutableListOf<Segment>()
         val unreadable = mutableListOf<UnreadableFile>()
         for (file in files) {
             try {
-                readFile(file)?.let { read += it }
+                readSegment(file)?.let { read += it }
                     ?: run { unreadable += UnreadableFile(file, "it has no complete first line") }
             } catch (e: IOException) {
                 unreadable += UnreadableFile(file, e.message ?: e.toString())
@@ -107,8 +118,8 @@ object RecordingIndex {
         return RecordingList(join(read), unreadable)
     }
 
-    /** [file] as a recording's file, or null if it has no complete first line. */
-    internal fun readFile(file: File): RecordingFile? {
+    /** The segment in [file], or null if the file has no complete first line. */
+    internal fun readSegment(file: File): Segment? {
         val header = RawTail.readHeader(file) ?: return null
         val decode = RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)
             ?: throw UnreadableRawFileException("$file declares schema ${header.schema}, which this build cannot read")
@@ -121,12 +132,12 @@ object RecordingIndex {
         val end = lastRecords.firstOrNull() as? EndRecord
         val note = RawFiles.endingNote(file)
         val ending = when {
-            end != null -> FileEnding.Ended(end.reason)
-            note.isFile -> RawCodec.decodeEnding(note.readText().trim())?.let { FileEnding.Noted(it) }
-                ?: FileEnding.NoteUnreadable("the ending note ${note.name} cannot be read")
-            else -> FileEnding.Open
+            end != null -> SegmentEnding.Ended(end.reason)
+            note.isFile -> RawCodec.decodeEnding(note.readText().trim())?.let { SegmentEnding.Noted(it) }
+                ?: SegmentEnding.NoteUnreadable("the ending note ${note.name} cannot be read")
+            else -> SegmentEnding.Open
         }
-        return RecordingFile(file, header, file.length(), lastRecords.lastOrNull()?.receivedAt(), ending)
+        return Segment(file, header, file.length(), lastRecords.lastOrNull()?.receivedAt(), ending)
     }
 
     /** The elements up to and including the first that matches [last], or all of them if none does. */
@@ -140,31 +151,32 @@ object RecordingIndex {
     }
 
     /**
-     * Joins files into recordings by the capture each header says it continues, newest recording
-     * first. A file whose `continues` names a file that is not among [files] starts a recording of
-     * its own, marked as missing its start. Two cases the app never writes still lose no file: if
-     * two files continue the same one, each starts a recording of its own after it, rather than one
-     * being chosen; and files whose `continues` run in a loop start one where the loop is entered.
+     * Joins segments into recordings by the segment each header says it continues, newest recording
+     * first. A segment whose `continues` names one that is not among [segments] starts a recording
+     * of its own, marked as missing its beginning. Two cases the app never writes still lose no
+     * segment: if two segments continue the same one, each starts a recording of its own after it,
+     * rather than one being chosen; and segments whose `continues` run in a loop start one where the
+     * loop is entered.
      */
-    internal fun join(files: List<RecordingFile>): List<Recording> {
-        val bySession = files.associateBy { it.session }
-        val continuations = files.filter { it.header.continues in bySession }.groupBy { it.header.continues!! }
-        val starts = ArrayDeque(files.filter { it.header.continues !in bySession })
+    internal fun join(segments: List<Segment>): List<Recording> {
+        val byId = segments.associateBy { it.id }
+        val continuations = segments.filter { it.header.continues in byId }.groupBy { it.header.continues!! }
+        val starts = ArrayDeque(segments.filter { it.header.continues !in byId })
         val placed = mutableSetOf<String>()
         val recordings = mutableListOf<Recording>()
         while (true) {
-            val first = starts.removeFirstOrNull() ?: files.firstOrNull { it.session !in placed } ?: break
-            if (first.session in placed) continue
-            val chain = mutableListOf<RecordingFile>()
-            var current: RecordingFile? = first
-            while (current != null && placed.add(current.session)) {
+            val first = starts.removeFirstOrNull() ?: segments.firstOrNull { it.id !in placed } ?: break
+            if (first.id in placed) continue
+            val chain = mutableListOf<Segment>()
+            var current: Segment? = first
+            while (current != null && placed.add(current.id)) {
                 chain += current
-                val following = continuations[current.session].orEmpty()
+                val following = continuations[current.id].orEmpty()
                 current = following.singleOrNull()
                 if (following.size > 1) starts.addAll(following)
             }
             recordings += Recording(chain)
         }
-        return recordings.sortedWith(compareByDescending<Recording> { it.startWallMs }.thenByDescending { it.session })
+        return recordings.sortedWith(compareByDescending<Recording> { it.startWallMs }.thenByDescending { it.id })
     }
 }

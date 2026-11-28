@@ -42,7 +42,7 @@ import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
 import com.benwrk.jabjotjai.ui.recordings.MainScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
-import com.benwrk.jabjotjai.ui.recordings.TrashScreen
+import com.benwrk.jabjotjai.ui.recordings.BinScreen
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
 private sealed interface Page {
     data object Main : Page
     data object Picker : Page
-    data object Trash : Page
+    data object Bin : Page
     data class Recording(val session: String) : Page
 }
 
@@ -104,14 +104,14 @@ private val PageSaver = Saver<Page, String>(
         when (page) {
             Page.Main -> "main"
             Page.Picker -> "picker"
-            Page.Trash -> "trash"
+            Page.Bin -> "bin"
             is Page.Recording -> "recording:" + page.session
         }
     },
     restore = { saved ->
         when {
             saved == "picker" -> Page.Picker
-            saved == "trash" -> Page.Trash
+            saved == "bin" -> Page.Bin
             saved.startsWith("recording:") -> Page.Recording(saved.removePrefix("recording:"))
             else -> Page.Main
         }
@@ -174,7 +174,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                     onScan = { page = Page.Picker },
                     onOpenMonitor = { monitorOpen = true },
                     onOpenRecording = { page = Page.Recording(it) },
-                    onOpenTrash = { page = Page.Trash },
+                    onOpenBin = { page = Page.Bin },
                     onResume = { capture -> Capture.resume(context, capture) },
                 )
                 Page.Picker -> {
@@ -207,9 +207,9 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                         onOpenMonitor = { monitorOpen = true },
                     )
                 }
-                Page.Trash -> {
+                Page.Bin -> {
                     BackHandler { page = Page.Main }
-                    TrashScreen(viewModel = recordingsViewModel, onBack = { page = Page.Main })
+                    BinScreen(viewModel = recordingsViewModel, onBack = { page = Page.Main })
                 }
             }
         }

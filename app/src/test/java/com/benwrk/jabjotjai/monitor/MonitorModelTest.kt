@@ -205,7 +205,7 @@ class MonitorModelTest {
         assertEquals(FrameTiming(10, 5_000), model.snapshot().ecgTiming)
     }
 
-    // A gap as CaptureSession writes it: just before the first frame after it, with both ends' sensor times.
+    // A gap as SegmentCapture writes it: just before the first frame after it, with both ends' sensor times.
     private fun gap(stream: String, fromTNs: Long, toTNs: Long) =
         GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
 

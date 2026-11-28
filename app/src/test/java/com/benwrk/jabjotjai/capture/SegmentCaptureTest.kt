@@ -26,13 +26,13 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /** These read back the file the session wrote, because the file is what has to be right. */
-class CaptureSessionTest {
+class SegmentCaptureTest {
 
     @get:Rule
     val temp = TemporaryFolder()
 
     private val file by lazy { File(temp.root, "session.jsonl") }
-    private val session by lazy { CaptureSession(RawWriter.create(file, monoNs = { 0L })) }
+    private val session by lazy { SegmentCapture(RawWriter.create(file, monoNs = { 0L })) }
 
     private val header = HeaderRecord(
         schema = RAW_SCHEMA,

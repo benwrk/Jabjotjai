@@ -29,7 +29,7 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
     // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
         when (unclean.cause) {
-            StopCause.SYSTEM -> R.string.resume_why_system
+            StopCause.OPERATING_SYSTEM -> R.string.resume_why_system
             StopCause.UPDATED -> R.string.resume_why_updated
             StopCause.FORCE_STOPPED -> R.string.resume_why_force_stopped
             StopCause.TASK_MANAGER -> R.string.resume_why_task_manager

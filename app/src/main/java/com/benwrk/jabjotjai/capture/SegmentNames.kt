@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 
 /** Session ids and the raw file each one is written to (`docs/raw-format.md`). */
-object SessionNames {
+object SegmentNames {
 
     private val START = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
 

@@ -6,7 +6,7 @@ import android.text.format.Formatter
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.StopCause
-import com.benwrk.jabjotjai.recordings.FileEnding
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
 
-/** How recordings are put into words on Main, a recording's page and the trash. */
+/** How recordings are put into words on Main, a recording's page and the bin. */
 internal object RecordingText {
 
     /** [wallMs] as a time of day, in the 12- or 24-hour format the phone is set to. */
@@ -47,17 +47,17 @@ internal object RecordingText {
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
     /** How a file, or the recording it ends, ended. */
-    fun ending(context: Context, ending: FileEnding): String = when (ending) {
-        is FileEnding.Ended -> when (ending.reason) {
+    fun ending(context: Context, ending: SegmentEnding): String = when (ending) {
+        is SegmentEnding.Ended -> when (ending.reason) {
             CaptureService.STOP_BY_USER -> context.getString(R.string.ending_stopped)
             CaptureService.STOP_ON_ERROR -> context.getString(R.string.ending_error)
             CaptureService.STOP_SERVICE_DESTROYED -> context.getString(R.string.ending_service)
             else -> context.getString(R.string.ending_other, ending.reason)
         }
         // No else branch: a new cause does not compile until it is given its wording here.
-        is FileEnding.Noted -> context.getString(
+        is SegmentEnding.Noted -> context.getString(
             when (StopCause.of(ending.note.exit)) {
-                StopCause.SYSTEM -> R.string.ending_system
+                StopCause.OPERATING_SYSTEM -> R.string.ending_system
                 StopCause.UPDATED -> R.string.ending_updated
                 StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
                 StopCause.TASK_MANAGER -> R.string.ending_task_manager
@@ -65,7 +65,7 @@ internal object RecordingText {
                 StopCause.UNKNOWN -> R.string.ending_unknown
             },
         )
-        FileEnding.Open -> context.getString(R.string.ending_open)
-        is FileEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
+        SegmentEnding.Open -> context.getString(R.string.ending_open)
+        is SegmentEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
     }
 }

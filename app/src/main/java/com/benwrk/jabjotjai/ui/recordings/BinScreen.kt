@@ -24,18 +24,18 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.recordings.TrashedRecording
+import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
- * The trash (`docs/spec.md` 0.8 item 7, decision `0020`): what it holds, with the day each goes for
+ * The bin (`docs/spec.md` 0.8 item 7, decisions `0020`, `0022`): what it holds, with the day each goes for
  * good, to restore or to delete for good after asking.
  */
 @Composable
-fun TrashScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val trashed by viewModel.trashed.collectAsState()
-    var confirming by remember { mutableStateOf<List<TrashedRecording>?>(null) }
+    val inBin by viewModel.inBin.collectAsState()
+    var confirming by remember { mutableStateOf<List<DeletedRecording>?>(null) }
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -43,36 +43,36 @@ fun TrashScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Mo
         item(key = "top") {
             Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-                Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
-                Text(stringResource(R.string.trash_hint), color = MonitorColors.Secondary)
-                if (trashed.isEmpty()) {
-                    Text(stringResource(R.string.trash_empty), color = MonitorColors.Secondary)
+                Text(stringResource(R.string.bin_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
+                Text(stringResource(R.string.bin_hint), color = MonitorColors.Secondary)
+                if (inBin.isEmpty()) {
+                    Text(stringResource(R.string.bin_empty), color = MonitorColors.Secondary)
                 } else {
-                    TextButton(onClick = { confirming = trashed }) { Text(stringResource(R.string.trash_empty_all), color = MonitorColors.Alarm) }
+                    TextButton(onClick = { confirming = inBin }) { Text(stringResource(R.string.bin_empty_all), color = MonitorColors.Alarm) }
                 }
             }
         }
-        items(trashed, key = { it.session }) { entry ->
+        items(inBin, key = { it.id }) { entry ->
             Column(Modifier.padding(vertical = 4.dp)) {
                 val recording = entry.contents.recordings.firstOrNull()
                 if (recording != null) {
-                    // With its date: the trash is not grouped by day.
+                    // With its date: the bin is not grouped by day.
                     RecordingRow(recording, onOpen = {}, onDelete = null, withDate = true)
                 } else {
-                    Text(stringResource(R.string.trash_unreadable), color = MonitorColors.Warning)
+                    Text(stringResource(R.string.bin_unreadable), color = MonitorColors.Warning)
                 }
                 Text(
                     stringResource(
-                        R.string.trash_entry,
-                        RecordingText.dateAndTime(context, entry.trashedWallMs),
+                        R.string.bin_entry,
+                        RecordingText.dateAndTime(context, entry.deletedWallMs),
                         RecordingText.dateAndTime(context, viewModel.goesForGoodAtWallMs(entry)),
                     ),
                     color = MonitorColors.Secondary,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { viewModel.restore(listOf(entry)) }) { Text(stringResource(R.string.trash_restore)) }
-                    TextButton(onClick = { confirming = listOf(entry) }) { Text(stringResource(R.string.trash_delete_for_good), color = MonitorColors.Alarm) }
+                    TextButton(onClick = { viewModel.restore(listOf(entry)) }) { Text(stringResource(R.string.bin_restore)) }
+                    TextButton(onClick = { confirming = listOf(entry) }) { Text(stringResource(R.string.bin_delete_for_good), color = MonitorColors.Alarm) }
                 }
             }
         }
@@ -81,13 +81,13 @@ fun TrashScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Mo
     confirming?.let { chosen ->
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.trash_confirm_title)) },
-            text = { Text(pluralStringResource(R.plurals.trash_confirm_body, chosen.size, chosen.size)) },
+            title = { Text(stringResource(R.string.bin_confirm_title)) },
+            text = { Text(pluralStringResource(R.plurals.bin_confirm_body, chosen.size, chosen.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = null
                     viewModel.deleteForGood(chosen)
-                }) { Text(stringResource(R.string.trash_delete_for_good), color = MonitorColors.Alarm) }
+                }) { Text(stringResource(R.string.bin_delete_for_good), color = MonitorColors.Alarm) }
             },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
         )

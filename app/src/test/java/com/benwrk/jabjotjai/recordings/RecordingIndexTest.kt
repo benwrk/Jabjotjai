@@ -38,21 +38,21 @@ class RecordingIndexTest {
         // 5794 continues 3af1; 31fd continues 250d, which is not among the references.
         val list = RecordingIndex.read(File(reference, "1.2"))
         assertEquals(emptyList<UnreadableFile>(), list.unreadable)
-        assertEquals(listOf(listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")), list.recordings.map { r -> r.files.map { it.session } })
+        assertEquals(listOf(listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")), list.recordings.map { r -> r.segments.map { it.id } })
 
         val (forceStopped, updated) = list.recordings
-        assertTrue(forceStopped.startMissing)
-        assertEquals(StopCause.FORCE_STOPPED, StopCause.of((forceStopped.ending as FileEnding.Noted).note.exit))
+        assertTrue(forceStopped.beginningMissing)
+        assertEquals(StopCause.FORCE_STOPPED, StopCause.of((forceStopped.ending as SegmentEnding.Noted).note.exit))
 
-        assertFalse(updated.startMissing)
-        assertEquals(1, updated.resumes)
+        assertFalse(updated.beginningMissing)
+        assertEquals(1, updated.interruptions)
         assertEquals(1795785231133, updated.startWallMs)
         // The last file's last line, an acc frame, not its ending note's time of writing.
         assertEquals(1795785476415, updated.lastWallMs)
         assertEquals(1795785476415 - 1795785231133, updated.durationMs)
         assertEquals(264164L + 371760L, updated.bytes)
-        assertEquals(StopCause.UPDATED, StopCause.of((updated.ending as FileEnding.Noted).note.exit))
-        assertEquals("20261127T131715Z-5794", (updated.ending as FileEnding.Noted).note.segment)
+        assertEquals(StopCause.UPDATED, StopCause.of((updated.ending as SegmentEnding.Noted).note.exit))
+        assertEquals("20261127T131715Z-5794", (updated.ending as SegmentEnding.Noted).note.segment)
     }
 
     @Test
@@ -60,7 +60,7 @@ class RecordingIndexTest {
         // The strap never connected: a header, two events and the end record.
         val list = RecordingIndex.read(File(reference, "1.0"))
         val recording = list.recordings.single()
-        assertEquals(FileEnding.Ended("user_stop"), recording.ending)
+        assertEquals(SegmentEnding.Ended("user_stop"), recording.ending)
         assertEquals(1795774043467 - 1795773863631, recording.durationMs)
         assertEquals("Polar H10 A1B2C3D4", recording.sensor.name)
     }
@@ -68,16 +68,16 @@ class RecordingIndexTest {
     @Test
     fun aTornLastLineIsNotTheLastMomentAndAFileWithoutEndOrNoteIsOpen() {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), ecgAt(5000), tail = """{"type":"ecg","wall_ms":9000,""")
-        val file = RecordingIndex.read(folder.root).recordings.single().files.single()
+        val file = RecordingIndex.read(folder.root).recordings.single().segments.single()
         assertEquals(Stamp(5000, 5_000_000_000), file.last)
-        assertEquals(FileEnding.Open, file.ending)
+        assertEquals(SegmentEnding.Open, file.ending)
     }
 
     @Test
     fun aFileWithOnlyItsHeaderLastsNoTime() {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000))
         val recording = RecordingIndex.read(folder.root).recordings.single()
-        assertEquals(null, recording.files.single().last)
+        assertEquals(null, recording.segments.single().last)
         assertEquals(0L, recording.durationMs)
     }
 
@@ -90,8 +90,8 @@ class RecordingIndexTest {
         File(folder.root, "20261127T100000Z-0002.ending.json").writeText(RawCodec.encode(note) + "\n")
 
         val (newer, older) = RecordingIndex.read(folder.root).recordings
-        assertEquals(FileEnding.Noted(note), newer.ending)
-        assertTrue(older.ending is FileEnding.NoteUnreadable)
+        assertEquals(SegmentEnding.Noted(note), newer.ending)
+        assertTrue(older.ending is SegmentEnding.NoteUnreadable)
     }
 
     @Test
@@ -102,7 +102,7 @@ class RecordingIndexTest {
         File(folder.root, "notes.txt").writeText("not a recording")
 
         val list = RecordingIndex.read(folder.root)
-        assertEquals(listOf("20261127T090000Z-0001"), list.recordings.map { it.session })
+        assertEquals(listOf("20261127T090000Z-0001"), list.recordings.map { it.id })
         assertEquals(listOf("20261127T100000Z-0002.jsonl", "20261127T110000Z-0003.jsonl"), list.unreadable.map { it.file.name })
     }
 
@@ -116,10 +116,10 @@ class RecordingIndexTest {
         val recordings = RecordingIndex.read(folder.root).recordings
         assertEquals(
             listOf(listOf("20261127T093000Z-0004"), listOf("20261127T090000Z-0001", "20261127T091000Z-0002", "20261127T092000Z-0003")),
-            recordings.map { r -> r.files.map { it.session } },
+            recordings.map { r -> r.segments.map { it.id } },
         )
-        assertEquals(2, recordings[1].resumes)
-        assertEquals(FileEnding.Ended("user_stop"), recordings[1].ending)
+        assertEquals(2, recordings[1].interruptions)
+        assertEquals(SegmentEnding.Ended("user_stop"), recordings[1].ending)
         assertEquals(2500L, recordings[1].durationMs)
     }
 
@@ -131,7 +131,7 @@ class RecordingIndexTest {
         write("20261127T100000Z-0004", header("20261127T100000Z-0004", 5000, continues = "20261127T101000Z-0005"))
         write("20261127T101000Z-0005", header("20261127T101000Z-0005", 6000, continues = "20261127T100000Z-0004"))
 
-        val sessions = RecordingIndex.read(folder.root).recordings.map { r -> r.files.map { it.session } }
+        val sessions = RecordingIndex.read(folder.root).recordings.map { r -> r.segments.map { it.id } }
         assertEquals(
             listOf(
                 listOf("20261127T100000Z-0004", "20261127T101000Z-0005"),

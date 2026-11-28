@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Main, a recording's page and the trash (docs/spec.md 0.8 items 3 to 8). -->
+<!-- Main, a recording's page and the bin (docs/spec.md 0.8 items 3 to 8). -->
 <resources>
     <string name="main_title">Recordings</string>
     <!-- Start, naming the strap of the newest recording, which it connects to without a scan. -->
@@ -10,8 +10,8 @@
     <string name="main_recording_now">Recording since %1$s · %2$s</string>
     <string name="main_recording_open">Open the monitor</string>
     <string name="main_empty">No recordings yet. Start finds your Polar H10 and records until you stop it.</string>
-    <string name="main_trash">Trash</string>
-    <string name="main_trash_count">Trash · %1$d</string>
+    <string name="main_bin">Bin</string>
+    <string name="main_bin_count">Bin · %1$d</string>
     <string name="main_today">Today</string>
     <string name="main_yesterday">Yesterday</string>
     <plurals name="main_short">
@@ -33,11 +33,11 @@
         <item quantity="other">Delete all %1$d</item>
     </plurals>
     <plurals name="notice_deleted">
-        <item quantity="one">Recording moved to the trash</item>
-        <item quantity="other">%1$d recordings moved to the trash</item>
+        <item quantity="one">Recording moved to the bin</item>
+        <item quantity="other">%1$d recordings moved to the bin</item>
     </plurals>
     <string name="notice_undo">Undo</string>
-    <string name="notice_nothing_recorded">Nothing was recorded, so the recording went to the trash.</string>
+    <string name="notice_nothing_recorded">Nothing was recorded, so the recording went to the bin.</string>
     <string name="notice_restore">Restore</string>
     <string name="notice_failed">That could not be done: %1$s</string>
 
@@ -78,18 +78,18 @@
     <string name="recording_running">This recording is running. Open the monitor to see it or stop it.</string>
     <string name="recording_gone">This recording is no longer on the phone.</string>
 
-    <!-- The trash. -->
-    <string name="trash_title">Trash</string>
-    <string name="trash_hint">Deleted recordings are kept here for 30 days, then deleted for good. They still take the phone\'s space until then.</string>
-    <string name="trash_empty">The trash is empty.</string>
-    <!-- A recording in the trash: when it was deleted, and when it goes for good. -->
-    <string name="trash_entry">Deleted %1$s · goes for good %2$s</string>
-    <string name="trash_unreadable">Nothing in it can be read</string>
-    <string name="trash_restore">Restore</string>
-    <string name="trash_delete_for_good">Delete for good</string>
-    <string name="trash_empty_all">Empty the trash</string>
-    <string name="trash_confirm_title">Delete for good?</string>
-    <plurals name="trash_confirm_body">
+    <!-- The bin. -->
+    <string name="bin_title">Bin</string>
+    <string name="bin_hint">Deleted recordings are kept here for 30 days, then deleted for good. They still take the device\'s space until then.</string>
+    <string name="bin_empty">The bin is empty.</string>
+    <!-- A recording in the bin: when it was deleted, and when it goes for good. -->
+    <string name="bin_entry">Deleted %1$s · goes for good %2$s</string>
+    <string name="bin_unreadable">Nothing in it can be read</string>
+    <string name="bin_restore">Restore</string>
+    <string name="bin_delete_for_good">Delete for good</string>
+    <string name="bin_empty_all">Empty the bin</string>
+    <string name="bin_confirm_title">Delete for good?</string>
+    <plurals name="bin_confirm_body">
         <item quantity="one">The recording will be gone from the phone and cannot be restored.</item>
         <item quantity="other">%1$d recordings will be gone from the phone and cannot be restored.</item>
     </plurals>

@@ -96,7 +96,7 @@ object ExitReasons {
  */
 enum class StopCause(val resumesByItself: Boolean) {
     /** Android ended the process for its own reasons: a signal, low memory, excessive resource use, the freezer. */
-    SYSTEM(true),
+    OPERATING_SYSTEM(true),
 
     /** The app was updated. */
     UPDATED(true),
@@ -121,7 +121,7 @@ enum class StopCause(val resumesByItself: Boolean) {
          */
         fun of(exit: ProcessExit?): StopCause = when (exit?.reasonCode) {
             ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_LOW_MEMORY,
-            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER -> SYSTEM
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER -> OPERATING_SYSTEM
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
             ApplicationExitInfo.REASON_USER_STOPPED -> TASK_MANAGER

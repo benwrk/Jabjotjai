@@ -85,11 +85,11 @@ class EarlierTrendsTest {
     @Test
     fun aMissingEarlierFileBreaksTheChainAndIsCountedAsNotRead() {
         val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "gone")
-        assertEquals(EarlierChain(files = emptyList(), brokenAt = "gone"), earlierCaptures(folder.root, b))
+        assertEquals(EarlierChain(segments = emptyList(), brokenAt = "gone"), earlierSegments(folder.root, b))
         // Counted, so the trend rows say a recording could not be read rather than showing a
         // capture that continues nothing.
         val read = readEarlierTrends(MonitorModel(), folder.root, b)
-        assertEquals(EarlierTrendsRead(files = 1, bytes = 1, unreadable = 1, finished = true), read)
+        assertEquals(EarlierTrendsRead(segments = 1, bytes = 1, unreadable = 1, finished = true), read)
     }
 
     @Test
@@ -98,7 +98,7 @@ class EarlierTrendsTest {
         write(a, hr(101 * s, 61))
         File(folder.root, "b.jsonl").writeText("not a header\n")
         val c = header("c", wallMs = 1_020_000, monoNs = 120 * s, continues = "b")
-        assertEquals(EarlierChain(files = emptyList(), brokenAt = "b"), earlierCaptures(folder.root, c))
+        assertEquals(EarlierChain(segments = emptyList(), brokenAt = "b"), earlierSegments(folder.root, c))
     }
 
     @Test
@@ -108,7 +108,7 @@ class EarlierTrendsTest {
         val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "a")
         val progress = mutableListOf<Float>()
         val read = readEarlierTrends(MonitorModel(), folder.root, b, onProgress = { progress += it })
-        assertEquals(EarlierTrendsRead(files = 1, bytes = File(folder.root, "a.jsonl").length(), unreadable = 0, finished = true), read.copy(read = emptyList()))
+        assertEquals(EarlierTrendsRead(segments = 1, bytes = File(folder.root, "a.jsonl").length(), unreadable = 0, finished = true), read.copy(read = emptyList()))
         assertEquals(listOf("a.jsonl"), read.read.map { it.file.name })
         assertTrue("several steps reported: $progress", progress.size > 2)
         assertEquals(progress.sorted(), progress)

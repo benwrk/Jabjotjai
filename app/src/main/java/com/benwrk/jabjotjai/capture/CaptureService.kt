@@ -104,7 +104,7 @@ class CaptureService : Service() {
 
     // Touched only on the capture thread.
     private var file: File? = null
-    private var session: CaptureSession? = null
+    private var session: SegmentCapture? = null
     private var link: PolarH10Link? = null
     private var ending: Job? = null
 
@@ -149,7 +149,7 @@ class CaptureService : Service() {
         holdingRecovery.set(true)
         CaptureRecovery.hold()
         DisplaySettingsStore.init(this)
-        val clock = SystemPhoneClock
+        val clock = SystemDeviceClock
         val start = clock.stamp()
         try {
             startForeground(
@@ -181,13 +181,13 @@ class CaptureService : Service() {
         wakeLock = lock
 
         val api = PolarApi.get(this)
-        val sessionId = SessionNames.newId(start.wallMs)
-        val file = SessionNames.rawFile(RecordingStorage.rawDirectory(this), sessionId)
+        val sessionId = SegmentNames.newId(start.wallMs)
+        val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), sessionId)
         val header = header(sessionId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
         RunningCaptureStore.save(this, RunningCapture(sessionId, file, sensorId, sensorName, sensorAddress))
 
         scope.launch {
-            val newSession = CaptureSession(RawWriter.create(file, clock::monoNs))
+            val newSession = SegmentCapture(RawWriter.create(file, clock::monoNs))
             newSession.start(header)
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
@@ -256,7 +256,7 @@ class CaptureService : Service() {
             if (currentLink != null) {
                 currentLink.stop(reason)
             } else if (currentSession != null && !currentSession.ended) {
-                currentSession.end(SystemPhoneClock.stamp(), reason)
+                currentSession.end(SystemDeviceClock.stamp(), reason)
             }
         } catch (e: CancellationException) {
             throw e
@@ -268,7 +268,7 @@ class CaptureService : Service() {
                 // Forgotten only once its `end` is written; a capture whose ending failed stays
                 // remembered, for recovery to note and offer.
                 CaptureRecovery.release(this, ended = currentSession?.ended == true)
-                if (currentSession?.ended == true && currentFile != null) trashIfNothingRecorded(currentFile)
+                if (currentSession?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // capture to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
@@ -277,16 +277,16 @@ class CaptureService : Service() {
     }
 
     /**
-     * Moves the recording that [file] ends to the trash if nothing was recorded in it, and says so
+     * Moves the recording that [file] ends to the bin if nothing was recorded in it, and says so
      * (`docs/spec.md` 0.8 item 8). If whether anything was recorded cannot be told, it stays.
      */
-    private fun trashIfNothingRecorded(file: File) {
+    private fun binIfNothingRecorded(file: File) {
         try {
             val recording = RecordingIndex.read(RecordingStorage.rawDirectory(this)).recordings.firstOrNull { it.holds(file) } ?: return
             if (!nothingRecorded(recording)) return
-            val trashed = RecordingStorage.trash(this).trash(recording)
-            Log.i(TAG, "nothing was recorded in ${recording.session}, so it went to the trash")
-            Capture.publishNothingRecorded(trashed.session)
+            val deleted = RecordingStorage.bin(this).delete(recording)
+            Log.i(TAG, "nothing was recorded in ${recording.id}, so it went to the bin")
+            Capture.publishNothingRecorded(deleted.id)
         } catch (e: IOException) {
             Log.w(TAG, "could not tell whether anything was recorded in $file, so it stays", e)
         }
@@ -371,7 +371,7 @@ class CaptureService : Service() {
             Capture.publishEarlierTrends(EarlierTrends.Read(file.nameWithoutExtension, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
             return
         }
-        val session = header.segment
+        val segment = header.segment
         val context = currentCoroutineContext()
         val startedNs = SystemClock.elapsedRealtimeNanos()
         val earlier = MonitorModel(keepNs = 0)
@@ -380,23 +380,23 @@ class CaptureService : Service() {
                 earlier,
                 dir,
                 header,
-                onProgress = { fraction -> if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Reading(session, fraction)) },
+                onProgress = { fraction -> if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Reading(segment, fraction)) },
                 keepGoing = { context.isActive },
             )
             if (!read.finished || !context.isActive) return
-            if (read.files == 0) {
+            if (read.segments == 0) {
                 Capture.publishEarlierTrends(EarlierTrends.None)
                 return
             }
             val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
-            Log.i(TAG, "read the trends of ${read.files} earlier files, ${read.bytes / 1_000_000} MB, in $ms ms; ${read.unreadable} could not be read")
+            Log.i(TAG, "read the trends of ${read.segments} earlier segments, ${read.bytes / 1_000_000} MB, in $ms ms; ${read.unreadable} could not be read")
             val snapshot = earlier.snapshot()
-            Capture.publishEarlierTrends(EarlierTrends.Read(session, snapshot.heartRateTrend, snapshot.rrTrend, read.unreadable, read.read))
+            Capture.publishEarlierTrends(EarlierTrends.Read(segment, snapshot.heartRateTrend, snapshot.rrTrend, read.unreadable, read.read))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "cannot read the trends of the files this capture continues", e)
-            if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Read(session, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
+            if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Read(segment, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
         }
     }
 
@@ -440,7 +440,7 @@ class CaptureService : Service() {
         var shown: NotificationContent? = null
         while (true) {
             val live = Capture.live.value
-            val content = NotificationContent.of(live.snapshot, SystemPhoneClock.monoNs(), live.readError != null, power.isInteractive)
+            val content = NotificationContent.of(live.snapshot, SystemDeviceClock.monoNs(), live.readError != null, power.isInteractive)
             if (content != shown && running) {
                 manager.notify(NOTIFICATION_ID, notification(content))
                 shown = content
@@ -537,7 +537,7 @@ class CaptureService : Service() {
             // default "Sort notifications: By time" puts the newest first, and with the start time
             // every later notification sorted ahead of this one, until its icon fell behind the
             // three the status bar shows (seen 2026-11-27).
-            .setWhen(SystemPhoneClock.wallMs())
+            .setWhen(SystemDeviceClock.wallMs())
             // The owner's choice: heart rate shows on the lock screen. PUBLIC is documented as "Show
             // this notification in its entirety on all lockscreens" (Notification.VISIBILITY_PUBLIC,
             // SDK 37 source, read 2026-11-27).

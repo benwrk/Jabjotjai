@@ -26,7 +26,7 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
  * A recording's page (`docs/spec.md` 0.8 item 6): when it ran, its strap, how it ended, and each of
- * its files. Delete moves it to the trash and goes back to Main, which says so, with Undo.
+ * its files. Delete moves it to the bin and goes back to Main, which says so, with Undo.
  */
 @Composable
 fun RecordingScreen(
@@ -39,7 +39,7 @@ fun RecordingScreen(
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
-    val recording = list.recordings.firstOrNull { it.session == session }
+    val recording = list.recordings.firstOrNull { it.id == session }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -51,8 +51,8 @@ fun RecordingScreen(
         }
         val isRunning = running != null && recording.holds(running.file)
         Text(RecordingText.dateAndTime(context, recording.startWallMs), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
-        if (recording.startMissing) {
-            Text(stringResource(R.string.recording_start_missing, recording.files.first().header.continues.orEmpty()), color = MonitorColors.Warning)
+        if (recording.beginningMissing) {
+            Text(stringResource(R.string.recording_start_missing, recording.segments.first().header.continues.orEmpty()), color = MonitorColors.Warning)
         }
         Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs))
         Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs))
@@ -66,10 +66,10 @@ fun RecordingScreen(
         Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes))
 
         Text(stringResource(R.string.recording_files), style = MaterialTheme.typography.titleSmall, color = MonitorColors.Secondary, modifier = Modifier.padding(top = 8.dp))
-        for (file in recording.files) {
+        for (file in recording.segments) {
             Column {
                 Text(file.file.name, color = MonitorColors.Text, style = MaterialTheme.typography.bodySmall)
-                val ending = if (isRunning && file == recording.files.last()) stringResource(R.string.ending_running) else RecordingText.ending(context, file.ending)
+                val ending = if (isRunning && file == recording.segments.last()) stringResource(R.string.ending_running) else RecordingText.ending(context, file.ending)
                 Text(stringResource(R.string.recording_file, RecordingText.size(context, file.bytes), ending), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
             }
         }

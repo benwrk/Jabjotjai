@@ -1,0 +1,156 @@
+package com.benwrk.jabjotjai.recordings
+
+import com.benwrk.jabjotjai.raw.RawFiles
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlin.time.Duration.Companion.days
+
+/**
+ * When a recording went to the bin, written beside its files there as `deleted.json`. Not a raw
+ * file: it describes the bin, which the app alone reads.
+ *
+ * @param recording the recording's id, its first segment's
+ */
+@Serializable
+internal data class DeletedNote(
+    val type: String = TYPE,
+    val recording: String,
+    @SerialName("deleted_wall_ms") val deletedWallMs: Long,
+) {
+    companion object {
+        const val TYPE = "deleted"
+    }
+}
+
+/**
+ * A recording in the bin: the files in [directory], read as [RecordingIndex] reads the raw
+ * directory, and when it went there on the device's wall clock.
+ */
+data class DeletedRecording(val directory: File, val deletedWallMs: Long, val contents: RecordingList) {
+    /** The recording's id, its first segment's, which names its directory. */
+    val id: String get() = directory.name
+}
+
+/**
+ * Deleting recordings into a bin that keeps them for [keepMs] (decisions `0020`, `0022`). A
+ * recording goes to `<bin>/<id>/` whole, every file of each of its segments moved there unchanged,
+ * so its bytes and checksums stay as they were; restoring moves them back.
+ */
+class RecordingBin(
+    private val rawDirectory: File,
+    private val binDirectory: File,
+    private val keepMs: Long = KEEP.inWholeMilliseconds,
+    private val nowWallMs: () -> Long = System::currentTimeMillis,
+) {
+
+    /**
+     * Moves every file of [recording] to the bin, oldest segment first, so that a move cut short
+     * leaves the rest listed as a recording whose beginning is missing, and restoring joins them
+     * again.
+     *
+     * @throws IOException if a file cannot be moved; those already moved stay in the bin
+     */
+    fun delete(recording: Recording): DeletedRecording {
+        val directory = directoryFor(recording)
+        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot make $directory")
+        val note = File(directory, NOTE)
+        // A recording deleted again after a delete was cut short keeps the time it first went.
+        if (!note.isFile) note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = nowWallMs())) + "\n")
+        for (segment in recording.segments.map { it.id }) {
+            for (file in filesOf(rawDirectory, segment)) move(file, File(directory, file.name))
+        }
+        return read(directory)
+    }
+
+    /** What the bin holds, the most recently deleted first. */
+    fun list(): List<DeletedRecording> =
+        binDirectory.listFiles { file -> file.isDirectory }.orEmpty().map(::read).sortedByDescending { it.deletedWallMs }
+
+    /** When [deleted] is deleted for good: [keepMs] after it went to the bin. */
+    fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = deleted.deletedWallMs + keepMs
+
+    /**
+     * Moves [deleted]'s files back where they were. Nothing is written over: if any of them is
+     * already in the raw directory, nothing is moved.
+     *
+     * @throws IOException if a file is already there or cannot be moved back
+     */
+    fun restore(deleted: DeletedRecording) {
+        val files = deleted.directory.listFiles { file -> file.isFile && file.name != NOTE }.orEmpty().sortedBy { it.name }
+        files.map { File(rawDirectory, it.name) }.firstOrNull { it.exists() }?.let { throw IOException("${it.name} is already among the recordings") }
+        if (!rawDirectory.isDirectory && !rawDirectory.mkdirs()) throw IOException("cannot make $rawDirectory")
+        for (file in files) move(file, File(rawDirectory, file.name))
+        deleteDirectory(deleted.directory)
+    }
+
+    /** Deletes [deleted] for good. @throws IOException if a file cannot be deleted */
+    fun deleteForGood(deleted: DeletedRecording) = deleteDirectory(deleted.directory)
+
+    /** Deletes for good every recording that went to the bin [keepMs] or more ago; returns how many. */
+    fun purge(): Int {
+        val now = nowWallMs()
+        val expired = list().filter { goesForGoodAtWallMs(it) <= now }
+        expired.forEach(::deleteForGood)
+        return expired.size
+    }
+
+    /**
+     * Where [recording] goes: with the segments it continues, if a delete cut short left those in
+     * the bin, so the recording is whole there again; otherwise a directory of its own.
+     */
+    private fun directoryFor(recording: Recording): File {
+        val continues = recording.segments.first().header.continues
+        val withItsBeginning = continues?.let { segment ->
+            binDirectory.listFiles { file -> file.isDirectory }.orEmpty().firstOrNull { File(it, segment + RawFiles.SUFFIX).isFile }
+        }
+        return withItsBeginning ?: File(binDirectory, recording.id)
+    }
+
+    private fun read(directory: File): DeletedRecording {
+        val note = File(directory, NOTE)
+        // Without a readable note, which a delete cut short before writing it could leave, the
+        // directory's own time stands in. A SerializationException is an IllegalArgumentException.
+        val deletedWallMs = try {
+            json.decodeFromString(DeletedNote.serializer(), note.readText().trim()).deletedWallMs
+        } catch (e: IOException) {
+            directory.lastModified()
+        } catch (e: IllegalArgumentException) {
+            directory.lastModified()
+        }
+        return DeletedRecording(directory, deletedWallMs, RecordingIndex.read(directory))
+    }
+
+    private fun move(from: File, to: File) {
+        if (to.exists()) throw IOException("${to.name} is already in ${to.parentFile}")
+        // Within one file system a move is a rename: the file's bytes are not copied or rewritten.
+        Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    private fun deleteDirectory(directory: File) {
+        for (file in directory.listFiles().orEmpty()) {
+            if (!file.delete()) throw IOException("cannot delete $file")
+        }
+        if (directory.exists() && !directory.delete()) throw IOException("cannot delete $directory")
+    }
+
+    companion object {
+        /** How long a deleted recording is kept (decision `0020`). */
+        val KEEP = 30.days
+
+        const val NOTE = "deleted.json"
+
+        private val json = Json { encodeDefaults = true }
+
+        /**
+         * The files of [segment] in [directory]: its raw file and anything beside it named after
+         * it, such as its ending note.
+         */
+        fun filesOf(directory: File, segment: String): List<File> =
+            directory.listFiles { file -> file.isFile && file.name.startsWith("$segment.") }.orEmpty().sortedBy { it.name }
+    }
+}

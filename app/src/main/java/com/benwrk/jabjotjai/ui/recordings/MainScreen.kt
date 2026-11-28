@@ -70,14 +70,14 @@ fun MainScreen(
     onScan: () -> Unit,
     onOpenMonitor: () -> Unit,
     onOpenRecording: (String) -> Unit,
-    onOpenTrash: () -> Unit,
+    onOpenBin: () -> Unit,
     onResume: (RunningCapture) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
     val loaded by viewModel.loaded.collectAsState()
-    val trashed by viewModel.trashed.collectAsState()
+    val inBin by viewModel.inBin.collectAsState()
     val recovery by viewModel.recovery.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -90,7 +90,7 @@ fun MainScreen(
     LaunchedEffect(notice) {
         val shown = notice ?: return@LaunchedEffect
         val (text, action) = when (shown) {
-            is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.trashed.size, shown.trashed.size) to
+            is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.deleted.size, shown.deleted.size) to
                 resources.getString(R.string.notice_undo)
             is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
             is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null
@@ -98,8 +98,8 @@ fun MainScreen(
         val result = snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) {
             when (shown) {
-                is Notice.Deleted -> viewModel.restore(shown.trashed)
-                is Notice.NothingRecorded -> viewModel.restore(listOf(shown.trashed))
+                is Notice.Deleted -> viewModel.restore(shown.deleted)
+                is Notice.NothingRecorded -> viewModel.restore(listOf(shown.deleted))
                 is Notice.Failed -> Unit
             }
         }
@@ -118,8 +118,8 @@ fun MainScreen(
                 Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.main_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onOpenTrash) {
-                            Text(if (trashed.isEmpty()) stringResource(R.string.main_trash) else stringResource(R.string.main_trash_count, trashed.size))
+                        TextButton(onClick = onOpenBin) {
+                            Text(if (inBin.isEmpty()) stringResource(R.string.main_bin) else stringResource(R.string.main_bin_count, inBin.size))
                         }
                     }
                     failure?.let { Text(stringResource(R.string.picker_failed, it), color = MonitorColors.Alarm) }
@@ -149,8 +149,8 @@ fun MainScreen(
                     )
                 }
                 val (short, long) = ofDay.partition { it.durationMs < SHORT_MS }
-                items(long, key = { it.session }) { recording ->
-                    RecordingRow(recording, onOpen = { onOpenRecording(recording.session) }, onDelete = { viewModel.delete(listOf(recording)) })
+                items(long, key = { it.id }) { recording ->
+                    RecordingRow(recording, onOpen = { onOpenRecording(recording.id) }, onDelete = { viewModel.delete(listOf(recording)) })
                 }
                 if (short.isNotEmpty()) {
                     item(key = "short-$day") {
@@ -162,10 +162,10 @@ fun MainScreen(
                         )
                     }
                     if (day in openShort) {
-                        items(short, key = { it.session }) { recording ->
+                        items(short, key = { it.id }) { recording ->
                             RecordingRow(
                                 recording,
-                                onOpen = { onOpenRecording(recording.session) },
+                                onOpen = { onOpenRecording(recording.id) },
                                 onDelete = { viewModel.delete(listOf(recording)) },
                                 modifier = Modifier.padding(start = 16.dp),
                             )
@@ -245,8 +245,8 @@ private fun details(recording: Recording): String {
     return buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
-        if (recording.resumes > 0) add(resources.getQuantityString(R.plurals.main_resumed, recording.resumes, recording.resumes))
-        if (recording.startMissing) add(resources.getString(R.string.main_start_missing))
+        if (recording.interruptions > 0) add(resources.getQuantityString(R.plurals.main_resumed, recording.interruptions, recording.interruptions))
+        if (recording.beginningMissing) add(resources.getString(R.string.main_start_missing))
         add(RecordingText.size(context, recording.bytes))
     }.joinToString(" · ")
 }

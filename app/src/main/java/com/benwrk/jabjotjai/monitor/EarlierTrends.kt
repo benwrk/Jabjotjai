@@ -44,17 +44,17 @@ private const val RESTART_THRESHOLD_NS = 60_000_000_000L
  * The files a capture continues, oldest first, and [brokenAt], the session where the chain broke
  * because its file is missing or its header cannot be read, so nothing further back is known.
  */
-data class EarlierChain(val files: List<Pair<File, HeaderRecord>>, val brokenAt: String? = null)
+data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val brokenAt: String? = null)
 
 /**
  * The files the capture in [current] continues: each header's `continues` followed back through
  * [dir] until one started more than [historyNs] before [current], on its clock; at most
- * [MAX_EARLIER_FILES], so a chain that loops cannot run forever.
+ * [MAX_EARLIER_SEGMENTS], so a chain that loops cannot run forever.
  */
-fun earlierCaptures(dir: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
+fun earlierSegments(dir: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
     val found = mutableListOf<Pair<File, HeaderRecord>>()
     var session = current.continues
-    while (session != null && found.size < MAX_EARLIER_FILES) {
+    while (session != null && found.size < MAX_EARLIER_SEGMENTS) {
         val file = File(dir, "$session.jsonl")
         val header = file.takeIf { it.isFile }?.let { runCatching { RawTail.readHeader(it) }.getOrNull() }
             ?: return EarlierChain(found.reversed(), brokenAt = session)
@@ -65,7 +65,7 @@ fun earlierCaptures(dir: File, current: HeaderRecord, historyNs: Long = TREND_HI
     return EarlierChain(found.reversed())
 }
 
-private const val MAX_EARLIER_FILES = 200
+private const val MAX_EARLIER_SEGMENTS = 200
 
 /**
  * An earlier file of a resumed capture, as [readEarlierTrends] found it: [shiftNs] places its times
@@ -73,7 +73,7 @@ private const val MAX_EARLIER_FILES = 200
  * last line; [timeline] maps those times to places in the file, as the capture's own reader maps
  * its file, so the past reader can start part-way through it.
  */
-class EarlierFile(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
+class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
 
 /**
  * How much [readEarlierTrends] read: [files] files of [bytes] in all, and [unreadable] that could
@@ -81,18 +81,18 @@ class EarlierFile(val file: File, val header: HeaderRecord, val shiftNs: Long, v
  * being stopped; and the files read, oldest first, for the past reader.
  */
 data class EarlierTrendsRead(
-    val files: Int,
+    val segments: Int,
     val bytes: Long,
     val unreadable: Int,
     val finished: Boolean,
-    val read: List<EarlierFile> = emptyList(),
+    val read: List<EarlierSegment> = emptyList(),
 )
 
 /**
  * Reads the heart-rate and RR history of the files [current] continues into [model], oldest
  * first, each placed on [current]'s clock and ended with a break, so the time between files is
  * never joined (see [MonitorModel.acceptEarlier]), and maps each file for the past reader (see
- * [EarlierFile]). Only heart-rate, gap and event lines are decoded; a line's type is told from its
+ * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is told from its
  * start, and its time from its `"mono_ns":` field, so the waveform lines that make up most of a
  * file cost little more than their reading.
  *
@@ -111,14 +111,14 @@ fun readEarlierTrends(
     onProgress: (Float) -> Unit = {},
     keepGoing: () -> Boolean = { true },
 ): EarlierTrendsRead {
-    val chain = earlierCaptures(dir, current)
-    val earlier = chain.files
+    val chain = earlierSegments(dir, current)
+    val earlier = chain.segments
     val files = earlier.size + if (chain.brokenAt != null) 1 else 0
     val total = earlier.sumOf { it.first.length() }.coerceAtLeast(1)
     var before = 0L
     var reported = -1
     var unreadable = if (chain.brokenAt != null) 1 else 0
-    val read = mutableListOf<EarlierFile>()
+    val read = mutableListOf<EarlierSegment>()
     for ((file, header) in earlier) {
         if (!keepGoing()) return EarlierTrendsRead(files, total, unreadable, finished = false, read)
         val shift = clockShiftNs(header, current)
@@ -171,7 +171,7 @@ fun readEarlierTrends(
         before += file.length()
         model.endEarlier(last + shift)
         // A file whose header could not be read has nothing the past reader could read either.
-        if (decode != null) read += EarlierFile(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
+        if (decode != null) read += EarlierSegment(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
     }
     onProgress(1f)
     return EarlierTrendsRead(files, total, unreadable, finished = true, read)
@@ -206,23 +206,23 @@ private const val EVENT_LINE = "{\"type\":\"event\""
 
 /** Where the history of the files a capture continues stands, for the capture in [session]. */
 sealed interface EarlierTrends {
-    val session: String?
+    val segment: String?
 
     /** Nothing to read: no capture, or one that continues nothing. */
     data object None : EarlierTrends {
-        override val session: String? = null
+        override val segment: String? = null
     }
 
     /** Being read in the background; [fraction] of the files' bytes read so far. */
-    data class Reading(override val session: String, val fraction: Float) : EarlierTrends
+    data class Reading(override val segment: String, val fraction: Float) : EarlierTrends
 
     /** Read: the history, oldest first, ending in a break; how many files could not be read; and the files, for the past reader. */
     data class Read(
-        override val session: String,
+        override val segment: String,
         val heartRate: TrendSnapshot,
         val rr: TrendSnapshot,
         val unreadable: Int,
-        val files: List<EarlierFile> = emptyList(),
+        val segments: List<EarlierSegment> = emptyList(),
     ) : EarlierTrends
 }
 

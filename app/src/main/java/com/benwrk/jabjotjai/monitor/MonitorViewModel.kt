@@ -267,7 +267,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * A file of the capture, for the past reader: an earlier file of a resumed capture as mapped when
-     * its history was read (see [EarlierFile]), or the running file, which is still growing.
+     * its history was read (see [EarlierSegment]), or the running file, which is still growing.
      */
     private class Segment(val file: File, val shiftNs: Long, val startNs: Long, val timeline: CaptureTimeline, val running: Boolean)
 
@@ -276,7 +276,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
         val live = Capture.live.value
         val header = live.snapshot.header ?: return null
         val timeline = live.timeline ?: return null
-        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.segment }?.files.orEmpty()
+        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.segment == header.segment }?.segments.orEmpty()
         return earlier.map { Segment(it.file, it.shiftNs, it.startNs, it.timeline, running = false) } +
             Segment(file, shiftNs = 0, header.start.monoNs, timeline, running = true)
     }
@@ -324,8 +324,8 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
     /** The start of the whole capture: its first earlier file's, once read (0.6), or the running file's. */
     private fun captureStartNs(): Long? {
         val header = Capture.live.value.snapshot.header ?: return null
-        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.segment }
-        return earlier?.files?.firstOrNull()?.startNs ?: header.start.monoNs
+        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.segment == header.segment }
+        return earlier?.segments?.firstOrNull()?.startNs ?: header.start.monoNs
     }
 
     private suspend fun reportingReadErrors(read: suspend () -> Unit) {

@@ -30,11 +30,11 @@ class ExitReasonsTest {
     @Test
     fun everyReasonHasTheCauseTheOfferExplains() {
         val causes = mapOf(
-            0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.SYSTEM, 3 to StopCause.SYSTEM,
+            0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.OPERATING_SYSTEM, 3 to StopCause.OPERATING_SYSTEM,
             4 to StopCause.CRASHED, 5 to StopCause.CRASHED, 6 to StopCause.CRASHED, 7 to StopCause.UNKNOWN,
-            8 to StopCause.UNKNOWN, 9 to StopCause.SYSTEM, 10 to StopCause.FORCE_STOPPED,
+            8 to StopCause.UNKNOWN, 9 to StopCause.OPERATING_SYSTEM, 10 to StopCause.FORCE_STOPPED,
             11 to StopCause.TASK_MANAGER, 12 to StopCause.UNKNOWN, 13 to StopCause.UNKNOWN,
-            14 to StopCause.SYSTEM, 15 to StopCause.UNKNOWN, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
+            14 to StopCause.OPERATING_SYSTEM, 15 to StopCause.UNKNOWN, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
         )
         for ((code, cause) in causes) assertEquals(ExitReasons.name(code), cause, StopCause.of(exit(code)))
         assertEquals(StopCause.UNKNOWN, StopCause.of(null))

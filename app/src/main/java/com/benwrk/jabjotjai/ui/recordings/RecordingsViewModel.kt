@@ -14,7 +14,7 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
 import com.benwrk.jabjotjai.recordings.RecordingStorage
-import com.benwrk.jabjotjai.recordings.TrashedRecording
+import com.benwrk.jabjotjai.recordings.DeletedRecording
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,25 +25,25 @@ import java.io.IOException
 
 /** Something Main tells the user once, with an action where one undoes it. */
 sealed interface Notice {
-    /** [trashed] went to the trash at the user's asking; Undo restores them. */
-    data class Deleted(val trashed: List<TrashedRecording>) : Notice
+    /** [deleted] went to the bin at the user's asking; Undo restores them. */
+    data class Deleted(val deleted: List<DeletedRecording>) : Notice
 
-    /** [trashed] went to the trash when it stopped, because nothing was recorded in it; Restore restores it. */
-    data class NothingRecorded(val trashed: TrashedRecording) : Notice
+    /** [deleted] went to the bin when it stopped, because nothing was recorded in it; Restore restores it. */
+    data class NothingRecorded(val deleted: DeletedRecording) : Notice
 
     /** Something asked for could not be done, and [message] says why. */
     data class Failed(val message: String) : Notice
 }
 
 /**
- * Feeds Main, a recording's page and the trash from the raw directory and the trash. Every read
+ * Feeds Main, a recording's page and the bin from the raw directory and the bin. Every read
  * and every move runs on one background thread, one after another, so a list is never read while
  * a recording is half moved.
  */
 class RecordingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val rawDirectory = RecordingStorage.rawDirectory(application)
-    private val trash = RecordingStorage.trash(application)
+    private val bin = RecordingStorage.bin(application)
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(1)
@@ -56,8 +56,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     /** Whether the list has been read at least once, so an empty one means there are none. */
     val loaded: StateFlow<Boolean> = mutableLoaded.asStateFlow()
 
-    private val mutableTrashed = MutableStateFlow<List<TrashedRecording>>(emptyList())
-    val trashed: StateFlow<List<TrashedRecording>> = mutableTrashed.asStateFlow()
+    private val mutableInBin = MutableStateFlow<List<DeletedRecording>>(emptyList())
+    val inBin: StateFlow<List<DeletedRecording>> = mutableInBin.asStateFlow()
 
     private val mutableRecovery = MutableStateFlow<Recovery>(Recovery.None)
 
@@ -71,10 +71,10 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch(io) {
             // When the app is opened (decision 0020).
             try {
-                val purged = trash.purge()
-                if (purged > 0) Log.i(TAG, "deleted for good $purged recordings kept 30 days in the trash")
+                val purged = bin.purge()
+                if (purged > 0) Log.i(TAG, "deleted for good $purged recordings kept 30 days in the bin")
             } catch (e: IOException) {
-                Log.w(TAG, "could not empty the trash of old recordings", e)
+                Log.w(TAG, "could not empty the bin of old recordings", e)
             }
         }
         viewModelScope.launch {
@@ -82,56 +82,56 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
                 Capture.clearNothingRecorded()
                 launchIo {
                     readAll()
-                    mutableTrashed.value.firstOrNull { it.session == session }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
+                    mutableInBin.value.firstOrNull { it.id == session }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
                 }
             }
         }
     }
 
-    /** Reads the recordings and the trash again, and looks for a capture to offer to resume. */
+    /** Reads the recordings and the bin again, and looks for a capture to offer to resume. */
     fun refresh() = launchIo {
         // Before the list, so the ending note it may write is listed with its recording.
         mutableRecovery.value = CaptureRecovery.find(getApplication())
         readAll()
     }
 
-    /** Moves [recordings] to the trash; never the one being captured. */
+    /** Moves [recordings] to the bin; never the one being captured. */
     fun delete(recordings: List<Recording>) = launchIo {
         val running = (Capture.state.value as? CaptureState.Running)?.file
-        val trashed = mutableListOf<TrashedRecording>()
+        val deleted = mutableListOf<DeletedRecording>()
         try {
             for (recording in recordings) {
                 if (running != null && recording.holds(running)) continue
                 withdrawOfferFor(recording)
-                trashed += trash.trash(recording)
+                deleted += bin.delete(recording)
             }
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
         }
         readAll()
-        if (trashed.isNotEmpty() && mutableNotice.value !is Notice.Failed) mutableNotice.value = Notice.Deleted(trashed)
+        if (deleted.isNotEmpty() && mutableNotice.value !is Notice.Failed) mutableNotice.value = Notice.Deleted(deleted)
     }
 
-    fun restore(trashed: List<TrashedRecording>) = launchIo {
+    fun restore(deleted: List<DeletedRecording>) = launchIo {
         try {
-            trashed.forEach(trash::restore)
+            deleted.forEach(bin::restore)
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
         }
         readAll()
     }
 
-    fun deleteForGood(trashed: List<TrashedRecording>) = launchIo {
+    fun deleteForGood(deleted: List<DeletedRecording>) = launchIo {
         try {
-            trashed.forEach(trash::deleteForGood)
+            deleted.forEach(bin::deleteForGood)
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
         }
         readAll()
     }
 
-    /** When [trashed] is deleted for good, on the phone's wall clock. */
-    fun goesForGoodAtWallMs(trashed: TrashedRecording): Long = trash.goesForGoodAtWallMs(trashed)
+    /** When [deleted] is deleted for good, on the device's wall clock. */
+    fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = bin.goesForGoodAtWallMs(deleted)
 
     fun dismissNotice() {
         mutableNotice.value = null
@@ -155,11 +155,11 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private fun readAll() {
         val started = SystemClock.elapsedRealtime()
         val read = RecordingIndex.read(rawDirectory)
-        Log.i(TAG, "listed ${read.recordings.size} recordings, ${read.recordings.sumOf { it.files.size }} files, in ${SystemClock.elapsedRealtime() - started} ms")
+        Log.i(TAG, "listed ${read.recordings.size} recordings, ${read.recordings.sumOf { it.segments.size }} segments, in ${SystemClock.elapsedRealtime() - started} ms")
         mutableList.value = read
         mutableLoaded.value = true
-        mutableTrashed.value = try {
-            trash.list()
+        mutableInBin.value = try {
+            bin.list()
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
             emptyList()

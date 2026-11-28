@@ -41,8 +41,8 @@ class PolarH10Link(
     private val api: PolarBleApi,
     private val deviceId: String,
     private val address: String,
-    private val session: CaptureSession,
-    private val clock: PhoneClock,
+    private val session: SegmentCapture,
+    private val clock: DeviceClock,
     private val scope: CoroutineScope,
 ) {
 
