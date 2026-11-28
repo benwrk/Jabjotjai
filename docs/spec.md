@@ -269,6 +269,22 @@ The current scope.
 8. **A recording in which nothing was recorded goes to the trash when it stops**: one whose files
    hold no ECG, accelerometer or heart-rate frame, such as one whose strap never connected. Main
    says so, with Restore.
+9. **Holding a finger on the chart reads every row under it**, in place of 0.7's reading on
+   heart-rate and RR rows only: a line in each row at the finger's place across the glass, and
+   beside it that row's value nearest the finger with its time, following the finger and the trace
+   under it, and gone when it lifts. Each row reads its own time at that place, so rows at
+   different speeds, and the rows of a cascade, show different moments; rows of one kind at one
+   speed show the same moment.
+   - ECG reads the sample's exact value in µV; the accelerometer reads X, Y and Z in mG, or its
+     one axis; heart rate and RR read as in 0.7, a marked value its real value.
+   - ECG and accelerometer times are given to the millisecond, heart-rate and RR times to the
+     second. A waveform sample's time is the strap's clock placed on the phone's by the frame that
+     arrived soonest after its sample, as the sweep places it.
+   - A value is read only within a fingertip's reach of the finger. Where there is none, the row
+     says "gap", with the time, if the recording is broken there, and otherwise shows only the
+     time. A heart-rate or RR row is broken from a gap, a disconnection or the end of an earlier
+     file until its next value. A waveform's gap is recorded when its stream resumes, so while one
+     is still under way only the time shows.
 
 ## Later
 
