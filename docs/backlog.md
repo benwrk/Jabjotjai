@@ -132,7 +132,10 @@ phone unlocked, resumed by themselves. So did one on 2026-11-28 at 19:45:59, aft
 with the monitor on screen, the phone unlocked and awake: `am_kill` for the update at
 19:46:04.033, `am_proc_start` for `UpdateReceiver`, reason `broadcast`, at 19:46:04.591, the
 broadcast delivered 422 ms after it was queued, and the new segment's start 0.99 s after the old
-segment's last line. Mechanism unconfirmed: what makes the operating system skip the broadcast is
+segment's last line. So did one at 20:56:49, from the home screen with the phone unlocked and
+awake: `am_kill` at 20:56:53.786, `am_proc_start` for `UpdateReceiver`, reason `broadcast`, at
+20:56:54.471, and the new segment's start 1.18 s after the old segment's last line. Mechanism
+unconfirmed: what makes the operating system skip the broadcast is
 decided in its broadcast queue, whose source is not among the SDK sources. Until it is
 understood, an update can leave a recording stopped until the app is next opened, so the safe
 way to update during a recording is from the home screen with the device unlocked, then checking
