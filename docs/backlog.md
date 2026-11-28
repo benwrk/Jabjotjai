@@ -74,7 +74,9 @@ so the paths that matter need a test that runs on every push.
 Done when instrumented tests on an emulator in CI drive a capture fed by a fake strap, interrupt
 it each of those ways, and check the raw files (ending note and reason, the resumed file's
 `continues`, frames after the resume); the fake strap exists only in the test source set, never
-as a switch in a shipped build (`AGENTS.md`); and a decision records the approach.
+as a switch in a shipped build (`AGENTS.md`); and a decision records the approach. Decision
+`0021` is that approach: in-app tests with a fake sensor, an `adb` script in CI for the
+interruptions that end the app's process, and the test phone at times.
 
 ## Finish proving 0.3 on the test phone
 
@@ -561,8 +563,9 @@ and the earlier-file reader, the notification and the beep, and loads display se
 `CaptureTimeline`), and the screen writes into it for the service to read (monitor visibility,
 replay beats), so `capture` and `monitor` depend on each other. The SDK is created inside the
 service with `PolarApi.get`, so a fake strap cannot be supplied; `PolarH10Link` takes a
-`PolarBleApi`, which in SDK 9.0.0 is an abstract class, not an interface (decision `0021`,
-proposed). The session-to-file-name mapping is written in four places.
+`PolarBleApi`, which in SDK 9.0.0 is an abstract class, not an interface; decision `0021` puts an
+interface of the app's own in front of it. The session-to-file-name mapping is written in four
+places.
 `UpdateReceiver` and `onStartCommand` read files and Android's exit records on the main thread,
 and `onDestroy` waits for the capture thread with no time limit. Done when the service composes a
 live reader, a notifier and a beep loop, each plain Kotlin and tested; `Capture` holds only the
