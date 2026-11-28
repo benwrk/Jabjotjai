@@ -33,6 +33,7 @@
          app while the capture service runs in the foreground (developer.android.com/guide/topics/manifest/application-element,
          read 2026-11-28). -->
     <application
+        android:name=".JabjotjaiApplication"
         android:allowBackup="true"
         android:backupInForeground="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

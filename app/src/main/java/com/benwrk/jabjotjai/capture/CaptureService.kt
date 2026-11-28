@@ -181,7 +181,7 @@ class CaptureService : Service() {
             }
         wakeLock = lock
 
-        val api = PolarApi.get(this)
+        val api = sensorApi
         val segmentId = SegmentNames.newId(start.wallMs)
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)

@@ -3,7 +3,7 @@ package com.benwrk.jabjotjai.ui.picker
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.benwrk.jabjotjai.capture.PolarApi
+import com.benwrk.jabjotjai.capture.sensorApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +39,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
             mutableScanning.value = true
             try {
                 withTimeoutOrNull(SCAN_MS.milliseconds) {
-                    PolarApi.get(getApplication()).searchForDevice().collect { info ->
+                    getApplication<Application>().sensorApi.searchForDevice().collect { info ->
                         if (!info.name.contains(H10_NAME)) return@collect
                         val sensor = FoundSensor(id = info.deviceId, name = info.name, address = info.address, rssiDbm = info.rssi)
                         mutableFound.update { list -> (list.filterNot { it.id == sensor.id } + sensor).sortedByDescending { it.rssiDbm } }

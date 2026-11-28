@@ -8,7 +8,6 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Stamp
 import com.polar.androidcommunications.api.ble.model.DisInfo
-import com.polar.sdk.api.PolarBleApi
 import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
 import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
 import com.polar.sdk.api.PolarBleApiCallback
@@ -39,7 +38,7 @@ import kotlinx.coroutines.launch
  * one H10).
  */
 class PolarH10Link(
-    private val api: PolarBleApi,
+    private val api: SensorApi,
     private val deviceId: String,
     private val address: String,
     private val segment: SegmentCapture,
