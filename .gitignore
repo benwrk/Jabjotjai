@@ -30,3 +30,7 @@ local.properties
 # the tree; one must never be committed, not even by accident.
 *.jks
 *.keystore
+
+# Recordings copied off a phone to keep for reference: health data, and hundreds of megabytes.
+# They live in the checkout so they stay with the project, and must never be committed.
+/recordings/
