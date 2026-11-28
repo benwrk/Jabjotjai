@@ -341,20 +341,23 @@ knob to live. Done when the owner has chosen, a glance tells past from live on t
 The lock against stray touches (`docs/spec.md` 0.8 item 10) was tried on the test phone over adb
 on 2026-11-28, in both orientations: locked, taps on Stop and the cog, Back, slides in from either
 side edge and a single slide up from the bottom edge all did nothing; two slides up in quick
-succession went home and the monitor was still locked on return; a slide let go short sprang back;
-a slide into the ring unlocked; and with dimming chosen the display went to a tenth of full
-brightness (`dumpsys display`, `Display Brightness=0.1`) and back on unlocking.
+succession went home and the monitor was still locked on return; a touch darkened the monitor and
+showed the track, the ring and the hint for three seconds; a slide let go short sprang back; a
+slide down from the lock, or from just below it, into the ring unlocked; and with dimming chosen
+the display went to a tenth of full brightness (`dumpsys display`, `Display Brightness=0.1`) and
+back on unlocking.
 
-Two findings shaped it, as the code's comments record. A slide from the top bar's corner towards
-the middle opened the app as a pop-up window instead, a phone-maker's corner gesture that excluding
-the spot from the back gesture did not stop (One UI 9), so the lock to slide rests well inside the
-screen. App pinning worked (Android asked "App is pinned", and unlocking unpinned it), but the
-owner chose hiding the navigation instead, as games do, so leaving takes two slides and no
-question.
+Three findings shaped it, as the code's comments record. A slide from the top bar's corner towards
+the middle opened the app as a pop-up window instead, a device maker's corner gesture that
+excluding the spot from the back gesture did not stop (One UI 9), while slides straight down did
+not, so the lock slides straight down. A slide starting in the top edge's gesture area was once
+taken to show the status bar, so a finger may take the lock just below it. App pinning worked (the
+operating system asked "App is pinned", and unlocking unpinned it), but the owner chose hiding the
+navigation instead, as games do, so leaving takes two slides and no question.
 
-What adds up only in use: whether a sweaty finger slides it reliably, whether the ring is the
-right size, and whether a tenth of full brightness is readable mid-workout. Done when it has been
-through a session of exercise on the test phone and whatever got in the way is fixed.
+What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
+slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
+it has been through a session of exercise on the test phone and whatever got in the way is fixed.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
