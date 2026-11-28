@@ -236,6 +236,10 @@ The current scope.
    longer covers the time, and every button keeps its full size:
    where the row is short of room the volume slider narrows, and below 32 dp gives way to the
    speaker alone. Landscape is unchanged.
+2. **Display settings follow the user to a new phone, and so can recordings.** Android's backup
+   keeps the display settings, never a recording, and is not run while a capture is; a
+   phone-to-phone transfer moves the recordings and the display settings (decision `0019`). This
+   replaces 0.1's "Nothing is uploaded or synced" for settings.
 
 ## Later
 
