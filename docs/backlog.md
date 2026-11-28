@@ -193,6 +193,57 @@ the usual ECG and accelerometer rates; record the deepest state `dumpsys devicei
 the date. If the recording drops, exempt the app from battery optimisation and run it again: the
 difference is what the battery-management walkthrough below has to ask for.
 
+## See a backup and a transfer do what decision 0019 says, on a second device
+
+Decision `0019` backs up the display settings, lets a device-to-device transfer take the
+recordings, and keeps a backup from running while a recording does. Tried on 2026-11-28 on an
+emulator (Android 17, API 37, Google Play image), with two real segment files, the display
+settings and `capture.xml` planted through `run-as`:
+
+- **Cloud backup and restore** (the local transport, as Android's testing guide does it, then an
+  uninstall and a reinstall): only the display settings came back. No recordings, no
+  `capture.xml`.
+- **Transfer**: with the local transport reporting itself as a transfer
+  (`backup_local_transport_parameters` set to `is_device_transfer=true`), the backup took both
+  segment files and the settings, and a restore session (`bmgr restore`) wrote both segments back
+  with the same SHA-256, the settings, and no `capture.xml`. Google's own transfer transport, in
+  the guide's test mode, also took both segment files. An uninstall and reinstall on the same
+  device restores under the cloud rules whatever the backup took, so the guide's own transfer
+  script (`backup_enable_d2d_test_mode`) brought back only the settings: a restore at install uses
+  the transfer rules only from the set a new device was set up from.
+- **A backup waits for the app**: the emulator cannot record without a sensor, so the app stood
+  in the foreground by being on screen. With it there and first in the scheduled backup's
+  queue (its interval cut to 60 s through `backup_manager_constants`), a forced run of that job
+  (`cmd jobscheduler run -f android 52418896`) left the app's process alone, backed up the next
+  app instead, and put this one back in the queue 72 minutes ahead. Only the platform's branch for
+  an app in the foreground queues an app ahead of now.
+- **A recording counts as in the foreground**: on the test phone, with a recording running and the
+  launcher in front, the app's process was in state 4, a foreground service, and the scheduled
+  backup puts off any app in state 6 or below.
+
+Three findings for anyone testing this, from the platform source:
+
+- **`bmgr backupnow` ignores `backupInForeground`.** Only the scheduled backup checks it, so a
+  forced backup during a recording would shut the app down. Never force one on a device that is
+  recording.
+- **A restore first clears all the app's data**, for an app without its own backup agent, as this
+  one is. A new device has nothing to lose, but `bmgr restore` on the test phone would delete its
+  recordings. The emulator's log showed it: "Clearing app data preparatory to full restore".
+- **A stopped app is not backed up**: one never opened, or force-stopped. Its settings wait until
+  it is opened again.
+
+Receipts: the testing guide (developer.android.com/identity/data/testingbackup, read
+2026-11-28); the platform source from the archived AOSP mirror of `frameworks/base`, last pushed
+2025-11-12 and so older than Android 17 (`UserBackupManagerService.beginFullBackup`,
+`requestBackup` and `getEligibilityRulesForRestoreAtInstall`, `FullRestoreEngine`,
+`BackupEligibilityRules.appIsStopped`, `ActivityManagerService.isAppForeground`), read
+2026-11-28.
+
+Not yet seen: a transfer to a second device, and whether Samsung's Smart Switch goes through
+Android's transfer at all. Done when a transfer to a second device has carried a recording across,
+checked byte for byte against the old device, and the settings with it, and `README.md`'s Data
+safety section says that a transfer moves recordings.
+
 ## Walk the user through exempting the app from battery management
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so
