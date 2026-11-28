@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,13 +85,15 @@ fun MainScreen(
     // Read again on arrival, and whenever a capture starts or ends.
     LaunchedEffect(running?.file) { viewModel.refresh() }
 
+    // LocalResources, unlike LocalContext's, follows a configuration change such as the language.
+    val resources = LocalResources.current
     LaunchedEffect(notice) {
         val shown = notice ?: return@LaunchedEffect
         val (text, action) = when (shown) {
-            is Notice.Deleted -> context.resources.getQuantityString(R.plurals.notice_deleted, shown.trashed.size, shown.trashed.size) to
-                context.getString(R.string.notice_undo)
-            is Notice.NothingRecorded -> context.getString(R.string.notice_nothing_recorded) to context.getString(R.string.notice_restore)
-            is Notice.Failed -> context.getString(R.string.notice_failed, shown.message) to null
+            is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.trashed.size, shown.trashed.size) to
+                resources.getString(R.string.notice_undo)
+            is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
+            is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null
         }
         val result = snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) {
@@ -238,11 +241,12 @@ internal fun RecordingRow(recording: Recording, onOpen: () -> Unit, onDelete: ((
 @Composable
 private fun details(recording: Recording): String {
     val context = LocalContext.current
+    val resources = LocalResources.current
     return buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
-        if (recording.resumes > 0) add(context.resources.getQuantityString(R.plurals.main_resumed, recording.resumes, recording.resumes))
-        if (recording.startMissing) add(context.getString(R.string.main_start_missing))
+        if (recording.resumes > 0) add(resources.getQuantityString(R.plurals.main_resumed, recording.resumes, recording.resumes))
+        if (recording.startMissing) add(resources.getString(R.string.main_start_missing))
         add(RecordingText.size(context, recording.bytes))
     }.joinToString(" · ")
 }
