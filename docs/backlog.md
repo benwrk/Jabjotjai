@@ -292,6 +292,25 @@ moment can be found to the second without zooming. Open: how far up gives which 
 the drag shows the fineness in use. Done when that is chosen, dragging further from the timeline
 moves the playhead in finer steps, and it has been tried on the test phone.
 
+## Keep the heart-rate scale from jumping when a value moves by one
+
+The heart-rate row's scale is worked out again from the values in view (`trendRange`, in steps of
+10 bpm, at least 40 bpm wide). When they span less than 40 bpm, as they mostly do, the scale is
+widened about the middle of their range rounded out to tens, so one bpm at either end moves the
+whole scale by 10: values from 61 to 70 give 40 to 80, and 61 to 71 give 50 to 90. The trace then
+jumps by a quarter of the row although the data barely changed.
+
+Replayed through `trendRange` one second at a time, the capture of 2026-11-28 from 04:51 to 13:23
+(30,728 heart-rate records) changed scale 16 times with a 15-minute row, almost all between 40-80
+and 50-90 on such one-bpm moves; 79 times with 5 minutes, 14 of them back within a minute; and 262
+times with 1 minute, 70 of them back within a minute. A scale kept while every value it counts
+still fits, and changed only when one falls outside or it could shrink by 20 bpm, changed 1, 7 and
+18 times over the same night. The RR row (steps of 100 ms, at least 400 ms) is worked out the same
+way and was not measured.
+
+Done when the scale moves only when the values need it to, a test replays a stretch that flips
+today and shows it holding, and `docs/spec.md` says how the scale is chosen.
+
 ## Keep the monitor's indicators current
 
 - `StopQuestion` is process-wide and cleared only when answered, so a question opened from the
