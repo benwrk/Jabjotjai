@@ -512,6 +512,70 @@ names the raw directory's files; the SDK is supplied from outside the service (a
 how, under `AGENTS.md`'s rule against switches in shipped builds); and that main-thread work
 moves off it.
 
+## Shape how captures reach the user's own cloud and stream live with rewind
+
+Not decided; taking shape in discussion since 2026-11-28. The owner wants recordings to reach cloud
+storage later, and a capture to be watchable live through a tunnel, rewindable the way a live
+video stream is. The storage is the user's own: users bring their own cloud and carry its risks,
+where a store the project ran would make the project a provider holding health data. Whether that
+keeps the project clear of those liabilities is a legal question not answered here. Space is at a
+premium.
+
+The direction so far:
+
+- **Writing stays as it is**: plain `.jsonl`, written through, so a crash costs seconds and the
+  monitor reads the file being written (decision `0004`).
+- **A capture is rotated into one-minute shards**, chained as a resumed capture's files are today,
+  so the past reader and rewinding already know how to follow them.
+- **Each closed shard is compressed** with zstd -19, checked to decompress to the same bytes, and
+  only then is its `.jsonl` deleted.
+- **Closed shards upload to storage the user brings**, each a small file that can be retried on its
+  own. Nothing is stored on anything the project runs.
+- **Live is the phone serving its own files** through the tunnel, with byte ranges: closed shards
+  are the segments a viewer rewinds through, and the shard being written is the live edge, seconds
+  old. The cloud can serve closed shards when the phone cannot be reached, about a minute behind.
+  A viewer reads the same bytes with the same reader as the app, so live stays a reader of the raw
+  file.
+
+Measured on the capture of 2026-11-28, 04:51 to 13:23 (313,226,102 bytes, schema 1.2; the
+accelerometer records are 67.9% of the bytes, ECG 30.1%, heart rate 1.9%), on a desktop PC (Ubuntu
+22.04 under WSL; gzip 1.10, zstd 1.4.8, bgzip from htslib 1.13, xz 5.2.5), not on the phone:
+
+| How                                     | Bytes      | Time on the PC                 |
+| --------------------------------------- | ---------- | ------------------------------ |
+| gzip -6, whole file                     | 87,649,046 | 14 s                           |
+| gzip -6, independent 16 KB blocks       | 95,757,429 |                                |
+| bgzip (64 KB blocks)                    | 84,151,702 |                                |
+| xz -1, whole file                       | 78,009,104 |                                |
+| zstd -3, whole file                     | 93,110,809 | 1.8 s, all cores               |
+| zstd -19, whole file                    | 64,699,950 | 70 s, all cores                |
+| gzip -6, 52 shards of 10 minutes        | 87,688,500 | 0.18 s a shard, one thread     |
+| zstd -19, 52 shards of 10 minutes       | 65,581,523 | 2.45 s a shard, one thread     |
+| gzip -6, 515 shards of 1 minute         | 88,044,140 | 0.02 s a shard, one thread     |
+| zstd -19, 515 shards of 1 minute        | 67,635,788 | 0.13 s a shard, one thread     |
+
+Ruled out so far:
+
+- **WFDB as the raw format.** A record has one sampling frequency, and other signals only at whole
+  multiples of it: "non-integer multiples of the base sampling frequency are not supported"
+  (physionet.org/physiotools/wag/header-5.htm, read 2026-11-28). The strap's 130 Hz ECG and 200 Hz
+  accelerometer cannot share a record, sample times follow from the frequency instead of being
+  stored as delivered, a dropout becomes a separate segment, and signal files are binary
+  (physionet.org/physiotools/wag/signal-5.htm). It may still be worth generating as an export.
+- **bgzip or seekable zstd as the format written during a capture.** Data waits in the compressor
+  until its block closes, so a crash loses the open block and a live reader sees only closed
+  blocks; small blocks to avoid that cost compression (16 KB blocks above).
+- **Compressing a whole capture only when it ends.** A night would upload only once it was over.
+- **A store the project runs.** The project would become a provider holding health data.
+
+Still open: zstd, which would bring a native library into the app (whether Android's public API
+offers zstd has not been checked), or gzip, which needs nothing added; where live comes from, and
+through what kind of tunnel; whether shards are one minute or ten, which would do if live always
+comes from the phone; deleting a `.jsonl` once its compressed copy is verified, which `AGENTS.md`'s
+rule that a written file is never changed should then allow in words; the internet permission and
+the README's "No internet access"; and encrypting shards before they leave the phone. Done when the
+owner has settled these and a decision records them.
+
 ## Choose the time base for derived output before the first detector
 
 The mapping from a record to a time (`timeMonoNs`, and `stampOf` in `CaptureResume`), the shift
