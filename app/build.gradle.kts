@@ -55,7 +55,15 @@ android {
         versionCode = appVersionCode
         versionName = appVersion
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Starts the app under test with an Application that supplies a fake sensor (decision 0021).
+        testInstrumentationRunner = "com.benwrk.jabjotjai.JabjotjaiTestRunner"
+    }
+
+    sourceSets {
+        getByName("androidTest") {
+            // The reference files the unit tests read, for the fake sensor to replay.
+            assets.srcDir("src/test/resources/raw-reference")
+        }
     }
 
     signingConfigs {

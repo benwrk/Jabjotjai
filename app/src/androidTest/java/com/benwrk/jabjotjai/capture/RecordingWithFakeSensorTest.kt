@@ -1,0 +1,171 @@
+package com.benwrk.jabjotjai.capture
+
+import android.Manifest
+import android.content.Context
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.GapRecord
+import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.RawDecoders
+import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.polar.sdk.api.model.EcgSample
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * A recording fed by the fake sensor, checked by reading back the raw file the app wrote: what is
+ * stored, not what is shown (decision `0021`).
+ */
+@RunWith(AndroidJUnit4::class)
+class RecordingWithFakeSensorTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val sensor: FakeSensor get() = (context.applicationContext as FakeSensorApplication).fakeSensor
+
+    @Before
+    fun grantPermissions() {
+        // The connected-device foreground service needs Bluetooth permission even though no radio is used.
+        for (permission in listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+    }
+
+    @After
+    fun stopAnyRecording() {
+        val running = Capture.state.value as? CaptureState.Running ?: return
+        stopAndWait(running.file)
+    }
+
+    @Test
+    fun everyFrameTheSensorSendsIsWrittenExactlyAsItArrived() {
+        val ecgSentBefore = sensor.sentEcg.size
+        val accSentBefore = sensor.sentAcc.size
+        val hrSentBefore = sensor.sentHr.size
+
+        val file = startRecording()
+        await("frames of every stream") {
+            records(file).takeIf { written -> written.count { it is EcgRecord } >= 3 && written.count { it is AccRecord } >= 3 && written.count { it is HrRecord } >= 2 }
+        }
+        stopAndWait(file)
+
+        val written = records(file)
+        val header = written.first() as HeaderRecord
+        assertEquals(sensor.deviceId, header.sensor.id)
+        assertEquals(sensor.address, header.sensor.address)
+
+        // A frame sent while the recording was stopping may not have been written; every one
+        // written must be the one sent, in order and unchanged.
+        val ecg = written.filterIsInstance<EcgRecord>()
+        val sentEcg = synchronized(sensor.sentEcg) { sensor.sentEcg.drop(ecgSentBefore).take(ecg.size) }
+        assertEquals(sentEcg.map { frame -> frame.samples.map { it.timeStamp } }, ecg.map { it.tNs })
+        assertEquals(sentEcg.map { frame -> frame.samples.map { (it as EcgSample).voltage } }, ecg.map { it.uV })
+
+        val acc = written.filterIsInstance<AccRecord>()
+        val sentAcc = synchronized(sensor.sentAcc) { sensor.sentAcc.drop(accSentBefore).take(acc.size) }
+        assertEquals(sentAcc.map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
+        assertEquals(sentAcc.map { frame -> frame.samples.map { listOf(it.x, it.y, it.z) } }, acc.map { record -> record.tNs.indices.map { listOf(record.xMg[it], record.yMg[it], record.zMg[it]) } })
+
+        val hr = written.filterIsInstance<HrRecord>()
+        val sentHr = synchronized(sensor.sentHr) { sensor.sentHr.drop(hrSentBefore).take(hr.size) }
+        assertEquals(sentHr.map { it.samples.single().hr }, hr.map { it.bpm })
+        assertEquals(sentHr.map { it.samples.single().rrsMs }, hr.map { it.rrMs })
+
+        assertTrue("at least three ECG frames", ecg.size >= 3)
+        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+        assertEquals(CaptureService.STOP_BY_USER, (written.last() as EndRecord).reason)
+    }
+
+    @Test
+    fun aDropoutIsWrittenAsAGapInEachStreamSpanningTheTimeLost() {
+        val file = startRecording()
+        await("frames before the dropout") {
+            records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 && written.count { it is AccRecord } >= 2 && written.any { it is HrRecord } }
+        }
+        sensor.dropOut()
+        Thread.sleep(DROPOUT_MS)
+        sensor.comeBack()
+        await("a gap in every stream") {
+            records(file).filterIsInstance<GapRecord>().map { it.stream }.toSet().takeIf { it == STREAMS }
+        }
+        stopAndWait(file)
+
+        val written = records(file)
+        val gaps = written.filterIsInstance<GapRecord>()
+        assertEquals(STREAMS, gaps.map { it.stream }.toSet())
+        assertEquals("one gap per stream", STREAMS.size, gaps.size)
+        assertTrue(gaps.all { it.reason == RawEvents.DISCONNECTED })
+        assertTrue(written.any { it is EventRecord && it.event == RawEvents.DISCONNECTED && it.reason == "CONNECTION_LOST" })
+
+        // The ECG gap runs from the last sample written before it to the first written after it.
+        val ecgGap = gaps.single { it.stream == RawStreams.ECG }
+        val at = written.indexOf(ecgGap)
+        val lastBefore = written.subList(0, at).filterIsInstance<EcgRecord>().last().tNs.last()
+        val frameAfter = written.subList(at, written.size).filterIsInstance<EcgRecord>().first()
+        assertEquals(lastBefore, ecgGap.fromTNs)
+        assertEquals(frameAfter.tNs.first(), ecgGap.toTNs)
+
+        // The sensor's clock ran on while it was away, so the gap spans the time lost, less at most
+        // the first frame back, whose samples were measured before it arrived. A clock that had
+        // stopped would leave a gap of about one sample.
+        val gapNs = ecgGap.toTNs!! - ecgGap.fromTNs!!
+        val frameAfterSpanNs = frameAfter.tNs.last() - frameAfter.tNs.first()
+        assertTrue(
+            "the ECG gap spans ${gapNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
+            gapNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
+        )
+    }
+
+    private fun startRecording(): File {
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        return await("the recording to start") { (Capture.state.value as? CaptureState.Running)?.file }
+    }
+
+    private fun stopAndWait(file: File) {
+        Capture.stop(context)
+        await("the end record") { records(file).lastOrNull() as? EndRecord }
+        await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+    }
+
+    /** The file's records as written so far; a last line still being written is left out. */
+    private fun records(file: File): List<RawRecord> {
+        if (!file.isFile) return emptyList()
+        val lines = file.readLines().filter { it.isNotBlank() }
+        if (lines.isEmpty()) return emptyList()
+        val decode = RawDecoders.forHeaderLine(lines.first(), file)
+        return lines.mapNotNull { (decode(it) as? RawLine.Record)?.record }
+    }
+
+    /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
+    private fun <T : Any> await(what: String, check: () -> T?): T {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_MS
+        while (true) {
+            check()?.let { return it }
+            if (SystemClock.elapsedRealtime() > deadline) fail("waited $WAIT_MS ms for $what")
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    private companion object {
+        const val WAIT_MS = 20_000L
+        const val POLL_MS = 100L
+        const val DROPOUT_MS = 3_000L
+        val STREAMS = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+    }
+}

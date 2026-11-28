@@ -1,0 +1,251 @@
+package com.benwrk.jabjotjai.capture
+
+import android.os.SystemClock
+import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.RawDecoders
+import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.polar.androidcommunications.api.ble.model.DisInfo
+import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
+import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
+import com.polar.sdk.api.PolarBleApiCallback
+import com.polar.sdk.api.PolarBleApiCallbackProvider
+import com.polar.sdk.api.PolarBleDisconnectInfo
+import com.polar.sdk.api.PolarBleDisconnectReason
+import com.polar.sdk.api.PolarBleRecoveryAction
+import com.polar.sdk.api.model.EcgSample
+import com.polar.sdk.api.model.PolarAccelerometerData
+import com.polar.sdk.api.model.PolarDeviceInfo
+import com.polar.sdk.api.model.PolarEcgData
+import com.polar.sdk.api.model.PolarHrData
+import com.polar.sdk.api.model.PolarSensorSetting
+import com.polar.sdk.api.model.PolarSensorSetting.SettingType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import java.util.Collections
+
+/**
+ * A reference file's frames, oldest first, with when each arrived on the test phone, and the
+ * settings each stream ran with there.
+ */
+class ReferenceFrames(
+    val ecg: List<EcgRecord>,
+    val acc: List<AccRecord>,
+    val hr: List<HrRecord>,
+    val selected: Map<String, Map<String, Int>>,
+) {
+    companion object {
+        /** Reads a raw file's [lines] with the app's own decoders, which upgrade an older schema's records. */
+        fun read(lines: Sequence<String>): ReferenceFrames {
+            val iterator = lines.iterator()
+            val decode = RawDecoders.forHeaderLine(iterator.next(), "the reference file")
+            val ecg = mutableListOf<EcgRecord>()
+            val acc = mutableListOf<AccRecord>()
+            val hr = mutableListOf<HrRecord>()
+            val selected = mutableMapOf<String, Map<String, Int>>()
+            for (line in iterator) {
+                if (line.isBlank()) continue
+                when (val record = (decode(line) as? RawLine.Record)?.record) {
+                    is EcgRecord -> ecg += record
+                    is AccRecord -> acc += record
+                    is HrRecord -> hr += record
+                    is EventRecord -> if (record.event == RawEvents.SETTINGS && record.stream != null && record.selected != null) {
+                        selected[record.stream] = record.selected
+                    }
+                    else -> Unit
+                }
+            }
+            require(ecg.isNotEmpty() && acc.isNotEmpty() && hr.isNotEmpty()) { "the reference file lacks frames of some stream" }
+            require(RawStreams.ECG in selected && RawStreams.ACC in selected) { "the reference file lacks a stream's settings" }
+            return ReferenceFrames(ecg, acc, hr, selected)
+        }
+    }
+}
+
+/**
+ * A Polar H10 for the tests that need one (decision `0021`). It replays [reference]'s frames at the
+ * pace they arrived on the test phone, over and over, and tells the app's callback what the SDK told
+ * it there: connecting, connected, its features ready, battery and device information. A test can
+ * make it [dropOut] and [comeBack]. Its clock keeps running while it is away, as the H10's did when
+ * Bluetooth was switched off on the test phone: in raw file `20261128T121407Z-ea1f`
+ * (2026-11-28), the ECG gap spans 12.23 s of sensor time and 12.79 s of receive time.
+ *
+ * Every frame it sends is kept, in [sentEcg], [sentAcc] and [sentHr], so a test can compare what
+ * the app wrote with exactly what arrived.
+ *
+ * Each stream offers only the settings it ran with on the test phone, which the app then chooses
+ * again. The SDK's constructor for a setting with several values to choose from is internal to it
+ * (SDK 9.0.0), so the `settings` event a test recording writes lists those values alone as
+ * available, where the H10 offered more.
+ */
+class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
+
+    val deviceId = "0FA4E001"
+    val address = "02:00:00:00:00:01"
+    val name = "Polar H10 $deviceId"
+
+    val sentEcg: MutableList<PolarEcgData> = Collections.synchronizedList(mutableListOf())
+    val sentAcc: MutableList<PolarAccelerometerData> = Collections.synchronizedList(mutableListOf())
+    val sentHr: MutableList<PolarHrData> = Collections.synchronizedList(mutableListOf())
+
+    private val info = PolarDeviceInfo(deviceId, address, RSSI_DBM, name, true, true, false, false)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Volatile private var callback: PolarBleApiCallbackProvider? = null
+
+    /** Counts connections, so a stream started on an earlier one stops. */
+    @Volatile private var connection = 0
+    @Volatile private var connected = false
+
+    /** When replaying began, on the device's monotonic clock; the reference's first frame is due then. */
+    @Volatile private var replayStartNs = 0L
+
+    private val firstNs = minOf(reference.ecg.first().monoNs, reference.acc.first().monoNs, reference.hr.first().monoNs)
+
+    /** How long one pass of the reference lasts before it repeats, from its first frame to a pause after its last. */
+    private val loopNs = maxOf(reference.ecg.last().monoNs, reference.acc.last().monoNs, reference.hr.last().monoNs) - firstNs + LOOP_PAUSE_NS
+
+    override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
+        this.callback = callback
+    }
+
+    override fun connectToDevice(identifier: String) {
+        scope.launch { announceConnection() }
+    }
+
+    override fun disconnectFromDevice(identifier: String) {
+        connected = false
+        reportDisconnection()
+    }
+
+    override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
+        val stream = when (feature) {
+            PolarDeviceDataType.ECG -> RawStreams.ECG
+            PolarDeviceDataType.ACC -> RawStreams.ACC
+            else -> throw IllegalArgumentException("the fake sensor has no $feature stream")
+        }
+        return PolarSensorSetting(reference.selected.getValue(stream).mapKeys { (name, _) -> settingType(name) })
+    }
+
+    override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> =
+        replay(reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
+            PolarEcgData(frame.tNs.indices.map { EcgSample(frame.tNs[it] + shiftNs, frame.uV[it]) }).also { sentEcg += it }
+        }
+
+    override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
+        replay(reference.acc, AccRecord::monoNs) { frame, shiftNs ->
+            PolarAccelerometerData(
+                frame.tNs.indices.map {
+                    PolarAccelerometerData.PolarAccelerometerDataSample(frame.tNs[it] + shiftNs, frame.xMg[it], frame.yMg[it], frame.zMg[it])
+                },
+            ).also { sentAcc += it }
+        }
+
+    override fun startHrStreaming(identifier: String): Flow<PolarHrData> =
+        replay(reference.hr, HrRecord::monoNs) { frame, _ ->
+            PolarHrData(
+                listOf(
+                    PolarHrData.PolarHrSample(
+                        frame.bpm, frame.correctedBpm, frame.ppgQuality, frame.rr1024, frame.rrMs,
+                        frame.rrAvailable, frame.contact, frame.contactSupported,
+                    ),
+                ),
+            ).also { sentHr += it }
+        }
+
+    override fun searchForDevice(): Flow<PolarDeviceInfo> = flowOf(info)
+
+    /**
+     * Drops out, as when the device's Bluetooth is switched off: the app is told the sensor
+     * disconnected, and nothing more is sent until [comeBack].
+     */
+    fun dropOut() {
+        connected = false
+        reportDisconnection()
+    }
+
+    /** Connects again after [dropOut], each stream carrying on from where the sensor's clock has got to. */
+    fun comeBack() {
+        scope.launch { announceConnection() }
+    }
+
+    private suspend fun announceConnection() {
+        val callback = callback ?: return
+        callback.deviceConnecting(info)
+        delay(CONNECT_DELAY_MS)
+        if (replayStartNs == 0L) replayStartNs = SystemClock.elapsedRealtimeNanos()
+        connection++
+        connected = true
+        callback.deviceConnected(info)
+        callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_HR)
+        callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_DEVICE_INFO)
+        callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_BATTERY_INFO)
+        callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        callback.batteryLevelReceived(deviceId, BATTERY_PERCENTAGE)
+        callback.disInformationReceived(deviceId, DisInfo(DEVICE_INFO_KEY, deviceId))
+    }
+
+    /** Both disconnect overloads, as the SDK calls both (see `PolarH10Link`'s callback). */
+    private fun reportDisconnection() {
+        val callback = callback ?: return
+        callback.deviceDisconnected(info)
+        (callback as? PolarBleApiCallback)?.deviceDisconnected(
+            info,
+            PolarBleDisconnectInfo(PolarBleDisconnectReason.CONNECTION_LOST, PolarBleRecoveryAction.NONE, null, null),
+        )
+    }
+
+    /**
+     * [frames] sent at the pace they arrived, from the one due now, each made with the shift that
+     * keeps the sensor's clock running on from pass to pass. It fails once the connection it
+     * started on has gone, as the SDK's streams did when the connection dropped.
+     */
+    private fun <F, T> replay(frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
+        val startedOn = connection
+        val elapsedNs = SystemClock.elapsedRealtimeNanos() - replayStartNs
+        var pass = elapsedNs / loopNs
+        var index = frames.indexOfFirst { monoNs(it) - firstNs >= elapsedNs - pass * loopNs }
+        if (index < 0) {
+            index = 0
+            pass++
+        }
+        while (true) {
+            val frame = frames[index]
+            val dueNs = replayStartNs + (monoNs(frame) - firstNs) + pass * loopNs
+            val waitMs = (dueNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000
+            if (waitMs > 0) delay(waitMs)
+            check(connected && connection == startedOn) { "the fake sensor's connection has gone" }
+            emit(toSdk(frame, pass * loopNs))
+            if (++index == frames.size) {
+                index = 0
+                pass++
+            }
+        }
+    }
+
+    private fun settingType(name: String): SettingType = when (name) {
+        "rate_hz" -> SettingType.SAMPLE_RATE
+        "bits" -> SettingType.RESOLUTION
+        "range_g", "range" -> SettingType.RANGE
+        "channels" -> SettingType.CHANNELS
+        else -> throw IllegalArgumentException("unknown stream setting $name")
+    }
+
+    private companion object {
+        const val RSSI_DBM = -50
+        const val CONNECT_DELAY_MS = 200L
+        const val BATTERY_PERCENTAGE = 90
+        const val DEVICE_INFO_KEY = "SYSTEM_ID_HEX"
+        const val LOOP_PAUSE_NS = 1_000_000_000L
+    }
+}
