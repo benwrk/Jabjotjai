@@ -679,8 +679,7 @@ replaced), and each listed case has a test that fails when the code is broken on
   the numerics on the right" and "the two layouts" in `MonitorScreen`, "(0.6)" used as shorthand
   in comments.
 - Template leftovers: `Theme.kt`'s purple schemes and dynamic colour, which colour the Stop
-  dialog's button and the sheet's chips; and `backup_rules.xml`, which applies only up to Android
-  11.
+  dialog's button and the sheet's chips.
 - Calls Material 3 1.5 deprecates: `rememberModalBottomSheetState` in `DisplaySheet` and the
   `ListItem` taking `headlineContent` in `DevicePickerScreen`; both still work.
 - Names: `raf`, `prefs`, `dir`, `mid` (`AGENTS.md`: whole words).

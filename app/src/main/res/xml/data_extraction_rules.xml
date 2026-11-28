@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   Raw recordings never go to a cloud backup: the specification keeps data on the phone
-   (docs/spec.md). The manifest also sets allowBackup="false"; this exclusion covers devices on
-   which that setting does not reach every kind of transfer
-   (developer.android.com/identity/data/autobackup, read 2026-11-27).
+   What Android's backup and a phone-to-phone transfer may take (decision 0019). Where a section
+   includes anything, only what it includes is taken
+   (developer.android.com/identity/data/autobackup, read 2026-11-28).
+
+   - The cloud backup takes only the display settings. A night recorded is about 310 MB, and a
+     backup may hold 25 MB.
+   - A phone-to-phone transfer takes the recordings and the display settings.
+   - Neither takes capture.xml, which names a capture to resume: on another phone it would point at
+     a capture that is not running there.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="file" path="raw/" />
+        <include domain="sharedpref" path="display.xml" />
     </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="raw/" />
+        <include domain="sharedpref" path="display.xml" />
+    </device-transfer>
 </data-extraction-rules>
