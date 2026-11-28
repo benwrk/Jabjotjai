@@ -1,13 +1,16 @@
 ---
 number: 0008
 title: 'No cloud backup of app data; whether raw files move to a new phone is open'
-status: Open
+status: Resolved
 component: app
 area: storage
 date: 2026-11-27
 ---
 
 # 0008 — No cloud backup of app data; whether raw files move to a new phone is open
+
+Amended by: `0019`
+Resolved by: `0019`
 
 ## Context
 
