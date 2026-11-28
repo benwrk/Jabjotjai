@@ -240,13 +240,44 @@ The current scope.
    keeps the display settings, never a recording, and is not run while a capture is; a
    phone-to-phone transfer moves the recordings and the display settings (decision `0019`). This
    replaces 0.1's "Nothing is uploaded or synced" for settings.
+3. **The app opens on Main, the list of recordings, when nothing is recording.** Start, at its top,
+   connects without a scan to the strap of the newest recording, which it names; "Another strap"
+   opens the scan, which is also what Start does before there is any recording. Bluetooth
+   permission is asked for when Start is tapped, so the list can be read without it. The offer to
+   resume (0.3 item 3) shows above the list.
+4. **A recording is a capture with every file it was resumed into** (0.3 item 4), listed as one
+   row, newest first, under the day it started: its start time in the phone's time format, how long
+   it ran, from its first file's start to its last file's last line, the strap, how many times it
+   was resumed, and how it ended: stopped, stopped by an error, or how Android's record says the
+   app was stopped (0.3 item 1), or not known. Recordings shorter than two minutes are gathered into
+   one row per day, such as "11 short recordings", which opens to list them; none is left out.
+5. **While a recording runs, the app opens on the monitor**, as before, and Back goes to Main, where
+   the running recording is a row at the top that opens the monitor again. The other recordings
+   stay listed and can be opened while it runs.
+6. **Tapping a recording opens its page**: when it started and ended, the strap, and each of its
+   files with its size and how it ended. Viewing a recording's signals, sharing it and exporting it
+   are later (see "Later").
+7. **A recording can be deleted, into a trash that keeps it for 30 days** (decision `0020`). Delete,
+   on a recording's page or by holding its row, moves the whole recording, every file it was resumed
+   into with their ending notes, to the trash, and Main says so, with Undo. Holding a row of short
+   recordings offers to delete them all. The trash, reached from Main, lists what it holds with the
+   day each goes for good, and restores a recording or deletes it for good, after asking. A
+   recording is deleted for good when the app is opened 30 days or more after it went to the trash.
+   The recording being captured cannot be deleted, and deleting one that is offered for resuming
+   withdraws the offer. Until it is deleted for good, a recording in the trash takes the phone's
+   space as before.
+8. **A recording in which nothing was recorded goes to the trash when it stops**: one whose files
+   hold no ECG, accelerometer or heart-rate frame, such as one whose strap never connected. Main
+   says so, with Restore.
 
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
 
-- recording sessions, and getting files off the phone;
-- a viewer for finished captures;
+- a viewer for finished recordings;
+- sharing a recording with another user of the app;
+- exporting a recording in standard formats;
+- who a recording is of, and other notes about it (`docs/backlog.md`);
 - detectors, as derived overlays. The monitor's beat beep and heart flash then follow the R-peak
   detector instead of the strap's reported beats (decision `0009`);
 - live sharing;
