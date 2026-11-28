@@ -332,45 +332,25 @@ live, though that overrides each row's own choice; and the timeline shading the 
 knob to live. Done when the owner has chosen, a glance tells past from live on the test phone, and
 `docs/spec.md` says what each part of the monitor shows in the past.
 
-## Lock the monitor against accidental touches
+## Try the monitor lock through a session of exercise
 
-During exercise, or any capture where the phone is handled or bumped, a stray touch on the monitor
-can scrub the timeline, open the cog menu or ask to stop. The monitor keeps the screen on
-(`MonitorScreen.kt`), so it is exposed the whole time. The owner's idea (2026-11-28): a lock that
-makes the monitor ignore touches until it is deliberately unlocked.
+The lock against stray touches (`docs/spec.md` 0.8 item 10) was tried on the test phone over adb
+on 2026-11-28, in both orientations: locked, taps on Stop and the cog, Back, slides in from either
+side edge and a single slide up from the bottom edge all did nothing; two slides up in quick
+succession went home and the monitor was still locked on return; a slide let go short sprang back;
+a slide into the ring unlocked; and with dimming chosen the display went to a tenth of full
+brightness (`dumpsys display`, `Display Brightness=0.1`) and back on unlocking.
 
-The shape so far, from the owner:
+Two findings shaped it, as the code's comments record. A slide from the top bar's corner towards
+the middle opened the app as a pop-up window instead, a phone-maker's corner gesture that excluding
+the spot from the back gesture did not stop (One UI 9), so the lock to slide rests well inside the
+screen. App pinning worked (Android asked "App is pinned", and unlocking unpinned it), but the
+owner chose hiding the navigation instead, as games do, so leaving takes two slides and no
+question.
 
-- **A lock button in the top bar's corner**, to the right of the stop button, which moves in by
-  one place. A tap locks.
-- **Unlocking slides that same button to the middle of the screen**, a path no bump can travel:
-  touching it shows the track and the target, and letting go short of the target puts it back.
-- **Locked, everything ignores touches but the lock**, the stop button included, since one bump
-  could otherwise open the question to stop and a second answer it.
-
-- **Dimming while locked is a choice in the cog menu.**
-- **The slide is kept clear of Android's back gesture** by excluding the button from it, as the
-  timeline does. In landscape the back gesture is a slide inward from the right edge, and the test
-  phone's gesture zone there is its outer 59 px (`dumpsys window`, 2026-11-28). An app may exclude
-  up to 200 dp of an edge's height (`View.setSystemGestureExclusionRects`, as summarised from
-  developer.android.com, 2026-11-28; to be read word for word before relying on it), so one button
-  fits. Should that fail on the phone, unlocking falls back to a slide-to-unlock control away from
-  the edges, as the owner describes Samsung's Game mode showing when idle.
-- **Locking can also pin the app, a choice in the cog menu.** Home and quick switch, slides up
-  from the bottom edge, are the one thing the lock itself cannot stop: "Apps can't opt out of these
-  gestures as they can with the back gesture"
-  (developer.android.com/develop/ui/views/touch-and-input/gestures/gesturenav, read 2026-11-28).
-  Android's app pinning blocks leaving the app: with the choice on, locking pins it
-  (`Activity.startLockTask`) and unlocking unpins it. A stray slide would otherwise cost only the
-  view, since leaving the app does not stop a capture. Still to find out on the test phone: Android
-  asks the user to confirm pinning (`Activity.startLockTask`, as summarised from its reference,
-  2026-11-28), and whether that is each time; whether pinning must first be switched on in the
-  phone's settings, where it is not on now (`lock_to_app_enabled` unset, 2026-11-28); and how the
-  system's own way out of pinning meets the slide to unlock.
-
-Done when the locked monitor ignores touches on the test phone through a session of exercise, the
-slide has been tried with the back gesture on, pinning has been tried with the choice on, and
-`docs/spec.md` says how to lock and unlock it.
+What adds up only in use: whether a sweaty finger slides it reliably, whether the ring is the
+right size, and whether a tenth of full brightness is readable mid-workout. Done when it has been
+through a session of exercise on the test phone and whatever got in the way is fixed.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
