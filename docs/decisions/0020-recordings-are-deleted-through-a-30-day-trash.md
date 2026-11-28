@@ -9,6 +9,8 @@ date: 2026-11-28
 
 # 0020 — Recordings are deleted through a 30-day trash
 
+Amended by: `0022`
+
 ## Context
 
 Until 0.8 the app had no list of recordings and no way to delete one: every file stayed in
