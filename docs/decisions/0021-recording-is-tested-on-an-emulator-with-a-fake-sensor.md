@@ -1,31 +1,31 @@
 ---
 number: 0021
-title: 'The capture is tested on an emulator in CI with a fake strap behind the app''s own interface'
+title: 'Recording is tested on an emulator in CI with a fake sensor behind the app''s own interface'
 status: Proposed
 component: app
 area: tooling
 date: 2026-11-28
 ---
 
-# 0021 — The capture is tested on an emulator in CI with a fake strap behind the app's own interface
+# 0021 — Recording is tested on an emulator in CI with a fake sensor behind the app's own interface
 
 Amends: `0011`
 
 ## Context
 
 The stop-and-resume paths of decision `0013`, and the way a dropout is recorded, have only been
-checked by hand, on the test phone with a strap on (`docs/backlog.md`, "Test interrupted captures
-in CI, without a strap"). On 2026-11-28 such a check found an update that did not resume the
-capture while the app was on screen, and Bluetooth was switched off during a capture for the
-first time. The backlog asks for tests that run on every push, with a fake strap that exists only
-in test code.
+checked by hand, on the test phone with the sensor worn (`docs/backlog.md`, the entry on testing
+interruptions in CI without a sensor). On 2026-11-28 such a check found an update that did not
+resume the recording while the app was on screen, and Bluetooth was switched off while capturing
+for the first time. The backlog asks for tests that run on every push, with a fake sensor that
+exists only in test code.
 
 The app has the libraries for tests on a device (Compose's `ui-test-junit4`, Espresso, AndroidX
 JUnit) and the default `AndroidJUnitRunner`. Its one such test, `LockLayerTest`, checks the
 monitor lock with Compose's test rule, finding it by its content description, and is run by hand
 on a device or an emulator; CI runs no instrumented tests (decision `0011`).
 
-Nothing can hand the capture a fake strap. `PolarApi.get` creates the process's one Polar SDK
+Nothing can hand the app a fake sensor. `PolarApi.get` creates the process's one Polar SDK
 instance with `PolarBleApiDefaultImpl`, and `CaptureService` and `ScanViewModel` call it. In SDK
 9.0.0, `PolarBleApi` is an abstract class, not an interface: it implements 17 interfaces and, with
 them, has up to 156 abstract members (`javap` on `polar-ble-sdk-9.0.0.aar`, 2026-11-28). The app
@@ -47,9 +47,9 @@ What the platform and its tools give, each read on 2026-11-28:
 - **A test can give the app another `Application` class**: a custom runner overrides
   `newApplication`, which Hilt's testing guide gives as a general way "to specify a custom
   application to run in tests" (developer.android.com/training/dependency-injection/hilt-testing).
-  No document says which `Application` a process uses when Android restarts it after a kill; the
-  `Instrumentation` reference has that class created "when running with instrumentation turned
-  on".
+  No document says which `Application` a process uses when the operating system restarts it after
+  a kill; the `Instrumentation` reference has that class created "when running with
+  instrumentation turned on".
 - **UI Automator tests "across system and installed apps"**: it can press Home and Recents and
   run shell commands "using shell user identity" (developer.android.com/training/testing/
   other-components/ui-automator-legacy; the `UiDevice` reference).
@@ -74,30 +74,30 @@ What the platform and its tools give, each read on 2026-11-28:
   install: such elements "are informational only" (the `<uses-feature>` reference).
 
 `AGENTS.md` rules out any build or runtime switch through which a shipped build behaves
-differently. The three schema 1.2 reference recordings in `app/src/test/resources/raw-reference`
-hold ECG, accelerometer and heart-rate frames as the SDK delivered them on the test phone.
+differently. The three schema 1.2 reference files in `app/src/test/resources/raw-reference` hold
+ECG, accelerometer and heart-rate frames as the SDK delivered them on the test phone.
 
 ## Decision
 
 Proposed; nothing is built until the owner accepts it.
 
-- **The app reaches the strap through an interface of its own**, `StrapApi`, holding the eight
-  calls above with the SDK's own types. `PolarStrapApi` passes each to the SDK and does nothing
-  else. `PolarH10Link` and the scan take a `StrapApi`; `PolarApi` stays the one place that creates
-  the SDK.
-- **The app gets an `Application` class that supplies its `StrapApi`**: the real one, created
+- **The app reaches the sensor through an interface of its own**, `SensorApi`, holding the eight
+  calls above with the SDK's own types. `PolarSensorApi` passes each to the SDK and does nothing
+  else. `PolarH10Link` and the scan take a `SensorApi`; `PolarApi` stays the one place that
+  creates the SDK.
+- **The app gets an `Application` class that supplies its `SensorApi`**: the real one, created
   when first asked for. The shipped app has no flag, property, setter or build variant that
   selects another.
-- **Tests give the app a fake strap through a test runner** that overrides `newApplication` with a
-  test `Application` whose `StrapApi` is the fake. The runner, that `Application` and the fake are
-  in `app/src/androidTest` only.
-- **The fake strap replays a reference recording**: the frames of a schema 1.2 file at their own
-  pace, and on cue what the SDK would report: connecting and connected, features ready, a
-  disconnection, a stream error, a reconnection, and the strap's clock starting again.
+- **Tests give the app a fake sensor through a test runner** that overrides `newApplication` with
+  a test `Application` whose `SensorApi` is the fake. The runner, that `Application` and the fake
+  are in `app/src/androidTest` only.
+- **The fake sensor replays a reference file**: the frames of a schema 1.2 file at their own pace,
+  and on cue what the SDK would report: connecting and connected, features ready, a
+  disconnection, a stream error, a reconnection, and the sensor's clock starting again.
 - **The tests run in the app's process and check what is written**, not only what is shown: a
-  capture fed by the fake, its raw file read back with the app's own decoders (frames, events,
-  `gap` records), dropouts and reconnections, the monitor, the offer to resume and the list of
-  recordings. A test that needs the notification shade uses UI Automator.
+  recording fed by the fake sensor, its raw file read back with the app's own decoders (frames,
+  events, `gap` records), dropouts and reconnections, the monitor, the offer to resume and the
+  list of recordings. A test that needs the notification shade uses UI Automator.
 - **Each row's reading under a held finger is also its content description**, so a test can read
   it, and so can TalkBack.
 - **CI runs them on an emulator on every push and pull request**, in a job of its own: Gradle
@@ -106,20 +106,20 @@ Proposed; nothing is built until the owner accepts it.
   is checked when the job is built. This replaces decision `0011`'s "No instrumented tests run in
   CI".
 - **The interruptions that end the app's process are driven from outside it**, since an update,
-  Force stop, a kill that Android restarts and swiping the app away all end a test that runs in
-  it. A script on the CI machine drives the same emulator with `adb`, as the test phone was driven
-  on 2026-11-28 (`install -r`, `am force-stop`, `kill`, input), then pulls the raw files and checks
-  them with the app's own decoders on the JVM; it uses only documented tools. The app runs without
-  a test runner there, so it uses the real SDK and finds no strap: the script checks the lifecycle
-  the backlog names, the ending note and its reason, the resumed file's `continues`, and whether
-  the service came back, not frames after the resume. On an emulator without a strap the scan
-  finds nothing, and whether a capture started by a test with the fake keeps running after the
-  test run ends is not documented, so how the script starts a capture is settled by a probe on the
-  emulator before it is built.
-- **The test phone checks them too, with the strap on**: before a release, and after a change to
-  how a capture stops or resumes. It covers what only it can show: frames after the resume, and
-  One UI's own handling, such as the update that did not resume the capture while the app was on
-  screen. Recommended, not required for a release, as the backlog asks.
+  Force stop, a kill that the operating system restarts and swiping the app away all end a test
+  that runs in it. A script on the CI machine drives the same emulator with `adb`, as the test
+  phone was driven on 2026-11-28 (`install -r`, `am force-stop`, `kill`, input), then pulls the raw
+  files and checks them with the app's own decoders on the JVM; it uses only documented tools. The
+  app runs without a test runner there, so it uses the real SDK and finds no sensor: the script
+  checks the lifecycle the backlog names, the ending note and its reason, the resumed segment's
+  `continues`, and whether the service came back, not frames after the resume. On an emulator
+  without a sensor the scan finds nothing, and whether a recording started by a test with the fake
+  keeps capturing after the test run ends is not documented, so how the script starts a recording
+  is settled by a probe on the emulator before it is built.
+- **The test phone checks them too, with the sensor worn**: before a release, and after a change
+  to how a recording stops or resumes. It covers what only it can show: frames after the resume,
+  and One UI's own handling, such as the update that did not resume the recording while the app
+  was on screen. Recommended, not required for a release, as the backlog asks.
 
 The owner chose the script, with the test phone as well at times (2026-11-28), over a separate
 test module and over leaving these to the test phone alone.
@@ -131,7 +131,7 @@ test module and over leaving these to the test phone alone.
 document the property; only its benchmark sample uses it.
 
 **Leaving the interruptions to the test phone alone.** They would then be checked only when
-someone has the phone and the strap at hand, which is what the backlog set out to change.
+someone has the phone and the sensor at hand, which is what the backlog set out to change.
 
 **Faking `PolarBleApi` itself.** A subclass of the SDK's abstract class would override up to 156
 members to use eight, and would break whenever an SDK upgrade added one. Java's proxies, which can
@@ -147,11 +147,11 @@ Hilt's testing guide swaps the `Application` through `newApplication`, as this d
 Automator reaches the system UI from the same Kotlin test code.
 
 **Robolectric for these tests.** It runs the app on the JVM, where nothing kills or restarts it as
-Android does, which is what these paths are about.
+the operating system does, which is what these paths are about.
 
 **A simulated H10 in the emulator's Bluetooth, through Bumble.** It would test the SDK as well,
 with no seam in the app, but means writing a peripheral that speaks Polar's streaming protocol, and
-Android documents no such peripheral working with an emulated phone. Worth revisiting if the SDK
+Android documents no such peripheral working with an emulated device. Worth revisiting if the SDK
 itself needs testing.
 
 **Screenshot tests of the monitor.** Android's tool for them is experimental on AGP 9.5
@@ -160,13 +160,14 @@ and an image changes with any change of font or rendering. The values are checke
 content descriptions instead.
 
 **Devices in the cloud, such as Firebase Test Lab.** An account and a cost for what an emulator
-covers. The test phone stays for what only it can show: the strap and One UI's battery management.
+covers. The test phone stays for what only it can show: the sensor and One UI's battery
+management.
 
 ## Consequences
 
-- `PolarH10Link` changes only in the type it takes. `PolarStrapApi` is covered only on the test
+- `PolarH10Link` changes only in the type it takes. `PolarSensorApi` is covered only on the test
   phone.
-- An SDK upgrade touches `PolarStrapApi`, and nothing in the tests.
+- An SDK upgrade touches `PolarSensorApi`, and nothing in the tests.
 - CI gains a job that starts an emulator; how long it takes is not measured.
-- Once accepted, decision `0011` gains `Amended by: 0021`, and the backlog entries "Test interrupted
-  captures in CI, without a strap" and "Split CaptureService and narrow Capture" point here.
+- Once accepted, decision `0011` gains `Amended by: 0021`, and the backlog entries on testing
+  interruptions in CI and on splitting `CaptureService` point here.
