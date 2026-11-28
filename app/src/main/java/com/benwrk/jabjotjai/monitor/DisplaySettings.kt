@@ -65,6 +65,7 @@ class ScaleLadder(
  * @param trendRobustScale heart-rate and RR rows scale to their usual values (see [TrendFilter.robust])
  * @param trendHideNoContact heart-rate and RR rows leave out values sent without skin contact
  * @param rrCeilingMs RR rows count no longer interval than this towards their scale; null for no limit
+ * @param dimWhenLocked the screen is turned down while the monitor is locked
  */
 data class DisplaySettings(
     val sweep: SweepSpeed = SweepSpeed.MM_25,
@@ -82,6 +83,7 @@ data class DisplaySettings(
     val trendRobustScale: Boolean = true,
     val trendHideNoContact: Boolean = true,
     val rrCeilingMs: Int? = DEFAULT_RR_CEILING_MS,
+    val dimWhenLocked: Boolean = false,
 )
 
 /** Where a band's middle line sits, in sample units, and which step of its ladder it draws at. */

@@ -34,6 +34,7 @@ object DisplaySettingsStore {
 
     /** The longest RR an RR row scales to, in ms, with 0 for none. */
     private const val RR_CEILING_MS = "rr_ceiling_ms"
+    private const val DIM_WHEN_LOCKED = "dim_when_locked"
 
     private val mutableSettings = MutableStateFlow(DisplaySettings())
     val settings: StateFlow<DisplaySettings> = mutableSettings.asStateFlow()
@@ -85,6 +86,7 @@ object DisplaySettingsStore {
                 in RR_CEILINGS_MS -> kept
                 else -> defaults.rrCeilingMs
             },
+            dimWhenLocked = prefs.getBoolean(DIM_WHEN_LOCKED, defaults.dimWhenLocked),
         )
     }
 
@@ -105,6 +107,7 @@ object DisplaySettingsStore {
                 .putBoolean(TREND_ROBUST_SCALE, settings.trendRobustScale)
                 .putBoolean(TREND_HIDE_NO_CONTACT, settings.trendHideNoContact)
                 .putInt(RR_CEILING_MS, settings.rrCeilingMs ?: 0)
+                .putBoolean(DIM_WHEN_LOCKED, settings.dimWhenLocked)
         }
     }
 }

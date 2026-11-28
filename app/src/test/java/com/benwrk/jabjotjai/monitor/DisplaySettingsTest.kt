@@ -27,5 +27,6 @@ class DisplaySettingsTest {
         assertEquals(true, defaults.trendRobustScale)
         assertEquals(true, defaults.trendHideNoContact)
         assertEquals(2_000, defaults.rrCeilingMs)
+        assertEquals(false, defaults.dimWhenLocked)
     }
 }

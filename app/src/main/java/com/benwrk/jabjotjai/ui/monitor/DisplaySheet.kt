@@ -145,6 +145,14 @@ fun DisplaySheet(
                 onCheckedChange = { keep -> onChange { it.copy(beepInBackground = keep) } },
             )
 
+            // What locking the monitor also does; the lock itself is beside Stop on the top bar.
+            Toggle(
+                title = stringResource(R.string.display_lock_dim),
+                hint = stringResource(R.string.display_lock_dim_hint),
+                checked = settings.dimWhenLocked,
+                onCheckedChange = { dim -> onChange { it.copy(dimWhenLocked = dim) } },
+            )
+
             // Asks first: one tap would otherwise lose a layout of rows built up over time.
             var askingToRestore by rememberSaveable { mutableStateOf(false) }
             TextButton(onClick = { askingToRestore = true }) { Text(stringResource(R.string.display_restore)) }

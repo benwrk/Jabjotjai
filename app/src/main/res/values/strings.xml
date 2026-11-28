@@ -87,6 +87,9 @@
     <string name="monitor_stop_body">The strap will be disconnected and this capture will be closed. Capturing again will start a new file.</string>
     <string name="monitor_stop_keep">Keep capturing</string>
     <string name="monitor_stop_tip">Stop the capture</string>
+    <string name="monitor_lock_tip">Lock the screen against stray touches</string>
+    <string name="monitor_locked">Locked. Slide the lock to the middle of the screen to unlock.</string>
+    <string name="monitor_unlock">Unlock</string>
 
     <string name="playback_live">LIVE</string>
     <string name="playback_behind">−%1$s</string>
@@ -148,6 +151,8 @@
     <string name="display_row_scroll">Scroll</string>
     <string name="display_beep_background">Keep beeping in the background</string>
     <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the capture stops. Uses more battery.</string>
+    <string name="display_lock_dim">Dim the screen while locked</string>
+    <string name="display_lock_dim_hint">Locking also turns the screen down to a tenth of full brightness, until it is unlocked.</string>
 
     <string name="capture_notification_hr">%1$d bpm</string>
     <string name="capture_notification_hr_none">— bpm</string>

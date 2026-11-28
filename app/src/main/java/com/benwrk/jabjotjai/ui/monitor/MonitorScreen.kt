@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -154,6 +155,10 @@ fun MonitorScreen(
         }
     }
     var showDisplaySheet by rememberSaveable { mutableStateOf(false) }
+    // Locked against stray touches, as during exercise (see LockLayer), and kept so across a rotation.
+    var locked by rememberSaveable { mutableStateOf(false) }
+    DimWhile(locked && settings.value.dimWhenLocked)
+    HideNavigationWhile(locked)
 
     // Every argument is a remembered state object, so one holder serves for as long as the scale holds.
     val scales = mapOf(RowSignal.ECG to ecgScale, RowSignal.ACC to accScale) + axisScales
@@ -194,7 +199,8 @@ fun MonitorScreen(
             Modifier
         }
         CompositionLocalProvider(LocalCutout provides cutout) {
-            Column(Modifier.fillMaxSize()) {
+            // While locked, a screen reader cannot reach the controls under the lock either.
+            Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
                     MonitorTopBar(
                         sensorId = running.sensorId,
@@ -206,6 +212,8 @@ fun MonitorScreen(
                         beepError = beepError,
                         wide = wide,
                         onStop = onStop,
+                        locked = locked,
+                        onLock = { locked = true },
                     )
                 }
                 (readError ?: live.value.readError)?.let {
@@ -236,6 +244,7 @@ fun MonitorScreen(
                 }
             }
         }
+        if (locked) LockLayer(onUnlock = { locked = false })
     }
 
     if (showDisplaySheet) {

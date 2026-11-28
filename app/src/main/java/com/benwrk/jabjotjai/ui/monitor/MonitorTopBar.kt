@@ -70,14 +70,16 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
  * hides: the strap's id and connection, the phone's time and battery, warnings, the strap's
- * contact, battery, gaps and last RR interval, heart rate with the beat heart, and Stop, which asks
- * first. Every icon says what it is when tapped or held. On a narrow screen it takes two rows.
- * Numbers are in a monospaced face, as on a bedside monitor, so they do not shift as they change.
+ * contact, battery, gaps and last RR interval, heart rate with the beat heart, Stop, which asks
+ * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held. On a narrow
+ * screen it takes two rows. Numbers are in a monospaced face, as on a bedside monitor, so they do
+ * not shift as they change.
  *
  * The connection is always the capture's as it is now; the vitals are at the playhead.
  *
  * @param playheadNs the playhead, on the capture's clock, for whether heart rate is still current
  * @param beepError why the beat beep stopped, or null while it works or is off
+ * @param locked whether the monitor is locked
  */
 @Composable
 fun MonitorTopBar(
@@ -90,6 +92,8 @@ fun MonitorTopBar(
     beepError: String?,
     wide: Boolean,
     onStop: () -> Unit,
+    locked: Boolean,
+    onLock: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snapshot = vitals.value
@@ -123,6 +127,7 @@ fun MonitorTopBar(
             vitalsGrid()
             heart()
             StopButton(onStop)
+            LockButton(locked, onLock)
         }
     } else {
         Column(modifier) {
@@ -131,6 +136,7 @@ fun MonitorTopBar(
                 Spacer(Modifier.weight(1f))
                 warnings()
                 StopButton(onStop)
+                LockButton(locked, onLock)
             }
             Row(rowModifier, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
                 vitalsGrid()
