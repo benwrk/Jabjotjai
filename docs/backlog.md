@@ -294,6 +294,30 @@ moment can be found to the second without zooming. Open: how far up gives which 
 the drag shows the fineness in use. Done when that is chosen, dragging further from the timeline
 moves the playhead in finer steps, and it has been tried on the test phone.
 
+## Make it plain what on the monitor is live and what is past
+
+After a day of using 0.7.0 the owner found it confusing, while scrubbed back, which part of the
+screen shows the past and which shows now (2026-11-28). In the past, the waveforms, the heart-rate
+and RR rows, the heart rate, the heart's flash, contact, the strap's battery, the gap count and
+the last RR show the playhead's moment (`docs/spec.md` 0.2 item 3), but the top bar's clock and the
+phone's battery show now (`readPhoneStatus` in `MonitorTopBar.kt`), in the same style beside them.
+The only sign of being in the past is the grey LIVE at the bottom. A sweeping row adds to it: even
+live, the part right of the cursor is the sweep before.
+
+Proposed:
+
+- **Being in the past is one unmistakable state.** A banner across the top of the waveforms, such
+  as "REPLAY · 03:12:45 · 24:10 behind", goes live when tapped, and the traces take a second
+  colour while in the past. Live looks as it does now.
+- **The top bar is all the playhead's moment**, its clock labelled as such, and only what is about
+  now, the phone's battery and the stop button, sits together apart from it.
+
+Options to weigh once those have been used: the live heart rate shown small beside a replayed one;
+the waveforms scrolling with a playhead line at the right edge while in the past, sweeping again at
+live, though that overrides each row's own choice; and the timeline shading the stretch from the
+knob to live. Done when the owner has chosen, a glance tells past from live on the test phone, and
+`docs/spec.md` says what each part of the monitor shows in the past.
+
 ## Keep the heart-rate scale from jumping when a value moves by one
 
 The heart-rate row's scale is worked out again from the values in view (`trendRange`, in steps of
