@@ -106,7 +106,7 @@ spec changed to say what happens instead.
 ## Find why an update sometimes does not resume the capture
 
 An update during a capture is meant to resume it by itself: Android sends the updated app
-`ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes the capture (decision `0013`). Three
+`ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes the capture (decision `0013`). Four
 times it did not. Each time `adb shell dumpsys activity broadcasts history` listed
 `MY_PACKAGE_REPLACED` to `UpdateReceiver` as SKIPPED, reason `mBroadcastConsumerSkip`, nothing
 else restarted the service, and the capture stayed stopped until the app was opened and Resume
@@ -116,6 +116,12 @@ tapped:
   sending the broadcast.
 - 2026-11-28 at 00:54, with the app off screen after pressing Home. The phone showed its lock
   screen at 00:55; whether it was locked at 00:54 is not known. The capture was stopped for 90 s.
+- 2026-11-28 at 19:12:29, with the monitor on screen and the phone unlocked and awake. The event
+  log has `am_kill` for the update at 19:12:29.520, and `am_proc_start` for `MainActivity`, reason
+  `top-activity`, at 19:12:29.898, 186 ms after the broadcast was queued and before anything
+  opened the app. The install before it, at 19:08:06 with another app on screen and the phone
+  unlocked, went the other way: `am_proc_start` for `UpdateReceiver`, reason `broadcast`, the
+  broadcast delivered 776 ms after it was queued, and the capture resumed.
 
 The other installs that night, ten between 00:09 and 02:12, all from the home screen with the
 phone unlocked, resumed by themselves. Mechanism unconfirmed: what makes Android skip the
