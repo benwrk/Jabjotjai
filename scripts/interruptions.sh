@@ -1,0 +1,202 @@
+#!/bin/sh
+# Drives a recording on an emulator through the interruptions that end the app's process, which a
+# test running inside the app cannot survive, then has the app's own decoders check the files it
+# left (decision 0021).
+#
+#   sh scripts/interruptions.sh SERIAL APK
+#
+# SERIAL is a running emulator's adb serial, such as emulator-5554, on a userdebug image; APK the
+# debug APK to test. It uninstalls the app from that emulator first, so it refuses anything that is
+# not an emulator: on a phone that would delete every recording. Run it from the repository's root.
+#
+# One recording, started with the app's own start intent for a sensor that does not exist (an
+# emulator has none, and only the lifecycle is under test), is in turn updated, force-stopped,
+# resumed from the offer, killed, and swiped away from recent apps, then stopped, which puts it in
+# the bin because no sensor sent it anything. Its files are copied from the bin to
+# app/build/interruptions with what each segment should show, and InterruptedRecordingFilesTest
+# reads them.
+#
+# Only POSIX sh, grep, sed and tr features, so it behaves the same under Git for Windows and Linux.
+# The checks rely on `adb shell` exiting with the status of the command it ran, as platform-tools
+# 37.0.3 did on 2026-11-29 (`adb shell false` gave 1, `adb shell exit 3` gave 3).
+
+set -eu
+
+# Git for Windows rewrites an argument that starts with / into a Windows path before running a
+# program, which would turn the device's /sdcard into a folder under its own install directory.
+export MSYS_NO_PATHCONV=1
+
+serial=${1:?usage: sh scripts/interruptions.sh SERIAL APK}
+apk=${2:?usage: sh scripts/interruptions.sh SERIAL APK}
+package=com.benwrk.jabjotjai
+out=app/build/interruptions
+adb_tool=${ANDROID_HOME:+$ANDROID_HOME/platform-tools/}adb
+
+adb() { "$adb_tool" -s "$serial" "$@"; }
+die() { explained=1; printf 'interruptions: %s\n' "$*" >&2; exit 1; }
+say() { step=$*; printf 'interruptions: %s\n' "$*"; }
+step='checking the emulator'
+explained=
+# Names the step a failed command stopped, when nothing has said why.
+trap 'status=$?; [ "$status" = 0 ] || [ -n "$explained" ] || printf "interruptions: stopped while %s, status %s\n" "$step" "$status" >&2' EXIT
+# Runs a command on the device and gives its output with Unix line endings. Fails when the command
+# does, or when adb cannot reach the device, so a command adb never delivered stops the run where it
+# was lost rather than passing for one that ran: adb's local server can stop answering for a moment.
+shell() {
+    output=$(adb shell "$@") || return
+    [ -z "$output" ] || printf '%s\n' "$output" | tr -d '\r'
+}
+
+# Waits up to $1 seconds for the command after it to succeed.
+wait_for() {
+    seconds=$1
+    shift
+    while [ "$seconds" -gt 0 ]; do
+        if "$@"; then return 0; fi
+        sleep 1
+        seconds=$((seconds - 1))
+    done
+    return 1
+}
+
+segments() { shell run-as "$package" ls -t files/raw 2> /dev/null | grep '\.jsonl$' | sed 's/\.jsonl$//' || true; }
+newest_segment() { segments | head -n 1; }
+segment_count() { segments | grep -c . || true; }
+has_segment() { [ -n "$(newest_segment)" ]; }
+has_ending_note() { adb shell run-as "$package" ls "files/raw/$1.ending.json" > /dev/null 2>&1; }
+is_root() { [ "$(shell whoami)" = root ]; }
+newer_segment_than() { [ -n "$(newest_segment)" ] && [ "$(newest_segment)" != "$1" ]; }
+running() { [ -n "$(shell pidof "$package")" ]; }
+not_running() { ! running; }
+# Whether the bin holds recording $1 down to its segment $2: segments go there oldest first.
+in_bin() { adb shell run-as "$package" ls "files/bin/$1/$2.jsonl" > /dev/null 2>&1; }
+in_recents() { shell dumpsys activity recents | grep -q "$package"; }
+not_in_recents() { ! in_recents; }
+
+# The bounds, "left top right bottom", of the first element on screen whose attribute $1 is $2, as
+# UI Automator's dump of the screen places it; nothing when there is none.
+bounds_of() {
+    shell uiautomator dump /sdcard/interruptions.xml > /dev/null
+    shell cat /sdcard/interruptions.xml | tr '>' '\n' |
+        sed -n "s/.* $1=\"$2\".* bounds=\"\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]\".*/\1 \2 \3 \4/p" | head -n 1
+}
+
+tap_text() {
+    bounds=$(bounds_of text "$1")
+    [ -n "$bounds" ] || die "no \"$1\" on screen"
+    set -- $bounds
+    shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+
+# Recent apps labels the app's card with the app's name.
+shows_card() { [ -n "$(bounds_of content-desc Jabjotjai)" ]; }
+
+start_intent="am start-foreground-service -n $package/.capture.CaptureService -a $package.action.START_CAPTURE \
+--es sensor_id 0FA4E001 --es sensor_name 'Polar H10 0FA4E001' --es sensor_address 02:00:00:00:00:01"
+stop_intent="am startservice -n $package/.capture.CaptureService -a $package.action.STOP_CAPTURE"
+
+case $serial in emulator-*) ;; *) die "$serial is not an emulator's serial" ;; esac
+[ "$(shell getprop ro.kernel.qemu)" = 1 ] || die "$serial does not report itself as an emulator"
+[ -f "$apk" ] || die "no APK at $apk"
+adb root > /dev/null
+adb wait-for-device
+wait_for 30 is_root || die "adb could not run as root on $serial"
+
+rm -rf "$out"
+# Stands for the device's raw directory, which the stop at the end leaves empty; the app's reader
+# of the bin takes one.
+mkdir -p "$out/raw"
+expected=$out/expected.part
+
+say "installing afresh"
+adb uninstall "$package" > /dev/null 2>&1 || true
+adb install "$apk" > /dev/null
+for permission in BLUETOOTH_CONNECT BLUETOOTH_SCAN POST_NOTIFICATIONS; do
+    shell pm grant "$package" "android.permission.$permission"
+done
+
+say "starting a recording"
+shell "$start_intent" > /dev/null
+wait_for 20 has_segment || die "no segment started"
+first=$(newest_segment)
+
+say "updating it, with the app off screen"
+shell input keyevent KEYCODE_HOME
+adb install -r "$apk" > /dev/null
+wait_for 60 newer_segment_than "$first" || die "the update did not resume $first"
+wait_for 10 has_ending_note "$first" || die "no ending note for $first"
+printf '%s PACKAGE_UPDATED\n' "$first" > "$expected"
+second=$(newest_segment)
+
+say "force-stopping it"
+shell am force-stop "$package"
+wait_for 10 not_running || die "the app still runs after Force stop"
+sleep 5
+running && die "something restarted the app after Force stop"
+[ "$(newest_segment)" = "$second" ] || die "a segment started after Force stop"
+say "opening the app, which offers to resume"
+shell am start -n "$package/.MainActivity" > /dev/null
+wait_for 20 has_ending_note "$second" || die "opening the app wrote no ending note for $second"
+sleep 2
+tap_text Resume
+wait_for 20 newer_segment_than "$second" || die "Resume did not start a segment"
+printf '%s USER_REQUESTED\n' "$second" >> "$expected"
+third=$(newest_segment)
+
+say "killing its process"
+shell input keyevent KEYCODE_HOME
+sleep 1
+process=$(shell pidof "$package") || die "the app is not running to kill"
+# As the app's own user, as the test phone's recording was killed.
+shell run-as "$package" kill -9 "$process"
+wait_for 90 newer_segment_than "$third" || die "nothing restarted the recording after the kill"
+wait_for 10 has_ending_note "$third" || die "no ending note for $third"
+printf '%s SIGNALED\n' "$third" >> "$expected"
+fourth=$(newest_segment)
+
+say "swiping the app away from recent apps"
+shell am start -n "$package/.MainActivity" > /dev/null
+sleep 3
+process=$(shell pidof "$package") || die "the app is not running to swipe away"
+wait_for 10 in_recents || die "the app is not in recent apps to swipe away"
+shell input keyevent KEYCODE_APP_SWITCH
+# Swiped from where recent apps places the card, once it shows it.
+wait_for 10 shows_card || die "recent apps does not show the app's card"
+sleep 1
+card=$(bounds_of content-desc Jabjotjai)
+[ -n "$card" ] || die "the app's card left recent apps before the swipe"
+set -- $card
+# Up from two thirds down the card to its top, over 600 ms. On the API 37 emulator on 2026-11-29
+# this dismissed the card 12 times in 12; from the card's centre it never did (0 in 5), and faster
+# swipes only sometimes (150 ms: 7 in 10). Mechanism unconfirmed.
+shell input swipe $((($1 + $3) / 2)) $(($2 + ($4 - $2) * 2 / 3)) $((($1 + $3) / 2)) "$2" 600
+wait_for 10 not_in_recents || die "the swipe did not remove the app from recent apps"
+sleep 5
+[ "$(shell pidof "$package")" = "$process" ] || die "swiping the app away ended its process"
+[ "$(newest_segment)" = "$fourth" ] || die "swiping the app away started a segment"
+has_ending_note "$fourth" && die "swiping the app away ended $fourth"
+
+# No sensor sent a frame, so stopping puts the recording in the bin (docs/spec.md, 0.8 item 8).
+say "stopping it, which puts it in the bin"
+shell "$stop_intent" > /dev/null
+wait_for 20 in_bin "$first" "$fourth" || die "stopping did not put the recording in the bin"
+printf '%s user_stop\n' "$fourth" >> "$expected"
+[ "$(segment_count)" = 0 ] || die "stopping left $(segment_count) segments out of the bin"
+
+say "copying the files"
+mkdir -p "$out/bin/$first"
+for file in $(shell run-as "$package" ls "files/bin/$first"); do
+    adb exec-out run-as "$package" cat "files/bin/$first/$file" > "$out/bin/$first/$file"
+done
+mv "$expected" "$out/expected"
+
+say "checking them with the app's decoders"
+result=app/build/test-results/testDebugUnitTest/TEST-com.benwrk.jabjotjai.capture.InterruptedRecordingFilesTest.xml
+# Removed first, so only a result this run wrote can pass.
+rm -f "$result"
+./gradlew :app:testDebugUnitTest --tests com.benwrk.jabjotjai.capture.InterruptedRecordingFilesTest --console=plain > "$out/gradle.log" 2>&1 ||
+    die "InterruptedRecordingFilesTest failed; see $out/gradle.log"
+[ -f "$result" ] || die "InterruptedRecordingFilesTest did not run; see $out/gradle.log"
+grep -q 'tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$result" ||
+    die "InterruptedRecordingFilesTest did not run and pass; see $result"
+say "every interruption left the recording as decided"
