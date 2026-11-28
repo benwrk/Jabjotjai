@@ -104,30 +104,33 @@ Proposed; nothing is built until the owner accepts it.
   notification tests need and an ATD image leaves out. Which such image Google publishes for API 37
   is checked when the job is built. This replaces decision `0011`'s "No instrumented tests run in
   CI".
-
-## Open
-
-**How are the interruptions that end the app's process tested?** An update, Force stop, a kill
-that Android restarts and swiping the app away all end a test that runs in the app's process.
-
-- (a) A separate `com.android.test` module that runs in a process of its own through
-  `android.experimental.self-instrumenting`, driving the app with UI Automator. Not documented by
-  Android; only its benchmark sample uses it.
-- (b) A script on the CI machine that drives the emulator with `adb`, as the test phone was driven
+- **The interruptions that end the app's process are driven from outside it**, since an update,
+  Force stop, a kill that Android restarts and swiping the app away all end a test that runs in
+  it. A script on the CI machine drives the same emulator with `adb`, as the test phone was driven
   on 2026-11-28 (`install -r`, `am force-stop`, `kill`, input), then pulls the raw files and checks
-  them with the app's own decoders on the JVM. It uses only documented tools.
-- (c) Leave them to the test phone.
+  them with the app's own decoders on the JVM; it uses only documented tools. The app runs without
+  a test runner there, so it uses the real SDK and finds no strap: the script checks the lifecycle
+  the backlog names, the ending note and its reason, the resumed file's `continues`, and whether
+  the service came back, not frames after the resume. On an emulator without a strap the scan
+  finds nothing, and whether a capture started by a test with the fake keeps running after the
+  test run ends is not documented, so how the script starts a capture is settled by a probe on the
+  emulator before it is built.
+- **The test phone checks them too, with the strap on**: before a release, and after a change to
+  how a capture stops or resumes. It covers what only it can show: frames after the resume, and
+  One UI's own handling, such as the update that did not resume the capture while the app was on
+  screen. Recommended, not required for a release, as the backlog asks.
 
-In (a) and (b) the app runs without a test runner, so it uses the real SDK and finds no strap.
-What can be checked is the lifecycle the backlog names: the ending note and its reason, the
-resumed file's `continues`, and whether the service came back; not frames after the resume, which
-would need the fake in a build that is not a test. A capture also has to be started first. On an
-emulator without a strap, the scan finds nothing, and whether a capture started by a test with the
-fake keeps running after the test run ends is not documented.
-
-Proposed: (b), after a probe on the emulator of how a capture can be started for it.
+The owner chose the script, with the test phone as well at times (2026-11-28), over a separate
+test module and over leaving these to the test phone alone.
 
 ## Rejected
+
+**A separate `com.android.test` module running in a process of its own**, through
+`android.experimental.self-instrumenting`, to drive the app with UI Automator. Android does not
+document the property; only its benchmark sample uses it.
+
+**Leaving the interruptions to the test phone alone.** They would then be checked only when
+someone has the phone and the strap at hand, which is what the backlog set out to change.
 
 **Faking `PolarBleApi` itself.** A subclass of the SDK's abstract class would override up to 156
 members to use eight, and would break whenever an SDK upgrade added one. Java's proxies, which can
