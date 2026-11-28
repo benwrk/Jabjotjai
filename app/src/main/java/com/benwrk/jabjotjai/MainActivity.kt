@@ -47,9 +47,9 @@ import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
- * The only screen host. It shows the monitor while a capture runs, until Back leaves it for Main,
- * and otherwise Main, the list of recordings, and the pages reached from it (`docs/spec.md` 0.8
- * items 3 to 7). The capture itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and
+ * The only screen host. It shows the monitor while a recording runs, until Back leaves it for
+ * Main, and otherwise Main, the list of recordings, and the pages reached from it (`docs/spec.md`
+ * 0.8 items 3 to 7). Capturing itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and
  * does not depend on this activity existing.
  */
 class MainActivity : ComponentActivity() {
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The notification's Stop opens the app with [EXTRA_ASK_TO_STOP], so the monitor asks before
-     * stopping, as its own stop does. Only while a capture runs: there is nothing to stop otherwise.
+     * stopping, as its own stop does. Only while a recording runs: there is nothing to stop otherwise.
      */
     private fun askToStopIf(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_ASK_TO_STOP, false) != true) return
@@ -95,7 +95,7 @@ private sealed interface Page {
     data object Main : Page
     data object Picker : Page
     data object Bin : Page
-    data class Recording(val session: String) : Page
+    data class Recording(val recordingId: String) : Page
 }
 
 /** Keeps the page across the activity being recreated, as one string. */
@@ -105,7 +105,7 @@ private val PageSaver = Saver<Page, String>(
             Page.Main -> "main"
             Page.Picker -> "picker"
             Page.Bin -> "bin"
-            is Page.Recording -> "recording:" + page.session
+            is Page.Recording -> "recording:" + page.recordingId
         }
     },
     restore = { saved ->
@@ -126,9 +126,9 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
     val stopAsked by StopQuestion.asked.collectAsState()
     var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf<Page>(Page.Main) }
 
-    // The monitor opens for each capture as it starts, and when the app is opened while one runs;
+    // The monitor opens for each segment as it starts, and when the app is opened while one runs;
     // Back leaves it for Main, and the running recording's row there opens it again. [monitorFor]
-    // is the capture it last opened for, so a capture not yet seen shows it from the first frame.
+    // is the segment it last opened for, so a segment not yet seen shows it from the first frame.
     var monitorFor by rememberSaveable { mutableStateOf<String?>(null) }
     var monitorOpen by rememberSaveable { mutableStateOf(false) }
     val runningPath = running?.file?.path
@@ -137,7 +137,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
             monitorFor = runningPath
             monitorOpen = true
         } else if (runningPath == null && monitorFor != null) {
-            // The capture ended: back to Main, whichever page it was started from.
+            // The recording ended: back to Main, whichever page it was started from.
             monitorFor = null
             monitorOpen = false
             page = Page.Main
@@ -167,7 +167,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                     running = running,
                     failure = (state as? CaptureState.Failed)?.message,
                     onStartWith = { sensor ->
-                        // Main offers a strap to start with only if its address is known.
+                        // Main offers a sensor to start with only if its address is known.
                         val address = sensor.address
                         if (address != null) withBluetooth { Capture.start(context, sensor.id, sensor.name, address) }
                     },
@@ -175,7 +175,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                     onOpenMonitor = { monitorOpen = true },
                     onOpenRecording = { page = Page.Recording(it) },
                     onOpenBin = { page = Page.Bin },
-                    onResume = { capture -> Capture.resume(context, capture) },
+                    onResume = { stopped -> Capture.resume(context, stopped) },
                 )
                 Page.Picker -> {
                     BackHandler { page = Page.Main }
@@ -201,7 +201,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                     BackHandler { page = Page.Main }
                     RecordingScreen(
                         viewModel = recordingsViewModel,
-                        session = current.session,
+                        recordingId = current.recordingId,
                         running = running,
                         onBack = { page = Page.Main },
                         onOpenMonitor = { monitorOpen = true },

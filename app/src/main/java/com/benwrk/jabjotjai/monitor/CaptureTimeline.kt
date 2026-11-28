@@ -9,7 +9,7 @@ import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawRecord
 
-/** When a record happened on the phone's monotonic clock: its receive time, or a gap's end, else its start. */
+/** When a record happened on the device's monotonic clock: its receive time, or a gap's end, else its start. */
 fun RawRecord.timeMonoNs(): Long = when (this) {
     is HeaderRecord -> start.monoNs
     is EventRecord -> monoNs
@@ -20,7 +20,7 @@ fun RawRecord.timeMonoNs(): Long = when (this) {
     is EndRecord -> monoNs
 }
 
-/** The capture's connection, strap battery and gap count as they stood at some moment. */
+/** The recording's connection, sensor battery and gap count as they stood at some moment. */
 data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, val gaps: Int) {
     companion object {
         val INITIAL = CaptureStateAt(connection = null, batteryPercentage = null, gaps = 0)
@@ -28,11 +28,11 @@ data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, 
 }
 
 /**
- * A map of a running capture's raw file, built by the one reader that reads it from its first
- * line: where in the file each second of the capture starts, and how the connection, battery and
+ * A map of a segment's raw file, built by the one reader that reads it from its first line:
+ * where in the file each second of the segment starts, and how the connection, battery and
  * gap count changed. A reader that jumps to an earlier moment starts at [markAtOrBefore] and takes
  * the state from [stateAt], rather than reading the whole file again, which takes
- * more time the longer the capture runs.
+ * more time the longer the segment runs.
  *
  * Thread-safe: one reader adds to it while others look things up.
  */
@@ -107,7 +107,7 @@ class CaptureTimeline(private val stepNs: Long = STEP_NS) {
     }
 
     companion object {
-        /** One noted line a second: about 30,000 for an 8-hour capture. */
+        /** One noted line a second: about 30,000 for an 8-hour segment. */
         const val STEP_NS: Long = 1_000_000_000L
     }
 }

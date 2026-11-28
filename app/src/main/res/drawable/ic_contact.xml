@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The strap's skin contact, on the monitor's top bar: the chest strap seen from the skin side, a
+<!-- The sensor's skin contact, on the monitor's top bar: the chest strap seen from the skin side, a
      band with its two electrode areas; tinted where it is drawn. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

@@ -163,7 +163,7 @@ fun MonitorScreen(
 
     // Every argument is a remembered state object, so one holder serves for as long as the scale holds.
     val scales = mapOf(RowSignal.ECG to ecgScale, RowSignal.ACC to accScale) + axisScales
-    // Heart-rate and RR rows draw on the capture's own reading, which holds its whole history.
+    // Heart-rate and RR rows draw on the capture service's reading, which holds their whole history.
     val trends = remember { derivedStateOf { live.value.snapshot } }
     // The history of the segments this recording continues: only ever this segment's, never a late
     // result for another.
@@ -189,7 +189,7 @@ fun MonitorScreen(
         // reports no navigation bar, only a gesture area at the bottom, 84 px high, with the handle drawn
         // 15 to 25 px above the bottom edge (`dumpsys window` and a screenshot, One UI 9, 2026-11-28).
         // Half that area clears the handle with room to spare; the whole of it left a gap the owner found
-        // too wide. With navigation buttons the phone reports a navigation bar, 126 px high, which the
+        // too wide. With navigation buttons the device reports a navigation bar, 126 px high, which the
         // root's padding already keeps clear, so it is taken off and the bar is not lifted again. Landscape
         // keeps the height for the traces.
         val density = LocalDensity.current
@@ -232,7 +232,7 @@ fun MonitorScreen(
                         playback = playback.value,
                         startNs = captureStartNs,
                         nowNs = secondsClock.value,
-                        sessionSeconds = captureStartNs?.let { ((secondsClock.value - it) / 1_000_000_000L).coerceAtLeast(0) },
+                        recordingSeconds = captureStartNs?.let { ((secondsClock.value - it) / 1_000_000_000L).coerceAtLeast(0) },
                         settings = settings.value,
                         onSettings = viewModel::updateDisplaySettings,
                         onOpenSettings = { showDisplaySheet = true },
@@ -619,7 +619,7 @@ private fun rememberSecondsClock(): State<Long> {
     return clock
 }
 
-/** Physical scale from the density the phone reports, so 25 mm/s is 25 millimetres on the glass. */
+/** Physical scale from the density the device reports, so 25 mm/s is 25 millimetres on the glass. */
 @Composable
 private fun rememberPxPerMm(): Float {
     val metrics = LocalResources.current.displayMetrics
@@ -673,9 +673,9 @@ private fun TrendBand(
 private const val TREND_JOIN_NS = 10_000_000_000L
 
 /**
- * How the history of the files a capture continues stands, on a heart-rate or RR graph: while it is
- * read, how far, as a bar and a percentage; once read, how many earlier recordings could not be,
- * so a stretch missing for that reason never passes for a quiet one.
+ * How the history of the segments a recording continues stands, on a heart-rate or RR graph: while
+ * it is read, how far, as a bar and a percentage; once read, how many earlier segments could not
+ * be, so a stretch missing for that reason never passes for a quiet one.
  */
 @Composable
 private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color) {

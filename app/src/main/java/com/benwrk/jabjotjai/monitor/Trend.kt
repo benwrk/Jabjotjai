@@ -3,9 +3,9 @@ package com.benwrk.jabjotjai.monitor
 import kotlin.math.ceil
 
 /**
- * A view of a [TrendSeries] as it stood: its first [size] points, times on the phone's monotonic
+ * A view of a [TrendSeries] as it stood: its first [size] points, times on the device's monotonic
  * clock, oldest first, with [BREAK] for a value where a line must not be drawn across, and for each
- * whether the strap had skin [contact] when it sent it.
+ * whether the sensor had skin [contact] when it sent it.
  */
 class TrendSnapshot(val tNs: LongArray, val values: IntArray, val contact: BooleanArray, val size: Int) {
     companion object {
@@ -28,7 +28,7 @@ internal class TrendSeries {
     private var contact = BooleanArray(INITIAL_CAPACITY)
     private var size = 0
 
-    /** Adds [value] at [tNs], with whether the strap had skin [contact] when it sent it. */
+    /** Adds [value] at [tNs], with whether the sensor had skin [contact] when it sent it. */
     fun append(tNs: Long, value: Int, contact: Boolean = true) {
         if (size == this.tNs.size) {
             this.tNs = this.tNs.copyOf(size * 2)
@@ -54,9 +54,9 @@ internal class TrendSeries {
 }
 
 /**
- * When each of a heart-rate frame's RR intervals ended, on the phone's monotonic clock: the last at
+ * When each of a heart-rate frame's RR intervals ended, on the device's monotonic clock: the last at
  * [receivedMonoNs], when the frame arrived, and each earlier one an interval before the next. The
- * strap sends no time per interval, so this places them as the frame implies.
+ * sensor sends no time per interval, so this places them as the frame implies.
  */
 fun rrEndTimes(receivedMonoNs: Long, rrMs: List<Int>): LongArray {
     val times = LongArray(rrMs.size)
@@ -70,12 +70,12 @@ fun rrEndTimes(receivedMonoNs: Long, rrMs: List<Int>): LongArray {
 
 /**
  * How a heart-rate or RR row treats values that would mislead it, such as an RR interval of
- * twelve seconds sent while the strap had no skin contact. Only what is drawn changes; the raw file
+ * twelve seconds sent while the sensor had no skin contact. Only what is drawn changes; the raw file
  * keeps every value.
  *
  * @param robust the scale fits the middle [ROBUST_SHARE] of the values rather than all of them, and
  *   values beyond it are drawn at its edge as clipped
- * @param hideNoContact values the strap sent without skin contact are not drawn; otherwise they are
+ * @param hideNoContact values the sensor sent without skin contact are not drawn; otherwise they are
  *   drawn dimmed. Either way they do not set the scale.
  * @param ceiling values above it are not counted towards the scale, so they are drawn at its top
  *   edge as clipped; null for none

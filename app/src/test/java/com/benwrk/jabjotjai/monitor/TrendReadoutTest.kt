@@ -90,7 +90,7 @@ class TrendReadoutTest {
 
     @Test
     fun theTimeBetweenAnEarlierFileAndTheCurrentOneIsABreak() {
-        // An earlier file ends with a break (MonitorModel.endEarlier); the current one starts later.
+        // An earlier segment ends with a break (MonitorModel.endEarlier); the current one starts later.
         val earlier = trend(5 * s to 55, 6 * s to TrendSnapshot.BREAK)
         val current = trend(20 * s to 70)
         assertTrue(inTrendBreak(listOf(earlier, current), 10 * s))

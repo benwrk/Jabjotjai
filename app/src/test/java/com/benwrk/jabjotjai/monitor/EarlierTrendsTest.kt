@@ -29,9 +29,9 @@ class EarlierTrendsTest {
 
     private val s = 1_000_000_000L
 
-    private fun header(session: String, wallMs: Long, monoNs: Long, continues: String? = null) = HeaderRecord(
+    private fun header(segment: String, wallMs: Long, monoNs: Long, continues: String? = null) = HeaderRecord(
         schema = RAW_SCHEMA,
-        segment = session,
+        segment = segment,
         app = "0.6.0 (6000)",
         sdk = "9.0.0",
         device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
@@ -48,7 +48,7 @@ class EarlierTrendsTest {
         File(folder.root, "${header.segment}.jsonl").apply { writeText((listOf(header) + records).joinToString("\n", postfix = "\n") { RawCodec.encode(it) }) }
 
     @Test
-    fun withinOneRunOfThePhoneTheClocksAgree() {
+    fun withinOneRunOfTheDeviceTheClocksAgree() {
         val earlier = header("a", wallMs = 1_000_000, monoNs = 100 * s)
         val current = header("b", wallMs = 1_300_000, monoNs = 400 * s)
         assertEquals(0L, clockShiftNs(earlier, current))
@@ -78,7 +78,7 @@ class EarlierTrendsTest {
         val trend = model.snapshot().heartRateTrend
         assertEquals(listOf(61, 63, TrendSnapshot.BREAK, 70), trend.values.take(trend.size))
         assertEquals(listOf(101 * s, 103 * s, 103 * s, 111 * s), trend.tNs.take(trend.size))
-        // Nothing else of the earlier file is shown.
+        // Nothing else of the earlier segment is shown.
         assertEquals(0, model.snapshot().ecg.size)
     }
 
@@ -86,8 +86,8 @@ class EarlierTrendsTest {
     fun aMissingEarlierFileBreaksTheChainAndIsCountedAsNotRead() {
         val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "gone")
         assertEquals(EarlierChain(segments = emptyList(), brokenAt = "gone"), earlierSegments(folder.root, b))
-        // Counted, so the trend rows say a recording could not be read rather than showing a
-        // capture that continues nothing.
+        // Counted, so the trend rows say part of the recording could not be read rather than showing a
+        // segment that continues nothing.
         val read = readEarlierTrends(MonitorModel(), folder.root, b)
         assertEquals(EarlierTrendsRead(segments = 1, bytes = 1, unreadable = 1, finished = true), read)
     }
@@ -154,7 +154,7 @@ class EarlierTrendsTest {
 
     @Test
     fun afterARestartAnEarlierFilesTrendsAndPlacesAreMovedOntoTheCurrentClock() {
-        // As in the restart above: the earlier file's times move by -1095 s.
+        // As in the restart above: the earlier segment's times move by -1095 s.
         val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)
         val file = write(a, EventRecord(0, 100 * s + 1, RawEvents.CONNECTED), hr(101 * s, 61), hr(103 * s, 63))
         val b = header("b", wallMs = 2_000_000, monoNs = 5 * s, continues = "a")
@@ -178,12 +178,12 @@ class EarlierTrendsTest {
     }
 
     @Test
-    fun aRecordIsMovedOnlyOnThePhonesClockAndNotCopiedWhenThereIsNothingToMove() {
+    fun aRecordIsMovedOnlyOnTheDevicesClockAndNotCopiedWhenThereIsNothingToMove() {
         val record = hr(101 * s, 61)
         assertTrue(record.shiftedBy(0) === record)
         assertEquals(record.copy(monoNs = 91 * s), record.shiftedBy(-10 * s))
         val ecg = EcgRecord(0, 102 * s, listOf(7), listOf(5))
-        // The strap's own sample times stay as it sent them.
+        // The sensor's own sample times stay as it sent them.
         assertEquals(EcgRecord(0, 92 * s, listOf(7), listOf(5)), ecg.shiftedBy(-10 * s))
     }
 

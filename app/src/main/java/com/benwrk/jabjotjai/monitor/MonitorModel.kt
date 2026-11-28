@@ -23,10 +23,10 @@ class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
 /** When the latest frame of a stream was received, and the sensor time of its last sample. */
 data class FrameTiming(val lastSampleTNs: Long, val receivedMonoNs: Long)
 
-/** A recorded gap in a waveform stream, from its last sample before to its first after, on the strap's clock. */
+/** A recorded gap in a waveform stream, from its last sample before to its first after, on the sensor's clock. */
 data class SensorGap(val fromTNs: Long, val toTNs: Long)
 
-/** The latest heart-rate record, as the strap reported it. */
+/** The latest heart-rate record, as the sensor reported it. */
 data class HeartRate(val bpm: Int, val lastRrMs: Int?, val contact: Boolean?, val receivedMonoNs: Long)
 
 /** Everything the monitor screen shows, as of the last line read. */
@@ -46,9 +46,9 @@ data class MonitorSnapshot(
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
     val connection: String?,
     val gaps: Int,
-    /** When to signal the strap's recent beats, on the phone's monotonic clock, oldest first (see [BeatSchedule]). */
+    /** When to signal the sensor's recent beats, on the device's monotonic clock, oldest first (see [BeatSchedule]). */
     val beats: List<Long>,
-    /** Heart rate as the strap reported it, the whole capture, for the heart-rate rows. */
+    /** Heart rate as the sensor reported it, the whole recording, for the heart-rate rows. */
     val heartRateTrend: TrendSnapshot,
     /** Each RR interval in ms, at the time it ended (see [rrEndTimes]), for the RR rows. */
     val rrTrend: TrendSnapshot,
@@ -81,7 +81,7 @@ data class MonitorSnapshot(
 
 /**
  * Folds the lines of a raw file into what the monitor shows. It keeps only the last [keepNs] of
- * each waveform, by sensor time, and derives nothing from the samples. Beats are the strap's own,
+ * each waveform, by sensor time, and derives nothing from the samples. Beats are the sensor's own,
  * from its heart-rate records.
  *
  * Not thread-safe: one reader feeds it.
@@ -185,9 +185,9 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     }
 
     /**
-     * Takes [line] from a file this capture continues into the heart-rate and RR history only, its
-     * times moved by [shiftNs] onto this file's clock (see [clockShiftNs]): nothing else of an
-     * earlier file is shown. Its gaps and disconnections break the history, as this file's do.
+     * Takes [line] from a segment this one continues into the heart-rate and RR history only, its
+     * times moved by [shiftNs] onto this segment's clock (see [clockShiftNs]): nothing else of an
+     * earlier segment is shown. Its gaps and disconnections break the history, as this segment's do.
      */
     fun acceptEarlier(line: RawLine, shiftNs: Long) {
         when (val record = (line as? RawLine.Record)?.record) {
@@ -198,11 +198,11 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         }
     }
 
-    /** Ends an earlier file at [atNs]: the time until the next file is a break, never joined. */
+    /** Ends an earlier segment at [atNs]: the interruption until the next one is a break, never joined. */
     fun endEarlier(atNs: Long) = breakTrends(atNs)
 
     private fun appendTrends(record: HrRecord, shiftNs: Long) {
-        // A strap that does not report contact at all is taken to have it.
+        // A sensor that does not report contact at all is taken to have it.
         val contact = record.contact || !record.contactSupported
         if (record.bpm > 0) heartRateTrend.append(record.monoNs + shiftNs, record.bpm, contact)
         if (record.rrAvailable) {
@@ -309,7 +309,7 @@ internal class SensorGaps {
     private val gaps = ArrayList<SensorGap>()
 
     /**
-     * Keeps [record]'s span. A strap whose clock went back on reconnecting gives a gap that ends
+     * Keeps [record]'s span. A sensor whose clock went back on reconnecting gives a gap that ends
      * before it starts, on two different runs of its clock, which places nothing, so it is not kept.
      */
     fun add(record: GapRecord) {
@@ -320,7 +320,7 @@ internal class SensorGaps {
 
     /**
      * After a frame whose last sample is at [newestTNs]: drops the gaps that ended more than [keepNs]
-     * before it, as the samples are, and any that end after it. On one run of the strap's clock a gap
+     * before it, as the samples are, and any that end after it. On one run of the sensor's clock a gap
      * ends at a sample already received, so a gap ending later is from a run before the clock went
      * back, and would otherwise be read against the new run's times.
      */
@@ -331,7 +331,7 @@ internal class SensorGaps {
     fun snapshot(): List<SensorGap> = gaps.toList()
 }
 
-/** Time since the capture started, from the header's monotonic stamp, in whole seconds; null before the header is read. */
+/** Time since this segment started, from the header's monotonic stamp, in whole seconds; null before the header is read. */
 fun MonitorSnapshot.elapsedSeconds(nowMonoNs: Long): Long? =
     header?.let { ((nowMonoNs - it.start.monoNs) / 1_000_000_000L).coerceAtLeast(0) }
 
@@ -341,7 +341,7 @@ fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(seconds / 3600, s
 /**
  * The least delay seen, over the last [WINDOW_NS] of frames, between a stream's last sample being
  * taken and its frame arriving. Frames are only ever delayed on the way, by amounts that vary from
- * frame to frame, so the least delay is the steadiest map from the strap's clock to the phone's.
+ * frame to frame, so the least delay is the steadiest map from the sensor's clock to the device's.
  * The sweep's cursor, anchored to each frame's own arrival, jumped by that variation at every
  * frame; anchored to this, it moves at an even pace.
  */
@@ -351,7 +351,7 @@ internal class ArrivalDelay {
 
     /** The timing to draw [lastSampleTNs] with, its frame having arrived at [receivedMonoNs]. */
     fun timing(previous: FrameTiming?, lastSampleTNs: Long, receivedMonoNs: Long): FrameTiming {
-        // The strap's clock went back, as on reconnecting: delays measured against it no longer hold.
+        // The sensor's clock went back, as on reconnecting: delays measured against it no longer hold.
         if (previous != null && lastSampleTNs < previous.lastSampleTNs) {
             received.clear()
             delays.clear()

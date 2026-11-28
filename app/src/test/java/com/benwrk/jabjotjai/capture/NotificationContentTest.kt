@@ -20,7 +20,7 @@ class NotificationContentTest {
     private val second = 1_000_000_000L
     private val startMonoNs = 100 * second
 
-    /** A capture that started at [startMonoNs], connected, reported battery, and sent one heart rate a second later. */
+    /** A segment that started at [startMonoNs], connected, reported battery, and sent one heart rate a second later. */
     private fun snapshot(): MonitorSnapshot {
         val model = MonitorModel(keepNs = 0)
         model.setHeader(

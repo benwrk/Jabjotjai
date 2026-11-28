@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
-/** Lists the H10 straps in range; picking one starts a capture. */
+/** Lists the H10 sensors in range; picking one starts a recording. */
 @Composable
 fun DevicePickerScreen(
     viewModel: ScanViewModel,

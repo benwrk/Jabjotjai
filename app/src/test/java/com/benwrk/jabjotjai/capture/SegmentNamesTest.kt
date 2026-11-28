@@ -23,7 +23,7 @@ class SegmentNamesTest {
     }
 
     @Test
-    fun theRawFileIsNamedAfterTheSession() {
+    fun theRawFileIsNamedAfterTheSegment() {
         assertEquals(File("raw", "20261127T080203Z-3f9a.jsonl"), SegmentNames.rawFile(File("raw"), "20261127T080203Z-3f9a"))
     }
 }

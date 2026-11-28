@@ -79,7 +79,7 @@ class SegmentCapture(private val writer: RawWriter) {
     }
 
     private fun write(record: RawRecord) {
-        check(!ended) { "the session has ended; nothing more may be written" }
+        check(!ended) { "the segment has ended; nothing more may be written" }
         writer.write(record)
     }
 }

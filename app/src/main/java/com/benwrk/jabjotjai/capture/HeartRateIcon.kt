@@ -14,8 +14,8 @@ import com.benwrk.jabjotjai.R
 import kotlin.math.roundToInt
 
 /**
- * The capture notification's status-bar icon while a heart rate is current: the monitor's heart
- * with the strap's heart rate cut out of it. The digits are left transparent rather than drawn in
+ * The status-bar icon of the recording's notification while a heart rate is current: the monitor's
+ * heart with the sensor's heart rate cut out of it. The digits are left transparent rather than drawn in
  * a colour, so the icon reads the same whatever single colour the status bar paints it in.
  */
 object HeartRateIcon {

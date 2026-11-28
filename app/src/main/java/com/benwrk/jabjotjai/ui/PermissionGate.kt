@@ -30,10 +30,10 @@ import androidx.core.content.ContextCompat
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
-/** Needed to find and connect to the strap; without them nothing else can work. */
+/** Needed to find and connect to the sensor; without them nothing else can work. */
 private val REQUIRED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
-/** Asked for together with [REQUIRED], but not required: without it the capture notification is hidden. */
+/** Asked for together with [REQUIRED], but not required: without it the recording's notification is hidden. */
 private val REQUESTED = REQUIRED + Manifest.permission.POST_NOTIFICATIONS
 
 private fun hasRequired(context: Context): Boolean =
@@ -81,7 +81,7 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
         Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
         Text(stringResource(R.string.permission_body), color = MonitorColors.Secondary)
         Button(onClick = { launcher.launch(REQUESTED) }) { Text(stringResource(R.string.permission_grant)) }
-        // Once a permission has been refused twice the system stops asking, and only Settings can grant it.
+        // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it.
         TextButton(onClick = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),

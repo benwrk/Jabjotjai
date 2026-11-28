@@ -1,6 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
-/** A value read off a heart-rate or RR graph: [value] at [tNs] on the phone's monotonic clock. */
+/** A value read off a heart-rate or RR graph: [value] at [tNs] on the device's monotonic clock. */
 data class TrendPoint(val tNs: Long, val value: Int)
 
 /**
@@ -18,8 +18,8 @@ fun trendTimeAt(fraction: Float, nowNs: Long, graph: ChartGraph): Long {
 
 /**
  * Whether [tNs] falls in a break of [trends]: the latest of their points at or before it is a
- * [TrendSnapshot.BREAK], so a gap, a disconnection or the end of an earlier file began there and no
- * value has come since. A stretch without values that nothing broke, such as one where the strap
+ * [TrendSnapshot.BREAK], so a gap, a disconnection or the end of an earlier segment began there and
+ * no value has come since. A stretch without values that nothing broke, such as one where the sensor
  * sent a heart rate of 0, is not a break.
  */
 fun inTrendBreak(trends: List<TrendSnapshot>, tNs: Long): Boolean {

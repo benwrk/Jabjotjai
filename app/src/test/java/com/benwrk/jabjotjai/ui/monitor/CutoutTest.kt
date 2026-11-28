@@ -27,13 +27,13 @@ class CutoutTest {
 
     @Test
     fun aBarTheCameraOverlapsKeepsInFromThatSideOnly() {
-        // A hole in a corner, as some phones have, here the bottom left of a landscape screen.
+        // A hole in a corner, as some devices have, here the bottom left of a landscape screen.
         val corner = listOf(Rect(left = 0f, top = 980f, right = 90f, bottom = 1080f))
         val topBar = Rect(left = 0f, top = 0f, right = 2340f, bottom = 110f)
         val playbackBar = Rect(left = 0f, top = 930f, right = 2340f, bottom = 1080f)
         assertEquals(0f to 0f, edgeClearance(topBar, corner, gap = 4f))
         assertEquals(94f to 0f, edgeClearance(playbackBar, corner, gap = 4f))
-        // The same hole at the top right, as the phone turned round puts it.
+        // The same hole at the top right, as the device turned round puts it.
         val turned = listOf(Rect(left = 2250f, top = 0f, right = 2340f, bottom = 100f))
         assertEquals(0f to 94f, edgeClearance(topBar, turned, gap = 4f))
         assertEquals(0f to 0f, edgeClearance(playbackBar, turned, gap = 4f))

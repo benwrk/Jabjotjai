@@ -6,7 +6,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 
-/** Session ids and the raw file each one is written to (`docs/raw-format.md`). */
+/** Segment ids and the raw file each one is written to (`docs/raw-format.md`). */
 object SegmentNames {
 
     private val START = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
@@ -15,5 +15,5 @@ object SegmentNames {
     fun newId(startWallMs: Long, random: Random = Random.Default): String =
         START.format(Instant.ofEpochMilli(startWallMs)) + "-" + "%04x".format(random.nextInt(0x10000))
 
-    fun rawFile(rawDir: File, sessionId: String): File = File(rawDir, "$sessionId.jsonl")
+    fun rawFile(rawDirectory: File, segment: String): File = File(rawDirectory, "$segment.jsonl")
 }

@@ -25,14 +25,14 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** These read back the file the session wrote, because the file is what has to be right. */
+/** These read back the file the segment wrote, because the file is what has to be right. */
 class SegmentCaptureTest {
 
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val file by lazy { File(temp.root, "session.jsonl") }
-    private val session by lazy { SegmentCapture(RawWriter.create(file, monoNs = { 0L })) }
+    private val file by lazy { File(temp.root, "segment.jsonl") }
+    private val segment by lazy { SegmentCapture(RawWriter.create(file, monoNs = { 0L })) }
 
     private val header = HeaderRecord(
         schema = RAW_SCHEMA,
@@ -62,11 +62,11 @@ class SegmentCaptureTest {
 
     @Test
     fun aDisconnectBecomesAGapWrittenWithBothEndsBeforeTheNextFrame() {
-        session.start(header)
-        session.frame(ecg(1_000, 10, 20))
-        session.disconnected(disconnect(2_000))
-        session.frame(ecg(9_000, 900, 910))
-        session.end(Stamp(10, 10_000), "user_stop")
+        segment.start(header)
+        segment.frame(ecg(1_000, 10, 20))
+        segment.disconnected(disconnect(2_000))
+        segment.frame(ecg(9_000, 900, 910))
+        segment.end(Stamp(10, 10_000), "user_stop")
 
         assertEquals(
             listOf(
@@ -83,15 +83,15 @@ class SegmentCaptureTest {
 
     @Test
     fun everyStreamThatWasDeliveringGetsItsOwnGap() {
-        session.start(header)
-        session.frame(ecg(1_000, 10))
-        session.frame(acc(1_100, 11))
-        session.frame(hr(1_200))
-        session.disconnected(disconnect(2_000))
-        session.frame(hr(8_000))
-        session.frame(acc(8_100, 811))
-        session.frame(ecg(8_200, 812))
-        session.end(Stamp(10, 10_000), "user_stop")
+        segment.start(header)
+        segment.frame(ecg(1_000, 10))
+        segment.frame(acc(1_100, 11))
+        segment.frame(hr(1_200))
+        segment.disconnected(disconnect(2_000))
+        segment.frame(hr(8_000))
+        segment.frame(acc(8_100, 811))
+        segment.frame(ecg(8_200, 812))
+        segment.end(Stamp(10, 10_000), "user_stop")
 
         val gaps = written().filterIsInstance<GapRecord>()
         assertEquals(
@@ -107,12 +107,12 @@ class SegmentCaptureTest {
 
     @Test
     fun aStreamErrorDuringAnOpenGapDoesNotOpenASecondOneOrChangeTheReason() {
-        session.start(header)
-        session.frame(ecg(1_000, 10))
-        session.disconnected(disconnect(2_000))
-        session.streamError(streamError(2_100, RawStreams.ECG))
-        session.frame(ecg(9_000, 900))
-        session.end(Stamp(10, 10_000), "user_stop")
+        segment.start(header)
+        segment.frame(ecg(1_000, 10))
+        segment.disconnected(disconnect(2_000))
+        segment.streamError(streamError(2_100, RawStreams.ECG))
+        segment.frame(ecg(9_000, 900))
+        segment.end(Stamp(10, 10_000), "user_stop")
 
         val gaps = written().filterIsInstance<GapRecord>()
         assertEquals(1, gaps.size)
@@ -121,13 +121,13 @@ class SegmentCaptureTest {
 
     @Test
     fun aStreamErrorWhileConnectedOpensAGapForThatStreamOnly() {
-        session.start(header)
-        session.frame(ecg(1_000, 10))
-        session.frame(acc(1_100, 11))
-        session.streamError(streamError(2_000, RawStreams.ACC))
-        session.frame(ecg(2_500, 20))
-        session.frame(acc(5_000, 500))
-        session.end(Stamp(10, 10_000), "user_stop")
+        segment.start(header)
+        segment.frame(ecg(1_000, 10))
+        segment.frame(acc(1_100, 11))
+        segment.streamError(streamError(2_000, RawStreams.ACC))
+        segment.frame(ecg(2_500, 20))
+        segment.frame(acc(5_000, 500))
+        segment.end(Stamp(10, 10_000), "user_stop")
 
         assertEquals(
             listOf(GapRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, fromMonoNs = 1_100, toMonoNs = 5_000, fromTNs = 11, toTNs = 500)),
@@ -137,11 +137,11 @@ class SegmentCaptureTest {
 
     @Test
     fun aStreamThatNeverDeliveredGetsNoGap() {
-        session.start(header)
-        session.frame(ecg(1_000, 10))
-        session.disconnected(disconnect(2_000))
-        session.frame(acc(3_000, 30))
-        session.end(Stamp(10, 10_000), "user_stop")
+        segment.start(header)
+        segment.frame(ecg(1_000, 10))
+        segment.disconnected(disconnect(2_000))
+        segment.frame(acc(3_000, 30))
+        segment.end(Stamp(10, 10_000), "user_stop")
 
         val end = written().last() as EndRecord
         assertTrue(written().none { it is GapRecord && it.stream == RawStreams.ACC })
@@ -151,9 +151,9 @@ class SegmentCaptureTest {
 
     @Test
     fun nothingCanBeWrittenAfterTheEnd() {
-        session.start(header)
-        session.end(Stamp(1, 1), "user_stop")
-        assertThrows(IllegalStateException::class.java) { session.frame(ecg(2, 2)) }
+        segment.start(header)
+        segment.end(Stamp(1, 1), "user_stop")
+        assertThrows(IllegalStateException::class.java) { segment.frame(ecg(2, 2)) }
         assertEquals(2, file.readLines().size)
     }
 }

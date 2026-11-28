@@ -61,7 +61,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private val mutableRecovery = MutableStateFlow<Recovery>(Recovery.None)
 
-    /** A capture the app did not end, which nothing resumed by itself, to offer to resume. */
+    /** A recording the app did not end, which nothing resumed by itself, to offer to resume. */
     val recovery: StateFlow<Recovery> = mutableRecovery.asStateFlow()
 
     private val mutableNotice = MutableStateFlow<Notice?>(null)
@@ -78,17 +78,17 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
         viewModelScope.launch {
-            Capture.nothingRecorded.filterNotNull().collect { session ->
+            Capture.nothingRecorded.filterNotNull().collect { recordingId ->
                 Capture.clearNothingRecorded()
                 launchIo {
                     readAll()
-                    mutableInBin.value.firstOrNull { it.id == session }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
+                    mutableInBin.value.firstOrNull { it.id == recordingId }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
                 }
             }
         }
     }
 
-    /** Reads the recordings and the bin again, and looks for a capture to offer to resume. */
+    /** Reads the recordings and the bin again, and looks for a recording to offer to resume. */
     fun refresh() = launchIo {
         // Before the list, so the ending note it may write is listed with its recording.
         mutableRecovery.value = CaptureRecovery.find(getApplication())
@@ -137,7 +137,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         mutableNotice.value = null
     }
 
-    /** Declines the offer to resume: the capture is forgotten, and its recording stays listed. */
+    /** Declines the offer to resume: the app forgets that the recording was running, and it stays listed. */
     fun dismissRecovery() = launchIo {
         RunningCaptureStore.clear(getApplication())
         mutableRecovery.value = Recovery.None

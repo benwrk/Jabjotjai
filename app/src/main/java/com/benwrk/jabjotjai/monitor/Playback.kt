@@ -1,8 +1,8 @@
 package com.benwrk.jabjotjai.monitor
 
 /**
- * Where the monitor is in the running capture: at live, or at a moment in the past, played at a
- * speed or paused, like a live video stream that can be rewound. All times are on the phone's
+ * Where the monitor is in the running recording: at live, or at a moment in the past, played at a
+ * speed or paused, like a live video stream that can be rewound. All times are on the device's
  * monotonic clock, the one every raw record's receive time uses.
  *
  * Pure: every change takes the current time as an argument, so it can be tested without a clock.
@@ -13,7 +13,7 @@ sealed interface Playback {
     data object Live : Playback
 
     /**
-     * Showing the past: at [anchorNs] of the capture when the real clock read [anchorNowNs], and
+     * Showing the past: at [anchorNs] of the recording when the real clock read [anchorNowNs], and
      * moving on from there at [speed] unless [paused].
      */
     data class Past(val anchorNs: Long, val anchorNowNs: Long, val speed: Float, val paused: Boolean) : Playback
@@ -27,7 +27,7 @@ sealed interface Playback {
     }
 }
 
-/** The moment of the capture to show at real time [nowNs]. */
+/** The moment of the recording to show at real time [nowNs]. */
 fun Playback.positionNs(nowNs: Long): Long = when (this) {
     Playback.Live -> nowNs
     is Playback.Past -> if (paused) anchorNs else anchorNs + ((nowNs - anchorNowNs) * speed.toDouble()).toLong()
@@ -43,7 +43,7 @@ val Playback.speed: Float get() = when (this) {
 val Playback.paused: Boolean get() = this is Playback.Past && paused
 
 /**
- * Moves to [targetNs], kept between the capture's [startNs] and now; a target within
+ * Moves to [targetNs], kept between the recording's [startNs] and now; a target within
  * [Playback.LIVE_WITHIN_NS] of now goes to live. Seeking keeps the speed and whether it is paused.
  */
 fun Playback.seek(targetNs: Long, startNs: Long, nowNs: Long): Playback {
@@ -73,7 +73,7 @@ fun Playback.caughtUp(nowNs: Long): Playback =
 
 /**
  * Moves the playhead [byNs] from where it is now, back if negative, as [seek] does: kept to the
- * capture, live if it lands within a second of now, and playing or paused as before.
+ * recording, live if it lands within a second of now, and playing or paused as before.
  */
 fun Playback.jump(byNs: Long, startNs: Long, nowNs: Long): Playback = seek(positionNs(nowNs) + byNs, startNs, nowNs)
 

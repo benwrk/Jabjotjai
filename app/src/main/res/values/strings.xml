@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Jabjotjai</string>
 
-    <string name="capture_channel_name">Live capture</string>
+    <string name="capture_channel_name">Recording</string>
     <string name="stop">Stop</string>
 
     <string name="permission_title">Bluetooth access</string>
@@ -14,13 +14,13 @@
     <string name="picker_scan">Scan again</string>
     <string name="picker_scanning">Scanning…</string>
     <string name="picker_none">No H10 found.</string>
-    <string name="picker_failed">The last capture stopped: %1$s</string>
+    <string name="picker_failed">The last recording stopped: %1$s</string>
     <string name="picker_rssi">Signal %1$d dBm</string>
 
-    <string name="resume_title">The last capture stopped</string>
-    <string name="resume_body_at">The capture with %1$s stopped at %2$s: %3$s. Resume it with the same strap? Its recording is kept, and the time between is shown as a gap.</string>
-    <string name="resume_body">The capture with %1$s stopped: %2$s. Resume it with the same strap? Its recording is kept, and the time between is shown as a gap.</string>
-    <string name="resume_why_system">Android stopped the app</string>
+    <string name="resume_title">The last recording stopped</string>
+    <string name="resume_body_at">The recording with %1$s stopped at %2$s: %3$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
+    <string name="resume_body">The recording with %1$s stopped: %2$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
+    <string name="resume_why_operating_system">the operating system stopped the app</string>
     <string name="resume_why_updated">the app was updated</string>
     <string name="resume_why_force_stopped">the app was force-stopped</string>
     <string name="resume_why_task_manager">it was stopped from the task manager</string>
@@ -28,8 +28,8 @@
     <string name="resume_why_unknown">the app was stopped</string>
     <string name="resume_resume">Resume</string>
     <string name="resume_dismiss">Dismiss</string>
-    <string name="recovery_failed_title">The last capture could not be checked</string>
-    <string name="recovery_failed_body">Whether the last capture ended properly could not be told: %1$s. Its recording, as far as it was written, is kept.</string>
+    <string name="recovery_failed_title">The last recording could not be checked</string>
+    <string name="recovery_failed_body">Whether the last recording ended properly could not be told: %1$s. What it recorded, as far as it was written, is kept.</string>
 
     <string name="monitor_hr">HR</string>
     <string name="monitor_bpm">bpm</string>
@@ -54,7 +54,7 @@
     <string name="monitor_contact_off_short">OFF</string>
     <string name="monitor_battery">Battery %1$d%%</string>
     <string name="monitor_gaps">Gaps %1$d</string>
-    <string name="monitor_waiting">Waiting for the strap</string>
+    <string name="monitor_waiting">Waiting for the sensor</string>
     <string name="monitor_connecting">Connecting</string>
     <string name="monitor_connected">Connected</string>
     <string name="monitor_disconnected">Disconnected</string>
@@ -64,29 +64,29 @@
     <string name="monitor_speed">· %1$s mm/s</string>
     <string name="monitor_hr_trend">HR · bpm · %1$d min</string>
     <string name="monitor_rr_trend">RR · ms · %1$d min</string>
-    <string name="monitor_trend_reading">Reading earlier recordings · %1$d%%</string>
+    <string name="monitor_trend_reading">Reading the earlier part of this recording · %1$d%%</string>
     <plurals name="monitor_trend_unreadable">
-        <item quantity="one">%d earlier recording could not be read</item>
-        <item quantity="other">%d earlier recordings could not be read</item>
+        <item quantity="one">%d part of this recording could not be read</item>
+        <item quantity="other">%d parts of this recording could not be read</item>
     </plurals>
     <string name="monitor_auto">· auto</string>
-    <string name="monitor_read_error">Cannot read the raw file: %1$s</string>
+    <string name="monitor_read_error">Cannot read this recording: %1$s</string>
     <string name="monitor_beep_unavailable">No beep: %1$s</string>
-    <string name="monitor_battery_optimised">Battery optimisation is on: Android may stop an overnight capture</string>
-    <string name="monitor_battery_optimised_detail">Battery optimisation is on for this app. Android may then stop a long capture, or refuse to restart one it stopped, so an overnight recording can end early. Tap the icon to let the app run unrestricted before a long recording.</string>
-    <string name="tip_clock">Phone date and time</string>
-    <string name="tip_phone_battery">Phone battery %1$s</string>
-    <string name="tip_phone_battery_charging">Phone battery %1$s, charging</string>
-    <string name="tip_strap_battery">Strap battery %1$s</string>
-    <string name="tip_gaps">Gaps in this capture: %1$d</string>
+    <string name="monitor_battery_optimised">Battery optimisation is on: the operating system may stop an overnight recording</string>
+    <string name="monitor_battery_optimised_detail">Battery optimisation is on for this app. The operating system may then stop a long recording, or refuse to restart one it stopped, so an overnight recording can end early. Tap the icon to let the app run unrestricted before a long recording.</string>
+    <string name="tip_clock">Device date and time</string>
+    <string name="tip_device_battery">Device battery %1$s</string>
+    <string name="tip_device_battery_charging">Device battery %1$s, charging</string>
+    <string name="tip_sensor_battery">Sensor battery %1$s</string>
+    <string name="tip_gaps">Gaps in this recording: %1$d</string>
     <string name="tip_rr">Last RR interval: %1$s ms</string>
-    <string name="tip_hr">Heart rate as the strap reports it, in beats per minute</string>
-    <string name="tip_heart">Flashes at each beat the strap reports</string>
+    <string name="tip_hr">Heart rate as the sensor reports it, in beats per minute</string>
+    <string name="tip_heart">Flashes at each beat the sensor reports</string>
     <string name="monitor_percent">%1$d%%</string>
-    <string name="monitor_stop_title">Stop the capture?</string>
-    <string name="monitor_stop_body">The strap will be disconnected and this capture will be closed. Capturing again will start a new file.</string>
+    <string name="monitor_stop_title">Stop recording?</string>
+    <string name="monitor_stop_body">The sensor will be disconnected and this recording will end. Starting again starts a new recording.</string>
     <string name="monitor_stop_keep">Keep capturing</string>
-    <string name="monitor_stop_tip">Stop the capture</string>
+    <string name="monitor_stop_tip">Stop recording</string>
     <string name="monitor_lock_tip">Lock the screen against stray touches</string>
     <string name="monitor_locked">Locked. Slide the lock down to unlock.</string>
     <string name="monitor_unlock_hint">Slide the lock down to unlock</string>
@@ -117,7 +117,7 @@
     <string name="display_trend_robust">Heart rate and RR scaled to their usual values</string>
     <string name="display_trend_robust_hint">The scale fits the middle 98% of values, so a stray one cannot flatten the rest; one beyond it is marked at the edge.</string>
     <string name="display_trend_no_contact">Leave out values without skin contact</string>
-    <string name="display_trend_no_contact_hint">Values the strap sends while it has no skin contact are often wrong. Shown, they are dimmed; either way they do not set the scale.</string>
+    <string name="display_trend_no_contact_hint">Values the sensor sends while it has no skin contact are often wrong. Shown, they are dimmed; either way they do not set the scale.</string>
     <string name="display_rr_ceiling">Longest RR on the scale</string>
     <string name="display_rr_ceiling_none">None</string>
     <string name="display_rr_ceiling_ms">%1$d ms</string>
@@ -151,7 +151,7 @@
     <string name="display_row_sweep">Sweep</string>
     <string name="display_row_scroll">Scroll</string>
     <string name="display_beep_background">Keep beeping in the background</string>
-    <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the capture stops. Uses more battery.</string>
+    <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery.</string>
     <string name="display_lock_dim">Dim the screen while locked</string>
     <string name="display_lock_dim_hint">Locking also turns the screen down to a tenth of full brightness, until it is unlocked.</string>
 
@@ -160,5 +160,5 @@
     <string name="capture_notification_rr">RR %1$d ms</string>
     <string name="capture_notification_contact">Contact %1$s</string>
     <string name="capture_notification_chip">HR %1$d</string>
-    <string name="capture_notification_read_error">Cannot read the raw file</string>
+    <string name="capture_notification_read_error">Cannot read the recording</string>
 </resources>

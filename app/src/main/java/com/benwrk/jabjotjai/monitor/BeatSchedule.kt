@@ -1,13 +1,13 @@
 package com.benwrk.jabjotjai.monitor
 
 /**
- * Lays out the strap's reported beats on the phone's monotonic clock, as the times to beep and
+ * Lays out the sensor's reported beats on the device's monotonic clock, as the times to beep and
  * flash the heart.
  *
- * The strap does not say when a beat happened. It sends a heart-rate record about once a second
+ * The sensor does not say when a beat happened. It sends a heart-rate record about once a second
  * carrying the R-R intervals that ended since the last one, one or two at resting rates (measured
- * on the test strap, 2026-11-27). So each beat is placed one interval after the previous one, which
- * keeps the rhythm exactly as the strap measured it, and the whole sequence runs late by however
+ * on the test sensor, 2026-11-27). So each beat is placed one interval after the previous one, which
+ * keeps the rhythm exactly as the sensor measured it, and the whole sequence runs late by however
  * long the reports take to arrive: a beat reported after its slot has passed is moved to its
  * arrival, and every later beat follows from there. The first beat after a start, a gap or a
  * silence is placed at its record's arrival.
@@ -50,7 +50,7 @@ class BeatSchedule {
         for (rr in rrNs) {
             t += rr
             // A beat due after this record's arrival by more than MAX_LEAD_NS means the sequence
-            // has drifted late against the strap's clock: start it again from the arrival.
+            // has drifted late against the sensor's clock: start it again from the arrival.
             if (t < receivedMonoNs || t > receivedMonoNs + MAX_LEAD_NS) t = receivedMonoNs
             add(t)
         }

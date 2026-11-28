@@ -85,7 +85,7 @@ class TrendTest {
 
     @Test
     fun anIntervalAboveTheCeilingDoesNotSetTheScale() {
-        // As seen on 2026-11-28, an interval of four seconds the strap sent with skin contact.
+        // As seen on 2026-11-28, an interval of four seconds the sensor sent with skin contact.
         val series = TrendSeries()
         steadyRr(series, count = 20)
         series.append(21, 4_038)

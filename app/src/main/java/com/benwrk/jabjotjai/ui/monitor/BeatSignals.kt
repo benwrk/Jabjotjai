@@ -26,7 +26,7 @@ import kotlinx.coroutines.awaitCancellation
 private const val FLASH_NS = 150_000_000L
 
 /**
- * The heart beside the heart-rate numeric: lit for a moment at each of the strap's beats, dim in
+ * The heart beside the heart-rate numeric: lit for a moment at each of the sensor's beats, dim in
  * between. The beats are the same ones the beep sounds ([Capture.live]), so the two stay in step.
  * Its brightness is computed in the layer's draw block, which reads the clock, so it follows every
  * display frame without recomposing anything.

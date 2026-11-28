@@ -57,14 +57,14 @@ class MonitorModelTest {
     }
 
     @Test
-    fun showsHeartRateAsTheStrapReportedIt() {
+    fun showsHeartRateAsTheSensorReportedIt() {
         val model = MonitorModel()
         model.feed(HrRecord(0, 9, bpm = 58, rr1024 = listOf(1060), rrMs = listOf(1035), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0))
         assertEquals(HeartRate(bpm = 58, lastRrMs = 1035, contact = true, receivedMonoNs = 9), model.snapshot().heartRate)
     }
 
     @Test
-    fun contactIsUnknownWhenTheStrapDoesNotReportIt() {
+    fun contactIsUnknownWhenTheSensorDoesNotReportIt() {
         val model = MonitorModel()
         model.feed(HrRecord(0, 9, 58, emptyList(), emptyList(), rrAvailable = false, contact = false, contactSupported = false, correctedBpm = 0, ppgQuality = 0))
         assertNull(model.snapshot().heartRate!!.contact)
@@ -120,7 +120,7 @@ class MonitorModelTest {
     }
 
     @Test
-    fun noBeatsWhenTheStrapSaysItHasNoIntervals() {
+    fun noBeatsWhenTheSensorSaysItHasNoIntervals() {
         val model = MonitorModel()
         model.feed(hr(5_000_000_000L, 1024, rrAvailable = false))
         assertEquals(emptyList<Long>(), model.snapshot().beats)
@@ -191,7 +191,7 @@ class MonitorModelTest {
     }
 
     @Test
-    fun theSweepFollowsTheLeastArrivalDelayAndStartsOverWhenTheStrapClockGoesBack() {
+    fun theSweepFollowsTheLeastArrivalDelayAndStartsOverWhenTheSensorClockGoesBack() {
         val model = MonitorModel()
         // Samples 100 apart, frames arriving 1_000, 1_050 and 1_020 after their last sample.
         model.feed(
@@ -200,7 +200,7 @@ class MonitorModelTest {
             EcgRecord(0, 1_320, listOf(300), listOf(3)),
         )
         assertEquals(FrameTiming(300, 300 + 1_000), model.snapshot().ecgTiming)
-        // After the strap's clock goes back, only the delays measured since count.
+        // After the sensor's clock goes back, only the delays measured since count.
         model.feed(EcgRecord(0, 5_000, listOf(10), listOf(4)))
         assertEquals(FrameTiming(10, 5_000), model.snapshot().ecgTiming)
     }
@@ -210,7 +210,7 @@ class MonitorModelTest {
         GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
 
     @Test
-    fun keepsEachWaveformsRecordedGapsOnTheStrapsClock() {
+    fun keepsEachWaveformsRecordedGapsOnTheSensorsClock() {
         val model = MonitorModel()
         model.feed(
             EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)),
@@ -237,7 +237,7 @@ class MonitorModelTest {
     }
 
     @Test
-    fun aStrapClockGoingBackLeavesNoGapToMisplace() {
+    fun aSensorClockGoingBackLeavesNoGapToMisplace() {
         val model = MonitorModel(keepNs = 1_000)
         model.feed(EcgRecord(0, 1, listOf(500, 510), listOf(1, 2)), gap(RawStreams.ECG, 510, 600), EcgRecord(0, 2, listOf(600, 610), listOf(3, 4)))
         assertEquals(listOf(SensorGap(510, 600)), model.snapshot().ecgGaps)

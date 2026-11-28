@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   What Android's backup and a phone-to-phone transfer may take (decision 0019). Where a section
+   What Android's backup and a device-to-device transfer may take (decision 0019). Where a section
    includes anything, only what it includes is taken
    (developer.android.com/identity/data/autobackup, read 2026-11-28).
 
    - The cloud backup takes only the display settings. A night recorded is about 310 MB, and a
      backup may hold 25 MB.
-   - A phone-to-phone transfer takes the recordings and the display settings.
-   - Neither takes capture.xml, which names a capture to resume: on another phone it would point at
-     a capture that is not running there.
+   - A device-to-device transfer takes the recordings and the display settings.
+   - Neither takes capture.xml, which names a recording to resume: on another device it would point
+     at a recording that is not running there.
 -->
 <data-extraction-rules>
     <cloud-backup>

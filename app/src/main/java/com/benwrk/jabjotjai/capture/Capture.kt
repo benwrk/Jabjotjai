@@ -10,14 +10,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
-/** Whether a capture is running, as the rest of the app sees it. */
+/** Whether a recording is being captured, as the rest of the app sees it. */
 sealed interface CaptureState {
     data object Idle : CaptureState
 
-    /** Capturing into [file]. What the strap is doing is read from that file, not from here. */
+    /**
+     * Capturing a segment into [file]. What the sensor is doing is read from that file, not from
+     * here.
+     */
     data class Running(val file: File, val sensorId: String, val sensorName: String) : CaptureState
 
-    /** The last capture stopped because of [message]. */
+    /** The last recording stopped because of [message]. */
     data class Failed(val message: String) : CaptureState
 }
 
@@ -41,7 +44,7 @@ object Capture {
     private val mutableLive = MutableStateFlow(LiveReading.EMPTY)
 
     /**
-     * The running capture's raw file as read from its first line, by one reader in the capture
+     * The running segment's raw file as read from its first line, by one reader in the capture
      * service. Connection, heart rate, battery, gaps and beats come from here, so every part of the
      * app sees the same values whenever it starts looking; waveforms are read by the monitor itself.
      */
@@ -72,7 +75,7 @@ object Capture {
 
     private val mutableEarlierTrends = MutableStateFlow<EarlierTrends>(EarlierTrends.None)
 
-    /** The heart-rate and RR history of the files the running capture continues (see [readEarlierTrends]). */
+    /** The heart-rate and RR history of the segments the running one continues (see [readEarlierTrends]). */
     val earlierTrends: StateFlow<EarlierTrends> = mutableEarlierTrends.asStateFlow()
 
     internal fun publishEarlierTrends(trends: EarlierTrends) {
@@ -90,13 +93,13 @@ object Capture {
     private val mutableNothingRecorded = MutableStateFlow<String?>(null)
 
     /**
-     * The session of the last recording that went to the trash when it stopped because nothing
-     * was recorded in it, until Main has said so ([clearNothingRecorded]).
+     * The id of the last recording that went to the bin when it stopped because nothing was
+     * recorded in it, until Main has said so ([clearNothingRecorded]).
      */
     val nothingRecorded: StateFlow<String?> = mutableNothingRecorded.asStateFlow()
 
-    internal fun publishNothingRecorded(session: String) {
-        mutableNothingRecorded.value = session
+    internal fun publishNothingRecorded(recording: String) {
+        mutableNothingRecorded.value = recording
     }
 
     fun clearNothingRecorded() {
@@ -111,15 +114,15 @@ object Capture {
         mutableMonitorVisible.value = visible
     }
 
-    /** @param sensorAddress the Bluetooth address the strap was seen advertising from in the scan */
+    /** @param sensorAddress the Bluetooth address the sensor was seen advertising from in the scan */
     fun start(context: Context, sensorId: String, sensorName: String, sensorAddress: String) {
         context.startForegroundService(CaptureService.startIntent(context, sensorId, sensorName, sensorAddress))
     }
 
-    /** Starts a new capture with [previous]'s strap, whose file names [previous] as the capture it continues. */
+    /** Starts a new segment with [previous]'s sensor, whose file names [previous] as the segment it continues. */
     fun resume(context: Context, previous: RunningCapture) {
         context.startForegroundService(
-            CaptureService.startIntent(context, previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.session),
+            CaptureService.startIntent(context, previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment),
         )
     }
 

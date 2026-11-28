@@ -5,19 +5,19 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The phone failing to store what a stream delivered, as opposed to the stream failing: thrown
- * from a stream's collection so that [keepStreaming] ends the capture with [cause] instead of
+ * The device failing to store what a stream delivered, as opposed to the stream failing: thrown
+ * from a stream's collection so that [keepStreaming] ends the recording with [cause] instead of
  * recording a `stream_error` and trying again.
  */
-internal class SessionWriteFailed(override val cause: Exception) : Exception(cause)
+internal class SegmentWriteFailed(override val cause: Exception) : Exception(cause)
 
-/** Runs [write], turning any failure of it into a [SessionWriteFailed]. */
+/** Runs [write], turning any failure of it into a [SegmentWriteFailed]. */
 internal inline fun <T> stored(write: () -> T): T = try {
     write()
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {
-    throw SessionWriteFailed(e)
+    throw SegmentWriteFailed(e)
 }
 
 /**
@@ -26,11 +26,11 @@ internal inline fun <T> stored(write: () -> T): T = try {
  * doubles from [FIRST_PAUSE_MS] to [LONGEST_PAUSE_MS], and goes back to the first after a
  * collection that lasted [SETTLED_MS], so a stream that fails now and then is retried at once and
  * one that keeps failing is not retried every second all night. Returns as soon as [wanted] says
- * no, which it does once the capture stops or the connection changes; a disconnection also cancels
+ * no, which it does once capturing stops or the connection changes; a disconnection also cancels
  * the caller.
  *
- * A [SessionWriteFailed] ends it by throwing its cause: the phone could not store the capture, and
- * that ends it rather than being recorded as the stream failing.
+ * A [SegmentWriteFailed] ends it by throwing its cause: the device could not store the recording,
+ * and that ends it rather than being recorded as the stream failing.
  *
  * @param nowMs a clock in milliseconds, used only to tell how long a collection lasted
  */
@@ -49,7 +49,7 @@ internal suspend fun keepStreaming(
             ENDED_WITHOUT_ERROR
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionWriteFailed) {
+        } catch (e: SegmentWriteFailed) {
             throw e.cause
         } catch (e: Exception) {
             e.toString()

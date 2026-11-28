@@ -58,8 +58,8 @@ private val SHORT_MS = 2.minutes.inWholeMilliseconds
  * Main: Start, or the running recording, above the list of recordings by day, newest first
  * (`docs/spec.md` 0.8 items 3 to 5). Nothing here needs Bluetooth, which Start asks for.
  *
- * @param onStartWith starts a capture with the strap of the newest recording, without a scan
- * @param onScan opens the scan, to start with another strap or the first one
+ * @param onStartWith starts a recording with the sensor of the newest recording, without a scan
+ * @param onScan opens the scan, to start with another sensor or the first one
  */
 @Composable
 fun MainScreen(
@@ -82,7 +82,7 @@ fun MainScreen(
     val notice by viewModel.notice.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
-    // Read again on arrival, and whenever a capture starts or ends.
+    // Read again on arrival, and whenever a recording starts or ends.
     LaunchedEffect(running?.file) { viewModel.refresh() }
 
     // LocalResources, unlike LocalContext's, follows a configuration change such as the language.
@@ -107,7 +107,7 @@ fun MainScreen(
     }
 
     val recordings = list.recordings.filter { running == null || !it.holds(running.file) }
-    val lastStrap = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    val lastSensor = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     var openShort by remember { mutableStateOf(emptySet<LocalDate>()) }
@@ -126,10 +126,10 @@ fun MainScreen(
                     if (running != null) {
                         RunningRow(running, list.recordings.firstOrNull { it.holds(running.file) }, onOpenMonitor)
                     } else {
-                        // Only once the list is read: until then the strap to start with is not known.
-                        if (loaded) StartButtons(lastStrap, onStartWith, onScan)
+                        // Only once the list is read: until then the sensor to start with is not known.
+                        if (loaded) StartButtons(lastSensor, onStartWith, onScan)
                         when (val found = recovery) {
-                            is Recovery.Found -> ResumeOffer(found.unclean, onResume = { onResume(found.unclean.capture) }, onDismiss = viewModel::dismissRecovery)
+                            is Recovery.Found -> ResumeOffer(found.unclean, onResume = { onResume(found.unclean.running) }, onDismiss = viewModel::dismissRecovery)
                             is Recovery.Failed -> RecoveryFailure(found.message, onDismiss = viewModel::dismissRecovery)
                             Recovery.None -> Unit
                         }
@@ -183,12 +183,12 @@ fun MainScreen(
 }
 
 @Composable
-private fun StartButtons(lastStrap: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit) {
-    // One above the other: Start names the strap, which leaves no room beside it on a phone.
+private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit) {
+    // One above the other: Start names the sensor, which leaves no room beside it on a narrow screen.
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (lastStrap != null) {
-            Button(onClick = { onStartWith(lastStrap) }) { Text(stringResource(R.string.main_start_with, lastStrap.name)) }
-            TextButton(onClick = onScan) { Text(stringResource(R.string.main_another_strap)) }
+        if (lastSensor != null) {
+            Button(onClick = { onStartWith(lastSensor) }) { Text(stringResource(R.string.main_start_with, lastSensor.name)) }
+            TextButton(onClick = onScan) { Text(stringResource(R.string.main_another_sensor)) }
         } else {
             Button(onClick = onScan) { Text(stringResource(R.string.main_start)) }
         }
@@ -209,7 +209,10 @@ private fun RunningRow(running: CaptureState.Running, recording: Recording?, onO
     }
 }
 
-/** One recording: when it started and for how long, then its strap, how it ended and its size. Held, it offers Delete. */
+/**
+ * One recording: when it started and for how long, then its sensor, how it ended, its interruptions
+ * and its size. Never its files (decision `0022`). Held, it offers Delete.
+ */
 @Composable
 internal fun RecordingRow(recording: Recording, onOpen: () -> Unit, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, withDate: Boolean = false) {
     val context = LocalContext.current
@@ -245,8 +248,10 @@ private fun details(recording: Recording): String {
     return buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
-        if (recording.interruptions > 0) add(resources.getQuantityString(R.plurals.main_resumed, recording.interruptions, recording.interruptions))
-        if (recording.beginningMissing) add(resources.getString(R.string.main_start_missing))
+        if (recording.interruptions > 0) {
+            add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, RecordingText.duration(context, recording.interruptedMs)))
+        }
+        if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
         add(RecordingText.size(context, recording.bytes))
     }.joinToString(" · ")
 }
@@ -269,14 +274,17 @@ private fun ShortRow(count: Int, open: Boolean, onToggle: () -> Unit, onDeleteAl
     }
 }
 
-/** Files that could not be read are said so, by name, never left out without a word. */
+/**
+ * Recorded data that could not be read is said so, never left out without a word; the files it is
+ * in are named only once this is tapped (decision `0022`).
+ */
 @Composable
 private fun UnreadableRow(unreadable: List<UnreadableFile>) {
     var open by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 16.dp)) {
         HorizontalDivider(color = MonitorColors.Divider)
         Text(
-            pluralStringResource(R.plurals.main_unreadable, unreadable.size, unreadable.size),
+            (if (open) "▾ " else "▸ ") + stringResource(R.string.main_unreadable),
             color = MonitorColors.Warning,
             modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp),
         )

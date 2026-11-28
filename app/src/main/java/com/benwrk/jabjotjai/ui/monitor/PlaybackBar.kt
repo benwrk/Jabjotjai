@@ -60,25 +60,25 @@ import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import com.benwrk.jabjotjai.ui.theme.inCells
 
 /**
- * The capture's timeline and its controls, laid out like a video player's and kept quiet so the
- * waveforms stay what the eye goes to: a thin line across the full width, from the capture's start
+ * The recording's timeline and its controls, laid out like a video player's and kept quiet so the
+ * waveforms stay what the eye goes to: a thin line across the full width, from the recording's start
  * to now, over a row of small grey controls.
  *
  * Dragging the line shows the moment under the finger, paused; letting go jumps there and plays on
  * as before the drag. The arrows either side of play jump 15 seconds back or forward. The time
- * counts back from live, or from the capture's start, and a tap switches between the two. The
+ * counts back from live, or from the recording's start, and a tap switches between the two. The
  * speaker mutes or unmutes the beat beep, and the slider beside it sets its volume; dragging that
  * to nothing mutes it. The cog opens the display settings.
  *
- * @param startNs the capture's start, or null until its header has been read
- * @param sessionSeconds how long the capture has run, shown under the playhead's time
+ * @param startNs the recording's start, or null until its header has been read
+ * @param recordingSeconds how long the recording has run, shown under the playhead's time
  */
 @Composable
 fun PlaybackBar(
     playback: Playback,
     startNs: Long?,
     nowNs: Long,
-    sessionSeconds: Long?,
+    recordingSeconds: Long?,
     settings: DisplaySettings,
     onSettings: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onTogglePause: () -> Unit,
@@ -112,8 +112,8 @@ fun PlaybackBar(
                 },
                 enabled = startNs != null,
                 active = dragging != null,
-                // The line reaches the screen's edges, where a swipe in is Android's back gesture; grabbing the
-                // knob at live there closed the monitor instead of dragging it.
+                // The line reaches the screen's edges, where a swipe in is the operating system's back
+                // gesture; grabbing the knob at live there closed the monitor instead of dragging it.
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -131,7 +131,7 @@ fun PlaybackBar(
                 } else {
                     stringResource(R.string.playback_behind, elapsedText(((1f - fraction) * lengthNs).toLong() / 1_000_000_000L))
                 }
-                // The playhead's time, and under it how long the capture has run.
+                // The playhead's time, and under it how long the recording has run.
                 Column(
                     Modifier
                         .clickable(onClickLabel = stringResource(R.string.playback_time_switch)) {
@@ -143,7 +143,7 @@ fun PlaybackBar(
                 ) {
                     Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
                     Text(
-                        elapsedText(sessionSeconds ?: 0).inCells(TIME_CELLS),
+                        elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
                         color = MonitorColors.Secondary.copy(alpha = 0.6f),
                         fontFamily = MonitorMono,
                         style = MaterialTheme.typography.labelMedium,

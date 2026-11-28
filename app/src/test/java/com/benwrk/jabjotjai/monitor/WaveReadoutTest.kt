@@ -82,11 +82,11 @@ class WaveReadoutTest {
     }
 
     @Test
-    fun aSamplesWallClockTimeIsWhereTheSweepPlacesItOnThePhonesClocks() {
-        // The strap's clock runs 4 s behind the phone's monotonic one, by the soonest frame.
+    fun aSamplesWallClockTimeIsWhereTheSweepPlacesItOnTheDevicesClocks() {
+        // The sensor's clock runs 4 s behind the device's monotonic one, by the soonest frame.
         val timing = FrameTiming(lastSampleTNs = 1 * s, receivedMonoNs = 5 * s)
         val start = Stamp(wallMs = 1_795_000_000_000, monoNs = 2 * s)
-        // 1.5 s on the strap is 5.5 s on the phone, 3.5 s after the header.
+        // 1.5 s on the sensor is 5.5 s on the device, 3.5 s after the header.
         assertEquals(1_795_000_003_500, sensorWallMs(1_500 * ms, timing, start))
         // Below a millisecond is dropped, not rounded up.
         assertEquals(1_795_000_003_500, sensorWallMs(1_500 * ms + 999_999, timing, start))

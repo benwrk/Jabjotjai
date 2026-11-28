@@ -9,7 +9,7 @@ import com.benwrk.jabjotjai.R
 
 /**
  * The app's font: JetBrains Mono, a monospaced face shipped inside the app, so the app looks the
- * same on every phone whatever fonts the phone has, and the monitor's digits keep their place as
+ * same on every device whatever fonts it has, and the monitor's digits keep their place as
  * they change, as on a bedside monitor. [Typography] sets every Material style in it; the monitor
  * also names it where it draws text outside those styles. The file is the variable-weight one from
  * the Google Fonts repository (ofl/jetbrainsmono), under the SIL Open Font License 1.1, whose text

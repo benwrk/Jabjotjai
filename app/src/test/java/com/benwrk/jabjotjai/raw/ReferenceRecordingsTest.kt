@@ -35,7 +35,7 @@ class ReferenceRecordingsTest {
     }
 
     @Test
-    fun everyEndingNoteReadsAndNamesItsCapture() {
+    fun everyEndingNoteReadsAndNamesItsSegment() {
         val notes = root.walk().filter { it.name.endsWith(".ending.json") }.toList()
         assertEquals(3, notes.size)
         for (file in notes) {
@@ -45,7 +45,7 @@ class ReferenceRecordingsTest {
     }
 
     @Test
-    fun aResumedCapturesTrendsReachBackThroughTheFileItContinues() {
+    fun aResumedRecordingsTrendsReachBackThroughTheSegmentItContinues() {
         val dir = File(root, "1.2")
         val current = requireNotNull(RawTail.readHeader(File(dir, "20261127T131715Z-5794.jsonl")))
         assertEquals(listOf("20261127T131351Z-3af1.jsonl"), earlierSegments(dir, current).segments.map { it.first.name })
@@ -54,16 +54,16 @@ class ReferenceRecordingsTest {
         readEarlierTrends(model, dir, current)
         val trend = model.snapshot().heartRateTrend
         val values = trend.values.take(trend.size)
-        // Heart rates from the earlier file, then the break that keeps them from this file's own.
+        // Heart rates from the earlier segment, then the break that keeps them from this segment's own.
         assertTrue("earlier heart rates read: ${values.size}", values.count { it != TrendSnapshot.BREAK } > 10)
         assertEquals(TrendSnapshot.BREAK, values.last())
     }
 
     @Test
-    fun aCaptureWhoseEarlierFileIsNotKeptHasNothingToReachBackTo() {
+    fun aSegmentWhoseEarlierSegmentIsNotKeptHasNothingToReachBackTo() {
         val dir = File(root, "1.2")
         val current = requireNotNull(RawTail.readHeader(File(dir, "20261127T152036Z-31fd.jsonl")))
-        // The file it continues is not among the reference recordings, so the chain breaks there.
+        // The segment it continues is not among the reference recordings, so the chain breaks there.
         assertEquals(EarlierChain(segments = emptyList(), brokenAt = current.continues), earlierSegments(dir, current))
     }
 }

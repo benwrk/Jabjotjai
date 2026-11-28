@@ -92,7 +92,7 @@ class StreamRestartsTest {
                 onError = {},
                 wanted = { wanted },
                 nowMs = { 0L },
-                // The strap disconnects while the stream waits to be tried again.
+                // The sensor disconnects while the stream waits to be tried again.
                 pause = { wanted = false },
             )
         }

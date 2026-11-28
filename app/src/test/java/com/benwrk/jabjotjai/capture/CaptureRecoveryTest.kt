@@ -21,18 +21,18 @@ class CaptureRecoveryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val session = Samples.header.segment
+    private val segment = Samples.header.segment
     private val updated = ProcessExit(reason = "PACKAGE_UPDATED", reasonCode = 16, wallMs = 1795766600000)
 
     private fun raw(vararg records: RawRecord): File =
-        File(folder.root, "$session.jsonl").apply { writeText(records.joinToString("") { RawCodec.encode(it) + "\n" }) }
+        File(folder.root, "$segment.jsonl").apply { writeText(records.joinToString("") { RawCodec.encode(it) + "\n" }) }
 
     private fun note(file: File) = CaptureRecovery.ending(file)
 
     /** Inspects [file], recording the start time it asked the process exits about. */
     private fun inspect(file: File, exit: ProcessExit? = updated): Pair<Inspection, List<Long?>> {
         val asked = mutableListOf<Long?>()
-        val found = CaptureRecovery.inspect(file, session, notedWallMs = 42) { asked += it; exit }
+        val found = CaptureRecovery.inspect(file, segment, notedWallMs = 42) { asked += it; exit }
         return found to asked
     }
 
@@ -47,9 +47,9 @@ class CaptureRecoveryTest {
     fun aFileWithoutAnEndIsNotedWithItsLastLineAndHowTheProcessEnded() {
         val file = raw(Samples.header, Samples.ecg)
         val (found, asked) = inspect(file)
-        val expected = EndingNote(segment = session, notedWallMs = 42, lastLine = Stamp(Samples.ecg.wallMs, Samples.ecg.monoNs), exit = updated)
+        val expected = EndingNote(segment = segment, notedWallMs = 42, lastLine = Stamp(Samples.ecg.wallMs, Samples.ecg.monoNs), exit = updated)
         assertEquals(Inspection.Unclean(expected), found)
-        // Only exits after the capture began are asked about.
+        // Only exits after the segment began are asked about.
         assertEquals(listOf<Long?>(Samples.header.start.wallMs), asked)
         assertEquals(expected, RawCodec.decodeEnding(note(file).readText().trim()))
     }
@@ -57,7 +57,7 @@ class CaptureRecoveryTest {
     @Test
     fun aNoteAlreadyThereIsUsedAndNotWrittenOver() {
         val file = raw(Samples.header, Samples.ecg)
-        val earlier = EndingNote(segment = session, notedWallMs = 7, exit = null)
+        val earlier = EndingNote(segment = segment, notedWallMs = 7, exit = null)
         val text = RawCodec.encode(earlier) + "\n"
         note(file).writeText(text)
         assertEquals(Inspection.Unclean(earlier), inspect(file).first)
@@ -74,16 +74,16 @@ class CaptureRecoveryTest {
 
     @Test
     fun aHeaderThatCannotBeReadIsAFailureAndNothingIsNoted() {
-        val file = File(folder.root, "$session.jsonl").apply { writeText("not a header\n" + RawCodec.encode(Samples.ecg) + "\n") }
+        val file = File(folder.root, "$segment.jsonl").apply { writeText("not a header\n" + RawCodec.encode(Samples.ecg) + "\n") }
         assertTrue(inspect(file).first is Inspection.Failed)
         assertFalse(note(file).exists())
     }
 
     @Test
     fun aFileWithNothingWrittenYetIsNotedWithNoLastLine() {
-        val file = File(folder.root, "$session.jsonl").apply { writeText("") }
+        val file = File(folder.root, "$segment.jsonl").apply { writeText("") }
         val (found, asked) = inspect(file, exit = null)
-        assertEquals(Inspection.Unclean(EndingNote(segment = session, notedWallMs = 42)), found)
+        assertEquals(Inspection.Unclean(EndingNote(segment = segment, notedWallMs = 42)), found)
         assertEquals(listOf<Long?>(null), asked)
     }
 }

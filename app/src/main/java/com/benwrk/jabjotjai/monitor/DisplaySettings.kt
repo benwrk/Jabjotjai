@@ -43,7 +43,7 @@ class ScaleLadder(
         val ECG = ScaleLadder(floatArrayOf(2.5f, 5f, 10f, 20f, 40f), standardIndex = 2, minSpanSamples = 500)
 
         /**
-         * Accelerometer scale, in millimetres per g. The smallest step fits the strap's whole
+         * Accelerometer scale, in millimetres per g. The smallest step fits the sensor's whole
          * ±8 g range in a band about 20 mm tall. Samples are milli-g.
          */
         val ACC = ScaleLadder(floatArrayOf(1.25f, 2.5f, 5f, 10f, 20f, 40f), standardIndex = 2, minSpanSamples = 100)
@@ -59,7 +59,7 @@ class ScaleLadder(
  * @param beep a beep at each beat while the monitor is on screen: off is muted
  * @param beepVolume the beep's own level, from 0 to 1, under the media volume; see [beepGain]
  * @param beepInBackground with [beep], keep beeping while the monitor is not on screen as well
- * @param timeFromStart the timeline's time counts from the capture's start rather than back from live
+ * @param timeFromStart the timeline's time counts from the recording's start rather than back from live
  * @param rows the chart's rows, top to bottom; see [chartGraphs]
  * @param chartUnderCutout the chart reaches under the camera cut-out, its labels kept clear of the camera
  * @param trendRobustScale heart-rate and RR rows scale to their usual values (see [TrendFilter.robust])
@@ -91,7 +91,7 @@ data class BandScale(val index: Int, val centre: Int)
 
 /**
  * The gain the beep is played at: the square of [DisplaySettings.beepVolume], so the slider's lower
- * half is not nearly as loud as its top, as a straight line from 0 to 1 would be. The phone's media
+ * half is not nearly as loud as its top, as a straight line from 0 to 1 would be. The device's media
  * volume applies on top.
  */
 val DisplaySettings.beepGain: Float get() = beepVolume * beepVolume

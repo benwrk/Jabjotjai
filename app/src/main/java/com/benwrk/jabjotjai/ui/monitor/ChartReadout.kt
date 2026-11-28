@@ -57,7 +57,7 @@ fun Modifier.holdToRead(heldX: MutableState<Float?>): Modifier = pointerInput(he
 internal val READOUT_REACH = 12.dp
 
 /**
- * The time format a readout gives its time in: the phone's, with hours as the phone is set to show
+ * The time format a readout gives its time in: the device's, with hours as the device is set to show
  * them, to the second, or with [milliseconds] to the millisecond. A skeleton that asks for fractions
  * of a second gets them after the seconds, behind the locale's own decimal separator
  * (`DateFormat.getBestDateTimePattern` hands the skeleton to ICU's `DateTimePatternGenerator`, whose
@@ -95,7 +95,7 @@ internal class WaveChannel(val name: String?, val trace: (MonitorSnapshot) -> Tr
 /**
  * While a finger is held on the chart, at [heldX] across it, a line there on this waveform graph and
  * the sample of each of [channels] nearest it, exactly as the file holds it, in [unit], with its time
- * to the millisecond in the phone's time format. The time under the finger is the one the sweep draws
+ * to the millisecond in the device's time format. The time under the finger is the one the sweep draws
  * there, as [SweepTrace] places samples: from [timing] and [nowMonoNs], at [mmPerSecond] across a
  * graph [pxPerMm] to the millimetre, folded across a cascade. A sample is shown only within
  * [READOUT_REACH] of the finger, so nothing is read across a gap; where there is none, the graph says

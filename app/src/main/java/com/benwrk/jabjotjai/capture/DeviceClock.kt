@@ -3,7 +3,7 @@ package com.benwrk.jabjotjai.capture
 import android.os.SystemClock
 import com.benwrk.jabjotjai.raw.Stamp
 
-/** The phone's two clocks (`docs/raw-format.md`, "Three clocks"). */
+/** The device's two clocks (`docs/raw-format.md`, "Three clocks"). */
 interface DeviceClock {
     fun wallMs(): Long
     fun monoNs(): Long

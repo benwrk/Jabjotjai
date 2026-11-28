@@ -52,7 +52,7 @@ fun DisplaySheet(
     onChange: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Fully open at once: half open, a landscape phone shows only the first row or two.
+    // Fully open at once: half open, a device in landscape shows only the first row or two.
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // The sheet has a window of its own, which would bring the status bar back over the monitor.
         HideStatusBar()

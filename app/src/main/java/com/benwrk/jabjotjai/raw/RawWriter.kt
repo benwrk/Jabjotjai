@@ -81,7 +81,7 @@ class RawWriter private constructor(
          * Creates [file] and opens it for appending. Refuses a file that already exists, because a
          * raw file that has been written is never reopened.
          *
-         * @param monoNs the phone's monotonic clock, `SystemClock::elapsedRealtimeNanos` on a phone
+         * @param monoNs the device's monotonic clock, `SystemClock::elapsedRealtimeNanos` on a device
          */
         fun create(
             file: File,

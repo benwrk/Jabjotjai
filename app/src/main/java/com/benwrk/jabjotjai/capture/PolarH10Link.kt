@@ -24,24 +24,25 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 /**
- * Connects to one H10 and turns everything the SDK reports into records in [session]: connection
- * events, device information and battery as events, and the ECG, accelerometer and heart-rate
- * streams as frames, each stamped with the phone's clocks when it arrives.
+ * Connects to one H10 and turns everything the SDK reports into records in [segment]: connection
+ * events, the sensor's information and battery as events, and the ECG, accelerometer and
+ * heart-rate streams as frames, each stamped with the device's clocks when it arrives.
  *
  * Everything runs on [scope], which must be single-threaded: SDK callbacks are stamped on arrival
- * and then handed over to it, so the session sees one ordered sequence of calls.
+ * and then handed over to it, so the segment sees one ordered sequence of calls.
  *
- * Every SDK call names the strap by the Bluetooth [address] the scan saw it advertising from, not
- * by [deviceId]. The SDK resolves a device id to the first session with that id
- * (`PolarServiceClientUtils.sessionByDeviceId`, SDK 9.0.0), and a phone that has bonded the same
- * strap at two addresses holds two such sessions; resolving to the stale one leaves the connection
- * pending for good (observed 2026-11-27 on a phone with two bonds for one H10).
+ * Every SDK call names the sensor by the Bluetooth [address] the scan saw it advertising from, not
+ * by [deviceId], the SDK's name for the sensor's id. The SDK resolves a device id to the first of
+ * its sessions with that id (`PolarServiceClientUtils.sessionByDeviceId`, SDK 9.0.0), and a device
+ * that has bonded the same sensor at two addresses holds two such sessions; resolving to the stale
+ * one leaves the connection pending for good (observed 2026-11-27 on a phone with two bonds for
+ * one H10).
  */
 class PolarH10Link(
     private val api: PolarBleApi,
     private val deviceId: String,
     private val address: String,
-    private val session: SegmentCapture,
+    private val segment: SegmentCapture,
     private val clock: DeviceClock,
     private val scope: CoroutineScope,
 ) {
@@ -51,7 +52,7 @@ class PolarH10Link(
 
     private val streams = HashMap<String, RunningStream>()
 
-    /** Counts the strap's connections, so a stream started on an earlier one is known to be stale. */
+    /** Counts the sensor's connections, so a stream started on an earlier one is known to be stale. */
     private var connection = 0
     private var stopped = false
 
@@ -60,7 +61,7 @@ class PolarH10Link(
         api.connectToDevice(address)
     }
 
-    /** Stops every stream, disconnects, and ends the session. Call it on [scope]. */
+    /** Stops every stream, disconnects, and ends the segment. Call it on [scope]. */
     suspend fun stop(reason: String) {
         if (stopped) return
         stopped = true
@@ -70,9 +71,9 @@ class PolarH10Link(
         try {
             api.disconnectFromDevice(address)
         } catch (_: Exception) {
-            // The session ends below either way; the disconnect failing changes nothing it records.
+            // The segment ends below either way; the disconnect failing changes nothing it records.
         }
-        session.end(clock.stamp(), reason)
+        segment.end(clock.stamp(), reason)
     }
 
     /** Stamps now, on the caller's thread, then runs [block] on the capture thread. */
@@ -83,43 +84,47 @@ class PolarH10Link(
 
     private fun event(stamp: Stamp, event: String) = EventRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, event = event)
 
-    /** Callbacks that carry device info: the address tells this strap's session from a stale one. */
-    private fun isThisStrap(info: PolarDeviceInfo) = info.address.equals(address, ignoreCase = true)
+    /**
+     * Callbacks that carry the sensor's info: the address tells this sensor's SDK session from a
+     * stale one.
+     */
+    private fun isThisSensor(info: PolarDeviceInfo) = info.address.equals(address, ignoreCase = true)
 
     /**
-     * Callbacks that carry only an identifier get the session's device id, or its address when it
-     * has none (`BDBleApiImpl`, SDK 9.0.0, lines 3152 and 3342). Only the connected session raises them.
+     * Callbacks that carry only an identifier get the SDK session's device id, or its address when
+     * it has none (`BDBleApiImpl`, SDK 9.0.0, lines 3152 and 3342). Only the connected SDK session
+     * raises them.
      */
-    private fun isThisStrap(identifier: String) = identifier == deviceId || identifier.equals(address, ignoreCase = true)
+    private fun isThisSensor(identifier: String) = identifier == deviceId || identifier.equals(address, ignoreCase = true)
 
     private val callback = object : PolarBleApiCallback() {
 
         override fun blePowerStateChanged(powered: Boolean) = onCaptureThread {
-            session.event(event(it, RawEvents.BLE_POWER).copy(value = if (powered) "on" else "off"))
+            segment.event(event(it, RawEvents.BLE_POWER).copy(value = if (powered) "on" else "off"))
         }
 
         override fun deviceConnecting(polarDeviceInfo: PolarDeviceInfo) {
-            if (isThisStrap(polarDeviceInfo)) onCaptureThread { session.event(event(it, RawEvents.CONNECTING)) }
+            if (isThisSensor(polarDeviceInfo)) onCaptureThread { segment.event(event(it, RawEvents.CONNECTING)) }
         }
 
         override fun deviceConnected(polarDeviceInfo: PolarDeviceInfo) {
-            if (!isThisStrap(polarDeviceInfo)) return
+            if (!isThisSensor(polarDeviceInfo)) return
             onCaptureThread {
                 connection++
-                session.event(event(it, RawEvents.CONNECTED))
+                segment.event(event(it, RawEvents.CONNECTED))
             }
         }
 
         // The SDK calls both disconnect overloads, one after the other (BDBleApiImpl, SDK 9.0.0,
         // lines 1666 and 1668), so only the typed one is recorded.
         override fun deviceDisconnected(polarDeviceInfo: PolarDeviceInfo, info: PolarBleDisconnectInfo) {
-            if (!isThisStrap(polarDeviceInfo)) return
+            if (!isThisSensor(polarDeviceInfo)) return
             onCaptureThread {
                 // Cancelled now, while nothing is connected, so cancelling cannot switch off what
                 // the next connection's streams switch on (see [startStream]).
                 streams.values.forEach { running -> running.job.cancel() }
                 streams.clear()
-                session.disconnected(
+                segment.disconnected(
                     event(it, RawEvents.DISCONNECTED).copy(
                         reason = info.reason.name,
                         recovery = info.recoveryAction.name,
@@ -131,9 +136,9 @@ class PolarH10Link(
         }
 
         override fun bleSdkFeatureReady(identifier: String, feature: PolarBleSdkFeature) {
-            if (!isThisStrap(identifier)) return
+            if (!isThisSensor(identifier)) return
             onCaptureThread {
-                session.event(event(it, RawEvents.FEATURE_READY).copy(feature = feature.name))
+                segment.event(event(it, RawEvents.FEATURE_READY).copy(feature = feature.name))
                 when (feature) {
                     PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING -> {
                         startStream(RawStreams.ECG)
@@ -148,13 +153,13 @@ class PolarH10Link(
         // The SDK calls both device-information overloads for each item (BDBleApiImpl, SDK 9.0.0,
         // lines 3293 and 3301), so only the key-value one is recorded.
         override fun disInformationReceived(identifier: String, disInfo: DisInfo) {
-            if (!isThisStrap(identifier)) return
-            onCaptureThread { session.event(event(it, RawEvents.SENSOR_INFO).copy(key = disInfo.key, value = disInfo.value)) }
+            if (!isThisSensor(identifier)) return
+            onCaptureThread { segment.event(event(it, RawEvents.SENSOR_INFO).copy(key = disInfo.key, value = disInfo.value)) }
         }
 
         override fun batteryLevelReceived(identifier: String, level: Int) {
-            if (!isThisStrap(identifier)) return
-            onCaptureThread { session.event(event(it, RawEvents.BATTERY).copy(levelPct = level)) }
+            if (!isThisSensor(identifier)) return
+            onCaptureThread { segment.event(event(it, RawEvents.BATTERY).copy(levelPct = level)) }
         }
 
         // Health-thermometer service: abstract in the SDK's base class, and not a feature this app enables.
@@ -165,18 +170,18 @@ class PolarH10Link(
      * Starts one stream, at most once per connection.
      *
      * The SDK reports a feature ready more than once on a single connection: `FEATURE_HR` three
-     * times and `FEATURE_POLAR_ONLINE_STREAMING` twice, in each of three captures on the test strap
-     * (SDK 9.0.0, 2026-11-27). Restarting the stream on each report lost heart rate for a whole
-     * capture: logcat showed the Heart Rate Measurement characteristic's notifications switched on
-     * four times and then off, last, and no heart rate arrived afterwards. In a capture where they
-     * ended switched on, heart rate arrived. Why cancelling a collection switches them off after
-     * the new one switched them on is not confirmed. So a stream already running on this connection
-     * is left alone; one left from an earlier connection is replaced.
+     * times and `FEATURE_POLAR_ONLINE_STREAMING` twice, in each of three recordings with the test
+     * sensor (SDK 9.0.0, 2026-11-27). Restarting the stream on each report lost heart rate for a
+     * whole recording: logcat showed the Heart Rate Measurement characteristic's notifications
+     * switched on four times and then off, last, and no heart rate arrived afterwards. In a
+     * recording where they ended switched on, heart rate arrived. Why cancelling a collection
+     * switches them off after the new one switched them on is not confirmed. So a stream already
+     * running on this connection is left alone; one left from an earlier connection is replaced.
      *
-     * A stream that fails, or ends, while the strap stays connected is recorded and started again
+     * A stream that fails, or ends, while the sensor stays connected is recorded and started again
      * on the same connection (see [keepStreaming]), each try writing its `settings` and
      * `stream_started` again. The collection that failed has ended by then rather than being
-     * cancelled, which is the case above; that the strap streams again after such a restart has
+     * cancelled, which is the case above; that the sensor streams again after such a restart has
      * not yet been seen.
      */
     private fun startStream(stream: String) {
@@ -193,7 +198,7 @@ class PolarH10Link(
                         RawStreams.HR -> streamHr()
                     }
                 },
-                onError = { message -> session.streamError(streamError(stream, message)) },
+                onError = { message -> segment.streamError(streamError(stream, message)) },
                 wanted = { !stopped && connection == startedOn },
                 nowMs = { clock.monoNs() / 1_000_000 },
             )
@@ -212,7 +217,7 @@ class PolarH10Link(
             val samples = data.samples.map {
                 it as? EcgSample ?: throw IllegalStateException("unexpected ECG sample type ${it::class.simpleName}")
             }
-            stored { session.frame(EcgRecord(stamp.wallMs, stamp.monoNs, samples.map { it.timeStamp }, samples.map { it.voltage })) }
+            stored { segment.frame(EcgRecord(stamp.wallMs, stamp.monoNs, samples.map { it.timeStamp }, samples.map { it.voltage })) }
         }
     }
 
@@ -224,7 +229,7 @@ class PolarH10Link(
             val stamp = clock.stamp()
             val samples = data.samples
             stored {
-                session.frame(
+                segment.frame(
                     AccRecord(
                         wallMs = stamp.wallMs,
                         monoNs = stamp.monoNs,
@@ -239,12 +244,12 @@ class PolarH10Link(
     }
 
     private suspend fun streamHr() {
-        stored { session.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
+        stored { segment.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
         api.startHrStreaming(address).collect { data ->
             val stamp = clock.stamp()
             for (sample in data.samples) {
                 stored {
-                    session.frame(
+                    segment.frame(
                         HrRecord(
                             wallMs = stamp.wallMs,
                             monoNs = stamp.monoNs,
@@ -266,14 +271,14 @@ class PolarH10Link(
     private fun recordSettings(stream: String, available: PolarSensorSetting, selected: Map<SettingType, Int>) {
         val stamp = clock.stamp()
         stored {
-            session.event(
+            segment.event(
                 event(stamp, RawEvents.SETTINGS).copy(
                     stream = stream,
                     available = available.settings.entries.associate { (type, values) -> nameOf(type, stream) to values.sorted() },
                     selected = selected.entries.associate { (type, value) -> nameOf(type, stream) to value },
                 ),
             )
-            session.event(event(stamp, RawEvents.STREAM_STARTED).copy(stream = stream))
+            segment.event(event(stamp, RawEvents.STREAM_STARTED).copy(stream = stream))
         }
     }
 

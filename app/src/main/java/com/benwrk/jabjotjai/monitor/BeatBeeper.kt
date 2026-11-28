@@ -26,7 +26,7 @@ import kotlin.math.sin
  * Its calls block while the audio server answers: on the main thread they held up a frame at every
  * beat (one frame of about 69 ms per beat, 2026-11-27), so it is used from a background thread.
  *
- * @throws UnsupportedOperationException from the constructor if the phone cannot open the track
+ * @throws UnsupportedOperationException from the constructor if the device cannot open the track
  */
 class BeatBeeper : AutoCloseable {
 

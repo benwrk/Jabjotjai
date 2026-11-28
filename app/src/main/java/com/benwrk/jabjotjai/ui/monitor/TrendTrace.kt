@@ -32,15 +32,15 @@ import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import java.util.Date
 
 /**
- * A heart-rate or RR graph: [trends], each a series oldest first, such as the history of the files a
- * capture continues and its own, up to [nowMonoNs], the playhead, across the graph's span. It
- * sweeps like the waveforms, folded across a cascade the same way, or scrolls with the newest value
- * at the right edge. A cascade is read as one strip: its scale covers what the whole strip shows,
- * rounded out to [step], so every graph of it reads alike; the scale's ends are written at the right.
- * Values join into a line, or with [dots] stand alone, one per beat; a line never crosses a break
- * (a gap or a disconnection) or [maxJoinNs] without a value. [filter] decides which values set the
- * scale and which are drawn: one beyond the scale is marked at its edge, and one sent without skin
- * contact is drawn dimmed, if it is drawn at all.
+ * A heart-rate or RR graph: [trends], each a series oldest first, such as the history of the
+ * segments a recording continues and the running one's, up to [nowMonoNs], the playhead, across
+ * the graph's span. It sweeps like the waveforms, folded across a cascade the same way, or scrolls
+ * with the newest value at the right edge. A cascade is read as one strip: its scale covers what
+ * the whole strip shows, rounded out to [step], so every graph of it reads alike; the scale's ends
+ * are written at the right. Values join into a line, or with [dots] stand alone, one per beat; a
+ * line never crosses a break (a gap or a disconnection) or [maxJoinNs] without a value. [filter]
+ * decides which values set the scale and which are drawn: one beyond the scale is marked at its
+ * edge, and one sent without skin contact is drawn dimmed, if it is drawn at all.
  */
 @Composable
 fun TrendTrace(
@@ -159,9 +159,9 @@ internal fun trendWindowStart(nowNs: Long, graph: ChartGraph): Long {
 /**
  * While a finger is held on the chart, at [heldX] across it, a line there on this heart-rate or RR
  * graph and the value of [trends] nearest it, followed by [unit], with the time it was received in
- * the phone's time format; moving the finger moves both, and lifting it takes them away. Where no
+ * the device's time format; moving the finger moves both, and lifting it takes them away. Where no
  * value is near the finger, the graph says gap if its line is broken there (see [inTrendBreak]), and
- * otherwise gives only the time. [wallMsAt] turns a time on the phone's monotonic clock into
+ * otherwise gives only the time. [wallMsAt] turns a time on the device's monotonic clock into
  * wall-clock time.
  */
 @Composable

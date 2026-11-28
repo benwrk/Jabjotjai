@@ -2,11 +2,11 @@
 <!-- Main, a recording's page and the bin (docs/spec.md 0.8 items 3 to 8). -->
 <resources>
     <string name="main_title">Recordings</string>
-    <!-- Start, naming the strap of the newest recording, which it connects to without a scan. -->
+    <!-- Start, naming the sensor of the newest recording, which it connects to without a scan. -->
     <string name="main_start_with">Start with %1$s</string>
     <string name="main_start">Start</string>
-    <string name="main_another_strap">Another strap</string>
-    <!-- The running recording, at the top of Main: when it started and its strap. -->
+    <string name="main_another_sensor">Another sensor</string>
+    <!-- The running recording, at the top of Main: when it started and its sensor. -->
     <string name="main_recording_now">Recording since %1$s · %2$s</string>
     <string name="main_recording_open">Open the monitor</string>
     <string name="main_empty">No recordings yet. Start finds your Polar H10 and records until you stop it.</string>
@@ -18,15 +18,14 @@
         <item quantity="one">%1$d short recording, under 2 min</item>
         <item quantity="other">%1$d short recordings, under 2 min</item>
     </plurals>
-    <plurals name="main_resumed">
-        <item quantity="one">resumed %1$d time</item>
-        <item quantity="other">resumed %1$d times</item>
+    <!-- How often the app was stopped during a recording and resumed it, and the time not recorded meanwhile. -->
+    <plurals name="main_interrupted">
+        <item quantity="one">interrupted %1$d time, %2$s not recorded</item>
+        <item quantity="other">interrupted %1$d times, %2$s not recorded</item>
     </plurals>
-    <string name="main_start_missing">start missing</string>
-    <plurals name="main_unreadable">
-        <item quantity="one">%1$d file cannot be read</item>
-        <item quantity="other">%1$d files cannot be read</item>
-    </plurals>
+    <string name="main_beginning_missing">beginning not on this device</string>
+    <!-- Under the list, when a raw file cannot be read; tapping it names the files. -->
+    <string name="main_unreadable">Some recorded data cannot be read</string>
     <string name="main_delete">Delete</string>
     <plurals name="main_delete_all">
         <item quantity="one">Delete it</item>
@@ -46,7 +45,7 @@
     <string name="ending_error">Stopped by an error</string>
     <string name="ending_service">Ended with the app\'s service</string>
     <string name="ending_other">Ended: %1$s</string>
-    <string name="ending_system">Stopped by Android</string>
+    <string name="ending_operating_system">Stopped by the operating system</string>
     <string name="ending_updated">Stopped by an update</string>
     <string name="ending_force_stopped">Force-stopped</string>
     <string name="ending_task_manager">Stopped from the task manager</string>
@@ -68,15 +67,27 @@
     <string name="recording_started">Started</string>
     <string name="recording_last">Last moment</string>
     <string name="recording_length">Length</string>
-    <string name="recording_strap">Strap</string>
+    <string name="recording_sensor">Sensor</string>
+    <string name="recording_interruptions">Interrupted</string>
+    <string name="recording_not_interrupted">Never</string>
+    <plurals name="recording_interrupted">
+        <item quantity="one">%1$d time, %2$s not recorded</item>
+        <item quantity="other">%1$d times, %2$s not recorded</item>
+    </plurals>
     <string name="recording_ended">Ended</string>
     <string name="recording_size">Size</string>
-    <string name="recording_files">Files</string>
+    <!-- The section of a recording's page that lists its files, closed until tapped. -->
+    <plurals name="recording_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
     <!-- One file of a recording: its size and how it ended. -->
     <string name="recording_file">%1$s · %2$s</string>
-    <string name="recording_start_missing">Its start is missing: the file it continues, %1$s, is not on this phone.</string>
+    <string name="recording_beginning_missing">Its beginning is not on this device.</string>
+    <!-- In the files section, when the first file continues one that is not on the device. -->
+    <string name="recording_continues_missing">Continues %1$s, which is not on this device</string>
     <string name="recording_running">This recording is running. Open the monitor to see it or stop it.</string>
-    <string name="recording_gone">This recording is no longer on the phone.</string>
+    <string name="recording_gone">This recording is no longer on this device.</string>
 
     <!-- The bin. -->
     <string name="bin_title">Bin</string>
@@ -90,7 +101,7 @@
     <string name="bin_empty_all">Empty the bin</string>
     <string name="bin_confirm_title">Delete for good?</string>
     <plurals name="bin_confirm_body">
-        <item quantity="one">The recording will be gone from the phone and cannot be restored.</item>
-        <item quantity="other">%1$d recordings will be gone from the phone and cannot be restored.</item>
+        <item quantity="one">The recording will be gone from this device and cannot be restored.</item>
+        <item quantity="other">%1$d recordings will be gone from this device and cannot be restored.</item>
     </plurals>
 </resources>

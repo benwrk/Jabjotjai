@@ -20,18 +20,18 @@ import kotlin.math.abs
 
 /**
  * How far back heart-rate and RR rows can look: six rows of an hour each. Reading that far back
- * holds up the capture's reader once, when a capture resumes: on the test phone (Galaxy S25)
- * reading went at 60 to 70 MB a second (a 36 MB recording of about an hour in 0.5 to 0.6 s, a
- * chain of six files and 20 MB in 0.55 s, 2026-11-27), so six hours, about 220 MB, takes 3 to 4 s.
+ * holds up the capture service's reader once, when a recording resumes: on the test phone (Galaxy
+ * S25) reading went at 60 to 70 MB a second (a 36 MB recording of about an hour in 0.5 to 0.6 s, a
+ * chain of six segments and 20 MB in 0.55 s, 2026-11-27), so six hours, about 220 MB, takes 3 to 4 s.
  */
 const val TREND_HISTORY_NS: Long = 6 * 60 * 60_000_000_000L
 
 /**
  * What to add to [earlier]'s monotonic times to place them on [current]'s clock. Within one run of
- * the phone both files share one monotonic clock, so nothing; a restart in between starts it again
- * from zero, which shows as the gap between wall-clock and monotonic time at each file's start
- * differing, and that difference moves the earlier times across. Network time corrections move
- * the wall clock by far less than [RESTART_THRESHOLD_NS], so they are not taken for a restart.
+ * the device both segments share one monotonic clock, so nothing; a restart in between starts it
+ * again from zero, which shows as the gap between wall-clock and monotonic time at each segment's
+ * start differing, and that difference moves the earlier times across. Network time corrections
+ * move the wall clock by far less than [RESTART_THRESHOLD_NS], so they are not taken for a restart.
  */
 fun clockShiftNs(earlier: HeaderRecord, current: HeaderRecord): Long {
     val shift = (earlier.start.wallMs * 1_000_000 - earlier.start.monoNs) - (current.start.wallMs * 1_000_000 - current.start.monoNs)
@@ -41,26 +41,27 @@ fun clockShiftNs(earlier: HeaderRecord, current: HeaderRecord): Long {
 private const val RESTART_THRESHOLD_NS = 60_000_000_000L
 
 /**
- * The files a capture continues, oldest first, and [brokenAt], the session where the chain broke
- * because its file is missing or its header cannot be read, so nothing further back is known.
+ * The segments a recording continues, each as its file and header, oldest first, and [brokenAt],
+ * the segment where the chain broke because its file is missing or its header cannot be read, so
+ * nothing further back is known.
  */
 data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val brokenAt: String? = null)
 
 /**
- * The files the capture in [current] continues: each header's `continues` followed back through
+ * The segments the one in [current] continues: each header's `continues` followed back through
  * [dir] until one started more than [historyNs] before [current], on its clock; at most
  * [MAX_EARLIER_SEGMENTS], so a chain that loops cannot run forever.
  */
 fun earlierSegments(dir: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
     val found = mutableListOf<Pair<File, HeaderRecord>>()
-    var session = current.continues
-    while (session != null && found.size < MAX_EARLIER_SEGMENTS) {
-        val file = File(dir, "$session.jsonl")
+    var segment = current.continues
+    while (segment != null && found.size < MAX_EARLIER_SEGMENTS) {
+        val file = File(dir, "$segment.jsonl")
         val header = file.takeIf { it.isFile }?.let { runCatching { RawTail.readHeader(it) }.getOrNull() }
-            ?: return EarlierChain(found.reversed(), brokenAt = session)
+            ?: return EarlierChain(found.reversed(), brokenAt = segment)
         found += file to header
         if (header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) break
-        session = header.continues
+        segment = header.continues
     }
     return EarlierChain(found.reversed())
 }
@@ -68,17 +69,18 @@ fun earlierSegments(dir: File, current: HeaderRecord, historyNs: Long = TREND_HI
 private const val MAX_EARLIER_SEGMENTS = 200
 
 /**
- * An earlier file of a resumed capture, as [readEarlierTrends] found it: [shiftNs] places its times
- * on the current file's clock (see [clockShiftNs]), on which it runs from [startNs] to [endNs], its
- * last line; [timeline] maps those times to places in the file, as the capture's own reader maps
- * its file, so the past reader can start part-way through it.
+ * An earlier segment of a resumed recording, as [readEarlierTrends] found it in [file]: [shiftNs]
+ * places its times on the current segment's clock (see [clockShiftNs]), on which it runs from
+ * [startNs] to [endNs], its last line; [timeline] maps those times to places in the file, as the
+ * capture service's reader maps the running segment's, so the past reader can start part-way
+ * through it.
  */
 class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
 
 /**
- * How much [readEarlierTrends] read: [files] files of [bytes] in all, and [unreadable] that could
- * not be read, wholly or in part, or were missing from the chain; whether it [finished] rather than
- * being stopped; and the files read, oldest first, for the past reader.
+ * How much [readEarlierTrends] read: [segments] segments of [bytes] in all, and [unreadable] that
+ * could not be read, wholly or in part, or were missing from the chain; whether it [finished]
+ * rather than being stopped; and the segments read, oldest first, for the past reader.
  */
 data class EarlierTrendsRead(
     val segments: Int,
@@ -89,20 +91,20 @@ data class EarlierTrendsRead(
 )
 
 /**
- * Reads the heart-rate and RR history of the files [current] continues into [model], oldest
- * first, each placed on [current]'s clock and ended with a break, so the time between files is
- * never joined (see [MonitorModel.acceptEarlier]), and maps each file for the past reader (see
- * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is told from its
- * start, and its time from its `"mono_ns":` field, so the waveform lines that make up most of a
- * file cost little more than their reading.
+ * Reads the heart-rate and RR history of the segments [current] continues into [model], oldest
+ * first, each placed on [current]'s clock and ended with a break, so the interruption between two
+ * segments is never joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past
+ * reader (see [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is
+ * told from its start, and its time from its `"mono_ns":` field, so the waveform lines that make
+ * up most of a file cost little more than their reading.
  *
- * A file that cannot be read, or stops being readable part-way, is ended with a break where its
- * reading stopped and counted in [EarlierTrendsRead.unreadable], as is a file the chain names that
- * is missing or whose header cannot be read; the rest are still read. A file that could not be read
- * at all is not passed on to the past reader. A line that cannot be decoded is passed over, as the
- * capture's own reader passes it over. [onProgress] is told the share of all the files' bytes read
- * so far, from 0 to 1, at most a hundred times; reading stops, unfinished, as soon as [keepGoing]
- * says no.
+ * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
+ * reading stopped and counted in [EarlierTrendsRead.unreadable], as is a segment the chain names
+ * whose file is missing or whose header cannot be read; the rest are still read. A segment that
+ * could not be read at all is not passed on to the past reader. A line that cannot be decoded is
+ * passed over, as the capture service's reader passes it over. [onProgress] is told the share of
+ * all the segments' bytes read so far, from 0 to 1, at most a hundred times; reading stops,
+ * unfinished, as soon as [keepGoing] says no.
  */
 fun readEarlierTrends(
     model: MonitorModel,
@@ -113,14 +115,14 @@ fun readEarlierTrends(
 ): EarlierTrendsRead {
     val chain = earlierSegments(dir, current)
     val earlier = chain.segments
-    val files = earlier.size + if (chain.brokenAt != null) 1 else 0
+    val segments = earlier.size + if (chain.brokenAt != null) 1 else 0
     val total = earlier.sumOf { it.first.length() }.coerceAtLeast(1)
     var before = 0L
     var reported = -1
     var unreadable = if (chain.brokenAt != null) 1 else 0
     val read = mutableListOf<EarlierSegment>()
     for ((file, header) in earlier) {
-        if (!keepGoing()) return EarlierTrendsRead(files, total, unreadable, finished = false, read)
+        if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
         val shift = clockShiftNs(header, current)
         var last = header.start.monoNs
         val timeline = CaptureTimeline()
@@ -133,7 +135,7 @@ fun readEarlierTrends(
                 var count = 0
                 for ((lineOffset, line) in lines) {
                     if (++count % CHECK_EVERY_LINES == 0) {
-                        if (!keepGoing()) return EarlierTrendsRead(files, total, unreadable, finished = false, read)
+                        if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
                         val percent = ((before + lineOffset) * 100 / total).toInt()
                         if (percent > reported) {
                             reported = percent
@@ -149,7 +151,7 @@ fun readEarlierTrends(
                     val decoded = use(line)
                     model.acceptEarlier(decoded, shift)
                     val record = (decoded as? RawLine.Record)?.record ?: continue
-                    // Where the state changes, noted as the capture's own reader notes it.
+                    // Where the state changes, noted as the capture service's reader notes it.
                     val changed = when (record) {
                         is EventRecord -> when (record.event) {
                             RawEvents.CONNECTING, RawEvents.CONNECTED, RawEvents.DISCONNECTED -> true.also { connection = record.event }
@@ -170,11 +172,11 @@ fun readEarlierTrends(
         }
         before += file.length()
         model.endEarlier(last + shift)
-        // A file whose header could not be read has nothing the past reader could read either.
+        // A segment whose header could not be read has nothing the past reader could read either.
         if (decode != null) read += EarlierSegment(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
     }
     onProgress(1f)
-    return EarlierTrendsRead(files, total, unreadable, finished = true, read)
+    return EarlierTrendsRead(segments, total, unreadable, finished = true, read)
 }
 
 /**
@@ -204,19 +206,19 @@ private const val HR_LINE = "{\"type\":\"hr\""
 private const val GAP_LINE = "{\"type\":\"gap\""
 private const val EVENT_LINE = "{\"type\":\"event\""
 
-/** Where the history of the files a capture continues stands, for the capture in [session]. */
+/** Where the history of the segments a recording continues stands, for the running [segment]. */
 sealed interface EarlierTrends {
     val segment: String?
 
-    /** Nothing to read: no capture, or one that continues nothing. */
+    /** Nothing to read: no recording, or a segment that continues nothing. */
     data object None : EarlierTrends {
         override val segment: String? = null
     }
 
-    /** Being read in the background; [fraction] of the files' bytes read so far. */
+    /** Being read in the background; [fraction] of the segments' bytes read so far. */
     data class Reading(override val segment: String, val fraction: Float) : EarlierTrends
 
-    /** Read: the history, oldest first, ending in a break; how many files could not be read; and the files, for the past reader. */
+    /** Read: the history, oldest first, ending in a break; how many segments could not be read; and the segments, for the past reader. */
     data class Read(
         override val segment: String,
         val heartRate: TrendSnapshot,
@@ -227,9 +229,9 @@ sealed interface EarlierTrends {
 }
 
 /**
- * [this] with its times on the phone's monotonic clock moved by [ns], placing a record of an
- * earlier file on the current file's clock (see [clockShiftNs]); the strap's own sample times stay
- * as it sent them. Nothing is copied when there is nothing to move, which is the usual case.
+ * [this] with its times on the device's monotonic clock moved by [ns], placing a record of an
+ * earlier segment on the current segment's clock (see [clockShiftNs]); the sensor's own sample
+ * times stay as it sent them. Nothing is copied when there is nothing to move, the usual case.
  */
 internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) this else when (this) {
     is HeaderRecord -> copy(start = start.copy(monoNs = start.monoNs + ns))
@@ -242,7 +244,7 @@ internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) this else 
 }
 
 /**
- * The lines of an earlier, finished file from [offset], a line start such as a timeline mark (or
+ * The lines of an earlier segment's finished file from [offset], a line start such as a timeline mark (or
  * else the next line's start), decoded as its header says and with their times moved by
  * [shiftNs]; it ends with the file's last complete line. The file is closed however collecting
  * stops, as it does at every step of a scrub.

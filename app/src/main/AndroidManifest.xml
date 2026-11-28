@@ -6,7 +6,7 @@
         android:name="android.hardware.bluetooth_le"
         android:required="true" />
 
-    <!-- Finding the strap. Scan results are never used to derive location, so no location
+    <!-- Finding the sensor. Scan results are never used to derive location, so no location
          permission is needed (developer.android.com/develop/connectivity/bluetooth/bt-permissions). -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
@@ -19,18 +19,18 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Asking, from the monitor's battery warning, to be let off battery optimisation, so an
-         overnight capture is not stopped (decision 0017). -->
+         overnight recording is not stopped (decision 0017). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- The capture notification, and asking for it to be shown as a Live Update (a promoted
+    <!-- The recording's notification, and asking for it to be shown as a Live Update (a promoted
          ongoing notification) on Android 16 QPR2 and later. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
-    <!-- Backup is on, for what data_extraction_rules.xml lets through (decision 0019). Android shuts
-         an app down while backing it up, so backupInForeground stays false, stated so it is not
-         changed by accident: the system then avoids backing up the app while a capture's
-         foreground service runs (developer.android.com/guide/topics/manifest/application-element,
+    <!-- Backup is on, for what data_extraction_rules.xml lets through (decision 0019). The
+         operating system shuts an app down while backing it up, so backupInForeground stays false,
+         stated so it is not changed by accident: the operating system then avoids backing up the
+         app while the capture service runs in the foreground (developer.android.com/guide/topics/manifest/application-element,
          read 2026-11-28). -->
     <application
         android:allowBackup="true"
@@ -59,8 +59,8 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <!-- Resumes a capture an app update interrupted (decision 0013). Exported so the system's
-             broadcast reaches it: MY_PACKAGE_REPLACED "is only sent to the application that was
+        <!-- Resumes a recording an app update interrupted (decision 0013). Exported so the
+             operating system's broadcast reaches it: MY_PACKAGE_REPLACED "is only sent to the application that was
              replaced" and "is a protected intent that can only be sent by the system"
              (Intent.ACTION_MY_PACKAGE_REPLACED, SDK 37 source, read 2026-11-27). -->
         <receiver

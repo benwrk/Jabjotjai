@@ -70,15 +70,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
- * hides: the strap's id and connection, the phone's time and battery, warnings, the strap's
+ * hides: the sensor's id and connection, the device's time and battery, warnings, the sensor's
  * contact, battery, gaps and last RR interval, heart rate with the beat heart, Stop, which asks
  * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held. On a narrow
  * screen it takes two rows. Numbers are in a monospaced face, as on a bedside monitor, so they do
  * not shift as they change.
  *
- * The connection is always the capture's as it is now; the vitals are at the playhead.
+ * The connection is always the recording's as it is now; the vitals are at the playhead.
  *
- * @param playheadNs the playhead, on the capture's clock, for whether heart rate is still current
+ * @param playheadNs the playhead, on the recording's clock, for whether heart rate is still current
  * @param beepError why the beat beep stopped, or null while it works or is off
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
  */
@@ -101,8 +101,8 @@ fun MonitorTopBar(
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
     val start: @Composable () -> Unit = {
-        Strap(sensorId, sensorName, live.connection)
-        PhoneStatus()
+        SensorLabel(sensorId, sensorName, live.connection)
+        DeviceStatus()
     }
     val warnings: @Composable () -> Unit = {
         BatteryOptimisationWarning()
@@ -149,9 +149,9 @@ fun MonitorTopBar(
     }
 }
 
-/** The strap's id, without the model name every strap shares, which its tip gives; and its connection as an icon. */
+/** The sensor's id, without the model name every sensor shares, which its tip gives; and its connection as an icon. */
 @Composable
-private fun Strap(sensorId: String, sensorName: String, connection: String?) {
+private fun SensorLabel(sensorId: String, sensorName: String, connection: String?) {
     val (icon, color, state) = when (connection) {
         RawEvents.CONNECTED -> Triple(R.drawable.ic_link_connected, MonitorColors.Ecg, R.string.monitor_connected)
         RawEvents.CONNECTING -> Triple(R.drawable.ic_link_searching, MonitorColors.Warning, R.string.monitor_connecting)
@@ -171,16 +171,16 @@ private fun Strap(sensorId: String, sensorName: String, connection: String?) {
     }
 }
 
-/** The phone's date, time and battery, which the hidden system status bar would otherwise show. */
+/** The device's date, time and battery, which the hidden system status bar would otherwise show. */
 @Composable
-private fun PhoneStatus() {
+private fun DeviceStatus() {
     val context = LocalContext.current
     val clock = remember(context) { clockFormat(context) }
     val clockCells = remember(clock) { widestTime(clock) }
-    val status by produceState(readPhoneStatus(context, clock), context, clock) {
+    val status by produceState(readDeviceStatus(context, clock), context, clock) {
         while (true) {
-            value = readPhoneStatus(context, clock)
-            // Just after the next second starts, so the seconds change when the phone's clock does.
+            value = readDeviceStatus(context, clock)
+            // Just after the next second starts, so the seconds change when the device's clock does.
             delay((1_000L - System.currentTimeMillis() % 1_000L).milliseconds)
         }
     }
@@ -189,7 +189,7 @@ private fun PhoneStatus() {
             IconValue(R.drawable.ic_clock, status.time, clockCells, MonitorColors.Secondary)
         }
         val level = percent(status.batteryPercentage)
-        WithTip(stringResource(if (status.charging) R.string.tip_phone_battery_charging else R.string.tip_phone_battery, level)) {
+        WithTip(stringResource(if (status.charging) R.string.tip_device_battery_charging else R.string.tip_device_battery, level)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconSlot { BatteryGlyph(status.batteryPercentage, if (status.charging) BatteryMark.CHARGING else BatteryMark.NONE, batteryColor(status.batteryPercentage)) }
                 Value(level, PERCENT_CELLS, batteryColor(status.batteryPercentage), alignEnd = false)
@@ -198,10 +198,10 @@ private fun PhoneStatus() {
     }
 }
 
-private data class PhoneStatusValues(val time: String, val batteryPercentage: Int?, val charging: Boolean)
+private data class DeviceStatusValues(val time: String, val batteryPercentage: Int?, val charging: Boolean)
 
 /**
- * The date and the time to the second as the phone is set to show them: the date in Android's own
+ * The date and the time to the second as the device is set to show them: the date in Android's own
  * short form for the user's language and region, and the time in their 12- or 24-hour choice.
  * `DateFormat.getDateFormat` gives "the date in short form according to the context's locale", and
  * `is24HourFormat` the user's clock preference (`android.text.format.DateFormat`, SDK 37 source,
@@ -226,14 +226,14 @@ private fun widestTime(format: SimpleDateFormat): Int {
 }
 
 /**
- * The date and time, the battery as a whole percentage, or null when the phone cannot say
+ * The date and time, the battery as a whole percentage, or null when the device cannot say
  * (`getIntProperty` returns `Integer.MIN_VALUE` on any error for apps targeting API 28 or later),
  * and whether it is charging: plugged in and the level going up, or full (`BatteryManager`, SDK
  * 37 source, read 2026-11-27).
  */
-private fun readPhoneStatus(context: Context, clock: SimpleDateFormat): PhoneStatusValues {
+private fun readDeviceStatus(context: Context, clock: SimpleDateFormat): DeviceStatusValues {
     val battery = context.getSystemService(BatteryManager::class.java)
-    return PhoneStatusValues(
+    return DeviceStatusValues(
         time = clock.format(Date()),
         batteryPercentage = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 },
         charging = battery?.isCharging == true,
@@ -241,10 +241,10 @@ private fun readPhoneStatus(context: Context, clock: SimpleDateFormat): PhoneSta
 }
 
 /**
- * Shown only while battery optimisation is on, which may refuse the restart that resumes a capture
- * Android stopped (decision `0013`). A tap asks Android to let the app run unrestricted (decision
- * `0017`) and a long press explains why. It is looked at again whenever the monitor comes back on
- * screen, so it goes once that has been allowed.
+ * Shown only while battery optimisation is on, which may refuse the restart that resumes a
+ * recording the operating system stopped (decision `0013`). A tap asks it to let the app run
+ * unrestricted (decision `0017`) and a long press explains why. It is looked at again whenever the
+ * monitor comes back on screen, so it goes once that has been allowed.
  */
 @Composable
 private fun BatteryOptimisationWarning() {
@@ -266,9 +266,9 @@ private fun BatteryOptimisationWarning() {
 }
 
 /**
- * Opens Android's request to let this app ignore battery optimisation, a dialog the
+ * Opens the operating system's request to let this app ignore battery optimisation, a dialog the
  * `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission allows (`Settings` in the SDK 37 source, read
- * 2026-11-28). Where a phone does not offer it, the list of apps and their battery optimisation
+ * 2026-11-28). Where a device does not offer it, the list of apps and their battery optimisation
  * opens instead.
  */
 private fun askToRunUnrestricted(context: Context) {
@@ -280,7 +280,7 @@ private fun askToRunUnrestricted(context: Context) {
     }
 }
 
-/** Shown only when the beat beep could not play: the phone would not open an audio track, or it failed. */
+/** Shown only when the beat beep could not play: the device would not open an audio track, or it failed. */
 @Composable
 private fun BeepWarning(error: String) {
     WithTip(stringResource(R.string.monitor_beep_unavailable, error), tint = MonitorColors.Warning) {
@@ -289,8 +289,8 @@ private fun BeepWarning(error: String) {
 }
 
 /**
- * Skin contact as the strap with OK, OFF when the strap reports none, or a dash while unknown.
- * The gap count, amber when there are any; the strap's battery; the last RR interval.
+ * Skin contact as the sensor with OK, OFF when the sensor reports none, or a dash while unknown.
+ * The gap count, amber when there are any; the sensor's battery; the last RR interval.
  */
 @Composable
 private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, lastRrMs: Int?) {
@@ -311,7 +311,7 @@ private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, la
         }
         Column {
             val level = percent(batteryPercentage)
-            WithTip(stringResource(R.string.tip_strap_battery, level)) {
+            WithTip(stringResource(R.string.tip_sensor_battery, level)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconSlot { BatteryGlyph(batteryPercentage, BatteryMark.SENSOR, batteryColor(batteryPercentage)) }
                     Value(level, PERCENT_CELLS, batteryColor(batteryPercentage))
@@ -348,12 +348,12 @@ private fun Value(value: String, cells: Int, color: Color, alignEnd: Boolean = t
     Text(if (alignEnd) value.inCells(cells) else value.padEnd(cells), color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp))
 }
 
-/** What a battery glyph carries inside it, to tell the phone's from the strap's. */
+/** What a battery glyph carries inside it, to tell the device's from the sensor's. */
 private enum class BatteryMark { NONE, CHARGING, SENSOR }
 
 /**
  * A battery on its side, filled to [percentage] from the left as the system status bar draws it,
- * carrying [mark]: the strap's has the strap's sensor icon in it, the phone's a bolt while
+ * carrying [mark]: the sensor's has the sensor's sensor icon in it, the device's a bolt while
  * charging. The mark is cut out of the fill once that reaches past the middle, and drawn in the
  * battery's colour before then, so it shows either way.
  */

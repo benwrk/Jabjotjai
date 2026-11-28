@@ -1,9 +1,11 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -16,8 +18,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
@@ -25,13 +31,14 @@ import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
- * A recording's page (`docs/spec.md` 0.8 item 6): when it ran, its strap, how it ended, and each of
- * its files. Delete moves it to the bin and goes back to Main, which says so, with Undo.
+ * A recording's page (`docs/spec.md` 0.8 item 6): when it ran, its sensor, its interruptions and
+ * how it ended; its files only in a section that stays closed until opened (decision `0022`).
+ * Delete moves it to the bin and goes back to Main, which says so, with Undo.
  */
 @Composable
 fun RecordingScreen(
     viewModel: RecordingsViewModel,
-    session: String,
+    recordingId: String,
     running: CaptureState.Running?,
     onBack: () -> Unit,
     onOpenMonitor: () -> Unit,
@@ -39,7 +46,8 @@ fun RecordingScreen(
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
-    val recording = list.recordings.firstOrNull { it.id == session }
+    val recording = list.recordings.firstOrNull { it.id == recordingId }
+    var filesOpen by remember { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -52,25 +60,44 @@ fun RecordingScreen(
         val isRunning = running != null && recording.holds(running.file)
         Text(RecordingText.dateAndTime(context, recording.startWallMs), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
         if (recording.beginningMissing) {
-            Text(stringResource(R.string.recording_start_missing, recording.segments.first().header.continues.orEmpty()), color = MonitorColors.Warning)
+            Text(stringResource(R.string.recording_beginning_missing), color = MonitorColors.Warning)
         }
         Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs))
         Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs))
         Fact(stringResource(R.string.recording_length), RecordingText.duration(context, recording.durationMs))
         val sensor = recording.sensor
-        Fact(stringResource(R.string.recording_strap), listOfNotNull(sensor.name, sensor.address).joinToString(" · "))
+        Fact(stringResource(R.string.recording_sensor), listOfNotNull(sensor.name, sensor.address).joinToString(" · "))
+        Fact(
+            stringResource(R.string.recording_interruptions),
+            if (recording.interruptions == 0) {
+                stringResource(R.string.recording_not_interrupted)
+            } else {
+                pluralStringResource(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, RecordingText.duration(context, recording.interruptedMs))
+            },
+        )
         Fact(
             stringResource(R.string.recording_ended),
             if (isRunning) stringResource(R.string.ending_running) else RecordingText.ending(context, recording.ending),
         )
         Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes))
 
-        Text(stringResource(R.string.recording_files), style = MaterialTheme.typography.titleSmall, color = MonitorColors.Secondary, modifier = Modifier.padding(top = 8.dp))
-        for (file in recording.segments) {
-            Column {
-                Text(file.file.name, color = MonitorColors.Text, style = MaterialTheme.typography.bodySmall)
-                val ending = if (isRunning && file == recording.segments.last()) stringResource(R.string.ending_running) else RecordingText.ending(context, file.ending)
-                Text(stringResource(R.string.recording_file, RecordingText.size(context, file.bytes), ending), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+        // The files are named only when asked for (decision `0022`): one per segment today.
+        Text(
+            (if (filesOpen) "▾ " else "▸ ") + pluralStringResource(R.plurals.recording_files, recording.segments.size, recording.segments.size),
+            style = MaterialTheme.typography.titleSmall,
+            color = MonitorColors.Secondary,
+            modifier = Modifier.fillMaxWidth().clickable { filesOpen = !filesOpen }.padding(top = 8.dp, bottom = 4.dp),
+        )
+        if (filesOpen) {
+            recording.segments.first().header.continues?.takeIf { recording.beginningMissing }?.let { missing ->
+                Text(stringResource(R.string.recording_continues_missing, missing), color = MonitorColors.Warning, style = MaterialTheme.typography.bodySmall)
+            }
+            for (segment in recording.segments) {
+                Column {
+                    Text(segment.file.name, color = MonitorColors.Text, style = MaterialTheme.typography.bodySmall)
+                    val ending = if (isRunning && segment == recording.segments.last()) stringResource(R.string.ending_running) else RecordingText.ending(context, segment.ending)
+                    Text(stringResource(R.string.recording_file, RecordingText.size(context, segment.bytes), ending), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
 

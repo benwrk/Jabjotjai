@@ -67,9 +67,9 @@ internal fun ClearOfCutout(modifier: Modifier = Modifier, content: @Composable (
 }
 
 /**
- * The camera cut-out's areas as Android reports them now (`DisplayCutout.getBoundingRects`); empty
- * where there is none. They are documented as areas of the display; the monitor's window fills the
- * display, so they are its window coordinates too.
+ * The camera cut-out's areas as the operating system reports them now
+ * (`DisplayCutout.getBoundingRects`); empty where there is none. They are documented as areas of
+ * the display; the monitor's window fills the display, so they are its window coordinates too.
  */
 @Composable
 internal fun rememberCutoutInWindow(): List<Rect> {

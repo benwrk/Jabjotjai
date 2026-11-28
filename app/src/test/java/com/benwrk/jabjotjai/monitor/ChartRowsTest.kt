@@ -131,7 +131,7 @@ class ChartRowsTest {
             ),
             chartGraphs(rows),
         )
-        // Heart-rate and RR graphs draw on the capture's whole history, so they need no waveform sweeps kept.
+        // Heart-rate and RR graphs draw on the recording's whole history, so they need no waveform sweeps kept.
         assertEquals(1, longestCascade(chartGraphs(rows)))
         val text = encodeChartRows(rows)
         // A cascaded row keeps its own span and motion, as a waveform row keeps its speed.

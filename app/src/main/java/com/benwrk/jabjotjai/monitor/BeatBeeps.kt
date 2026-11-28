@@ -18,9 +18,9 @@ private const val MAX_SLEEP_MS = 200L
  * when it starts are not sounded. It sleeps until the next beat rather than polling, so leaving it
  * running all night costs little. Call it from a background dispatcher: [BeatBeeper]'s calls block.
  *
- * @param beats the beats to sound, on the phone's monotonic clock, oldest first; read on each pass
+ * @param beats the beats to sound, on the device's monotonic clock, oldest first; read on each pass
  * @param gain the beep's gain, read at each beep
- * @throws UnsupportedOperationException if the phone cannot open an audio track
+ * @throws UnsupportedOperationException if the device cannot open an audio track
  */
 suspend fun beepAtBeats(beats: () -> List<Long>, gain: () -> Float) {
     BeatBeeper().use { beeper ->

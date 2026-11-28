@@ -36,8 +36,8 @@ class RecoveryGuardTest {
     }
 
     /**
-     * The case the guard exists for: a look that began before a capture started must not read the
-     * remembered capture after the start has replaced it, so holding waits for the look to finish.
+     * The case the guard exists for: a look that began before a segment started must not read the
+     * remembered segment after the start has replaced it, so holding waits for the look to finish.
      */
     @Test
     fun holdingWaitsForALookAlreadyUnderWay() {

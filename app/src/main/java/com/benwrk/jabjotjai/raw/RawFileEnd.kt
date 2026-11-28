@@ -9,7 +9,7 @@ import java.io.RandomAccessFile
  */
 object RawFileEnd {
 
-    /** Enough for several of the longest lines a capture writes, an ECG or accelerometer frame. */
+    /** Enough for several of the longest lines a segment holds, an ECG or accelerometer frame. */
     const val TAIL_BYTES: Long = 64 * 1024L
 
     /**
@@ -32,7 +32,7 @@ object RawFileEnd {
     }
 }
 
-/** When the phone received this record, on both its clocks; null for a record that has no one receive time. */
+/** When the device received this record, on both its clocks; null for a record that has no one receive time. */
 fun RawRecord.receivedAt(): Stamp? = when (this) {
     is EventRecord -> Stamp(wallMs, monoNs)
     is EcgRecord -> Stamp(wallMs, monoNs)

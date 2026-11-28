@@ -41,12 +41,12 @@ class ExitReasonsTest {
     }
 
     @Test
-    fun theCauseIsDecidedByTheNumberAndroidDeliveredNotByTheStoredName() {
+    fun theCauseIsDecidedByTheNumberTheOperatingSystemDeliveredNotByTheStoredName() {
         assertEquals(StopCause.FORCE_STOPPED, StopCause.of(ProcessExit("LOW_MEMORY", 10, wallMs = 0)))
     }
 
     @Test
-    fun theSystemStoppingTheAppOrAnUpdateResumesByItself() {
+    fun theOperatingSystemStoppingTheAppOrAnUpdateResumesByItself() {
         for (code in listOf(2, 3, 9, 14, 16)) assertTrue(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
     }
 

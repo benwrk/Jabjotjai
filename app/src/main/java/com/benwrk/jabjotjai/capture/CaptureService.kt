@@ -67,14 +67,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Runs one capture in the foreground, independent of any screen: it connects to the strap,
- * writes the raw file, and keeps the CPU awake while it does. Type `connectedDevice`, whose
- * runtime prerequisite is a granted Bluetooth permission
+ * Captures one segment of a recording in the foreground, independent of any screen: it connects
+ * to the sensor, writes the raw file, and keeps the CPU awake while it does. Type
+ * `connectedDevice`, whose runtime prerequisite is a granted Bluetooth permission
  * (developer.android.com/develop/background-work/services/fgs/service-types, read 2026-11-27).
  */
 class CaptureService : Service() {
 
-    /** The capture thread: every session and SDK-facing call runs here, in order. */
+    /** The capture thread: every call on the segment and on the SDK runs here, in order. */
     private val captureExecutor = Executors.newSingleThreadExecutor { Thread(it, "jabjotjai-capture") }
     private val captureDispatcher = captureExecutor.asCoroutineDispatcher()
     private val scope = CoroutineScope(
@@ -82,11 +82,11 @@ class CaptureService : Service() {
     )
 
     /**
-     * Everything that follows the capture rather than making it: the reader behind [Capture.live],
-     * the notification and the beat beep, on the main thread unless they move off it. Separate from
-     * [scope] because a failure here must not end the capture: it is logged, and the rest carries
-     * on. [finish] cancels it before taking the notification down, so a late update cannot put it
-     * back.
+     * Everything that follows the recording rather than making it: the reader behind
+     * [Capture.live], the notification and the beat beep, on the main thread unless they move off
+     * it. Separate from [scope] because a failure here must not end the recording: it is logged,
+     * and the rest carries on. [finish] cancels it before taking the notification down, so a late
+     * update cannot put it back.
      */
     private val liveScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e(TAG, "live reading failed", error) },
@@ -97,14 +97,14 @@ class CaptureService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     /**
-     * Whether this service holds [CaptureRecovery] off its capture: set on the main thread when a
-     * capture starts, and given up on the capture thread once it has ended.
+     * Whether this service holds [CaptureRecovery] off the segment it is capturing: set on the main
+     * thread when a segment starts, and given up on the capture thread once it has ended.
      */
     private val holdingRecovery = AtomicBoolean(false)
 
     // Touched only on the capture thread.
     private var file: File? = null
-    private var session: SegmentCapture? = null
+    private var segment: SegmentCapture? = null
     private var link: PolarH10Link? = null
     private var ending: Job? = null
 
@@ -119,8 +119,8 @@ class CaptureService : Service() {
                 continues = intent.getStringExtra(EXTRA_CONTINUES),
             )
             ACTION_STOP -> stop(STOP_BY_USER)
-            // A null intent is Android re-creating the service after killing its process
-            // (START_STICKY, below): resume if nobody chose that stop (decision 0013).
+            // A null intent is the operating system re-creating the service after killing its
+            // process (START_STICKY, below): resume if nobody chose that stop (decision 0013).
             null -> if (!running) resumeAfterRestart(startId)
             else -> if (!running) stopSelf(startId)
         }
@@ -136,16 +136,16 @@ class CaptureService : Service() {
             stopSelf(startId)
             return
         }
-        val previous = unclean.capture
-        start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.session)
+        val previous = unclean.running
+        start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment)
     }
 
-    /** @param continues the session this capture resumes, if it resumes one */
+    /** @param continues the segment this one continues, if it resumes a recording */
     private fun start(sensorId: String, sensorName: String, sensorAddress: String, continues: String? = null) {
         if (running) return
         running = true
-        // Until this capture has ended, recovery must not take it, or the one it resumes, for a
-        // capture the app did not end.
+        // Until this segment has ended, recovery must not take it, or the one it continues, for a
+        // segment the app did not end.
         holdingRecovery.set(true)
         CaptureRecovery.hold()
         DisplaySettingsStore.init(this)
@@ -158,20 +158,21 @@ class CaptureService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
         } catch (e: IllegalStateException) {
-            // Android refused to start it in the foreground from the background, which battery
-            // optimisation may cause. The capture stays remembered, so the app offers to resume
-            // it when next opened (decision 0013).
+            // The operating system refused to start it in the foreground from the background,
+            // which battery optimisation may cause. The segment stays remembered, so the app offers
+            // to resume the recording when next opened (decision 0013).
             Log.w(TAG, "could not start in the foreground", e)
             running = false
             if (holdingRecovery.getAndSet(false)) CaptureRecovery.release(this, ended = false)
             stopSelf()
             return
         }
-        // Keeps the CPU awake for as long as the capture runs: taken with a timeout and renewed by the
-        // capture loop below, so that if anything ever failed to release it, it would lapse by itself
-        // within WAKE_LOCK_TIMEOUT_MS. Not reference-counted, so each renewal replaces the pending
-        // timeout instead of adding a count (`PowerManager.WakeLock.acquireLocked` removes the
-        // pending release when not reference-counted, SDK 37 source, read 2026-11-28).
+        // Keeps the CPU awake for as long as the segment is captured: taken with a timeout and
+        // renewed by the capture loop below, so that if anything ever failed to release it, it would
+        // lapse by itself within WAKE_LOCK_TIMEOUT_MS. Not reference-counted, so each renewal
+        // replaces the pending timeout instead of adding a count
+        // (`PowerManager.WakeLock.acquireLocked` removes the pending release when not
+        // reference-counted, SDK 37 source, read 2026-11-28).
         val lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jabjotjai:capture")
             .apply {
@@ -181,28 +182,28 @@ class CaptureService : Service() {
         wakeLock = lock
 
         val api = PolarApi.get(this)
-        val sessionId = SegmentNames.newId(start.wallMs)
-        val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), sessionId)
-        val header = header(sessionId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
-        RunningCaptureStore.save(this, RunningCapture(sessionId, file, sensorId, sensorName, sensorAddress))
+        val segmentId = SegmentNames.newId(start.wallMs)
+        val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
+        val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
+        RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress))
 
         scope.launch {
-            val newSession = SegmentCapture(RawWriter.create(file, clock::monoNs))
-            newSession.start(header)
+            val newSegment = SegmentCapture(RawWriter.create(file, clock::monoNs))
+            newSegment.start(header)
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
             liveScope.launch { keepNotificationCurrent() }
             liveScope.launch { beepWhileWanted() }
             this@CaptureService.file = file
-            session = newSession
-            link = PolarH10Link(api, sensorId, sensorAddress, newSession, clock, scope).also { it.connect() }
+            segment = newSegment
+            link = PolarH10Link(api, sensorId, sensorAddress, newSegment, clock, scope).also { it.connect() }
             Capture.publish(CaptureState.Running(file, sensorId, sensorName))
             var sinceRenewalMs = 0L
-            while (isActive && !newSession.ended) {
+            while (isActive && !newSegment.ended) {
                 delay(SYNC_TICK_MS.milliseconds)
-                newSession.syncIfDue()
+                newSegment.syncIfDue()
                 sinceRenewalMs += SYNC_TICK_MS
-                // Renewed only until the capture starts ending, so it cannot be taken again after
+                // Renewed only until the segment starts ending, so it cannot be taken again after
                 // the ending has released it.
                 if (sinceRenewalMs >= WAKE_LOCK_RENEW_MS && ending == null) {
                     lock.acquire(WAKE_LOCK_TIMEOUT_MS)
@@ -225,11 +226,11 @@ class CaptureService : Service() {
     }
 
     /**
-     * Runs on the capture thread. Ends the capture once: a stop, a failure or the service being
+     * Runs on the capture thread. Ends the segment once: a stop, a failure or the service being
      * destroyed while an ending is under way waits for that ending rather than starting another or
      * cutting it short.
      *
-     * @param failure why the capture failed, if it did, which is published as [CaptureState.Failed]
+     * @param failure why capturing failed, if it did, which is published as [CaptureState.Failed]
      */
     private suspend fun endCapture(reason: String, failure: String? = null) {
         ending?.let {
@@ -246,31 +247,31 @@ class CaptureService : Service() {
 
     private suspend fun endOnce(reason: String, failure: String?) {
         val currentLink = link
-        val currentSession = session
+        val currentSegment = segment
         val currentFile = file
         link = null
-        session = null
+        segment = null
         file = null
         var problem = failure
         try {
             if (currentLink != null) {
                 currentLink.stop(reason)
-            } else if (currentSession != null && !currentSession.ended) {
-                currentSession.end(SystemDeviceClock.stamp(), reason)
+            } else if (currentSegment != null && !currentSegment.ended) {
+                currentSegment.end(SystemDeviceClock.stamp(), reason)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "could not end the capture", e)
+            Log.e(TAG, "could not end the segment", e)
             problem = problem ?: e.message ?: e.toString()
         } finally {
             if (holdingRecovery.getAndSet(false)) {
-                // Forgotten only once its `end` is written; a capture whose ending failed stays
+                // Forgotten only once its `end` is written; a segment whose ending failed stays
                 // remembered, for recovery to note and offer.
-                CaptureRecovery.release(this, ended = currentSession?.ended == true)
-                if (currentSession?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
+                CaptureRecovery.release(this, ended = currentSegment?.ended == true)
+                if (currentSegment?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
                 // Published only now, so the screen that replaces the monitor, which looks for a
-                // capture to recover and lists the recordings, finds this one already ended.
+                // segment to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
         }
@@ -292,9 +293,9 @@ class CaptureService : Service() {
         }
     }
 
-    /** Any failure on the capture thread ends the capture, loudly: it is published, never swallowed. */
+    /** Any failure on the capture thread ends the recording, loudly: it is published, never swallowed. */
     private fun fail(error: Throwable) {
-        Log.e(TAG, "capture failed", error)
+        Log.e(TAG, "capturing failed", error)
         scope.launch {
             endCapture(STOP_ON_ERROR, failure = error.message ?: error.toString())
             withContext(Dispatchers.Main) {
@@ -310,7 +311,7 @@ class CaptureService : Service() {
         stopSelf()
     }
 
-    /** Takes down what follows the capture once it has ended: the readers, the beep and the wake lock. */
+    /** Takes down what follows the recording once it has ended: the readers, the beep and the wake lock. */
     private fun letGo() {
         liveScope.coroutineContext.cancelChildren()
         Capture.publishLive(LiveReading.EMPTY)
@@ -322,9 +323,9 @@ class CaptureService : Service() {
     override fun onDestroy() {
         liveScope.cancel()
         running = false
-        // The system destroying the service mid-capture, or a second Stop while the first is still
-        // ending: end the file properly, or let that ending finish, before the capture thread goes
-        // away. With no capture, there is nothing to end and this returns at once.
+        // The operating system destroying the service mid-segment, or a second Stop while the first
+        // is still ending: end the file properly, or let that ending finish, before the capture
+        // thread goes away. With no segment, there is nothing to end and this returns at once.
         runBlocking(captureDispatcher) { endCapture(STOP_SERVICE_DESTROYED) }
         letGo()
         scope.cancel()
@@ -332,11 +333,11 @@ class CaptureService : Service() {
         super.onDestroy()
     }
 
-    private fun header(sessionId: String, start: Stamp, sensor: Sensor, continues: String?): HeaderRecord {
+    private fun header(segmentId: String, start: Stamp, sensor: Sensor, continues: String?): HeaderRecord {
         val packageInfo = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
         return HeaderRecord(
             schema = RAW_SCHEMA,
-            segment = sessionId,
+            segment = segmentId,
             app = "${packageInfo.versionName} (${packageInfo.longVersionCode})",
             sdk = PolarApi.sdkVersion,
             device = Device(make = Build.MANUFACTURER, model = Build.MODEL, android = Build.VERSION.RELEASE, api = Build.VERSION.SDK_INT),
@@ -351,23 +352,25 @@ class CaptureService : Service() {
      * Reads the raw file from its first line, as it grows, and publishes what it has read as
      * [Capture.live]: the one reader behind the notification, the beat beep, and the monitor's
      * connection, heart rate, battery, gaps and beats (`AGENTS.md`, "Live is a reader tailing the
-     * raw file"). Reading the file, not the capture, means a capture that stops writing shows as
-     * one. Frames are not published one by one, since nothing that reads [Capture.live] draws them.
+     * raw file"). Reading the file, not the capturing, means a segment that stops being written
+     * shows as one. Frames are not published one by one, since nothing that reads [Capture.live]
+     * draws them.
      */
     /**
-     * Reads the heart-rate and RR history of the files [file]'s capture continues, in the
+     * Reads the heart-rate and RR history of the segments [file]'s segment continues, in the
      * background, publishing its progress and then the history (see [EarlierTrends]); the
-     * capture's own reading, the monitor and the notification never wait for it. It stops when the
-     * capture's reading stops, and all it publishes is tagged with the capture's session, so a late
-     * result cannot stand for another capture. A failure is logged and published as an earlier
-     * recording that could not be read, never thrown into the capture's own reading.
+     * segment's own reading, the monitor and the notification never wait for it. It stops when the
+     * segment's reading stops, and all it publishes is tagged with the segment's id, so a late
+     * result cannot stand for another segment. A failure is logged and published as an earlier
+     * segment that could not be read, never thrown into the segment's own reading.
      */
     private suspend fun readEarlierTrendsOf(file: File) {
         val header = runCatching { RawTail.readHeader(file) }.getOrNull()
         val dir = file.parentFile
         if (header == null || dir == null) {
-            // The file's own header names the file it continues; without it, the earlier files cannot
-            // be found, which is shown as a failure rather than as a capture that continues nothing.
+            // The file's own header names the segment it continues; without it, the earlier segments
+            // cannot be found, which is shown as a failure rather than as a segment that continues
+            // nothing.
             Capture.publishEarlierTrends(EarlierTrends.Read(file.nameWithoutExtension, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
             return
         }
@@ -395,13 +398,13 @@ class CaptureService : Service() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "cannot read the trends of the files this capture continues", e)
+            Log.w(TAG, "cannot read the trends of the segments this one continues", e)
             if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Read(segment, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
         }
     }
 
     private suspend fun readLive(file: File) = coroutineScope {
-        // The heart-rate and RR history of the files this capture continues, read alongside (0.6).
+        // The heart-rate and RR history of the segments this one continues, read alongside (0.6).
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
         val model = MonitorModel(keepNs = 0)
@@ -429,9 +432,10 @@ class CaptureService : Service() {
     }
 
     /**
-     * Keeps the notification showing [Capture.live]. The system "might drop updates" posted "many
-     * in less than one second" (developer.android.com/develop/ui/views/notifications/build-notification,
-     * read 2026-11-27), so it posts at most once a second, and only when the content has changed;
+     * Keeps the notification showing [Capture.live]. The operating system "might drop updates"
+     * posted "many in less than one second"
+     * (developer.android.com/develop/ui/views/notifications/build-notification, read 2026-11-27),
+     * so it posts at most once a second, and only when the content has changed;
      * see [NotificationContent.of] for what is left out while the screen is off.
      */
     private suspend fun keepNotificationCurrent() {
@@ -454,7 +458,7 @@ class CaptureService : Service() {
      * screen, and also when it is not if they chose to keep it going. It lives here rather than in
      * the screen so that it can go on with the app in the background. Its calls block, so it runs
      * off the main thread; any failure stops the beep, is shown on the monitor, and leaves the
-     * capture alone.
+     * recording alone.
      */
     private suspend fun beepWhileWanted() {
         combine(DisplaySettingsStore.settings, Capture.monitorVisible) { settings, visible ->
@@ -530,10 +534,10 @@ class CaptureService : Service() {
             .setSmallIcon(icon)
             .setContentTitle(listOfNotNull(heartRate, content.rrMs?.let { getString(R.string.capture_notification_rr, it) }, connection).joinToString(" · "))
             .setContentText(details)
-            // The elapsed time is part of the text instead of the system's chronometer: One UI drew
-            // that against the end of the title, as "HR 72 bpm06:52" (seen 2026-11-27).
+            // The elapsed time is part of the text instead of the operating system's chronometer: One
+            // UI drew that against the end of the title, as "HR 72 bpm06:52" (seen 2026-11-27).
             .setShowWhen(false)
-            // `when` is the time of what the notification shows, not the capture's start. One UI's
+            // `when` is the time of what the notification shows, not the recording's start. One UI's
             // default "Sort notifications: By time" puts the newest first, and with the start time
             // every later notification sorted ahead of this one, until its icon fell behind the
             // three the status bar shows (seen 2026-11-27).
@@ -551,12 +555,12 @@ class CaptureService : Service() {
     }
 
     /**
-     * Asks for the notification to be a promoted ongoing one (a "Live Update"), which the system
-     * may show as a chip in the status bar, with the heart rate as its text. Whether it is promoted
-     * is the system's and the user's choice: meeting the
-     * requirements "does not guarantee" it (`Notification.hasPromotableCharacteristics`, SDK 37
-     * source, read 2026-11-27). The request needs Android 16 QPR2 (API 36.1), and the chip text
-     * API 36 (`api-versions.xml`, SDK 37).
+     * Asks for the notification to be a promoted ongoing one (a "Live Update"), which the operating
+     * system may show as a chip in the status bar, with the heart rate as its text. Whether it is
+     * promoted is the operating system's and the user's choice: meeting the requirements "does not
+     * guarantee" it (`Notification.hasPromotableCharacteristics`, SDK 37 source, read 2026-11-27).
+     * The request needs Android 16 QPR2 (API 36.1), and the chip text API 36 (`api-versions.xml`,
+     * SDK 37).
      *
      * On the test phone (Galaxy S25, Android 17, One UI 9) the notification was promoted (its flags
      * gained `PROMOTED_ONGOING`) and shown in the shade open, with its Stop action, where without
@@ -582,7 +586,7 @@ class CaptureService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val SYNC_TICK_MS = 1_000L
 
-        /** How long the wake lock holds without being renewed, and how often the capture renews it. */
+        /** How long the wake lock holds without being renewed, and how often capturing renews it. */
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
         private const val WAKE_LOCK_RENEW_MS = 60_000L
 

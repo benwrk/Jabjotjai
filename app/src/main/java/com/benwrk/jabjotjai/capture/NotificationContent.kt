@@ -4,12 +4,12 @@ import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
 
 /**
- * What the capture notification says, taken from the raw file as read so far. Equal contents mean
+ * What the recording's notification says, taken from the raw file as read so far. Equal contents mean
  * the notification need not be posted again.
  *
- * @param bpm the strap's heart rate, or null if there is none, it is stale, or the screen is off
- * @param rrMs the last RR interval the strap reported, in ms, under the same conditions as [bpm]
- * @param contact whether the strap reports skin contact, or null while unknown or the heart rate is
+ * @param bpm the sensor's heart rate, or null if there is none, it is stale, or the screen is off
+ * @param rrMs the last RR interval the sensor reported, in ms, under the same conditions as [bpm]
+ * @param contact whether the sensor reports skin contact, or null while unknown or the heart rate is
  *   stale; kept while the screen is off, since it changes rarely
  * @param connection the last connection event, one of the `RawEvents` connection values, or null
  * @param readFailed the reader could not read the file

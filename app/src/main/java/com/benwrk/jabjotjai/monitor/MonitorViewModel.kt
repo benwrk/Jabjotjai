@@ -36,9 +36,9 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Feeds the monitor screen from the raw file of the running capture. It never receives data from
- * the capture directly: the file is the only source (`AGENTS.md`, "Live is a reader tailing the
- * raw file").
+ * Feeds the monitor screen from the raw file of the running segment. It never receives data from
+ * the capture service directly: the file is the only source (`AGENTS.md`, "Live is a reader
+ * tailing the raw file").
  *
  * At live, the waveforms come from its own tail, which starts near the end of the file so a sweep
  * fills at once, and everything that depends on the whole file (connection, heart rate, battery,
@@ -266,12 +266,12 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * A file of the capture, for the past reader: an earlier file of a resumed capture as mapped when
-     * its history was read (see [EarlierSegment]), or the running file, which is still growing.
+     * A segment of the recording, for the past reader: an earlier one as mapped when its history was
+     * read (see [EarlierSegment]), or the running one, which is still growing.
      */
     private class Segment(val file: File, val shiftNs: Long, val startNs: Long, val timeline: CaptureTimeline, val running: Boolean)
 
-    /** The capture's files, oldest first: the earlier ones, once read (0.6), then [file], the running one. */
+    /** The recording's segments, oldest first: the earlier ones, once read, then the running one in [file]. */
     private fun segments(file: File): List<Segment>? {
         val live = Capture.live.value
         val header = live.snapshot.header ?: return null
@@ -281,12 +281,12 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
             Segment(file, shiftNs = 0, header.start.monoNs, timeline, running = true)
     }
 
-    /** Where a read starts: the file holding the moment, the place in it, and a model as things stood there. */
+    /** Where a read starts: the segment holding the moment, the place in it, and a model as things stood there. */
     private class ReadStart(val model: MonitorModel, val segments: List<Segment>, val index: Int, val start: RawTail.Start)
 
     /**
-     * Where to read from to have [fromNs] onwards: the last mark noted at or before it in the file
-     * that holds it, with the state as it stood there. A moment between two files reads from the
+     * Where to read from to have [fromNs] onwards: the last mark noted at or before it in the segment
+     * that holds it, with the state as it stood there. A moment between two segments reads from the
      * end of the earlier one.
      */
     private fun readFrom(file: File, fromNs: Long, sweeps: Int): ReadStart? {
@@ -301,11 +301,12 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * The capture's lines from [from]: through each earlier file to its end and on into the next,
-     * the time between files passing with no lines, so it shows as a gap and is never joined; then
-     * the running file, which never ends. An earlier file that cannot be read, or stops being
-     * readable, is left where it stops and reading goes on into the next: the time it would have
-     * filled shows as a gap, and its trend rows count it as not read (see [readEarlierTrends]).
+     * The recording's lines from [from]: through each earlier segment to its end and on into the
+     * next, the interruption between them passing with no lines, so it shows as a gap and is never
+     * joined; then the running segment, which never ends. An earlier segment that cannot be read, or
+     * stops being readable, is left where it stops and reading goes on into the next: the time it
+     * would have filled shows as a gap, and its trend rows count it as not read (see
+     * [readEarlierTrends]).
      */
     private fun linesFrom(from: ReadStart): Flow<RawLine> = flow {
         for (i in from.index until from.segments.size) {
@@ -321,7 +322,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
         }
     }.flowOn(Dispatchers.IO)
 
-    /** The start of the whole capture: its first earlier file's, once read (0.6), or the running file's. */
+    /** The start of the whole recording: its first earlier segment's, once read, or the running one's. */
     private fun captureStartNs(): Long? {
         val header = Capture.live.value.snapshot.header ?: return null
         val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.segment == header.segment }
@@ -370,7 +371,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
         /** How far before the playhead the past reader starts: what the model keeps, so a sweep fills. */
         const val REPLAY_LEAD_NS = MonitorModel.DEFAULT_KEEP_NS
 
-        /** While dragging: about one sweep across a phone at the slower speeds, so each step reads little. */
+        /** While dragging: about one sweep across a device at the slower speeds, so each step reads little. */
         const val SCRUB_LEAD_NS = 10_000_000_000L
 
         const val MAX_WAIT_MS = 50L
@@ -379,7 +380,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
 }
 
 /**
- * The beats the beep should sound while the monitor shows the past, moved from the capture's
+ * The beats the beep should sound while the monitor shows the past, moved from the recording's
  * clock onto the real one at the playing speed: null at live, when the beep follows the live
  * reading, and none while paused or faster than [MAX_BEEP_SPEED]. Faster than that, beats come
  * close enough together that 80 ms beeps would run into one tone.

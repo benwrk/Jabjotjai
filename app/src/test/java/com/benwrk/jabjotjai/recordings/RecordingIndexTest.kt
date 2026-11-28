@@ -57,7 +57,7 @@ class RecordingIndexTest {
 
     @Test
     fun aCaptureClosedByTheAppEndedWithItsReasonAndLastsUntilItsEndRecord() {
-        // The strap never connected: a header, two events and the end record.
+        // The sensor never connected: a header, two events and the end record.
         val list = RecordingIndex.read(File(reference, "1.0"))
         val recording = list.recordings.single()
         assertEquals(SegmentEnding.Ended("user_stop"), recording.ending)
@@ -119,8 +119,20 @@ class RecordingIndexTest {
             recordings.map { r -> r.segments.map { it.id } },
         )
         assertEquals(2, recordings[1].interruptions)
+        // From 1500, the first segment's last line, to 2000; and from 2500 to 3000.
+        assertEquals(1000L, recordings[1].interruptedMs)
         assertEquals(SegmentEnding.Ended("user_stop"), recordings[1].ending)
         assertEquals(2500L, recordings[1].durationMs)
+        assertEquals(0L, recordings[0].interruptedMs)
+    }
+
+    @Test
+    fun anInterruptionAcrossTheClockBeingSetBackCountsAsNoTimeRatherThanLessThanNone() {
+        write("20261127T090000Z-0001", header("20261127T090000Z-0001", 5000), ecgAt(6000))
+        write("20261127T091000Z-0002", header("20261127T091000Z-0002", 4000, continues = "20261127T090000Z-0001"), end(4500))
+        val recording = RecordingIndex.read(folder.root).recordings.single()
+        assertEquals(1, recording.interruptions)
+        assertEquals(0L, recording.interruptedMs)
     }
 
     @Test

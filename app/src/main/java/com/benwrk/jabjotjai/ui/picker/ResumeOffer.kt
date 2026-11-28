@@ -19,9 +19,9 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * Offers to resume a capture the app did not end, when nothing resumed it by itself: after Force
- * stop, the task manager, a crash, or a restart Android refused (decision `0013`). Resuming starts
- * a new file that names the stopped capture as the one it continues.
+ * Offers to resume a recording the app did not end, when nothing resumed it by itself: after Force
+ * stop, the task manager, a crash, or a restart the operating system refused (decision `0013`).
+ * Resuming starts a new segment that names the stopped one as the one it continues.
  */
 @Composable
 fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
@@ -29,7 +29,7 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
     // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
         when (unclean.cause) {
-            StopCause.OPERATING_SYSTEM -> R.string.resume_why_system
+            StopCause.OPERATING_SYSTEM -> R.string.resume_why_operating_system
             StopCause.UPDATED -> R.string.resume_why_updated
             StopCause.FORCE_STOPPED -> R.string.resume_why_force_stopped
             StopCause.TASK_MANAGER -> R.string.resume_why_task_manager
@@ -41,9 +41,9 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
         Text(stringResource(R.string.resume_title), style = MaterialTheme.typography.titleMedium, color = MonitorColors.Warning)
         Text(
             if (stoppedAt != null) {
-                stringResource(R.string.resume_body_at, unclean.capture.sensorName, stoppedAt, why)
+                stringResource(R.string.resume_body_at, unclean.running.sensorName, stoppedAt, why)
             } else {
-                stringResource(R.string.resume_body, unclean.capture.sensorName, why)
+                stringResource(R.string.resume_body, unclean.running.sensorName, why)
             },
             color = MonitorColors.Text,
         )
@@ -55,8 +55,9 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
 }
 
 /**
- * Says that whether the last capture ended could not be told, with [message] saying why. Dismissing
- * forgets that capture, as dismissing the offer to resume does; until then each opening looks again.
+ * Says that whether the last recording ended could not be told, with [message] saying why.
+ * Dismissing forgets its last segment, as dismissing the offer to resume does; until then each
+ * opening looks again.
  */
 @Composable
 fun RecoveryFailure(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {

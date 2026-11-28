@@ -10,10 +10,10 @@ enum class RowSignal(val trend: Boolean = false) {
     ACC_Y,
     ACC_Z,
 
-    /** Heart rate as the strap reported it. */
+    /** Heart rate as the sensor reported it. */
     HR(trend = true),
 
-    /** Each RR interval the strap reported. */
+    /** Each RR interval the sensor reported. */
     RR(trend = true),
 }
 
@@ -102,7 +102,7 @@ fun chartGraphs(rows: List<ChartRow>): List<ChartGraph> {
 
 /**
  * The most sweeps any waveform cascade of [graphs] spans, so the model can keep that much; heart-rate
- * and RR graphs draw on the capture's whole history instead.
+ * and RR graphs draw on the recording's whole history instead.
  */
 fun longestCascade(graphs: List<ChartGraph>): Int = graphs.filter { !it.signal.trend }.maxOfOrNull { it.cascadeSize } ?: 1
 

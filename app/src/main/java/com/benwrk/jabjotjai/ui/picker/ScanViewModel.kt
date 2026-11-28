@@ -14,10 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-/** A strap seen in a scan, with the Bluetooth address it was advertising from. */
+/** A sensor seen in a scan, with the Bluetooth address it was advertising from. */
 data class FoundSensor(val id: String, val name: String, val address: String, val rssiDbm: Int)
 
-/** Scans for H10 straps for a while and lists them, strongest signal first. */
+/** Scans for H10 sensors for a while and lists them, strongest signal first. */
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mutableFound = MutableStateFlow<List<FoundSensor>>(emptyList())

@@ -17,14 +17,14 @@ import java.util.Date
 /** How recordings are put into words on Main, a recording's page and the bin. */
 internal object RecordingText {
 
-    /** [wallMs] as a time of day, in the 12- or 24-hour format the phone is set to. */
+    /** [wallMs] as a time of day, in the 12- or 24-hour format the device is set to. */
     fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
 
-    /** [wallMs] as a date and a time of day, in the phone's formats. */
+    /** [wallMs] as a date and a time of day, in the device's formats. */
     fun dateAndTime(context: Context, wallMs: Long): String =
         DateFormat.getMediumDateFormat(context).format(Date(wallMs)) + " " + time(context, wallMs)
 
-    /** The day [wallMs] falls on, in the phone's time zone. */
+    /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
 
     /** A day as a heading: today, yesterday, or its date in full. */
@@ -46,7 +46,7 @@ internal object RecordingText {
 
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
-    /** How a file, or the recording it ends, ended. */
+    /** How a segment, or the recording it ends, ended. */
     fun ending(context: Context, ending: SegmentEnding): String = when (ending) {
         is SegmentEnding.Ended -> when (ending.reason) {
             CaptureService.STOP_BY_USER -> context.getString(R.string.ending_stopped)
@@ -57,7 +57,7 @@ internal object RecordingText {
         // No else branch: a new cause does not compile until it is given its wording here.
         is SegmentEnding.Noted -> context.getString(
             when (StopCause.of(ending.note.exit)) {
-                StopCause.OPERATING_SYSTEM -> R.string.ending_system
+                StopCause.OPERATING_SYSTEM -> R.string.ending_operating_system
                 StopCause.UPDATED -> R.string.ending_updated
                 StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
                 StopCause.TASK_MANAGER -> R.string.ending_task_manager

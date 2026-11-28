@@ -6,7 +6,7 @@ import androidx.compose.ui.text.TextStyle
 /**
  * Material's type scale with every style set in [MonitorMono], the font shipped with the app, so
  * the whole app, its start screens, sheets and dialogs included, has the monitor's look on every
- * phone. Sizes, weights and spacing are Material's defaults.
+ * device. Sizes, weights and spacing are Material's defaults.
  */
 val Typography = Typography().let { material ->
     Typography(
