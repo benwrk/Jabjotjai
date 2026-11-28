@@ -59,6 +59,10 @@ A capture the app did not end itself, because Android stopped its process, has n
 From schema 1.2, the next time the app starts it writes `files/raw/<session>.ending.json` beside
 such a file, saying how it ended (see "Schema 1.2"), and the file itself stays as it was.
 
+From app 0.8, a recording the user deletes, every file it was resumed into with their ending notes,
+is moved unchanged to `files/trash/<session>/`, named by its first file, beside a `trashed.json`
+that says when; it is moved back if restored, and deleted for good 30 days later (decision `0020`).
+
 ## Schema 1.0
 
 First written by app 0.1.0.
