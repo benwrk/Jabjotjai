@@ -38,10 +38,10 @@ class RecordingTrashTest {
         raw = folder.newFolder("raw")
         trashDirectory = File(folder.root, "trash")
         trash = RecordingTrash(raw, trashDirectory, keepMs) { now }
-        write(first, Samples.header.copy(session = first, start = Stamp(1000, 1)), Samples.ecg)
-        File(raw, "$first.ending.json").writeText(RawCodec.encode(EndingNote(session = first, notedWallMs = 1500)) + "\n")
-        write(second, Samples.header.copy(session = second, start = Stamp(2000, 2), continues = first), Samples.ecg, EndRecord(3000, 3, "user_stop"))
-        write(other, Samples.header.copy(session = other, start = Stamp(5000, 5)), EndRecord(6000, 6, "user_stop"))
+        write(first, Samples.header.copy(segment = first, start = Stamp(1000, 1)), Samples.ecg)
+        File(raw, "$first.ending.json").writeText(RawCodec.encode(EndingNote(segment = first, notedWallMs = 1500)) + "\n")
+        write(second, Samples.header.copy(segment = second, start = Stamp(2000, 2), continues = first), Samples.ecg, EndRecord(3000, 3, "user_stop"))
+        write(other, Samples.header.copy(segment = other, start = Stamp(5000, 5)), EndRecord(6000, 6, "user_stop"))
     }
 
     private fun write(session: String, vararg records: RawRecord) {

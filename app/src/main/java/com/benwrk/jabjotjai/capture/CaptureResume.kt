@@ -252,7 +252,7 @@ object CaptureRecovery {
                 ?: Inspection.Failed("the ending note ${noteFile.name} cannot be read")
             else -> {
                 val note = EndingNote(
-                    session = session,
+                    segment = session,
                     notedWallMs = notedWallMs,
                     lastLine = lines.asReversed().firstNotNullOfOrNull { (it as? RawLine.Record)?.record?.receivedAt() },
                     exit = exitAfter(header?.start?.wallMs),

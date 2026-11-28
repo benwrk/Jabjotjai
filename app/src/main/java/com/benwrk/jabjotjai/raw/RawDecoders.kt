@@ -45,7 +45,8 @@ object RawDecoders {
      * [RawLine.Unknown].
      */
     fun forSchema(schema: RawSchema): ((String) -> RawLine)? = when (schema.major) {
-        1 -> RawCodec::decode
+        1 -> Schema1::decode
+        2 -> RawCodec::decode
         else -> null
     }
 

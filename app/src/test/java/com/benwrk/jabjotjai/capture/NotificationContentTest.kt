@@ -3,10 +3,10 @@ package com.benwrk.jabjotjai.capture
 import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.Phone
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
@@ -26,10 +26,10 @@ class NotificationContentTest {
         model.setHeader(
             HeaderRecord(
                 schema = RAW_SCHEMA,
-                session = "20261127T120000Z-0000",
+                segment = "20261127T120000Z-0000",
                 app = "0.1.0 (1000)",
                 sdk = "9.0.0",
-                phone = Phone(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+                device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
                 start = Stamp(wallMs = 0, monoNs = startMonoNs),
                 sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
                 sensorEpoch = "2000-01-01",

@@ -276,7 +276,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
         val live = Capture.live.value
         val header = live.snapshot.header ?: return null
         val timeline = live.timeline ?: return null
-        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.session }?.files.orEmpty()
+        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.segment }?.files.orEmpty()
         return earlier.map { Segment(it.file, it.shiftNs, it.startNs, it.timeline, running = false) } +
             Segment(file, shiftNs = 0, header.start.monoNs, timeline, running = true)
     }
@@ -324,7 +324,7 @@ class MonitorViewModel(application: Application) : AndroidViewModel(application)
     /** The start of the whole capture: its first earlier file's, once read (0.6), or the running file's. */
     private fun captureStartNs(): Long? {
         val header = Capture.live.value.snapshot.header ?: return null
-        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.session }
+        val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.session == header.segment }
         return earlier?.files?.firstOrNull()?.startNs ?: header.start.monoNs
     }
 

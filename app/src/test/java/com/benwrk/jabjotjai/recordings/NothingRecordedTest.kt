@@ -30,7 +30,7 @@ class NothingRecordedTest {
     private val first = "20261127T090000Z-0001"
     private val second = "20261127T091000Z-0002"
     private fun header(session: String, continues: String? = null) =
-        line(Samples.header.copy(session = session, start = Stamp(1000, 1), continues = continues))
+        line(Samples.header.copy(segment = session, start = Stamp(1000, 1), continues = continues))
     private val end = line(EndRecord(wallMs = 2000, monoNs = 2, reason = "user_stop"))
 
     @Test

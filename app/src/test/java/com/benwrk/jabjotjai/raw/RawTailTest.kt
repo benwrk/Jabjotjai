@@ -137,7 +137,7 @@ class RawTailTest {
 
     @Test
     fun refusesAFileWhoseSchemaMajorItCannotRead() = runBlocking {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "2.0")) + line(Samples.end)) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "3.0")) + line(Samples.end)) }
         val failure = failureOf(RawTail(file, pollIntervalMs = 5))
         assertTrue("expected UnreadableRawFileException, got $failure", failure is UnreadableRawFileException)
     }
@@ -177,7 +177,7 @@ class RawTailTest {
 
     @Test
     fun readHeaderRefusesAnUnknownMajor() {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "2.0"))) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "3.0"))) }
         assertThrows(UnreadableRawFileException::class.java) { RawTail.readHeader(file) }
     }
 

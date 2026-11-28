@@ -28,9 +28,9 @@ import com.benwrk.jabjotjai.monitor.beepGain
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.monitor.timeMonoNs
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.Phone
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
@@ -336,10 +336,10 @@ class CaptureService : Service() {
         val packageInfo = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
         return HeaderRecord(
             schema = RAW_SCHEMA,
-            session = sessionId,
+            segment = sessionId,
             app = "${packageInfo.versionName} (${packageInfo.longVersionCode})",
             sdk = PolarApi.sdkVersion,
-            phone = Phone(make = Build.MANUFACTURER, model = Build.MODEL, android = Build.VERSION.RELEASE, api = Build.VERSION.SDK_INT),
+            device = Device(make = Build.MANUFACTURER, model = Build.MODEL, android = Build.VERSION.RELEASE, api = Build.VERSION.SDK_INT),
             start = start,
             sensor = sensor,
             sensorEpoch = "2000-01-01",
@@ -371,7 +371,7 @@ class CaptureService : Service() {
             Capture.publishEarlierTrends(EarlierTrends.Read(file.nameWithoutExtension, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, unreadable = 1))
             return
         }
-        val session = header.session
+        val session = header.segment
         val context = currentCoroutineContext()
         val startedNs = SystemClock.elapsedRealtimeNanos()
         val earlier = MonitorModel(keepNs = 0)

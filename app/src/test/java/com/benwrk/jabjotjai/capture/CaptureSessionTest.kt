@@ -1,13 +1,13 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.Phone
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -36,10 +36,10 @@ class CaptureSessionTest {
 
     private val header = HeaderRecord(
         schema = RAW_SCHEMA,
-        session = "s",
+        segment = "s",
         app = "0.1.0 (1000)",
         sdk = "9.0.0",
-        phone = Phone("samsung", "SM-S931B", "17", 37),
+        device = Device("samsung", "SM-S931B", "17", 37),
         start = Stamp(0, 0),
         sensor = Sensor("A1B2C3D4", "Polar H10 A1B2C3D4"),
         sensorEpoch = "2000-01-01",

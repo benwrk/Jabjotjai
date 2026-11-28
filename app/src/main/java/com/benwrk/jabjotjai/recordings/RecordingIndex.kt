@@ -40,7 +40,7 @@ sealed interface FileEnding {
  * line, or null if it holds only its header.
  */
 data class RecordingFile(val file: File, val header: HeaderRecord, val bytes: Long, val last: Stamp?, val ending: FileEnding) {
-    val session: String get() = header.session
+    val session: String get() = header.segment
 
     /** Its last moment on the wall clock: its last line, or its start if it has none after the header. */
     val lastWallMs: Long get() = last?.wallMs ?: header.start.wallMs

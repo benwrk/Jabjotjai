@@ -24,7 +24,7 @@ class RecordingIndexTest {
     private val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
 
     private fun header(session: String, startWallMs: Long, continues: String? = null): HeaderRecord =
-        Samples.header.copy(session = session, start = Stamp(startWallMs, startWallMs * 1_000_000), continues = continues)
+        Samples.header.copy(segment = session, start = Stamp(startWallMs, startWallMs * 1_000_000), continues = continues)
 
     private fun write(session: String, vararg records: RawRecord, tail: String = ""): File =
         File(folder.root, "$session.jsonl").apply { writeText(records.joinToString("") { RawCodec.encode(it) + "\n" } + tail) }
@@ -52,7 +52,7 @@ class RecordingIndexTest {
         assertEquals(1795785476415 - 1795785231133, updated.durationMs)
         assertEquals(264164L + 371760L, updated.bytes)
         assertEquals(StopCause.UPDATED, StopCause.of((updated.ending as FileEnding.Noted).note.exit))
-        assertEquals("20261127T131715Z-5794", (updated.ending as FileEnding.Noted).note.session)
+        assertEquals("20261127T131715Z-5794", (updated.ending as FileEnding.Noted).note.segment)
     }
 
     @Test
@@ -86,7 +86,7 @@ class RecordingIndexTest {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), ecgAt(2000))
         File(folder.root, "20261127T090000Z-0001.ending.json").writeText("not a note\n")
         write("20261127T100000Z-0002", header("20261127T100000Z-0002", 9000), ecgAt(9500))
-        val note = EndingNote(session = "20261127T100000Z-0002", notedWallMs = 9900)
+        val note = EndingNote(segment = "20261127T100000Z-0002", notedWallMs = 9900)
         File(folder.root, "20261127T100000Z-0002.ending.json").writeText(RawCodec.encode(note) + "\n")
 
         val (newer, older) = RecordingIndex.read(folder.root).recordings
@@ -98,7 +98,7 @@ class RecordingIndexTest {
     fun filesThatCannotBeReadAreReportedAndTheRestStillListed() {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), end(2000))
         File(folder.root, "20261127T100000Z-0002.jsonl").writeText("")
-        File(folder.root, "20261127T110000Z-0003.jsonl").writeText(RawCodec.encode(header("20261127T110000Z-0003", 3000)).replace("\"1.2\"", "\"9.0\"") + "\n")
+        File(folder.root, "20261127T110000Z-0003.jsonl").writeText(RawCodec.encode(header("20261127T110000Z-0003", 3000).copy(schema = "9.0")) + "\n")
         File(folder.root, "notes.txt").writeText("not a recording")
 
         val list = RecordingIndex.read(folder.root)

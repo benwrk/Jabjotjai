@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "1.2"
+const val RAW_SCHEMA: String = "2.0"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -17,7 +17,7 @@ const val RAW_SCHEMA: String = "1.2"
 @Serializable
 sealed interface RawRecord
 
-/** The phone's two clocks, read at one instant. */
+/** The device's two clocks, read at one instant. */
 @Serializable
 data class Stamp(
     /** `System.currentTimeMillis()`. Wall-clock time, which the user or the network can move. */
@@ -26,8 +26,9 @@ data class Stamp(
     @SerialName("mono_ns") val monoNs: Long,
 )
 
+/** The device the app runs on, a phone or a tablet. */
 @Serializable
-data class Phone(
+data class Device(
     val make: String,
     val model: String,
     val android: String,
@@ -38,7 +39,7 @@ data class Phone(
 data class Sensor(
     val id: String,
     val name: String,
-    /** The Bluetooth address the capture connected to. Added in schema 1.1; absent in 1.0 files. */
+    /** The Bluetooth address the app connected to. Added in schema 1.1; absent in 1.0 files. */
     val address: String? = null,
 )
 
@@ -47,17 +48,18 @@ data class Sensor(
 @SerialName("header")
 data class HeaderRecord(
     val schema: String,
-    val session: String,
+    /** This segment's id: its start time and a random suffix, which names its file (decision `0022`). */
+    val segment: String,
     val app: String,
     val sdk: String,
-    val phone: Phone,
+    val device: Device,
     val start: Stamp,
     val sensor: Sensor,
     /** The date sensor timestamps count from. The SDK documents the date but not a time zone. */
     @SerialName("sensor_epoch") val sensorEpoch: String,
     /**
-     * The `session` of the capture this one resumes, when the app resumed a capture it did not end
-     * itself; absent for a fresh start (schema 1.2, decision `0013`).
+     * The `segment` this one continues, when the app resumed a recording it did not end itself;
+     * absent for a fresh start (schema 1.2, decision `0013`).
      */
     val continues: String? = null,
 ) : RawRecord
@@ -80,9 +82,9 @@ data class EventRecord(
     val recovery: String? = null,
     @SerialName("gatt_status") val gattStatus: Int? = null,
     @SerialName("device_command") val deviceCommand: String? = null,
-    /** Device information name, for [RawEvents.DEVICE_INFO]. */
+    /** The sensor's Device Information name, for [RawEvents.SENSOR_INFO]. */
     val key: String? = null,
-    /** Device information value, for [RawEvents.DEVICE_INFO]; `on` or `off`, for [RawEvents.BLE_POWER]. */
+    /** Its value, for [RawEvents.SENSOR_INFO]; `on` or `off`, for [RawEvents.BLE_POWER]. */
     val value: String? = null,
     @SerialName("level_pct") val levelPct: Int? = null,
     /** Every value the sensor offers per setting, for [RawEvents.SETTINGS]. */
@@ -98,13 +100,14 @@ object RawEvents {
     const val CONNECTED = "connected"
     const val DISCONNECTED = "disconnected"
     const val FEATURE_READY = "feature_ready"
-    const val DEVICE_INFO = "device_info"
+    /** One item of the sensor's Bluetooth Device Information; `device_info` in schema 1.x. */
+    const val SENSOR_INFO = "sensor_info"
     const val BATTERY = "battery"
     const val SETTINGS = "settings"
     const val STREAM_STARTED = "stream_started"
     const val STREAM_ERROR = "stream_error"
 
-    /** The phone's Bluetooth was switched on or off. */
+    /** The device's Bluetooth was switched on or off. */
     const val BLE_POWER = "ble_power"
 }
 
@@ -153,7 +156,7 @@ data class AccRecord(
 
 /**
  * One heart-rate notification, with every field the SDK delivered. It carries no sensor
- * timestamp, so the phone's receive time is the only time it has.
+ * timestamp, so the device's receive time is the only time it has.
  */
 @Serializable
 @SerialName("hr")
@@ -206,18 +209,20 @@ data class EndRecord(
 ) : RawRecord
 
 /**
- * How a capture ended that the app did not end itself, written when the app next started, to
- * `<session>.ending.json` beside the raw file, which is never reopened (schema 1.2, decision
+ * How a segment ended that the app did not end itself, written when the app next started, to
+ * `<segment>.ending.json` beside its raw file, which is never reopened (schema 1.2, decision
  * `0013`). Not a record of the raw file: a file of its own, one line.
  *
  * @param lastLine the receive time of the raw file's last complete line
- * @param exit why Android ended the app's process, as it recorded it; absent if it kept no record
+ * @param exit why the operating system ended the app's process, as it recorded it; absent if it kept
+ *   no record
  */
 @Serializable
 data class EndingNote(
     val type: String = TYPE,
     val schema: String = RAW_SCHEMA,
-    val session: String,
+    /** The segment it describes; `session` in schema 1.x. */
+    val segment: String,
     @SerialName("noted_wall_ms") val notedWallMs: Long,
     @SerialName("last_line") val lastLine: Stamp? = null,
     val exit: ProcessExit? = null,
@@ -228,12 +233,13 @@ data class EndingNote(
 }
 
 /**
- * Android's record of why a process ended (`android.app.ApplicationExitInfo`).
+ * The operating system's record of why a process ended (`android.app.ApplicationExitInfo`).
  *
  * @param reason the reason's name without its `REASON_` prefix, such as `LOW_MEMORY` or `USER_REQUESTED`
- * @param reasonCode the reason's number, kept in case a later Android adds a reason this build cannot name
- * @param wallMs when it ended, on the phone's wall clock
- * @param description what Android added, if anything
+ * @param reasonCode the reason's number, kept in case a later Android version adds a reason this build
+ *   cannot name
+ * @param wallMs when it ended, on the device's wall clock
+ * @param description what the operating system added, if anything
  */
 @Serializable
 data class ProcessExit(

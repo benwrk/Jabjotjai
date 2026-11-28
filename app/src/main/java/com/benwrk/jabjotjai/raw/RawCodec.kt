@@ -35,8 +35,14 @@ object RawCodec {
     /** One line of JSON, without the trailing newline. */
     fun encode(record: RawRecord): String = json.encodeToString(RawRecord.serializer(), record)
 
-    /** Decodes one line, without its trailing newline. */
-    fun decode(line: String): RawLine {
+    /** Decodes one line of the current schema, without its trailing newline. */
+    fun decode(line: String): RawLine = decode(line) { it }
+
+    /**
+     * Decodes one line, without its trailing newline, after [upgrade] has turned a record of an older
+     * schema into the current one (decision `0006`).
+     */
+    internal fun decode(line: String, upgrade: (JsonObject) -> JsonObject): RawLine {
         val element = try {
             json.parseToJsonElement(line)
         } catch (e: SerializationException) {
@@ -48,7 +54,7 @@ object RawCodec {
             ?: return RawLine.Malformed(line, "not an object with a string \"type\" field")
         if (type !in knownTypes) return RawLine.Unknown(type)
         return try {
-            RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), element))
+            RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), upgrade(element as JsonObject)))
         } catch (e: IllegalArgumentException) {
             // SerializationException is an IllegalArgumentException, and so is a failed `require`
             // in a record's init block, such as an ECG frame whose lists differ in length.
@@ -59,9 +65,13 @@ object RawCodec {
     /** An [EndingNote] as the one line of its file, without a trailing newline. */
     fun encode(note: EndingNote): String = json.encodeToString(EndingNote.serializer(), note)
 
-    /** Reads an ending note's line, or returns null if it is not one. */
+    /**
+     * Reads an ending note's line, of whichever schema wrote it, or returns null if it is not one.
+     */
     fun decodeEnding(line: String): EndingNote? = try {
-        json.decodeFromString(EndingNote.serializer(), line)
+        val note = json.parseToJsonElement(line) as? JsonObject ?: throw SerializationException("not an object")
+        val schema = (note["schema"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(RawSchema::parse)
+        json.decodeFromJsonElement(EndingNote.serializer(), if (schema?.major == 1) Schema1.upgradeEnding(note) else note)
     } catch (e: IllegalArgumentException) {
         null
     }

@@ -21,7 +21,7 @@ class CaptureRecoveryTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val session = Samples.header.session
+    private val session = Samples.header.segment
     private val updated = ProcessExit(reason = "PACKAGE_UPDATED", reasonCode = 16, wallMs = 1795766600000)
 
     private fun raw(vararg records: RawRecord): File =
@@ -47,7 +47,7 @@ class CaptureRecoveryTest {
     fun aFileWithoutAnEndIsNotedWithItsLastLineAndHowTheProcessEnded() {
         val file = raw(Samples.header, Samples.ecg)
         val (found, asked) = inspect(file)
-        val expected = EndingNote(session = session, notedWallMs = 42, lastLine = Stamp(Samples.ecg.wallMs, Samples.ecg.monoNs), exit = updated)
+        val expected = EndingNote(segment = session, notedWallMs = 42, lastLine = Stamp(Samples.ecg.wallMs, Samples.ecg.monoNs), exit = updated)
         assertEquals(Inspection.Unclean(expected), found)
         // Only exits after the capture began are asked about.
         assertEquals(listOf<Long?>(Samples.header.start.wallMs), asked)
@@ -57,7 +57,7 @@ class CaptureRecoveryTest {
     @Test
     fun aNoteAlreadyThereIsUsedAndNotWrittenOver() {
         val file = raw(Samples.header, Samples.ecg)
-        val earlier = EndingNote(session = session, notedWallMs = 7, exit = null)
+        val earlier = EndingNote(segment = session, notedWallMs = 7, exit = null)
         val text = RawCodec.encode(earlier) + "\n"
         note(file).writeText(text)
         assertEquals(Inspection.Unclean(earlier), inspect(file).first)
@@ -83,7 +83,7 @@ class CaptureRecoveryTest {
     fun aFileWithNothingWrittenYetIsNotedWithNoLastLine() {
         val file = File(folder.root, "$session.jsonl").apply { writeText("") }
         val (found, asked) = inspect(file, exit = null)
-        assertEquals(Inspection.Unclean(EndingNote(session = session, notedWallMs = 42)), found)
+        assertEquals(Inspection.Unclean(EndingNote(segment = session, notedWallMs = 42)), found)
         assertEquals(listOf<Long?>(null), asked)
     }
 }

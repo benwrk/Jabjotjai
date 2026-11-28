@@ -149,7 +149,7 @@ class PolarH10Link(
         // lines 3293 and 3301), so only the key-value one is recorded.
         override fun disInformationReceived(identifier: String, disInfo: DisInfo) {
             if (!isThisStrap(identifier)) return
-            onCaptureThread { session.event(event(it, RawEvents.DEVICE_INFO).copy(key = disInfo.key, value = disInfo.value)) }
+            onCaptureThread { session.event(event(it, RawEvents.SENSOR_INFO).copy(key = disInfo.key, value = disInfo.value)) }
         }
 
         override fun batteryLevelReceived(identifier: String, level: Int) {

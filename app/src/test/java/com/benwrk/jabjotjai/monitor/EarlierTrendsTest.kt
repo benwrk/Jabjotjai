@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.Phone
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawLine
@@ -31,10 +31,10 @@ class EarlierTrendsTest {
 
     private fun header(session: String, wallMs: Long, monoNs: Long, continues: String? = null) = HeaderRecord(
         schema = RAW_SCHEMA,
-        session = session,
+        segment = session,
         app = "0.6.0 (6000)",
         sdk = "9.0.0",
-        phone = Phone(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+        device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
         start = Stamp(wallMs = wallMs, monoNs = monoNs),
         sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
         sensorEpoch = "2000-01-01",
@@ -45,7 +45,7 @@ class EarlierTrendsTest {
         HrRecord(0, monoNs, bpm, listOf(1024), listOf(1000), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0)
 
     private fun write(header: HeaderRecord, vararg records: RawRecord): File =
-        File(folder.root, "${header.session}.jsonl").apply { writeText((listOf(header) + records).joinToString("\n", postfix = "\n") { RawCodec.encode(it) }) }
+        File(folder.root, "${header.segment}.jsonl").apply { writeText((listOf(header) + records).joinToString("\n", postfix = "\n") { RawCodec.encode(it) }) }
 
     @Test
     fun withinOneRunOfThePhoneTheClocksAgree() {
@@ -202,7 +202,7 @@ class EarlierTrendsTest {
      */
     @Test
     fun placesAreMappedInBytesSoACharacterOutsideAsciiMovesNothing() {
-        val a = header("a", wallMs = 1_000_000, monoNs = 100 * s).let { it.copy(phone = it.phone.copy(model = "Téléphone")) }
+        val a = header("a", wallMs = 1_000_000, monoNs = 100 * s).let { it.copy(device = it.device.copy(model = "Téléphone")) }
         val file = write(a, hr(101 * s, 61), hr(103 * s, 63))
         val headerLine = file.readLines().first()
         assertTrue("the header holds more bytes than characters", headerLine.toByteArray().size > headerLine.length)

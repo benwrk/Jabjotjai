@@ -38,26 +38,28 @@ unit suffix is a count, a flag or a label.
 
 | Field     | Clock                                                                                                    |
 | --------- | -------------------------------------------------------------------------------------------------------- |
-| `wall_ms` | `System.currentTimeMillis()`: milliseconds since 1970-01-01 UTC. Can jump when the phone's clock is set. |
-| `mono_ns` | `SystemClock.elapsedRealtimeNanos()`: nanoseconds since the phone booted, including time asleep.         |
+| `wall_ms` | `System.currentTimeMillis()`: milliseconds since 1970-01-01 UTC. Can jump if the device's clock is set.  |
+| `mono_ns` | `SystemClock.elapsedRealtimeNanos()`: nanoseconds since the device booted, including time asleep.        |
 | `t_ns`    | The sensor's timestamp of each sample, as the SDK delivered it, in nanoseconds since `sensor_epoch`.     |
 
-That `mono_ns` keeps counting while the phone sleeps is from Android's documentation of elapsed
+That `mono_ns` keeps counting while the device sleeps is from Android's documentation of elapsed
 real time: "The elapsed time includes any time during which the device was asleep"
 (developer.android.com/develop/background-work/services/alarms, read 2026-11-27).
 
 ## Where files live (not part of the schema)
 
-`files/raw/<session>.jsonl` in the app's private storage. Each Start creates a new file and Stop
-closes it; a file is never reopened. `<session>` is the start time in UTC plus a random suffix,
-such as `20261127T091530Z-3f9a`, so a directory listing sorts by time.
+`files/raw/<segment>.jsonl` in the app's private storage, one file per segment of a recording
+(decision `0022`). Each Start or resume creates a new file and Stop closes it; a file is never
+reopened. `<segment>` is the segment's start time in UTC plus a random suffix, such as
+`20261127T091530Z-3f9a`, so a directory listing sorts by time; schema 1.x calls it `session`.
 
 Each record is written through to the operating system as one write as soon as it exists, so a
 reader tailing the file sees it at once. A sync to storage follows within a second.
 
-A capture the app did not end itself, because Android stopped its process, has no `end` record.
-From schema 1.2, the next time the app starts it writes `files/raw/<session>.ending.json` beside
-such a file, saying how it ended (see "Schema 1.2"), and the file itself stays as it was.
+A segment the app did not end itself, because the operating system stopped its process, has no
+`end` record. From schema 1.2, the next time the app starts it writes
+`files/raw/<segment>.ending.json` beside such a file, saying how it ended (see "Schema 1.2"), and
+the file itself stays as it was.
 
 From app 0.8, a recording the user deletes, every file it was resumed into with their ending notes,
 is moved unchanged to `files/trash/<session>/`, named by its first file, beside a `trashed.json`
@@ -199,3 +201,26 @@ next starts after a capture it did not end. A raw file with an `end` record has 
   - **`description`**: anything Android added, if it added anything.
 
   Absent if Android kept no record of that process.
+
+## Schema 2.0
+
+First written by app 0.8.0. Everything in 1.2, with four fields renamed so that the format uses the
+app's words (decision `0022`): a raw file is one **segment** of a recording, an uninterrupted
+stretch of capturing; the **device** is the phone or tablet the app runs on; and the **sensor** is
+the Polar H10. Nothing else changes: no field is added or removed, and every value keeps its
+meaning and unit.
+
+| Schema 1.x                        | Schema 2.0                        | Meaning                                                                             |
+| --------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| `header.session`                  | `header.segment`                  | The segment's id, which names its file: its start time in UTC plus a random suffix  |
+| `header.phone`                    | `header.device`                   | The device: `make`, `model`, `android` (release, as a string) and `api` (API level) |
+| `event` with `event: device_info` | `event` with `event: sensor_info` | One item of the sensor's Bluetooth Device Information, as `key` and `value`         |
+| ending note `session`             | ending note `segment`             | The segment the note describes                                                      |
+
+`header.continues` keeps its name: it is the `segment` of the segment this one continues, the time
+between them an interruption, never stitched across. In a 1.x file it holds a 1.x `session`, which
+is the same id.
+
+A 1.x file keeps its schema: it is never rewritten, and a 2.0 reader renames its fields as it
+reads it (decision `0006`). Its ending note, if it has one, keeps the schema of the app that wrote
+the note, which may be 1.2 beside a 1.x file or 2.0 beside either.

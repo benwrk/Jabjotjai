@@ -30,7 +30,7 @@ class ReferenceRecordingsTest {
             assertEquals("${file.name}: lines that did not read as records", emptyList<RawLine>(), decoded.filterNot { it is RawLine.Record })
             val header = (decoded.first() as RawLine.Record).record as HeaderRecord
             assertEquals(file.name, file.parentFile!!.name, header.schema)
-            assertEquals(file.name, file.nameWithoutExtension, header.session)
+            assertEquals(file.name, file.nameWithoutExtension, header.segment)
         }
     }
 
@@ -40,7 +40,7 @@ class ReferenceRecordingsTest {
         assertEquals(3, notes.size)
         for (file in notes) {
             val note = requireNotNull(RawCodec.decodeEnding(file.readText().trim())) { "${file.name} did not read" }
-            assertEquals(file.name, file.name.removeSuffix(".ending.json"), note.session)
+            assertEquals(file.name, file.name.removeSuffix(".ending.json"), note.segment)
         }
     }
 

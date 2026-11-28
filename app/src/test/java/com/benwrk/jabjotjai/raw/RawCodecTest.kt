@@ -12,11 +12,11 @@ class RawCodecTest {
 
     @Test
     fun headerIsWrittenWithTypeFirstAndTheDocumentedFieldNames() {
-        // Schema 1.1: the sensor object gained `address` (docs/raw-format.md, "Schema 1.1"). Schema
-        // 1.2 added only `continues`, which a fresh capture leaves out, so only the number moved.
+        // Schema 2.0 renamed 1.x's `session` to `segment` and `phone` to `device` (decision 0022,
+        // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`.
         assertEquals(
-            """{"type":"header","schema":"1.2","session":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
-                """"sdk":"9.0.0","phone":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
+            """{"type":"header","schema":"2.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
+                """"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
                 """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},""" +
                 """"sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4","address":"00:11:22:33:44:55"},""" +
                 """"sensor_epoch":"2000-01-01"}""",
@@ -25,7 +25,7 @@ class RawCodecTest {
     }
 
     @Test
-    fun aResumedCapturesHeaderNamesTheCaptureItContinues() {
+    fun aResumedSegmentsHeaderNamesTheSegmentItContinues() {
         val header = Samples.header.copy(continues = "20261127T080000Z-0a1b")
         val text = RawCodec.encode(header)
         assertTrue(text, text.endsWith(""""sensor_epoch":"2000-01-01","continues":"20261127T080000Z-0a1b"}"""))
@@ -35,14 +35,14 @@ class RawCodecTest {
     @Test
     fun anEndingNoteIsWrittenWithTheDocumentedFieldNamesAndReadBack() {
         val note = EndingNote(
-            session = "20261127T091530Z-3f9a",
+            segment = "20261127T091530Z-3f9a",
             notedWallMs = 1795770000000,
             lastLine = Stamp(wallMs = 1795769000000, monoNs = 81300000000000),
             exit = ProcessExit(reason = "LOW_MEMORY", reasonCode = 3, wallMs = 1795769000500),
         )
         val text = RawCodec.encode(note)
         assertEquals(
-            """{"type":"ending","schema":"1.2","session":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
+            """{"type":"ending","schema":"2.0","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
                 """"last_line":{"wall_ms":1795769000000,"mono_ns":81300000000000},""" +
                 """"exit":{"reason":"LOW_MEMORY","reason_code":3,"wall_ms":1795769000500}}""",
             text,
@@ -52,13 +52,55 @@ class RawCodecTest {
     }
 
     @Test
-    fun aSchema10HeaderWithoutAnAddressStillReads() {
+    fun aSchema1EndingNoteReadsWithItsSessionAsTheSegment() {
+        // A note the app wrote on the test phone in schema 1.2, word for word.
+        val schema12 = """{"type":"ending","schema":"1.2","session":"20261127T131351Z-3af1",""" +
+            """"noted_wall_ms":1795785263429,"last_line":{"wall_ms":1795785261506,"mono_ns":32038443329713},""" +
+            """"exit":{"reason":"PACKAGE_UPDATED","reason_code":16,"wall_ms":1795785261536,""" +
+            """"description":"stop com.benwrk.jabjotjai due to killDueToPackageUpdate"}}"""
+        val note = requireNotNull(RawCodec.decodeEnding(schema12))
+        assertEquals("20261127T131351Z-3af1", note.segment)
+        assertEquals("1.2", note.schema)
+        assertEquals(16, note.exit?.reasonCode)
+    }
+
+    @Test
+    fun aSchema10HeaderReadsWithItsNewNamesAndWithoutAnAddress() {
         val schema10 = """{"type":"header","schema":"1.0","session":"s","app":"0.1.0 (1000)","sdk":"9.0.0",""" +
             """"phone":{"make":"samsung","model":"SM-S931B","android":"17","api":37},"start":{"wall_ms":1,"mono_ns":2},""" +
             """"sensor":{"id":"600D732D","name":"Polar H10 600D732D"},"sensor_epoch":"2000-01-01"}"""
-        val header = (RawCodec.decode(schema10) as RawLine.Record).record as HeaderRecord
+        val decode = requireNotNull(RawDecoders.forSchema(RawSchema(1, 0)))
+        val header = (decode(schema10) as RawLine.Record).record as HeaderRecord
+        assertEquals("s", header.segment)
+        assertEquals(Device(make = "samsung", model = "SM-S931B", android = "17", api = 37), header.device)
         assertEquals(Sensor(id = "600D732D", name = "Polar H10 600D732D", address = null), header.sensor)
+        // The file keeps the schema it was written in.
         assertEquals("1.0", header.schema)
+        // Read as 2.0, the same line lacks the fields 2.0 requires.
+        assertTrue(RawCodec.decode(schema10) is RawLine.Malformed)
+    }
+
+    @Test
+    fun aSchema1DeviceInfoEventReadsAsSensorInfoAndOtherEventsAsTheyAre() {
+        val decode = requireNotNull(RawDecoders.forSchema(RawSchema(1, 2)))
+        // Lines from the reference recordings of schemas 1.1 and 1.0, word for word.
+        val info = """{"type":"event","wall_ms":1795778487984,"mono_ns":25264921463860,"event":"device_info",""" +
+            """"key":"SYSTEM_ID_HEX","value":"001122FFFE334455"}"""
+        assertEquals(
+            EventRecord(wallMs = 1795778487984, monoNs = 25264921463860, event = RawEvents.SENSOR_INFO, key = "SYSTEM_ID_HEX", value = "001122FFFE334455"),
+            (decode(info) as RawLine.Record).record,
+        )
+        val power = """{"type":"event","wall_ms":1795773863640,"mono_ns":20640577592290,"event":"ble_power","value":"on"}"""
+        assertEquals(RawCodec.decode(power), decode(power))
+        assertEquals(RawLine.Record(Samples.ecg), decode(RawCodec.encode(Samples.ecg)))
+    }
+
+    @Test
+    fun sensorInfoIsWrittenUnderItsSchema2Name() {
+        assertEquals(
+            """{"type":"event","wall_ms":1,"mono_ns":2,"event":"sensor_info","key":"SYSTEM_ID_HEX","value":"001122FFFE334455"}""",
+            RawCodec.encode(EventRecord(wallMs = 1, monoNs = 2, event = RawEvents.SENSOR_INFO, key = "SYSTEM_ID_HEX", value = "001122FFFE334455")),
+        )
     }
 
     @Test
@@ -181,10 +223,10 @@ class RawCodecTest {
 internal object Samples {
     val header = HeaderRecord(
         schema = RAW_SCHEMA,
-        session = "20261127T091530Z-3f9a",
+        segment = "20261127T091530Z-3f9a",
         app = "0.1.0 (1000)",
         sdk = "9.0.0",
-        phone = Phone(make = "samsung", model = "SM-S931B", android = "16", api = 36),
+        device = Device(make = "samsung", model = "SM-S931B", android = "16", api = 36),
         start = Stamp(wallMs = 1795766523219, monoNs = 81234567890123),
         sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
         sensorEpoch = "2000-01-01",
