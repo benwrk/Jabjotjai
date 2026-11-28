@@ -232,8 +232,8 @@ message when the last capture cannot be checked and a failed stream starting aga
 
 The current scope.
 
-1. **The playback bar fits a portrait screen.** It sits above the system's gesture area at the
-   bottom, so the gesture handle no longer covers the time, and every button keeps its full size:
+1. **The playback bar fits a portrait screen.** It is lifted clear of the gesture handle, which no
+   longer covers the time, and every button keeps its full size:
    where the row is short of room the volume slider narrows, and below 32 dp gives way to the
    speaker alone. Landscape is unchanged.
 
