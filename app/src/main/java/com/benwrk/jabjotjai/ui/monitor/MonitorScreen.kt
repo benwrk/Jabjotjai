@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -176,15 +177,19 @@ fun MonitorScreen(
     val cutout = if (underCutout) rememberCutoutInWindow() else emptyList()
     BoxWithConstraints(modifier.fillMaxSize().background(MonitorColors.Background).windowInsetsPadding(safe.only(WindowInsetsSides.Vertical))) {
         val wide = maxWidth >= WIDE_TOP_BAR
-        // In portrait the playback bar sits above the system's gesture area at the bottom, where the
-        // gesture handle is drawn and a slide up goes home. The test phone reports no navigation bar
-        // there to keep clear of, only that area, 32 dp high (`dumpsys window`, One UI 9, 2026-11-28), so
-        // the handle covered the playback time and the cog sat in the screen's rounded corner. With
-        // buttons for navigation the root's padding already keeps it above them, which this should not
-        // add to, as an inset a parent applied is not applied again (not tried on a phone with buttons).
-        // Landscape keeps the height for the traces.
-        val aboveGestures = if (maxHeight > maxWidth) {
-            Modifier.windowInsetsPadding(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom))
+        // In portrait the playback bar is lifted clear of the gesture handle, which covered the playback
+        // time and left the cog in the screen's rounded corner. With gesture navigation the test phone
+        // reports no navigation bar, only a gesture area at the bottom, 84 px high, with the handle drawn
+        // 15 to 25 px above the bottom edge (`dumpsys window` and a screenshot, One UI 9, 2026-11-28).
+        // Half that area clears the handle with room to spare; the whole of it left a gap the owner found
+        // too wide. With navigation buttons the phone reports a navigation bar, 126 px high, which the
+        // root's padding already keeps clear, so it is taken off and the bar is not lifted again. Landscape
+        // keeps the height for the traces.
+        val density = LocalDensity.current
+        val navigationBottom =
+            WindowInsets.mandatorySystemGestures.getBottom(density) / 2 - WindowInsets.navigationBars.getBottom(density)
+        val aboveNavigation = if (maxHeight > maxWidth && navigationBottom > 0) {
+            Modifier.padding(bottom = with(density) { navigationBottom.toDp() })
         } else {
             Modifier
         }
@@ -211,7 +216,7 @@ fun MonitorScreen(
                     )
                 }
                 Waveforms(bands, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides))
-                ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveGestures)) {
+                ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                     PlaybackBar(
                         playback = playback.value,
                         startNs = captureStartNs,
