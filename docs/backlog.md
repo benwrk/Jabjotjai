@@ -560,8 +560,9 @@ and the earlier-file reader, the notification and the beep, and loads display se
 `startForeground`. `Capture` carries monitor types (`MonitorSnapshot`, a mutable
 `CaptureTimeline`), and the screen writes into it for the service to read (monitor visibility,
 replay beats), so `capture` and `monitor` depend on each other. The SDK is created inside the
-service with `PolarApi.get`, though `PolarH10Link` already takes the `PolarBleApi` interface, so
-a fake strap cannot be supplied. The session-to-file-name mapping is written in four places.
+service with `PolarApi.get`, so a fake strap cannot be supplied; `PolarH10Link` takes a
+`PolarBleApi`, which in SDK 9.0.0 is an abstract class, not an interface (decision `0021`,
+proposed). The session-to-file-name mapping is written in four places.
 `UpdateReceiver` and `onStartCommand` read files and Android's exit records on the main thread,
 and `onDestroy` waits for the capture thread with no time limit. Done when the service composes a
 live reader, a notifier and a beep loop, each plain Kotlin and tested; `Capture` holds only the
