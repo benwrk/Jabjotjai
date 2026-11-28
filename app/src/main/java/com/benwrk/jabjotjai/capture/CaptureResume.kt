@@ -12,6 +12,7 @@ import com.benwrk.jabjotjai.raw.ProcessExit
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
 import com.benwrk.jabjotjai.raw.RawFileEnd
+import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawSchema
 import com.benwrk.jabjotjai.raw.RawTail
@@ -185,7 +186,7 @@ object CaptureRecovery {
 
     private val guard = RecoveryGuard()
 
-    fun ending(file: File): File = File(file.parentFile, file.name.removeSuffix(".jsonl") + ".ending.json")
+    fun ending(file: File): File = RawFiles.endingNote(file)
 
     /** A capture is starting in this process: [find] finds nothing until [release]. */
     fun hold() = guard.hold()
