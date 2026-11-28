@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.capture
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
@@ -59,31 +60,84 @@ object RunningCaptureStore {
 }
 
 /**
- * Android's reasons for a process ending (`ApplicationExitInfo.REASON_*`, SDK 37 source, read
- * 2026-11-27), and which of them mean nobody chose the stop, so the capture resumes by itself.
+ * The names an ending note stores for Android's reasons for a process ending
+ * (`ApplicationExitInfo.REASON_*`): each constant's name without its `REASON_` prefix, as
+ * `docs/raw-format.md` defines. Android has no public way to name a reason
+ * (`ApplicationExitInfo.reasonCodeToString` is `@hide`, SDK 37 source, read 2026-11-28), so the
+ * names are written out here, once, each beside the constant it names.
  */
 object ExitReasons {
-    private val NAMES = listOf(
-        "UNKNOWN", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR",
-        "INITIALIZATION_FAILURE", "PERMISSION_CHANGE", "EXCESSIVE_RESOURCE_USAGE", "USER_REQUESTED",
-        "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER", "PACKAGE_STATE_CHANGE", "PACKAGE_UPDATED",
-    )
+    /** The stored name of reason [code], or `UNKNOWN_<code>` for one this build cannot name. */
+    fun name(code: Int): String = when (code) {
+        ApplicationExitInfo.REASON_UNKNOWN -> "UNKNOWN"
+        ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+        ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+        ApplicationExitInfo.REASON_CRASH -> "CRASH"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+        ApplicationExitInfo.REASON_ANR -> "ANR"
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+        ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+        ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+        ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+        ApplicationExitInfo.REASON_OTHER -> "OTHER"
+        ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
+        ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "PACKAGE_STATE_CHANGE"
+        ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "PACKAGE_UPDATED"
+        else -> "UNKNOWN_$code"
+    }
+}
 
-    /**
-     * The system ending the process for its own reasons, or an update. Everything else (Force
-     * stop, the task manager, a crash, a revoked permission, or no record at all) is offered
-     * instead: the user chose it, resuming could repeat it, or the cause is unknown.
-     */
-    private val RESUME_BY_ITSELF = setOf("SIGNALED", "LOW_MEMORY", "EXCESSIVE_RESOURCE_USAGE", "FREEZER", "PACKAGE_UPDATED")
+/**
+ * How a capture the app did not end was stopped, as far as Android's record of the process exit
+ * tells, and whether it [resumesByItself]: only when the system ended the process for its own
+ * reasons, or for an update. Everything else (Force stop, the task manager, a crash, a revoked
+ * permission, or no record at all) is offered instead: the user chose it, resuming could repeat
+ * it, or the cause is unknown.
+ */
+enum class StopCause(val resumesByItself: Boolean) {
+    /** Android ended the process for its own reasons: a signal, low memory, excessive resource use, the freezer. */
+    SYSTEM(true),
 
-    fun name(code: Int): String = NAMES.getOrNull(code) ?: "UNKNOWN_$code"
+    /** The app was updated. */
+    UPDATED(true),
 
-    fun resumesByItself(exit: ProcessExit?): Boolean = exit != null && exit.reason in RESUME_BY_ITSELF
+    /** Force stop (`USER_REQUESTED`). */
+    FORCE_STOPPED(false),
+
+    /** The task manager (`USER_STOPPED`). */
+    TASK_MANAGER(false),
+
+    /** A crash, a native crash or an ANR. */
+    CRASHED(false),
+
+    /** Any other reason, one this build cannot name, or no record of the exit at all. */
+    UNKNOWN(false),
+    ;
+
+    companion object {
+        /**
+         * The cause [exit] records, decided on [ProcessExit.reasonCode], the number Android
+         * delivered, rather than on the name this app stored beside it.
+         */
+        fun of(exit: ProcessExit?): StopCause = when (exit?.reasonCode) {
+            ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_LOW_MEMORY,
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER -> SYSTEM
+            ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
+            ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
+            ApplicationExitInfo.REASON_USER_STOPPED -> TASK_MANAGER
+            ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> CRASHED
+            else -> UNKNOWN
+        }
+    }
 }
 
 /** A capture that ended without its `end` record, as noted afterwards. */
 data class UncleanEnd(val capture: RunningCapture, val note: EndingNote) {
-    val resumesByItself: Boolean get() = ExitReasons.resumesByItself(note.exit)
+    val cause: StopCause get() = StopCause.of(note.exit)
+    val resumesByItself: Boolean get() = cause.resumesByItself
 }
 
 /** What looking for a capture the app did not end found. */

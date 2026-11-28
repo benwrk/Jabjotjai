@@ -10,27 +10,52 @@ class ExitReasonsTest {
 
     private fun exit(code: Int) = ProcessExit(ExitReasons.name(code), code, wallMs = 0)
 
+    // Every ApplicationExitInfo.REASON_* value in the SDK 37 source, written as numbers rather
+    // than as the constants the code uses, so that a name or cause paired with the wrong
+    // constant fails here.
+    private val names = mapOf(
+        0 to "UNKNOWN", 1 to "EXIT_SELF", 2 to "SIGNALED", 3 to "LOW_MEMORY", 4 to "CRASH",
+        5 to "CRASH_NATIVE", 6 to "ANR", 7 to "INITIALIZATION_FAILURE", 8 to "PERMISSION_CHANGE",
+        9 to "EXCESSIVE_RESOURCE_USAGE", 10 to "USER_REQUESTED", 11 to "USER_STOPPED",
+        12 to "DEPENDENCY_DIED", 13 to "OTHER", 14 to "FREEZER", 15 to "PACKAGE_STATE_CHANGE",
+        16 to "PACKAGE_UPDATED",
+    )
+
     @Test
-    fun reasonsAreNamedAsAndroidNamesThemAndAnUnknownCodeKeepsItsNumber() {
-        // The ApplicationExitInfo.REASON_* values in the SDK 37 source.
-        assertEquals("SIGNALED", ExitReasons.name(2))
-        assertEquals("LOW_MEMORY", ExitReasons.name(3))
-        assertEquals("CRASH", ExitReasons.name(4))
-        assertEquals("USER_REQUESTED", ExitReasons.name(10))
-        assertEquals("USER_STOPPED", ExitReasons.name(11))
-        assertEquals("PACKAGE_UPDATED", ExitReasons.name(16))
+    fun everyReasonIsNamedAsAndroidNamesItAndAnUnknownCodeKeepsItsNumber() {
+        for ((code, name) in names) assertEquals(name, ExitReasons.name(code))
         assertEquals("UNKNOWN_17", ExitReasons.name(17))
     }
 
     @Test
+    fun everyReasonHasTheCauseTheOfferExplains() {
+        val causes = mapOf(
+            0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.SYSTEM, 3 to StopCause.SYSTEM,
+            4 to StopCause.CRASHED, 5 to StopCause.CRASHED, 6 to StopCause.CRASHED, 7 to StopCause.UNKNOWN,
+            8 to StopCause.UNKNOWN, 9 to StopCause.SYSTEM, 10 to StopCause.FORCE_STOPPED,
+            11 to StopCause.TASK_MANAGER, 12 to StopCause.UNKNOWN, 13 to StopCause.UNKNOWN,
+            14 to StopCause.SYSTEM, 15 to StopCause.UNKNOWN, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
+        )
+        for ((code, cause) in causes) assertEquals(ExitReasons.name(code), cause, StopCause.of(exit(code)))
+        assertEquals(StopCause.UNKNOWN, StopCause.of(null))
+    }
+
+    @Test
+    fun theCauseIsDecidedByTheNumberAndroidDeliveredNotByTheStoredName() {
+        assertEquals(StopCause.FORCE_STOPPED, StopCause.of(ProcessExit("LOW_MEMORY", 10, wallMs = 0)))
+    }
+
+    @Test
     fun theSystemStoppingTheAppOrAnUpdateResumesByItself() {
-        for (code in listOf(2, 3, 9, 14, 16)) assertTrue(ExitReasons.name(code), ExitReasons.resumesByItself(exit(code)))
+        for (code in listOf(2, 3, 9, 14, 16)) assertTrue(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
     }
 
     @Test
     fun aStopSomeoneChoseACrashOrNoRecordIsOfferedInstead() {
         // Force stop, the task manager, crashes, a changed permission, and anything unknown.
-        for (code in listOf(0, 1, 4, 5, 6, 8, 10, 11, 13, 15, 17)) assertFalse(ExitReasons.name(code), ExitReasons.resumesByItself(exit(code)))
-        assertFalse(ExitReasons.resumesByItself(null))
+        for (code in listOf(0, 1, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17)) {
+            assertFalse(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
+        }
+        assertFalse(StopCause.of(null).resumesByItself)
     }
 }

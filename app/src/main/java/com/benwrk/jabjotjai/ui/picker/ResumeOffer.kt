@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import java.text.DateFormat
@@ -25,14 +26,15 @@ import java.util.Date
 @Composable
 fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val stoppedAt = unclean.note.lastLine?.wallMs?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+    // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
-        when (unclean.note.exit?.reason) {
-            "LOW_MEMORY", "EXCESSIVE_RESOURCE_USAGE", "FREEZER", "SIGNALED" -> R.string.resume_why_system
-            "PACKAGE_UPDATED" -> R.string.resume_why_updated
-            "USER_REQUESTED" -> R.string.resume_why_force_stopped
-            "USER_STOPPED" -> R.string.resume_why_task_manager
-            "CRASH", "CRASH_NATIVE", "ANR" -> R.string.resume_why_crashed
-            else -> R.string.resume_why_unknown
+        when (unclean.cause) {
+            StopCause.SYSTEM -> R.string.resume_why_system
+            StopCause.UPDATED -> R.string.resume_why_updated
+            StopCause.FORCE_STOPPED -> R.string.resume_why_force_stopped
+            StopCause.TASK_MANAGER -> R.string.resume_why_task_manager
+            StopCause.CRASHED -> R.string.resume_why_crashed
+            StopCause.UNKNOWN -> R.string.resume_why_unknown
         },
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
