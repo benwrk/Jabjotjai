@@ -110,7 +110,7 @@ spec changed to say what happens instead.
 
 An update during a recording is meant to resume it by itself: the operating system sends the
 updated app `ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes the recording (decision
-`0013`). Four times it did not. Each time `adb shell dumpsys activity broadcasts history` listed
+`0013`). Five times it did not. Each time `adb shell dumpsys activity broadcasts history` listed
 `MY_PACKAGE_REPLACED` to `UpdateReceiver` as SKIPPED, reason `mBroadcastConsumerSkip`, nothing
 else restarted the service, and the recording stayed stopped until the app was opened and Resume
 tapped:
@@ -126,6 +126,12 @@ tapped:
   opened the app. The install before it, at 19:08:06 with another app on screen and the phone
   unlocked, went the other way: `am_proc_start` for `UpdateReceiver`, reason `broadcast`, the
   broadcast delivered 776 ms after it was queued, and the recording resumed.
+- 2026-11-28 at 21:01:42, from the home screen, with the launcher in front and the phone unlocked
+  and awake: the first with both. The app had been in front 42 s before, when this recording was
+  started from Main (`am_wtf` for the foreground service start, `uidState: TOP`, at 21:01:00). The
+  event log has `am_kill` for the update at 21:01:41.854 and no `am_proc_start` for the app after
+  it; the broadcast was queued at 21:01:42.065 and skipped. The recording was stopped for 71 s,
+  until Resume was tapped at 21:02:53.
 
 The other installs that night, ten between 00:09 and 02:12, all from the home screen with the
 phone unlocked, resumed by themselves. So did one on 2026-11-28 at 19:45:59, after pressing Home
@@ -137,8 +143,8 @@ awake: `am_kill` at 20:56:53.786, `am_proc_start` for `UpdateReceiver`, reason `
 20:56:54.471, and the new segment's start 1.18 s after the old segment's last line. Mechanism
 unconfirmed: what makes the operating system skip the broadcast is
 decided in its broadcast queue, whose source is not among the SDK sources. Until it is
-understood, an update can leave a recording stopped until the app is next opened, so the safe
-way to update during a recording is from the home screen with the device unlocked, then checking
+understood, an update can leave a recording stopped until the app is next opened, even from the
+home screen with the device unlocked (21:01:42), so after any update during a recording, check
 that it resumed.
 
 To tell the next occurrence apart, record for each install during a recording: the time; whether
