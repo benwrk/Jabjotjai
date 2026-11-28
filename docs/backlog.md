@@ -79,6 +79,10 @@ set, never as a switch in a shipped build (`AGENTS.md`); and a decision records 
 Decision `0021` is that approach: in-app tests with a fake sensor, an `adb` script in CI for the
 interruptions that end the app's process, and the test phone at times.
 
+`scripts/interruptions.sh` is that script. On an emulator it updates a recording, force-stops it
+and resumes it from the offer, kills it, swipes it away, stops it, then checks the files with the
+app's own decoders; it passed on the API 37 emulator on 2026-11-29. Nothing runs it in CI yet.
+
 ## Finish proving 0.3 on the test phone
 
 Seen working on 2026-11-27: an update during a recording, with the app off screen, resumed it into
@@ -97,7 +101,11 @@ continued it likewise. Not yet as specified:
   service record was still there with `app=null`, `startRequested=true`, `isForeground=true`, and
   nothing had restarted it. Opening the app then wrote the ending note with reason `SIGNALED`.
   Mechanism unconfirmed: whether a kill from the app's own user, rather than the low-memory
-  killer, is why no restart was scheduled, or One UI's battery management.
+  killer, is why no restart was scheduled, or One UI's battery management. On an API 37 emulator
+  running Google's AOSP image, on 2026-11-29, the same kill, with battery optimisation on, was
+  restarted: the event log has `am_schedule_service_restart` with a 1000 ms delay, and the
+  service's process started again a second later, into a segment that continues the old one. So
+  the kill's source does not stop the restart there.
 - **The dead recording's notification stayed up**: the lock screen showed its heart icon with a
   heart rate three and a half minutes after the kill, while nothing was capturing.
 - **An update does not always resume by itself**: see "Find why an update sometimes does not
