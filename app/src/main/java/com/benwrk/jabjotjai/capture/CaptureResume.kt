@@ -5,24 +5,20 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
-import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
-import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.ProcessExit
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
+import com.benwrk.jabjotjai.raw.RawFileEnd
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawSchema
 import com.benwrk.jabjotjai.raw.RawTail
-import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.raw.UnreadableRawFileException
+import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 
 /** The capture that is running, as remembered across the app's process dying (decision `0013`). */
 data class RunningCapture(val session: String, val file: File, val sensorId: String, val sensorName: String, val sensorAddress: String)
@@ -186,7 +182,6 @@ internal class RecoveryGuard {
  */
 object CaptureRecovery {
     private const val TAG = "CaptureRecovery"
-    private const val TAIL_BYTES = 64 * 1024L
 
     private val guard = RecoveryGuard()
 
@@ -248,7 +243,7 @@ object CaptureRecovery {
      */
     internal fun inspect(file: File, session: String, notedWallMs: Long, exitAfter: (startWallMs: Long?) -> ProcessExit?): Inspection = try {
         val header = RawTail.readHeader(file)
-        val lines = if (header == null) emptyList() else lastLines(file, decoderFor(header, file))
+        val lines = if (header == null) emptyList() else RawFileEnd.lastLineTexts(file).map(decoderFor(header, file))
         val noteFile = ending(file)
         when {
             lines.any { it is RawLine.Record && it.record is EndRecord } -> Inspection.Ended
@@ -258,7 +253,7 @@ object CaptureRecovery {
                 val note = EndingNote(
                     session = session,
                     notedWallMs = notedWallMs,
-                    lastLine = lines.asReversed().firstNotNullOfOrNull { stampOf(it) },
+                    lastLine = lines.asReversed().firstNotNullOfOrNull { (it as? RawLine.Record)?.record?.receivedAt() },
                     exit = exitAfter(header?.start?.wallMs),
                 )
                 noteFile.writeText(RawCodec.encode(note) + "\n")
@@ -279,27 +274,5 @@ object CaptureRecovery {
             .getHistoricalProcessExitReasons(context.packageName, 0, 10)
         val exit = exits.firstOrNull { startWallMs == null || it.timestamp >= startWallMs } ?: return null
         return ProcessExit(ExitReasons.name(exit.reason), exit.reason, exit.timestamp, exit.description)
-    }
-
-    /** The complete lines in the last part of the file, decoded; a torn last line is left out. */
-    private fun lastLines(file: File, decode: (String) -> RawLine): List<RawLine> {
-        val text = RandomAccessFile(file, "r").use { raf ->
-            val start = (raf.length() - TAIL_BYTES).coerceAtLeast(0L)
-            val bytes = ByteArray((raf.length() - start).toInt())
-            raf.seek(start)
-            raf.readFully(bytes)
-            String(bytes, Charsets.UTF_8)
-        }
-        val complete = text.substringBeforeLast('\n', missingDelimiterValue = "")
-        // The first line read may be the end of one that started earlier, so it is left out.
-        return complete.split('\n').drop(1).filter { it.isNotBlank() }.map(decode)
-    }
-
-    private fun stampOf(line: RawLine): Stamp? = when (val record = (line as? RawLine.Record)?.record) {
-        is EventRecord -> Stamp(record.wallMs, record.monoNs)
-        is EcgRecord -> Stamp(record.wallMs, record.monoNs)
-        is AccRecord -> Stamp(record.wallMs, record.monoNs)
-        is HrRecord -> Stamp(record.wallMs, record.monoNs)
-        else -> null
     }
 }
