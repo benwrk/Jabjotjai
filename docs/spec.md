@@ -228,6 +228,15 @@ message when the last capture cannot be checked and a failed stream starting aga
 8. **The whole app is set in the monospaced font that ships with it**, the monitor's, so its start
    screens, sheets and dialogs look the same on every phone too.
 
+## 0.8: the next version
+
+The current scope.
+
+1. **The playback bar fits a portrait screen.** It sits above the system's gesture area at the
+   bottom, so the gesture handle no longer covers the time, and every button keeps its full size:
+   where the row is short of room the volume slider narrows, and below 32 dp gives way to the
+   speaker alone. Landscape is unchanged.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
