@@ -48,6 +48,23 @@ same paths and a one-line pointer to the rule, which appears when a matching fil
 non-obvious, search it for a prior decision**, and check `status: Open` entries before assuming
 an answer to a question they record. When you make a decision that earns an entry, write one.
 
+## Words
+
+**Use these words in code, comments, docs and on screen** (decision `0022`). Raw field names are
+the schema's, and a name may mirror the field it reads.
+
+| Word | Means |
+| --- | --- |
+| recording | What the user starts and stops, with every segment it was resumed into; the only unit the user sees |
+| segment | An uninterrupted stretch of capturing; one raw file today |
+| capturing | The act of recording; not a unit |
+| sensor / strap | The Polar H10 / only the band it attaches to |
+| device | The phone or tablet the app runs on |
+| operating system | What the device runs, for what it does; "Android" only as the platform's name |
+| gap: dropout, interruption | Any time not recorded: the connection or a stream lost while capturing; the app stopped between two segments |
+| bin | Where deleted recordings wait 30 days; lowercase in running text |
+| line, record, frame, sample | A raw file's line; what it holds; one ECG, accelerometer or heart-rate record as delivered; one value in a frame |
+
 ## The raw data
 
 Breaking any of these destroys the dataset silently: nothing crashes, and the damage surfaces
@@ -55,7 +72,7 @@ months later.
 
 - **Raw is append-only.** No filtering, cleaning or downsampling at write time, and a file
   already written is never reopened and changed.
-- **Write through as data arrives**, so a crash costs seconds, not the session.
+- **Write through as data arrives**, so a crash costs seconds, not the recording.
 - **A dropout is a gap record, never a missing stretch.** Never stitch across a gap: a stitched
   discontinuity can look like a real physiological event. Analysis refuses to work across a gap
   and excludes gap time from rates.
@@ -65,19 +82,19 @@ months later.
 - **Live is a reader tailing the raw file**, not a separate code path.
 - **Boring, self-describing, human-readable files.** No database, no binary format. Keep
   everything.
-- **Store timestamps as delivered**, plus the phone's receive time on both a wall clock and a
+- **Store timestamps as delivered**, plus the device's receive time on both a wall clock and a
   monotonic clock, so clock mapping and drift can be computed later. Never assume a nominal
   sample rate is exact.
-- **The session type is a tag, not a mode**: one capture path, one format.
+- **The recording type is a tag, not a mode**: one capture path, one format.
 
 ## Capture
 
-- **Capture never depends on the UI.** Swiping the app away, or the system destroying the
-  Activity, must not stop a recording.
-- **An overnight session must survive the OS.** Check the current platform rules for whichever
-  background mechanism is used, and keep deferrable job schedulers out of the raw write path.
-  Vendor battery management can end a recording silently, so the app walks the user through
-  exempting it; verify those settings paths on the actual device.
+- **Capture never depends on the UI.** Swiping the app away, or the operating system destroying
+  the Activity, must not stop a recording.
+- **An overnight recording must survive the operating system.** Check the current platform rules
+  for whichever background mechanism is used, and keep deferrable job schedulers out of the raw
+  write path. Vendor battery management can end a recording silently, so the app walks the user
+  through exempting it; verify those settings paths on the actual device.
 - **Never change the app's identity** (application id, signing key) in a way that forces an
   uninstall, which would strand the recordings already stored.
 
@@ -154,10 +171,10 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
 ## Claims about someone else's system
 
 **A sentence asserting what a third party does is a quote, not a recollection.** That covers the
-Android platform, the sensor, its SDK and the phone vendor's OS. Writing one, in a comment, a
-constant, a branch condition, a decision or a commit message, is the trigger: check the source,
-then write the claim with a receipt (the version observed, how you know: doc link, issue or
-probe, and the date). A claim without one is a lead to check, not a fact to build on.
+Android platform, the sensor, its SDK and the device maker's operating system. Writing one, in a
+comment, a constant, a branch condition, a decision or a commit message, is the trigger: check the
+source, then write the claim with a receipt (the version observed, how you know: doc link, issue
+or probe, and the date). A claim without one is a lead to check, not a fact to build on.
 
 **Documentation first, then upstream issues, then installed source**, saying which
 documentation gap forced you into the source. Source answers "what happens"; only the docs
