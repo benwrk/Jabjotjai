@@ -189,6 +189,11 @@ yet seen working. Seen so far on the test phone (2026-11-27): 59 minutes with th
 the phone charging, and about 3 minutes locked on battery, both with no gaps; Doze never went
 past `INACTIVE`, and it does not start while the phone charges.
 
+On 2026-11-28 a recording ran overnight for 8 h 32 min, 04:51 to 13:23, in one segment with no gap
+and every line decoding, with the app by then let off battery optimisation. Whether the phone was
+unplugged and its screen off was not noted, and the raw file holds neither, so it does not settle
+this entry; nor does it test the default, with optimisation on.
+
 Done when a recording has run for at least 30 minutes with the phone unplugged, still, and its
 screen off, with battery optimisation left at its default, and the raw file shows no gaps and
 the usual ECG and accelerometer rates; record the deepest state `dumpsys deviceidle` reached and
@@ -234,6 +239,24 @@ notifications ended switched off; see `PolarH10Link.startStream`), and only the 
 showed it. Done when a stream that has started, or has delivered, and then sends nothing for a
 set time while connected is recorded as such in the raw file, with the time chosen from each
 stream's measured frame interval, and a test shows the record being written.
+
+A silence can also end with nothing lost. In the segment `20261127T215128Z-68c3`, at 12:58:36 on
+2026-11-28, the device received nothing from any stream for 5.1 s and then caught up: the sensor's
+timestamps run on across the pause with no sample missing, so the frames came late rather than not
+at all. Ruled out: a disconnection, a gap or a stream error (none recorded), and loss; the receive
+times are otherwise never more than 2 s apart over the 8.5 hours. The cause is unknown. So a
+record of silence must not be a gap, and the time before writing it has to sit above pauses like
+this one. To explain the next one, log the Bluetooth connection's own events and the device's idle
+state around it.
+
+## Check the first night's other long RR intervals against the ECG
+
+The segment `20261127T215128Z-68c3` (2026-11-28, 04:51 to 13:23) holds five RR intervals over 2 s,
+of 2.8 to 6.2 s, at 06:56, 07:36, 10:46, 11:13 and 11:42, with the sensor's heart rate at 76 to 87
+around each. The one at 10:46, 6,150 ms, was movement: the accelerometer shows the wearer turning
+over, and the ECG is at its limit for six seconds, so the sensor's beat detection had nothing to go
+on. Done when the other four have been checked the same way, from the ECG and the accelerometer
+around each, and what they were is written here.
 
 ## Decide what the gap count counts
 
