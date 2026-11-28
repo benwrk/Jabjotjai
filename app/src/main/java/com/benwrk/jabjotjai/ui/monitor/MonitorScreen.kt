@@ -312,7 +312,27 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modif
         plainNumber(gain),
         plainNumber(graph.speed.mmPerSecond),
     ) + if (bands.settings.value.ecgAuto) " " + stringResource(R.string.monitor_auto) else ""
-    Band(label = { if (graph.cascadeIndex == 0) Text(label, color = MonitorColors.Ecg, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) }, modifier) {
+    Band(
+        label = { if (graph.cascadeIndex == 0) Text(label, color = MonitorColors.Ecg, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        modifier,
+        overlay = {
+            WaveReadout(
+                snapshot = bands.snapshot,
+                nowMonoNs = bands.frameClock,
+                heldX = heldX,
+                channels = listOf(WaveChannel(name = null) { it.ecg }),
+                timing = { it.ecgTiming },
+                gaps = { it.ecgGaps },
+                unit = stringResource(R.string.monitor_uv),
+                pxPerMm = bands.pxPerMm,
+                mmPerSecond = { graph.speed.mmPerSecond },
+                cascadeIndex = graph.cascadeIndex,
+                cascadeSize = graph.cascadeSize,
+                color = MonitorColors.Ecg,
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
+    ) {
         SweepTrace(
             snapshot = bands.snapshot,
             nowMonoNs = bands.frameClock,
@@ -327,21 +347,6 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modif
             modifier = Modifier.fillMaxSize(),
         )
         if (bands.settings.value.calibrationPulse && graph.cascadeIndex == 0) CalibrationPulse(bands, graph.speed, Modifier.fillMaxSize())
-        WaveReadout(
-            snapshot = bands.snapshot,
-            nowMonoNs = bands.frameClock,
-            heldX = heldX,
-            channels = listOf(WaveChannel(name = null) { it.ecg }),
-            timing = { it.ecgTiming },
-            gaps = { it.ecgGaps },
-            unit = stringResource(R.string.monitor_uv),
-            pxPerMm = bands.pxPerMm,
-            mmPerSecond = { graph.speed.mmPerSecond },
-            cascadeIndex = graph.cascadeIndex,
-            cascadeSize = graph.cascadeSize,
-            color = MonitorColors.Ecg,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 }
 
@@ -364,7 +369,27 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
         }
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $scaleText") }
     }
-    Band(label = { if (graph.cascadeIndex == 0) Text(label, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) }, modifier) {
+    Band(
+        label = { if (graph.cascadeIndex == 0) Text(label, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        modifier,
+        overlay = {
+            WaveReadout(
+                snapshot = bands.snapshot,
+                nowMonoNs = bands.frameClock,
+                heldX = heldX,
+                channels = axes.map { WaveChannel(it.name, it.trace) },
+                timing = { it.accTiming },
+                gaps = { it.accGaps },
+                unit = stringResource(R.string.monitor_mg),
+                pxPerMm = bands.pxPerMm,
+                mmPerSecond = { graph.speed.mmPerSecond },
+                cascadeIndex = graph.cascadeIndex,
+                cascadeSize = graph.cascadeSize,
+                color = MonitorColors.Text,
+                modifier = Modifier.fillMaxSize(),
+            )
+        },
+    ) {
         val offset = bandOffset(ScaleLadder.ACC, bandScale, bands.pxPerMm)
         for (axis in axes) {
             SweepTrace(
@@ -381,21 +406,6 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        WaveReadout(
-            snapshot = bands.snapshot,
-            nowMonoNs = bands.frameClock,
-            heldX = heldX,
-            channels = axes.map { WaveChannel(it.name, it.trace) },
-            timing = { it.accTiming },
-            gaps = { it.accGaps },
-            unit = stringResource(R.string.monitor_mg),
-            pxPerMm = bands.pxPerMm,
-            mmPerSecond = { graph.speed.mmPerSecond },
-            cascadeIndex = graph.cascadeIndex,
-            cascadeSize = graph.cascadeSize,
-            color = MonitorColors.Text,
-            modifier = Modifier.fillMaxSize(),
-        )
     }
 }
 
@@ -417,10 +427,11 @@ private fun bandOffset(ladder: ScaleLadder, scale: State<BandScale>, pxPerMm: Fl
  * One waveform band: its traces across the full width, the label at the top left and a thin rule
  * below. Where the chart reaches under the camera cut-out, the label moves right of the camera if
  * it would be under it, and what is drawn inside reads the cut-out in the band's own coordinates
- * from [LocalCutout], to move clear of it the same way.
+ * from [LocalCutout], to move clear of it the same way. [overlay], the reading under a held finger,
+ * is drawn over everything, the label included, so the label never covers the value read.
  */
 @Composable
-private fun Band(label: @Composable () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+private fun Band(label: @Composable () -> Unit, modifier: Modifier, overlay: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val cutoutInWindow = LocalCutout.current
     var bandInWindow by remember { mutableStateOf(Rect.Zero) }
     var labelSize by remember { mutableStateOf(IntSize.Zero) }
@@ -439,6 +450,7 @@ private fun Band(label: @Composable () -> Unit, modifier: Modifier, content: @Co
         }
         Box(Modifier.padding(start = LABEL_START + labelShift, top = LABEL_TOP).onSizeChanged { labelSize = it }) { label() }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(MonitorColors.Divider))
+        overlay()
     }
 }
 
@@ -622,10 +634,10 @@ private fun TrendBand(
     heldX: State<Float?>,
     modifier: Modifier,
 ) {
-    Band(label = { if (graph.cascadeIndex == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) }, modifier) {
-        Box(Modifier.fillMaxSize()) {
-            TrendTrace(trends, bands.frameClock, graph, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
-            if (graph.cascadeIndex == 0) EarlierTrendsNote(bands.earlier.value, color)
+    Band(
+        label = { if (graph.cascadeIndex == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        modifier,
+        overlay = {
             TrendReadout(
                 trends,
                 bands.frameClock,
@@ -637,6 +649,11 @@ private fun TrendBand(
                 color = color,
                 modifier = Modifier.fillMaxSize(),
             )
+        },
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            TrendTrace(trends, bands.frameClock, graph, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
+            if (graph.cascadeIndex == 0) EarlierTrendsNote(bands.earlier.value, color)
         }
     }
 }
