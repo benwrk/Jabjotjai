@@ -95,7 +95,14 @@ fun MainScreen(
             is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
             is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null
         }
-        val result = snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
+        val result = try {
+            snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
+        } finally {
+            // Shown once, however it ends. Leaving Main while it shows cancels this; were it kept,
+            // it would come back the next time Main appears, after whatever was done meanwhile,
+            // with an Undo that could name a recording already restored.
+            viewModel.dismissNotice(shown)
+        }
         if (result == SnackbarResult.ActionPerformed) {
             when (shown) {
                 is Notice.Deleted -> viewModel.restore(shown.deleted)
@@ -103,7 +110,6 @@ fun MainScreen(
                 is Notice.Failed -> Unit
             }
         }
-        viewModel.dismissNotice()
     }
 
     val recordings = list.recordings.filter { running == null || !it.holds(running.file) }

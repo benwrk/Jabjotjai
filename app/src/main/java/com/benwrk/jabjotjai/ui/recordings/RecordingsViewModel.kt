@@ -133,8 +133,9 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     /** When [deleted] is deleted for good, on the device's wall clock. */
     fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = bin.goesForGoodAtWallMs(deleted)
 
-    fun dismissNotice() {
-        mutableNotice.value = null
+    /** Forgets [shown], once Main has shown it; a newer notice that has taken its place stays. */
+    fun dismissNotice(shown: Notice) {
+        mutableNotice.compareAndSet(shown, null)
     }
 
     /** Declines the offer to resume: the app forgets that the recording was running, and it stays listed. */
