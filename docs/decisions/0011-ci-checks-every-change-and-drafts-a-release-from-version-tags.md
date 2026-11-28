@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0011 — CI checks and signs every change, and a version tag on master drafts a release
 
+Amended by: `0021`
+
 ## Context
 
 The repository is public on GitHub. The owner asked for CI that builds, tests and checks pushes

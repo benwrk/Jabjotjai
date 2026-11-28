@@ -1,7 +1,7 @@
 ---
 number: 0021
 title: 'Recording is tested on an emulator in CI with a fake sensor behind the app''s own interface'
-status: Proposed
+status: Accepted
 component: app
 area: tooling
 date: 2026-11-28
@@ -79,7 +79,7 @@ ECG, accelerometer and heart-rate frames as the SDK delivered them on the test p
 
 ## Decision
 
-Proposed; nothing is built until the owner accepts it.
+The owner accepted it on 2026-11-28.
 
 - **The app reaches the sensor through an interface of its own**, `SensorApi`, holding the eight
   calls above with the SDK's own types. `PolarSensorApi` passes each to the SDK and does nothing
@@ -169,5 +169,5 @@ management.
   phone.
 - An SDK upgrade touches `PolarSensorApi`, and nothing in the tests.
 - CI gains a job that starts an emulator; how long it takes is not measured.
-- Once accepted, decision `0011` gains `Amended by: 0021`, and the backlog entries on testing
-  interruptions in CI and on splitting `CaptureService` point here.
+- Decision `0011` gains `Amended by: 0021`, and the backlog entries on testing interruptions in
+  CI and on splitting `CaptureService` point here.
