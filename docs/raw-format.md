@@ -61,9 +61,10 @@ A segment the app did not end itself, because the operating system stopped its p
 `files/raw/<segment>.ending.json` beside such a file, saying how it ended (see "Schema 1.2"), and
 the file itself stays as it was.
 
-From app 0.8, a recording the user deletes, every file it was resumed into with their ending notes,
-is moved unchanged to `files/trash/<session>/`, named by its first file, beside a `trashed.json`
-that says when; it is moved back if restored, and deleted for good 30 days later (decision `0020`).
+From app 0.8, a recording the user deletes, the files of every segment it was resumed into with
+their ending notes, is moved unchanged to the bin, `files/bin/<segment>/`, named by its first
+segment, beside a `deleted.json` that says when; it is moved back if restored, and deleted for good
+30 days later (decisions `0020`, `0022`).
 
 ## Schema 1.0
 
