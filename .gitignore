@@ -19,6 +19,10 @@ local.properties
 # anything project-wide belongs.
 .claude/settings.local.json
 
+# Git worktrees Claude Code creates for isolated sessions, each a checkout of its own branch.
+# Without this, `git add -A` would stage one as an embedded repository.
+/.claude/worktrees/
+
 # Kotlin compiler session files, written by every build.
 .kotlin/
 
