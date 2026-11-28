@@ -306,12 +306,21 @@ The current scope.
     unlock". This also shows once on locking. Sliding the lock down into the ring unlocks, and
     letting go short puts it back. A screen reader is offered Unlock directly. A choice in the cog
     menu, off by default, dims the screen to a tenth of full brightness while locked.
+11. **A recording can be viewed.** View, on a recording's page, opens it in the monitor, played back
+    the way the running recording's past is (0.2, 0.3 items 6 and 7, 0.6): the chart rows as set in
+    the cog menu, the waveforms and the heart-rate and RR rows as they were, and the playback bar's
+    play, pause, speeds, jumps and scrubbing, across all its segments, each interruption shown as a
+    gap and never joined. Its timeline runs from the recording's start to its end, and playing to
+    the end pauses there. There is no LIVE and no Stop, and a bar across the top names the
+    recording ("Viewing 28 Nov 2026, 04:51"), so it is never taken for live. Until its segments have
+    been read, which takes a few seconds for a night, the monitor shows how far that has got. Back
+    returns to the recording's page. A recording can be viewed while another is being recorded;
+    the beat beep does not follow a viewed recording.
 
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
 
-- a viewer for finished recordings;
 - sharing a recording with another user of the app;
 - exporting a recording in standard formats;
 - who a recording is of, and other notes about it (`docs/backlog.md`);
