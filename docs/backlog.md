@@ -244,8 +244,10 @@ the file being written (`MonitorModel`, `EarlierTrends`), which says less than i
 
 Candidates are the number of dropouts, counting a disconnection once, and the time they lost,
 each across every file of the capture and counted from the moment a dropout begins. This is read
-from the code, 2026-11-28; the count has not been seen to move on the test phone. Done when the
-owner has chosen what it shows, and the top bar, the notification, the tip and `docs/spec.md`
+from the code, 2026-11-28, and was seen on the test phone the same day: Bluetooth switched off for
+6 s at 19:23:25 lost about 12 s of each stream and moved the count from 0 to 3, one `gap` record
+per stream, and only once the streams resumed; replayed from inside the gap, it read 0. Done when
+the owner has chosen what it shows, and the top bar, the notification, the tip and `docs/spec.md`
 agree.
 
 ## Let the user hide heart rate from the lock screen
@@ -675,7 +677,9 @@ derived overlays are stamped in.
 ## Make the tests able to fail
 
 - No reference recording contains a gap, a disconnection, a `stream_error` or open gaps, so the gap
-  path has never been checked against a file the real SDK produced.
+  path has never been checked against a file the real SDK produced. The test phone's
+  `20261128T121407Z-ea1f.jsonl` has all but open gaps, from Bluetooth switched off for 6 s: a
+  `ble_power` off and on, `stream_error` on ECG and motion, `disconnected`, and a `gap` per stream.
 - `ReferenceRecordingsTest` checks that every line decodes, not that it encodes back the same, so
   a field dropped from a record class would pass, hidden by `ignoreUnknownKeys`.
 - `CaptureRecovery` and `PolarH10Link` have no tests: a missing file, a note reused, `end` found,
