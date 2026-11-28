@@ -100,6 +100,76 @@ class PlaybackTest {
         assertEquals(slow, slow.caughtUp(nowNs = 310 * s))
     }
 
+    // A finished recording, from 100 s to 400 s of its clock, viewed after the device restarted, so
+    // the real clock reads less than any moment of it: for the running recording, every one of
+    // those moments would be at or after now, and so live.
+    private val end = 400 * s
+    private val real = 50 * s
+    private val viewed = Playback.finished(startNs = start, endNs = end, nowNs = real)
+
+    @Test
+    fun aFinishedRecordingStartsPausedAtItsStart() {
+        assertEquals(Playback.Past(start, real, 1f, paused = true, endNs = end), viewed)
+        assertEquals(start, viewed.positionNs(real + 60 * s))
+    }
+
+    @Test
+    fun aFinishedRecordingIsNeverLiveWhateverTheRealClockSays() {
+        assertEquals(Playback.Past(300 * s, real, 1f, true, end), viewed.seek(300 * s, start, nowNs = real))
+        val playing = Playback.Past(start, real, 1f, paused = false, endNs = end)
+        assertEquals(playing, viewed.togglePause(nowNs = real))
+        assertEquals(playing, playing.caughtUp(nowNs = real))
+        assertEquals(Playback.Past(start + 2 * s, real + 2 * s, 4f, false, end), playing.withSpeed(4f, nowNs = real + 2 * s))
+        // The same moments, for the running recording, are live.
+        assertEquals(Playback.Live, Playback.Past(200 * s, real, 1f, paused = true).seek(300 * s, start, nowNs = real))
+        assertEquals(Playback.Live, playing.copy(endNs = null).caughtUp(nowNs = real))
+    }
+
+    @Test
+    fun seekingAndJumpingAreKeptBetweenTheStartAndTheEnd() {
+        assertEquals(Playback.Past(start, real, 1f, true, end), viewed.seek(50 * s, start, nowNs = real))
+        assertEquals(Playback.Past(end, real, 1f, true, end), viewed.seek(401 * s, start, nowNs = real))
+        val nearEnd = viewed.seek(390 * s, start, nowNs = real)
+        assertEquals(Playback.Past(end, real, 1f, true, end), nearEnd.jump(JUMP_NS, start, nowNs = real))
+        assertEquals(Playback.Past(375 * s, real, 1f, true, end), nearEnd.jump(-JUMP_NS, start, nowNs = real))
+        assertEquals(Playback.Past(start, real, 1f, true, end), viewed.jump(-JUMP_NS, start, nowNs = real))
+    }
+
+    @Test
+    fun playingAFinishedRecordingStopsAtItsEndAndPausesThere() {
+        // From 390 s at 2×: at the end, 400 s, after 5 s.
+        val playing = Playback.Past(anchorNs = 390 * s, anchorNowNs = real, speed = 2f, paused = false, endNs = end)
+        assertEquals(398 * s, playing.positionNs(real + 4 * s))
+        assertEquals(playing, playing.caughtUp(nowNs = real + 4 * s))
+        // Between two looks it never shows a moment past the end.
+        assertEquals(end, playing.positionNs(real + 60 * s))
+        assertEquals(Playback.Past(end, real + 6 * s, 2f, paused = true, endNs = end), playing.caughtUp(nowNs = real + 6 * s))
+        // Slower than real time it pauses there too.
+        val slow = playing.copy(speed = 0.5f)
+        assertEquals(Playback.Past(end, real + 20 * s, 0.5f, paused = true, endNs = end), slow.caughtUp(nowNs = real + 20 * s))
+    }
+
+    @Test
+    fun atItsEndAFinishedRecordingStaysPausedButPlaysFromAnywhereElse() {
+        val atEnd = Playback.Past(end, real, 1f, paused = true, endNs = end)
+        assertEquals(true, atEnd.atEnd(real))
+        assertEquals(atEnd, atEnd.togglePause(nowNs = real + s))
+        val before = atEnd.jump(-JUMP_NS, start, nowNs = real)
+        assertEquals(false, before.atEnd(real))
+        assertEquals(Playback.Past(385 * s, real + s, 1f, paused = false, endNs = end), before.togglePause(nowNs = real + s))
+        // The running recording has no end of its own.
+        assertEquals(false, Playback.Past(end, real, 1f, paused = true).atEnd(real))
+    }
+
+    @Test
+    fun aSpeedChangeOrAPauseKeepsTheEnd() {
+        val playing = Playback.Past(anchorNs = 200 * s, anchorNowNs = real, speed = 1f, paused = false, endNs = end)
+        assertEquals(Playback.Past(205 * s, real + 5 * s, 8f, false, end), playing.withSpeed(8f, nowNs = real + 5 * s))
+        assertEquals(Playback.Past(205 * s, real + 5 * s, 1f, true, end), playing.togglePause(nowNs = real + 5 * s))
+        assertEquals(Playback.Past(250 * s, real + 5 * s, 1f, true, end), playing.pausedAt(250 * s, nowNs = real + 5 * s))
+        assertEquals(Playback.Past(250 * s, real, 1f, true), Playback.Live.pausedAt(250 * s, nowNs = real))
+    }
+
     @Test
     fun replayedBeatsMoveOntoTheRealClockAtTheSpeedAndFallSilentWhenTheyShould() {
         val beats = listOf(201 * s, 202 * s)
