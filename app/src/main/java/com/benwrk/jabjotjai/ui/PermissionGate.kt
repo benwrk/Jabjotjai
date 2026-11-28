@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,32 @@ private val REQUESTED = REQUIRED + Manifest.permission.POST_NOTIFICATIONS
 
 private fun hasRequired(context: Context): Boolean =
     REQUIRED.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+
+/**
+ * Runs an action that needs Bluetooth: at once if the permissions are already granted, and
+ * otherwise once they are given, after asking; if they are refused, [onRefused] runs instead, and
+ * should lead to [BluetoothPermissionGate], which says why they are needed and offers the app's
+ * settings.
+ */
+@Composable
+fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit {
+    val context = LocalContext.current
+    val refused by rememberUpdatedState(onRefused)
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val then = pending
+        pending = null
+        if (hasRequired(context)) then?.invoke() else refused()
+    }
+    return { then ->
+        if (hasRequired(context)) {
+            then()
+        } else {
+            pending = then
+            launcher.launch(REQUESTED)
+        }
+    }
+}
 
 /** Shows [content] once the Bluetooth permissions are granted, and asks for them until then. */
 @Composable

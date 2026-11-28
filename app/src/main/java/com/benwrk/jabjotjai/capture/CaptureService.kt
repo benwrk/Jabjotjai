@@ -38,6 +38,9 @@ import com.benwrk.jabjotjai.raw.RawTail
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.recordings.RecordingStorage
+import com.benwrk.jabjotjai.recordings.nothingRecorded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
@@ -99,6 +103,7 @@ class CaptureService : Service() {
     private val holdingRecovery = AtomicBoolean(false)
 
     // Touched only on the capture thread.
+    private var file: File? = null
     private var session: CaptureSession? = null
     private var link: PolarH10Link? = null
     private var ending: Job? = null
@@ -177,7 +182,7 @@ class CaptureService : Service() {
 
         val api = PolarApi.get(this)
         val sessionId = SessionNames.newId(start.wallMs)
-        val file = SessionNames.rawFile(File(filesDir, RAW_DIRECTORY), sessionId)
+        val file = SessionNames.rawFile(RecordingStorage.rawDirectory(this), sessionId)
         val header = header(sessionId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
         RunningCaptureStore.save(this, RunningCapture(sessionId, file, sensorId, sensorName, sensorAddress))
 
@@ -188,6 +193,7 @@ class CaptureService : Service() {
             liveScope.launch { readLive(file) }
             liveScope.launch { keepNotificationCurrent() }
             liveScope.launch { beepWhileWanted() }
+            this@CaptureService.file = file
             session = newSession
             link = PolarH10Link(api, sensorId, sensorAddress, newSession, clock, scope).also { it.connect() }
             Capture.publish(CaptureState.Running(file, sensorId, sensorName))
@@ -241,8 +247,10 @@ class CaptureService : Service() {
     private suspend fun endOnce(reason: String, failure: String?) {
         val currentLink = link
         val currentSession = session
+        val currentFile = file
         link = null
         session = null
+        file = null
         var problem = failure
         try {
             if (currentLink != null) {
@@ -260,10 +268,27 @@ class CaptureService : Service() {
                 // Forgotten only once its `end` is written; a capture whose ending failed stays
                 // remembered, for recovery to note and offer.
                 CaptureRecovery.release(this, ended = currentSession?.ended == true)
+                if (currentSession?.ended == true && currentFile != null) trashIfNothingRecorded(currentFile)
                 // Published only now, so the screen that replaces the monitor, which looks for a
-                // capture to recover, finds this one already ended.
+                // capture to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
+        }
+    }
+
+    /**
+     * Moves the recording that [file] ends to the trash if nothing was recorded in it, and says so
+     * (`docs/spec.md` 0.8 item 8). If whether anything was recorded cannot be told, it stays.
+     */
+    private fun trashIfNothingRecorded(file: File) {
+        try {
+            val recording = RecordingIndex.read(RecordingStorage.rawDirectory(this)).recordings.firstOrNull { it.holds(file) } ?: return
+            if (!nothingRecorded(recording)) return
+            val trashed = RecordingStorage.trash(this).trash(recording)
+            Log.i(TAG, "nothing was recorded in ${recording.session}, so it went to the trash")
+            Capture.publishNothingRecorded(trashed.session)
+        } catch (e: IOException) {
+            Log.w(TAG, "could not tell whether anything was recorded in $file, so it stays", e)
         }
     }
 
@@ -568,9 +593,6 @@ class CaptureService : Service() {
          * when read, and is passed over if read more than 150 ms late, so this stays well under that.
          */
         private const val LIVE_TAIL_POLL_MS = 50L
-
-        /** Raw files live in `files/raw/` (`docs/raw-format.md`). */
-        const val RAW_DIRECTORY = "raw"
 
         const val STOP_BY_USER = "user_stop"
         const val STOP_ON_ERROR = "error"

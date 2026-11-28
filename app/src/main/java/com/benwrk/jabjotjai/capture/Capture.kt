@@ -87,6 +87,22 @@ object Capture {
         mutableBeepError.value = message
     }
 
+    private val mutableNothingRecorded = MutableStateFlow<String?>(null)
+
+    /**
+     * The session of the last recording that went to the trash when it stopped because nothing
+     * was recorded in it, until Main has said so ([clearNothingRecorded]).
+     */
+    val nothingRecorded: StateFlow<String?> = mutableNothingRecorded.asStateFlow()
+
+    internal fun publishNothingRecorded(session: String) {
+        mutableNothingRecorded.value = session
+    }
+
+    fun clearNothingRecorded() {
+        mutableNothingRecorded.value = null
+    }
+
     fun setReplayBeats(beats: List<Long>?) {
         mutableReplayBeats.value = beats
     }

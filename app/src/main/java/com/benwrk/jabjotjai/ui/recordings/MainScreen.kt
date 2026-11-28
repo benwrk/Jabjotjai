@@ -1,0 +1,285 @@
+package com.benwrk.jabjotjai.ui.recordings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.capture.Recovery
+import com.benwrk.jabjotjai.capture.RunningCapture
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.UnreadableFile
+import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
+import com.benwrk.jabjotjai.ui.picker.ResumeOffer
+import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import java.time.LocalDate
+import kotlin.time.Duration.Companion.minutes
+
+/** Recordings shorter than this are gathered into one row per day (`docs/spec.md` 0.8 item 4). */
+private val SHORT_MS = 2.minutes.inWholeMilliseconds
+
+/**
+ * Main: Start, or the running recording, above the list of recordings by day, newest first
+ * (`docs/spec.md` 0.8 items 3 to 5). Nothing here needs Bluetooth, which Start asks for.
+ *
+ * @param onStartWith starts a capture with the strap of the newest recording, without a scan
+ * @param onScan opens the scan, to start with another strap or the first one
+ */
+@Composable
+fun MainScreen(
+    viewModel: RecordingsViewModel,
+    running: CaptureState.Running?,
+    failure: String?,
+    onStartWith: (Sensor) -> Unit,
+    onScan: () -> Unit,
+    onOpenMonitor: () -> Unit,
+    onOpenRecording: (String) -> Unit,
+    onOpenTrash: () -> Unit,
+    onResume: (RunningCapture) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val list by viewModel.list.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
+    val trashed by viewModel.trashed.collectAsState()
+    val recovery by viewModel.recovery.collectAsState()
+    val notice by viewModel.notice.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+
+    // Read again on arrival, and whenever a capture starts or ends.
+    LaunchedEffect(running?.file) { viewModel.refresh() }
+
+    LaunchedEffect(notice) {
+        val shown = notice ?: return@LaunchedEffect
+        val (text, action) = when (shown) {
+            is Notice.Deleted -> context.resources.getQuantityString(R.plurals.notice_deleted, shown.trashed.size, shown.trashed.size) to
+                context.getString(R.string.notice_undo)
+            is Notice.NothingRecorded -> context.getString(R.string.notice_nothing_recorded) to context.getString(R.string.notice_restore)
+            is Notice.Failed -> context.getString(R.string.notice_failed, shown.message) to null
+        }
+        val result = snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) {
+            when (shown) {
+                is Notice.Deleted -> viewModel.restore(shown.trashed)
+                is Notice.NothingRecorded -> viewModel.restore(listOf(shown.trashed))
+                is Notice.Failed -> Unit
+            }
+        }
+        viewModel.dismissNotice()
+    }
+
+    val recordings = list.recordings.filter { running == null || !it.holds(running.file) }
+    val lastStrap = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    val today = RecordingText.day(System.currentTimeMillis())
+    val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
+    var openShort by remember { mutableStateOf(emptySet<LocalDate>()) }
+
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            item(key = "top") {
+                Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.main_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onOpenTrash) {
+                            Text(if (trashed.isEmpty()) stringResource(R.string.main_trash) else stringResource(R.string.main_trash_count, trashed.size))
+                        }
+                    }
+                    failure?.let { Text(stringResource(R.string.picker_failed, it), color = MonitorColors.Alarm) }
+                    if (running != null) {
+                        RunningRow(running, list.recordings.firstOrNull { it.holds(running.file) }, onOpenMonitor)
+                    } else {
+                        // Only once the list is read: until then the strap to start with is not known.
+                        if (loaded) StartButtons(lastStrap, onStartWith, onScan)
+                        when (val found = recovery) {
+                            is Recovery.Found -> ResumeOffer(found.unclean, onResume = { onResume(found.unclean.capture) }, onDismiss = viewModel::dismissRecovery)
+                            is Recovery.Failed -> RecoveryFailure(found.message, onDismiss = viewModel::dismissRecovery)
+                            Recovery.None -> Unit
+                        }
+                    }
+                    if (loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null) {
+                        Text(stringResource(R.string.main_empty), color = MonitorColors.Secondary)
+                    }
+                }
+            }
+            for ((day, ofDay) in days) {
+                item(key = "day-$day") {
+                    Text(
+                        RecordingText.dayHeading(context, day, today),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MonitorColors.Secondary,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                    )
+                }
+                val (short, long) = ofDay.partition { it.durationMs < SHORT_MS }
+                items(long, key = { it.session }) { recording ->
+                    RecordingRow(recording, onOpen = { onOpenRecording(recording.session) }, onDelete = { viewModel.delete(listOf(recording)) })
+                }
+                if (short.isNotEmpty()) {
+                    item(key = "short-$day") {
+                        ShortRow(
+                            count = short.size,
+                            open = day in openShort,
+                            onToggle = { openShort = if (day in openShort) openShort - day else openShort + day },
+                            onDeleteAll = { viewModel.delete(short) },
+                        )
+                    }
+                    if (day in openShort) {
+                        items(short, key = { it.session }) { recording ->
+                            RecordingRow(
+                                recording,
+                                onOpen = { onOpenRecording(recording.session) },
+                                onDelete = { viewModel.delete(listOf(recording)) },
+                                modifier = Modifier.padding(start = 16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            if (list.unreadable.isNotEmpty()) {
+                item(key = "unreadable") { UnreadableRow(list.unreadable) }
+            }
+            item(key = "bottom") { Spacer(Modifier.padding(bottom = 72.dp)) }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+    }
+}
+
+@Composable
+private fun StartButtons(lastStrap: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit) {
+    // One above the other: Start names the strap, which leaves no room beside it on a phone.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (lastStrap != null) {
+            Button(onClick = { onStartWith(lastStrap) }) { Text(stringResource(R.string.main_start_with, lastStrap.name)) }
+            TextButton(onClick = onScan) { Text(stringResource(R.string.main_another_strap)) }
+        } else {
+            Button(onClick = onScan) { Text(stringResource(R.string.main_start)) }
+        }
+    }
+}
+
+@Composable
+private fun RunningRow(running: CaptureState.Running, recording: Recording?, onOpenMonitor: () -> Unit) {
+    val context = LocalContext.current
+    val since = recording?.startWallMs?.let { RecordingText.time(context, it) }
+    Column(Modifier.fillMaxWidth().clickable(onClick = onOpenMonitor).padding(vertical = 8.dp)) {
+        Text(
+            if (since != null) stringResource(R.string.main_recording_now, since, running.sensorName) else stringResource(R.string.ending_running),
+            color = MonitorColors.Ecg,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(stringResource(R.string.main_recording_open), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** One recording: when it started and for how long, then its strap, how it ended and its size. Held, it offers Delete. */
+@Composable
+internal fun RecordingRow(recording: Recording, onOpen: () -> Unit, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, withDate: Boolean = false) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxWidth()
+                .combinedClickable(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
+                .padding(vertical = 8.dp),
+        ) {
+            Row {
+                Text(if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs), color = MonitorColors.Text)
+                Spacer(Modifier.width(16.dp))
+                Text(RecordingText.duration(context, recording.durationMs), color = MonitorColors.Text)
+            }
+            Text(details(recording), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+        }
+        if (onDelete != null) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.main_delete)) }, onClick = {
+                    menu = false
+                    onDelete()
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun details(recording: Recording): String {
+    val context = LocalContext.current
+    return buildList {
+        add(recording.sensor.name)
+        add(RecordingText.ending(context, recording.ending))
+        if (recording.resumes > 0) add(context.resources.getQuantityString(R.plurals.main_resumed, recording.resumes, recording.resumes))
+        if (recording.startMissing) add(context.getString(R.string.main_start_missing))
+        add(RecordingText.size(context, recording.bytes))
+    }.joinToString(" · ")
+}
+
+@Composable
+private fun ShortRow(count: Int, open: Boolean, onToggle: () -> Unit, onDeleteAll: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            (if (open) "▾ " else "▸ ") + pluralStringResource(R.plurals.main_short, count, count),
+            color = MonitorColors.Secondary,
+            modifier = Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onClick = onToggle).padding(vertical = 8.dp),
+        )
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(pluralStringResource(R.plurals.main_delete_all, count, count)) }, onClick = {
+                menu = false
+                onDeleteAll()
+            })
+        }
+    }
+}
+
+/** Files that could not be read are said so, by name, never left out without a word. */
+@Composable
+private fun UnreadableRow(unreadable: List<UnreadableFile>) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.padding(top = 16.dp)) {
+        HorizontalDivider(color = MonitorColors.Divider)
+        Text(
+            pluralStringResource(R.plurals.main_unreadable, unreadable.size, unreadable.size),
+            color = MonitorColors.Warning,
+            modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp),
+        )
+        if (open) {
+            for (file in unreadable) {
+                Text("${file.file.name}: ${file.message}", color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}

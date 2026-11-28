@@ -1,0 +1,71 @@
+package com.benwrk.jabjotjai.ui.recordings
+
+import android.content.Context
+import android.text.format.DateFormat
+import android.text.format.Formatter
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.CaptureService
+import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.recordings.FileEnding
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Date
+
+/** How recordings are put into words on Main, a recording's page and the trash. */
+internal object RecordingText {
+
+    /** [wallMs] as a time of day, in the 12- or 24-hour format the phone is set to. */
+    fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
+
+    /** [wallMs] as a date and a time of day, in the phone's formats. */
+    fun dateAndTime(context: Context, wallMs: Long): String =
+        DateFormat.getMediumDateFormat(context).format(Date(wallMs)) + " " + time(context, wallMs)
+
+    /** The day [wallMs] falls on, in the phone's time zone. */
+    fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
+
+    /** A day as a heading: today, yesterday, or its date in full. */
+    fun dayHeading(context: Context, day: LocalDate, today: LocalDate): String = when (day) {
+        today -> context.getString(R.string.main_today)
+        today.minusDays(1) -> context.getString(R.string.main_yesterday)
+        else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
+    }
+
+    /** How long, to the minute from an hour, to the second below it. */
+    fun duration(context: Context, ms: Long): String {
+        val seconds = ms / 1000
+        return when {
+            seconds >= 3600 -> context.getString(R.string.duration_hours, seconds / 3600, seconds % 3600 / 60)
+            seconds >= 60 -> context.getString(R.string.duration_minutes, seconds / 60, seconds % 60)
+            else -> context.getString(R.string.duration_seconds, seconds)
+        }
+    }
+
+    fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+
+    /** How a file, or the recording it ends, ended. */
+    fun ending(context: Context, ending: FileEnding): String = when (ending) {
+        is FileEnding.Ended -> when (ending.reason) {
+            CaptureService.STOP_BY_USER -> context.getString(R.string.ending_stopped)
+            CaptureService.STOP_ON_ERROR -> context.getString(R.string.ending_error)
+            CaptureService.STOP_SERVICE_DESTROYED -> context.getString(R.string.ending_service)
+            else -> context.getString(R.string.ending_other, ending.reason)
+        }
+        // No else branch: a new cause does not compile until it is given its wording here.
+        is FileEnding.Noted -> context.getString(
+            when (StopCause.of(ending.note.exit)) {
+                StopCause.SYSTEM -> R.string.ending_system
+                StopCause.UPDATED -> R.string.ending_updated
+                StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
+                StopCause.TASK_MANAGER -> R.string.ending_task_manager
+                StopCause.CRASHED -> R.string.ending_crashed
+                StopCause.UNKNOWN -> R.string.ending_unknown
+            },
+        )
+        FileEnding.Open -> context.getString(R.string.ending_open)
+        is FileEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
+    }
+}
