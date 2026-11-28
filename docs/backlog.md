@@ -43,8 +43,10 @@ Nothing checks free space before or during a capture. A full disk now fails the 
 the failed write's fragment is ended before the next record (`RawWriter`), and recovery reports
 what it could not read or write instead of throwing (`CaptureRecovery.inspect`). An hour of
 capture takes about 36 MB on the test phone (a 36 MB recording of about an hour, 2026-11-27).
-Done when the app warns before starting with too little space for a night, and during a capture
-when space runs low, with the thresholds chosen by the owner.
+A deleted recording keeps its space for 30 days in the trash (decision `0020`), so the warning
+should say when emptying the trash would free enough. Done when the app warns before starting with
+too little space for a night, and during a capture when space runs low, with the thresholds chosen
+by the owner.
 
 ## Say what the stored times measure
 
@@ -576,11 +578,11 @@ names the raw directory's files; the SDK is supplied from outside the service (a
 how, under `AGENTS.md`'s rule against switches in shipped builds); and that main-thread work
 moves off it.
 
-## Shape how captures reach the user's own cloud and stream live with rewind
+## Shape how recordings are stored and described, reach the user's own cloud, and stream live
 
 Not decided; taking shape in discussion since 2026-11-28. The owner wants recordings to reach cloud
-storage later, and a capture to be watchable live through a tunnel, rewindable the way a live
-video stream is. The storage is the user's own: users bring their own cloud and carry its risks,
+storage later, a capture to be watchable live through a tunnel, rewindable the way a live
+video stream is, and recordings to carry more about themselves, such as who they are of. The storage is the user's own: users bring their own cloud and carry its risks,
 where a store the project ran would make the project a provider holding health data. Whether that
 keeps the project clear of those liabilities is a legal question not answered here. Space is at a
 premium.
@@ -632,7 +634,21 @@ Ruled out so far:
 - **Compressing a whole capture only when it ends.** A night would upload only once it was over.
 - **A store the project runs.** The project would become a provider holding health data.
 
-Still open: zstd, which would bring a native library into the app (whether Android's public API
+Who a recording is of, and other notes about it, such as a tag for sleep or exercise (`AGENTS.md`:
+the session type is a tag, not a mode), can go in one of two places, and sharing a recording with
+another user of the app will need it:
+
+- **The header, written at Start.** The raw file stays self-describing, but what it says cannot be
+  corrected, or added to recordings already made, without rewriting the file, which `AGENTS.md`
+  rules out: one correction rewrites the whole file, 313 MB for one night, with that much space
+  free while it is swapped in, and changes the file's checksum, so a copy already shared or
+  uploaded can no longer be checked against it. With one-minute shards, every shard's header
+  would repeat it.
+- **A file of its own beside the recording**, only ever added to, the newest entry for each field
+  counting. It can be corrected, and can describe recordings already on the phone, but it has to
+  travel with the raw files wherever they go.
+
+Still open: who a recording is of, and where that is stored; zstd, which would bring a native library into the app (whether Android's public API
 offers zstd has not been checked), or gzip, which needs nothing added; where live comes from, and
 through what kind of tunnel; whether shards are one minute or ten, which would do if live always
 comes from the phone; deleting a `.jsonl` once its compressed copy is verified, which `AGENTS.md`'s
