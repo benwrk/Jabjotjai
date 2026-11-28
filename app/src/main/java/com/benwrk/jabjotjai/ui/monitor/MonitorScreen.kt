@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -175,6 +176,18 @@ fun MonitorScreen(
     val cutout = if (underCutout) rememberCutoutInWindow() else emptyList()
     BoxWithConstraints(modifier.fillMaxSize().background(MonitorColors.Background).windowInsetsPadding(safe.only(WindowInsetsSides.Vertical))) {
         val wide = maxWidth >= WIDE_TOP_BAR
+        // In portrait the playback bar sits above the system's gesture area at the bottom, where the
+        // gesture handle is drawn and a slide up goes home. The test phone reports no navigation bar
+        // there to keep clear of, only that area, 32 dp high (`dumpsys window`, One UI 9, 2026-11-28), so
+        // the handle covered the playback time and the cog sat in the screen's rounded corner. With
+        // buttons for navigation the root's padding already keeps it above them, which this should not
+        // add to, as an inset a parent applied is not applied again (not tried on a phone with buttons).
+        // Landscape keeps the height for the traces.
+        val aboveGestures = if (maxHeight > maxWidth) {
+            Modifier.windowInsetsPadding(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom))
+        } else {
+            Modifier
+        }
         CompositionLocalProvider(LocalCutout provides cutout) {
             Column(Modifier.fillMaxSize()) {
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
@@ -198,7 +211,7 @@ fun MonitorScreen(
                     )
                 }
                 Waveforms(bands, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides))
-                ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveGestures)) {
                     PlaybackBar(
                         playback = playback.value,
                         startNs = captureStartNs,
