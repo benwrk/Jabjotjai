@@ -1,0 +1,113 @@
+package com.benwrk.jabjotjai.ui.monitor
+
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.benwrk.jabjotjai.monitor.FrameTiming
+import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.monitor.SensorGap
+import com.benwrk.jabjotjai.monitor.TraceSnapshot
+import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.raw.Stamp
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A waveform graph's reading under a held finger, read as a test and a screen reader read it: as the
+ * graph's content description (decision `0021`). Each ECG sample here has its own index as its
+ * value, so the value read tells exactly which sample was picked.
+ */
+@RunWith(AndroidJUnit4::class)
+class ChartReadoutTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val s = 1_000_000_000L
+
+    // One sample every 10 ms from 0 to 8 s on the sensor's clock, worth its own index.
+    private fun ecg(skip: LongRange = LongRange.EMPTY): TraceSnapshot {
+        val times = (0..800).map { it * 10_000_000L }.filterNot { it in skip }
+        return TraceSnapshot(times.toLongArray(), times.map { (it / 10_000_000L).toInt() }.toIntArray())
+    }
+
+    private val header = HeaderRecord(
+        schema = "2.0", segment = "test", app = "test", sdk = "test",
+        device = Device(make = "test", model = "test", android = "17", api = 37),
+        start = Stamp(wallMs = 0, monoNs = 0), sensor = Sensor(id = "0FA4E001", name = "Polar H10 0FA4E001"),
+        sensorEpoch = "2000-01-01",
+    )
+
+    // The newest sample, at 8 s, arrived when the device's clock read 100 s; a second later the
+    // cursor, which runs a second behind, has reached it.
+    private val timing = FrameTiming(lastSampleTNs = 8 * s, receivedMonoNs = 100 * s)
+    private val now = mutableLongStateOf(101 * s)
+    private val heldX = mutableStateOf<Float?>(null)
+
+    private fun showGraph(trace: TraceSnapshot, gaps: List<SensorGap> = emptyList()): Float {
+        val snapshot = mutableStateOf(MonitorSnapshot.EMPTY.copy(header = header, ecg = trace, ecgTiming = timing, ecgGaps = gaps))
+        val widthPx = with(compose.density) { GRAPH_WIDTH.toPx() }
+        compose.setContent {
+            WaveReadout(
+                snapshot = snapshot,
+                nowMonoNs = now,
+                heldX = heldX,
+                channels = listOf(WaveChannel(name = null) { it.ecg }),
+                timing = { it.ecgTiming },
+                gaps = { it.ecgGaps },
+                unit = "µV",
+                // 100 mm across, so at 25 mm/s the graph shows 4 s, from 4 s to the cursor at 8 s.
+                pxPerMm = widthPx / 100f,
+                mmPerSecond = { 25f },
+                cascadeIndex = 0,
+                cascadeSize = 1,
+                color = Color.Green,
+                modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),
+            )
+        }
+        return widthPx
+    }
+
+    @Test
+    fun theSampleUnderTheFingerIsReadAndFollowsIt() {
+        val width = showGraph(ecg())
+        // Halfway across a sweep whose cursor is at its left edge is 2 s before it: 6 s, sample 600.
+        heldX.value = width / 2
+        compose.onNode(hasContentDescription("600 µV", substring = true)).assertExists()
+        // A quarter of the way across is 3 s before it: 5 s, sample 500.
+        heldX.value = width / 4
+        compose.onNode(hasContentDescription("500 µV", substring = true)).assertExists()
+        compose.onAllNodes(hasContentDescription("600 µV", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun withNoFingerHeldTheGraphReadsNothing() {
+        showGraph(ecg())
+        compose.onAllNodes(hasContentDescription("µV", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun insideARecordedGapTheGraphSaysGapRatherThanTheNearestSample() {
+        // No samples from 5.5 s to 6.5 s, recorded as a gap; the finger is at 6 s, 0.5 s from
+        // either side, beyond a fingertip's reach.
+        val width = showGraph(ecg(skip = 5_510_000_000L..6_490_000_000L), listOf(SensorGap(fromTNs = 5_500_000_000L, toTNs = 6_500_000_000L)))
+        heldX.value = width / 2
+        compose.onNode(hasContentDescription("gap", substring = true)).assertExists()
+        compose.onAllNodes(hasContentDescription("µV", substring = true)).assertCountEquals(0)
+    }
+
+    private companion object {
+        val GRAPH_WIDTH = 400.dp
+    }
+}

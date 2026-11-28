@@ -3,6 +3,14 @@ package com.benwrk.jabjotjai.ui.monitor
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -163,6 +171,8 @@ internal fun trendWindowStart(nowNs: Long, graph: ChartGraph): Long {
  * value is near the finger, the graph says gap if its line is broken there (see [inTrendBreak]), and
  * otherwise gives only the time. [wallMsAt] turns a time on the device's monotonic clock into
  * wall-clock time.
+ *
+ * The text is also the graph's content description while the finger is held, as in `WaveReadout`.
  */
 @Composable
 fun TrendReadout(
@@ -181,21 +191,28 @@ fun TrendReadout(
     val withValue = stringResource(R.string.monitor_trend_readout)
     val inGapText = stringResource(R.string.monitor_readout_gap)
     val timeOnly = stringResource(R.string.monitor_readout_time)
-    Canvas(modifier) {
-        if (size.width <= 0f) return@Canvas
-        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
+    val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
+    var widthPx by remember { mutableIntStateOf(0) }
+
+    /** What the graph reads at [x] across its [width], or null while it has no time to give. */
+    fun textAt(x: Float, width: Float): String? {
         val now = nowMonoNs.value
-        val t = trendTimeAt(x / size.width, now, graph)
-        val reachNs = (READOUT_REACH.toPx() / size.width * graph.span.ns).toLong()
+        val t = trendTimeAt(x / width, now, graph)
+        val reachNs = (reachPx / width * graph.span.ns).toLong()
         val shown = trends()
         val point = nearestTrendPoint(shown, t, trendWindowStart(now, graph), now, reachNs, filter)
-        val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) }
-        val text = when {
-            time == null -> null
+        val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) } ?: return null
+        return when {
             point != null -> String.format(withValue, point.value, unit, time)
             inTrendBreak(shown, t) -> String.format(inGapText, time)
             else -> String.format(timeOnly, time)
         }
+    }
+
+    val held = heldX.value
+    val text = if (held == null || widthPx <= 0) null else textAt(held.coerceIn(0f, widthPx.toFloat()), widthPx.toFloat())
+    Canvas(modifier.onSizeChanged { widthPx = it.width }.semantics { if (text != null) contentDescription = text }) {
+        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
         drawReadout(x, text, color, textMeasurer)
     }
 }

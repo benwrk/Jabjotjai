@@ -6,7 +6,10 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -14,9 +17,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -100,6 +107,11 @@ internal class WaveChannel(val name: String?, val trace: (MonitorSnapshot) -> Tr
  * graph [pxPerMm] to the millimetre, folded across a cascade. A sample is shown only within
  * [READOUT_REACH] of the finger, so nothing is read across a gap; where there is none, the graph says
  * gap if one of [gaps] covers that time, and otherwise gives only the time.
+ *
+ * The text is also the graph's content description while the finger is held, so a test and a
+ * screen reader can read it (decision `0021`). It is worked out as the readout composes, which,
+ * while a finger is held, happens at every frame, because it reads the frame clock; with no finger
+ * held it reads neither the clock nor the samples.
  */
 @Composable
 internal fun WaveReadout(
@@ -122,24 +134,21 @@ internal fun WaveReadout(
     val withValue = stringResource(R.string.monitor_wave_readout)
     val inGapText = stringResource(R.string.monitor_readout_gap)
     val timeOnly = stringResource(R.string.monitor_readout_time)
-    Canvas(modifier) {
-        if (size.width <= 0f) return@Canvas
-        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
+    val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
+    var widthPx by remember { mutableIntStateOf(0) }
+
+    /** What the graph reads at [x] across its [width], or null while it has drawn nothing yet. */
+    fun textAt(x: Float, width: Float): String? {
         val current = snapshot.value
-        val frameTiming = timing(current)
-        val start = current.header?.start
-        if (frameTiming == null || start == null) {
-            // Nothing drawn yet, so no time to read: the line alone shows the finger is seen.
-            drawReadout(x, null, color, textMeasurer)
-            return@Canvas
-        }
-        val rowWindowNs = Sweep.windowNs(size.width / pxPerMm, mmPerSecond())
+        val frameTiming = timing(current) ?: return null
+        val start = current.header?.start ?: return null
+        val rowWindowNs = Sweep.windowNs(width / pxPerMm, mmPerSecond())
         val cursorNs = Sweep.cursorNs(frameTiming, nowMonoNs.value)
         val shownFromNs = cursorNs - rowWindowNs * cascadeSize + rowWindowNs / ERASE_FRACTION
-        val t = sweepTimeAt(x / size.width, cursorNs, rowWindowNs, cascadeIndex, cascadeSize)
-        val reachNs = (READOUT_REACH.toPx() / size.width * rowWindowNs).toLong()
+        val t = sweepTimeAt(x / width, cursorNs, rowWindowNs, cascadeIndex, cascadeSize)
+        val reachNs = (reachPx / width * rowWindowNs).toLong()
         val points = channels.mapNotNull { nearestSample(it.trace(current), t, shownFromNs, cursorNs, reachNs) }
-        val text = if (points.size == channels.size) {
+        return if (points.size == channels.size) {
             val values = channels.zip(points).joinToString("  ") { (channel, point) ->
                 listOfNotNull(channel.name, point.value.toString()).joinToString(" ")
             }
@@ -148,6 +157,13 @@ internal fun WaveReadout(
             val time = timeFormat.format(Date(sensorWallMs(t, frameTiming, start)))
             String.format(if (inGap(gaps(current), t)) inGapText else timeOnly, time)
         }
+    }
+
+    val held = heldX.value
+    val text = if (held == null || widthPx <= 0) null else textAt(held.coerceIn(0f, widthPx.toFloat()), widthPx.toFloat())
+    Canvas(modifier.onSizeChanged { widthPx = it.width }.semantics { if (text != null) contentDescription = text }) {
+        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
+        // With no text, nothing is drawn yet to read: the line alone shows the finger is seen.
         drawReadout(x, text, color, textMeasurer)
     }
 }
