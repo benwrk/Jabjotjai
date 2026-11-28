@@ -296,15 +296,16 @@ The current scope.
      time. A heart-rate or RR row is broken from a dropout, a disconnection or the end of an
      earlier segment until its next value. A waveform's gap is recorded when its stream resumes,
      so while one is still under way only the time shows.
-10. **The monitor can be locked against stray touches**, for exercise or any capture where the
-    phone is handled. Lock, beside Stop on the top bar, locks with a tap. Locked, the whole monitor
+10. **The monitor can be locked against stray touches**, for exercise or any recording in which the
+    device is handled. Lock, beside Stop on the top bar, locks with a tap. Locked, the whole monitor
     takes no touch, Stop and the back gesture included, and a screen reader cannot reach its
-    controls. Android's navigation is hidden while locked, as in a game, so a slide in from the
-    bottom edge only brings it back for a moment. A lock rests well inside the screen, away from
-    every edge gesture, and sliding it into a ring in the middle unlocks; touching it shows the
-    track and the ring, and letting go short puts it back. A screen reader is offered Unlock
-    directly. A choice in the cog menu, off by default, dims the screen to a tenth of full
-    brightness while locked.
+    controls. The operating system's navigation is hidden while locked, as in a game, so a slide in
+    from the bottom edge only brings it back for a moment. Nothing floats over the chart: the closed
+    lock stays in Lock's place, and a touch anywhere darkens the monitor for three seconds and shows
+    the way out, a track straight down from the lock to a ring and the hint "Slide the lock down to
+    unlock". This also shows once on locking. Sliding the lock down into the ring unlocks, and
+    letting go short puts it back. A screen reader is offered Unlock directly. A choice in the cog
+    menu, off by default, dims the screen to a tenth of full brightness while locked.
 
 ## Later
 
