@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -79,7 +80,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *
  * @param playheadNs the playhead, on the capture's clock, for whether heart rate is still current
  * @param beepError why the beat beep stopped, or null while it works or is off
- * @param locked whether the monitor is locked
+ * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
  */
 @Composable
 fun MonitorTopBar(
@@ -94,6 +95,7 @@ fun MonitorTopBar(
     onStop: () -> Unit,
     locked: Boolean,
     onLock: () -> Unit,
+    onLockPlaced: (Rect) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snapshot = vitals.value
@@ -127,7 +129,7 @@ fun MonitorTopBar(
             vitalsGrid()
             heart()
             StopButton(onStop)
-            LockButton(locked, onLock)
+            LockButton(locked, onLock, onLockPlaced)
         }
     } else {
         Column(modifier) {
@@ -136,7 +138,7 @@ fun MonitorTopBar(
                 Spacer(Modifier.weight(1f))
                 warnings()
                 StopButton(onStop)
-                LockButton(locked, onLock)
+                LockButton(locked, onLock, onLockPlaced)
             }
             Row(rowModifier, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
                 vitalsGrid()

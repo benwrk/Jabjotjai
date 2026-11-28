@@ -88,7 +88,8 @@
     <string name="monitor_stop_keep">Keep capturing</string>
     <string name="monitor_stop_tip">Stop the capture</string>
     <string name="monitor_lock_tip">Lock the screen against stray touches</string>
-    <string name="monitor_locked">Locked. Slide the lock to the middle of the screen to unlock.</string>
+    <string name="monitor_locked">Locked. Slide the lock down to unlock.</string>
+    <string name="monitor_unlock_hint">Slide the lock down to unlock</string>
     <string name="monitor_unlock">Unlock</string>
 
     <string name="playback_live">LIVE</string>

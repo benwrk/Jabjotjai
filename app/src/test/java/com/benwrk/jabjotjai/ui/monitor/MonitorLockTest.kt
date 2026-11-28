@@ -8,36 +8,32 @@ import org.junit.Test
 
 class MonitorLockTest {
 
-    private val middle = Offset(1170f, 540f)
+    private val ring = Offset(2255f, 486f)
     private val radius = 94f
+    private val slide = 420f
 
     @Test
     fun theLockUnlocksInTheRing() {
-        assertTrue(reachesRing(middle, middle, radius))
-        assertTrue(reachesRing(Offset(middle.x + 60f, middle.y - 60f), middle, radius))
+        assertTrue(reachesRing(ring, ring, radius))
+        assertTrue(reachesRing(Offset(ring.x, ring.y - 60f), ring, radius))
     }
 
     @Test
     fun theRingsEdgeCountsAndJustBeyondItDoesNot() {
-        assertTrue(reachesRing(Offset(middle.x + radius, middle.y), middle, radius))
-        assertFalse(reachesRing(Offset(middle.x + radius + 1f, middle.y), middle, radius))
+        assertTrue(reachesRing(Offset(ring.x, ring.y - radius), ring, radius))
+        assertFalse(reachesRing(Offset(ring.x, ring.y - radius - 1f), ring, radius))
     }
 
-    /** The test phone's monitor in landscape: the lock rests right of the middle, slid left. */
     @Test
-    fun inLandscapeTheLockRestsRightOfTheMiddle() {
-        val rest = lockRest(2340f, 1080f)
-        assertEquals(1872f, rest.x, 0.01f)
-        assertEquals(540f, rest.y, 0.01f)
-        assertFalse(reachesRing(rest, middle, radius))
+    fun theLockFollowsTheFingerDownTheTrack() {
+        assertEquals(0f, slideOffset(0f, slide), 0f)
+        assertEquals(200f, slideOffset(200f, slide), 0f)
     }
 
-    /** And in portrait it rests below the middle, slid up, and clear of the bottom edge's gestures. */
+    /** A finger going up, or past the ring, takes the lock no further than either end of its track. */
     @Test
-    fun inPortraitTheLockRestsBelowTheMiddle() {
-        val rest = lockRest(1080f, 2214f)
-        assertEquals(540f, rest.x, 0.01f)
-        assertEquals(1771.2f, rest.y, 0.01f)
-        assertFalse(reachesRing(rest, Offset(540f, 1107f), radius))
+    fun theLockStaysOnItsTrack() {
+        assertEquals(0f, slideOffset(-150f, slide), 0f)
+        assertEquals(slide, slideOffset(900f, slide), 0f)
     }
 }

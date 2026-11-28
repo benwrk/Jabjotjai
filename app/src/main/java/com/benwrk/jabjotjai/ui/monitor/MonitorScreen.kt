@@ -157,6 +157,7 @@ fun MonitorScreen(
     var showDisplaySheet by rememberSaveable { mutableStateOf(false) }
     // Locked against stray touches, as during exercise (see LockLayer), and kept so across a rotation.
     var locked by rememberSaveable { mutableStateOf(false) }
+    var lockSlot by remember { mutableStateOf(Rect.Zero) }
     DimWhile(locked && settings.value.dimWhenLocked)
     HideNavigationWhile(locked)
 
@@ -214,6 +215,7 @@ fun MonitorScreen(
                         onStop = onStop,
                         locked = locked,
                         onLock = { locked = true },
+                        onLockPlaced = { lockSlot = it },
                     )
                 }
                 (readError ?: live.value.readError)?.let {
@@ -244,7 +246,7 @@ fun MonitorScreen(
                 }
             }
         }
-        if (locked) LockLayer(onUnlock = { locked = false })
+        if (locked) LockLayer(lockSlot, onUnlock = { locked = false })
     }
 
     if (showDisplaySheet) {
