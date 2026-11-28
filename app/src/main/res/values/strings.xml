@@ -85,7 +85,7 @@
     <string name="monitor_percent">%1$d%%</string>
     <string name="monitor_stop_title">Stop recording?</string>
     <string name="monitor_stop_body">The sensor will be disconnected and this recording will end. Starting again starts a new recording.</string>
-    <string name="monitor_stop_keep">Keep capturing</string>
+    <string name="monitor_stop_keep">Keep recording</string>
     <string name="monitor_stop_tip">Stop recording</string>
     <string name="monitor_lock_tip">Lock the screen against stray touches</string>
     <string name="monitor_locked">Locked. Slide the lock down to unlock.</string>
