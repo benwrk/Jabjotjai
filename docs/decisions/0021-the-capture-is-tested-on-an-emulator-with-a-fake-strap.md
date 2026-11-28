@@ -21,8 +21,9 @@ first time. The backlog asks for tests that run on every push, with a fake strap
 in test code.
 
 The app has the libraries for tests on a device (Compose's `ui-test-junit4`, Espresso, AndroidX
-JUnit) and the default `AndroidJUnitRunner`, but no `androidTest` sources, and CI runs no
-instrumented tests (decision `0011`).
+JUnit) and the default `AndroidJUnitRunner`. Its one such test, `LockLayerTest`, checks the
+monitor lock with Compose's test rule, finding it by its content description, and is run by hand
+on a device or an emulator; CI runs no instrumented tests (decision `0011`).
 
 Nothing can hand the capture a fake strap. `PolarApi.get` creates the process's one Polar SDK
 instance with `PolarBleApiDefaultImpl`, and `CaptureService` and `ScanViewModel` call it. In SDK
