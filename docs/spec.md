@@ -266,8 +266,8 @@ The current scope.
    stay listed and can be opened while it runs.
 6. **Tapping a recording opens its page**: when it started and ended, the sensor, its
    interruptions and the time they lost, and how it ended. Its files, each with its size and how it
-   ended, are listed only in a section that stays closed until opened. Viewing a recording's
-   signals, sharing it and exporting it are later (see "Later").
+   ended, are listed only in a section that stays closed until opened. View opens it in the
+   monitor (item 11); sharing it and exporting it are later (see "Later").
 7. **A recording can be deleted, into a bin that keeps it for 30 days** (decisions `0020`, `0022`).
    Delete, on a recording's page or by holding its row, moves the whole recording, every segment it
    was resumed into with their ending notes, to the bin, and Main says so, with Undo. Holding a row
