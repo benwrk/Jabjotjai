@@ -124,7 +124,11 @@ tapped:
   broadcast delivered 776 ms after it was queued, and the capture resumed.
 
 The other installs that night, ten between 00:09 and 02:12, all from the home screen with the
-phone unlocked, resumed by themselves. Mechanism unconfirmed: what makes Android skip the
+phone unlocked, resumed by themselves. So did one on 2026-11-28 at 19:45:59, after pressing Home
+with the monitor on screen, the phone unlocked and awake: `am_kill` for the update at
+19:46:04.033, `am_proc_start` for `UpdateReceiver`, reason `broadcast`, at 19:46:04.591, the
+broadcast delivered 422 ms after it was queued, and the new file's start 0.99 s after the old
+file's last line. Mechanism unconfirmed: what makes Android skip the
 broadcast is decided in its broadcast queue, whose source is not among the SDK sources. Until it is
 understood, an update can leave a capture stopped until the app is next opened, so the safe way to
 update during a recording is from the home screen with the phone unlocked, then checking that it
