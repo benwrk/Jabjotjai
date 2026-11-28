@@ -323,13 +323,24 @@ knob to live. Done when the owner has chosen, a glance tells past from live on t
 During exercise, or any capture where the phone is handled or bumped, a stray touch on the monitor
 can scrub the timeline, open the cog menu or ask to stop. The monitor keeps the screen on
 (`MonitorScreen.kt`), so it is exposed the whole time. The owner's idea (2026-11-28): a lock that
-makes the chart ignore touches until it is deliberately unlocked. Open: how it is locked and
-unlocked (a held or slid control, say, so a bump cannot undo it); whether the screen also dims
-while locked; and whether Android's own gestures at the screen's edges, which an app can shield
-only partly, should be covered by suggesting the system's app pinning (how much an app can shield
-is not yet checked against Android's documentation). Done when the owner has chosen, the locked
-monitor ignores touches on the test phone through a session of exercise, and `docs/spec.md` says
-how to lock and unlock it.
+makes the monitor ignore touches until it is deliberately unlocked.
+
+The shape so far, from the owner:
+
+- **A lock button in the top bar's corner**, to the right of the stop button, which moves in by
+  one place. A tap locks.
+- **Unlocking slides that same button to the middle of the screen**, a path no bump can travel:
+  touching it shows the track and the target, and letting go short of the target puts it back.
+- **Locked, everything ignores touches but the lock**, the stop button included, since one bump
+  could otherwise open the question to stop and a second answer it.
+
+Still open: whether the screen dims while locked; keeping the slide clear of Android's back
+gesture, which in landscape is a slide inward from the right edge (the test phone's gesture zone
+there is its outer 59 px, `dumpsys window`, 2026-11-28), either by placing the button inside it or
+by excluding the button from the gesture as the timeline does, though how much an app may exclude
+is not yet checked against Android's documentation; and whether to suggest the system's app pinning
+for the other edge gestures. Done when those are chosen, the locked monitor ignores touches on the
+test phone through a session of exercise, and `docs/spec.md` says how to lock and unlock it.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
