@@ -13,6 +13,7 @@ import com.benwrk.jabjotjai.raw.RawFileLines
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawTail
+import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
@@ -69,16 +70,16 @@ fun earlierSegments(dir: File, current: HeaderRecord, historyNs: Long = TREND_HI
 private const val MAX_EARLIER_SEGMENTS = 200
 
 /**
- * An earlier segment of a resumed recording, as [readEarlierTrends] found it in [file]: [shiftNs]
- * places its times on the current segment's clock (see [clockShiftNs]), on which it runs from
- * [startNs] to [endNs], its last line; [timeline] maps those times to places in the file, as the
- * capture service's reader maps the running segment's, so the past reader can start part-way
- * through it.
+ * A segment as [readSegments] found it in [file]: [shiftNs] places its times on the clock it was
+ * read on (see [clockShiftNs]), on which it runs from [startNs] to [endNs], its last line;
+ * [timeline] maps those times to places in the file, as the capture service's reader maps the
+ * running segment's, so the past reader can start part-way through it. For the running recording
+ * it is one of the segments the running one continues; for a finished one, any of its segments.
  */
 class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
 
 /**
- * How much [readEarlierTrends] read: [segments] segments of [bytes] in all, and [unreadable] that
+ * How much [readSegments] read: [segments] segments of [bytes] in all, and [unreadable] that
  * could not be read, wholly or in part, or were missing from the chain; whether it [finished]
  * rather than being stopped; and the segments read, oldest first, for the past reader.
  */
@@ -91,20 +92,8 @@ data class EarlierTrendsRead(
 )
 
 /**
- * Reads the heart-rate and RR history of the segments [current] continues into [model], oldest
- * first, each placed on [current]'s clock and ended with a break, so the interruption between two
- * segments is never joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past
- * reader (see [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is
- * told from its start, and its time from its `"mono_ns":` field, so the waveform lines that make
- * up most of a file cost little more than their reading.
- *
- * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
- * reading stopped and counted in [EarlierTrendsRead.unreadable], as is a segment the chain names
- * whose file is missing or whose header cannot be read; the rest are still read. A segment that
- * could not be read at all is not passed on to the past reader. A line that cannot be decoded is
- * passed over, as the capture service's reader passes it over. [onProgress] is told the share of
- * all the segments' bytes read so far, from 0 to 1, at most a hundred times; reading stops,
- * unfinished, as soon as [keepGoing] says no.
+ * Reads the heart-rate and RR history of the segments [current] continues into [model], as far back
+ * as [earlierSegments] follows them, each placed on [current]'s clock; see [readSegments].
  */
 fun readEarlierTrends(
     model: MonitorModel,
@@ -112,8 +101,49 @@ fun readEarlierTrends(
     current: HeaderRecord,
     onProgress: (Float) -> Unit = {},
     keepGoing: () -> Boolean = { true },
+): EarlierTrendsRead = readSegments(model, earlierSegments(dir, current), current, onProgress, keepGoing)
+
+/**
+ * Reads every segment of a finished [recording] into [model], its last included, each placed on the
+ * last one's clock, as the segments a running one continues are read (see [readSegments]), but with
+ * no bound on how far back: the whole recording is shown, and a night runs past
+ * [TREND_HISTORY_NS]. A first segment that continues one whose file is not on the device is counted
+ * as not read, as a running recording's chain broken by a missing file is.
+ */
+fun readRecordingTrends(
+    model: MonitorModel,
+    recording: Recording,
+    onProgress: (Float) -> Unit = {},
+    keepGoing: () -> Boolean = { true },
 ): EarlierTrendsRead {
-    val chain = earlierSegments(dir, current)
+    val missing = recording.segments.first().header.continues.takeIf { recording.beginningMissing }
+    val chain = EarlierChain(recording.segments.map { it.file to it.header }, brokenAt = missing)
+    return readSegments(model, chain, recording.segments.last().header, onProgress, keepGoing)
+}
+
+/**
+ * Reads the heart-rate and RR history of [chain]'s segments into [model], oldest first, each placed
+ * on [clock]'s clock and ended with a break, so the interruption between two segments is never
+ * joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past reader (see
+ * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is told from
+ * its start, and its time from its `"mono_ns":` field, so the waveform lines that make up most of a
+ * file cost little more than their reading.
+ *
+ * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
+ * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
+ * broke ([EarlierChain.brokenAt]); the rest are still read. A segment that could not be read at all
+ * is not passed on to the past reader. A line that cannot be decoded is passed over, as the capture
+ * service's reader passes it over. [onProgress] is told the share of all the segments' bytes read
+ * so far, from 0 to 1, at most a hundred times; reading stops, unfinished, as soon as [keepGoing]
+ * says no.
+ */
+private fun readSegments(
+    model: MonitorModel,
+    chain: EarlierChain,
+    clock: HeaderRecord,
+    onProgress: (Float) -> Unit,
+    keepGoing: () -> Boolean,
+): EarlierTrendsRead {
     val earlier = chain.segments
     val segments = earlier.size + if (chain.brokenAt != null) 1 else 0
     val total = earlier.sumOf { it.first.length() }.coerceAtLeast(1)
@@ -123,7 +153,7 @@ fun readEarlierTrends(
     val read = mutableListOf<EarlierSegment>()
     for ((file, header) in earlier) {
         if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
-        val shift = clockShiftNs(header, current)
+        val shift = clockShiftNs(header, clock)
         var last = header.start.monoNs
         val timeline = CaptureTimeline()
         var connection: String? = null
@@ -206,7 +236,11 @@ private const val HR_LINE = "{\"type\":\"hr\""
 private const val GAP_LINE = "{\"type\":\"gap\""
 private const val EVENT_LINE = "{\"type\":\"event\""
 
-/** Where the history of the segments a recording continues stands, for the running [segment]. */
+/**
+ * Where the history of the segments a recording continues stands, for the running [segment]; or,
+ * for a finished recording being viewed, the history of all its segments, [segment] being its last,
+ * on whose clock they are read (see [readRecordingTrends]).
+ */
 sealed interface EarlierTrends {
     val segment: String?
 

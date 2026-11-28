@@ -12,6 +12,8 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -215,6 +217,96 @@ class EarlierTrendsTest {
         // Read from the place mapped for 103 s, the first line is the heart rate at 103 s itself.
         val lines = runBlocking { earlierLines(file, mark.offset, shiftNs = 0).toList() }
         assertEquals(hr(103 * s, 63), (lines.first() as RawLine.Record).record)
+    }
+
+    private val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+
+    /** The reference recordings named, with their ending notes, copied into the folder and listed as recordings. */
+    private fun referenceRecordings(vararg segments: String): List<Recording> {
+        for (segment in segments) {
+            File(reference, "1.2").listFiles { file -> file.name.startsWith(segment) }.orEmpty().forEach { it.copyTo(File(folder.root, it.name)) }
+        }
+        return RecordingIndex.read(folder.root).recordings
+    }
+
+    private fun TrendSnapshot.points() = (0 until size).map { tNs[it] to values[it] }
+
+    /**
+     * A finished recording, viewed, has the history the running monitor showed while its last
+     * segment ran: its earlier segment's, then its last's own, read here as the capture service's
+     * reader reads the running segment, and then a break where it ends.
+     */
+    @Test
+    fun aFinishedRecordingIsReadWholeOnItsLastSegmentsClockAsTheRunningMonitorReadIt() {
+        val recording = referenceRecordings("20261127T131351Z-3af1", "20261127T131715Z-5794").single()
+        val last = recording.segments.last()
+        assertEquals(listOf("20261127T131351Z-3af1", "20261127T131715Z-5794"), recording.segments.map { it.id })
+
+        val viewed = MonitorModel()
+        val read = readRecordingTrends(viewed, recording)
+        assertEquals(listOf("20261127T131351Z-3af1.jsonl", "20261127T131715Z-5794.jsonl"), read.read.map { it.file.name })
+        assertEquals(EarlierTrendsRead(segments = 2, bytes = 264_164L + 371_760L, unreadable = 0, finished = true), read.copy(read = emptyList()))
+
+        val earlier = MonitorModel()
+        readEarlierTrends(earlier, folder.root, last.header)
+        val running = MonitorModel()
+        runBlocking { earlierLines(last.file, 0, shiftNs = 0).toList() }.forEach(running::accept)
+        val runningHeartRate = running.snapshot().heartRateTrend.points()
+        assertTrue("the last segment holds heart rates: ${runningHeartRate.size}", runningHeartRate.size > 10)
+        // Its last line, as its ending note records it.
+        val endNs = 32_253_351_971_558L
+        assertEquals(
+            earlier.snapshot().heartRateTrend.points() + runningHeartRate + (endNs to TrendSnapshot.BREAK),
+            viewed.snapshot().heartRateTrend.points(),
+        )
+        assertEquals(
+            earlier.snapshot().rrTrend.points() + running.snapshot().rrTrend.points() + (endNs to TrendSnapshot.BREAK),
+            viewed.snapshot().rrTrend.points(),
+        )
+        // Both segments were made in one run of the device, so neither is moved; each is mapped from
+        // its header's start to its last line, as its ending note records it.
+        assertEquals(listOf(0L, 0L), read.read.map { it.shiftNs })
+        assertEquals(listOf(32_008_070_760_402L to 32_038_443_329_713L, 32_212_382_696_001L to endNs), read.read.map { it.startNs to it.endNs })
+    }
+
+    @Test
+    fun aFinishedRecordingWhoseBeginningIsNotOnTheDeviceCountsItAsNotRead() {
+        // 31fd continues 250d, which is not kept.
+        val recording = referenceRecordings("20261127T152036Z-31fd").single()
+        assertTrue(recording.beginningMissing)
+        val read = readRecordingTrends(MonitorModel(), recording)
+        assertEquals(2, read.segments)
+        assertEquals(1, read.unreadable)
+        assertEquals(listOf("20261127T152036Z-31fd.jsonl"), read.read.map { it.file.name })
+    }
+
+    /**
+     * A night resumed once in its first hour and again after seven: the running monitor follows the
+     * chain back only as far as [TREND_HISTORY_NS], but a finished recording is shown whole.
+     */
+    @Test
+    fun aFinishedRecordingLongerThanTheRunningMonitorsHistoryIsReadWhole() {
+        val hour = 3_600 * s
+        val starts = listOf(0L, 1 * hour, 7 * hour, 8 * hour + 30 * 60 * s)
+        val names = listOf("a", "b", "c", "d")
+        names.forEachIndexed { i, name ->
+            val start = 1_000 * s + starts[i]
+            val header = header(name, wallMs = 5_000_000 + starts[i] / 1_000_000, monoNs = start, continues = names.getOrNull(i - 1))
+            write(header, hr(start + s, 60 + i))
+        }
+        val recording = RecordingIndex.read(folder.root).recordings.single()
+        assertEquals(names, recording.segments.map { it.id })
+
+        val model = MonitorModel()
+        val read = readRecordingTrends(model, recording)
+        assertEquals(listOf("a.jsonl", "b.jsonl", "c.jsonl", "d.jsonl"), read.read.map { it.file.name })
+        assertEquals(1_000 * s, read.read.first().startNs)
+        val trend = model.snapshot().heartRateTrend
+        assertEquals(listOf(60, TrendSnapshot.BREAK, 61, TrendSnapshot.BREAK, 62, TrendSnapshot.BREAK, 63, TrendSnapshot.BREAK), trend.values.take(trend.size))
+
+        // While d ran, the monitor read back to b, the first to start more than six hours before d.
+        val running = readEarlierTrends(MonitorModel(), folder.root, recording.segments.last().header)
+        assertEquals(listOf("b.jsonl", "c.jsonl"), running.read.map { it.file.name })
     }
 
     @Test
