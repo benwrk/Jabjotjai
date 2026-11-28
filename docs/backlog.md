@@ -525,15 +525,17 @@ folding and copying happen off the main thread, at most once per frame.
 ## Decide how far back a resumed recording's timeline reaches
 
 `docs/spec.md` 0.6 item 4 says the timeline runs from the start of a resumed recording's first
-segment. The code follows the chain back only until a segment started more than 6 h before the
-current one (`TREND_HISTORY_NS`), or 200 segments, so a night resumed in its first hour and again
-after six loses its start. The bound exists because every resume reads the earlier segments again:
-60 to 70 MB a second on the test phone, so six hours, about 220 MB, takes 3 to 4 s. Whether a
-restart came between two segments is guessed from their clocks differing by more than 60 s, so
+segment. While it runs, the code follows the chain back only until a segment started more than
+6 h before the current one (`TREND_HISTORY_NS`), or 200 segments, so a night resumed in its first
+hour and again after six loses its start until it has stopped; viewed once finished, it is read
+whole (`readRecordingTrends`). The bound exists because every resume reads the earlier segments
+again: 60 to 70 MB a second on the test phone, so six hours, about 220 MB, takes 3 to 4 s. Whether
+a restart came between two segments is guessed from their clocks differing by more than 60 s, so
 setting the device's clock by more than that without a restart would misplace an earlier segment.
 A boot counter in the header would replace the guess; whether `Settings.Global.BOOT_COUNT` serves
 is unverified.
-None of this is in a decision, and no test pins the 6 h bound.
+None of this is in a decision. A test pins the 6 h bound for a running recording and its absence
+for a finished one (`EarlierTrendsTest`); none pins the restart test's 60 s.
 
 Done when the owner has chosen, the spec and code agree, a decision records the bound and the
 restart test with their rejected options, and tests pin both.
@@ -604,29 +606,31 @@ Done when each is fixed or recorded as intended.
 ## Read raw files through one reader
 
 Four readers handle raw lines differently: `RawTail` (bytes, holds back a torn last line, decodes
-by the header's schema), `readEarlierTrends` (characters, picks lines by their opening text),
-`earlierLines` (seeks without finding the next line's start) and `RawFileEnd.lastLineTexts`
-(reads only a file's last part, for recovery and the list of recordings). The running segment's
-timeline and state are built from `MonitorModel` snapshots in `CaptureService`, while an earlier
-segment's are built by separate code in `readEarlierTrends` that repeats the model's rules for
+by the header's schema), `readSegments` in `EarlierTrends.kt` (characters, picks lines by their
+opening text), `earlierLines` (seeks without finding the next line's start) and
+`RawFileEnd.lastLineTexts` (reads only a file's last part, for recovery and the list of
+recordings). The running segment's timeline and state are built from `MonitorModel` snapshots in
+`CaptureService`, while an earlier segment's, and every segment of a finished recording being
+viewed, are built by separate code in `readSegments` that repeats the model's rules for
 connection, battery and gaps; a change to one and not the other makes rewinding into an earlier
-segment disagree with the running one. A viewer, an export or a detector would each add another. Done before the viewer: one reader
-in `raw`, with a mode for a finished file and a filter by type; one indexer of time, state and
-trends, used for the running segment and earlier ones alike; and a test per record type that the
-quick filter matches `RawCodec.encode`.
+segment, or viewing a finished recording, disagree with the running one. An export or a detector
+would each add another reader. Done when there is one reader in `raw`, with a mode for a finished
+file and a filter by type; one indexer of time, state and trends, used for the running segment and
+the others alike; and a test per record type that the quick filter matches `RawCodec.encode`.
 
-## Let the past reader serve a finished recording
+## Take the past reader out of the monitor's view model and test it
 
-Scrubbing, playing at a speed and crossing from segment to segment live in `MonitorViewModel`,
-which takes its segments and start from the running recording (`Capture.live`,
-`Capture.earlierTrends`), `Playback` is defined against now and live, and `MonitorScreen` takes
-`CaptureState.Running` and reads `Capture` itself. A viewer of finished recordings cannot use any
-of it, and none of it is unit-tested: the view model reads `SystemClock`, hard-codes
-`Dispatchers.IO` and reads process-wide state, and the project has no `kotlinx-coroutines-test`.
-Its `init` also starts coroutines that use properties declared after it. Done before the viewer: a
-plain Kotlin player over a description of a recording's segments (each segment, its clock shift,
-start and timeline, and whether it is still growing), given its clock and dispatcher, with an end
-bound for a finished recording, and tests for scrubbing and crossing segments.
+The running recording's past and a finished recording being viewed (`docs/spec.md` 0.8 item 11)
+are played by one reader in `MonitorViewModel` (`replay`, `readMoment`, `readFrom`, `linesFrom`),
+which crosses from segment to segment. A running recording's segments come from the capture
+service (`Capture.live`, `Capture.earlierTrends`), a finished one's from `readRecordingTrends`.
+`Playback`, with a finished recording's end, and the reading of segments are unit-tested; the
+reader is not, since the view model reads `SystemClock`, hard-codes `Dispatchers.IO` and, for the
+running recording, reads process-wide state, and the project has no `kotlinx-coroutines-test`. It
+was seen working on an emulator only. Done when a plain Kotlin player over a description of a
+recording's segments (each segment, its clock shift, start and timeline, and whether it is still
+growing), given its clock and dispatcher, serves both, with tests for scrubbing, crossing segments
+and playing to a finished recording's end.
 
 ## Split CaptureService and narrow Capture
 
