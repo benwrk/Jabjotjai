@@ -76,23 +76,27 @@ import kotlin.time.Duration.Companion.milliseconds
  * screen it takes two rows. Numbers are in a monospaced face, as on a bedside monitor, so they do
  * not shift as they change.
  *
- * The connection is always the recording's as it is now; the vitals are at the playhead.
+ * For the running recording the connection is always as it is now; the vitals are at the playhead.
+ * A finished recording being played back has no now: its connection is at the playhead too, and
+ * there is no Stop.
  *
+ * @param live the running recording as it is now, or null for a finished one
  * @param playheadNs the playhead, on the recording's clock, for whether heart rate is still current
  * @param beepError why the beat beep stopped, or null while it works or is off
+ * @param onStop stops the running recording; null for a finished one, which shows no Stop
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
  */
 @Composable
 fun MonitorTopBar(
     sensorId: String,
     sensorName: String,
-    live: MonitorSnapshot,
+    live: MonitorSnapshot?,
     vitals: State<MonitorSnapshot>,
     frameClock: State<Long>,
     playheadNs: Long,
     beepError: String?,
     wide: Boolean,
-    onStop: () -> Unit,
+    onStop: (() -> Unit)?,
     locked: Boolean,
     onLock: () -> Unit,
     onLockPlaced: (Rect) -> Unit,
@@ -101,7 +105,7 @@ fun MonitorTopBar(
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
     val start: @Composable () -> Unit = {
-        SensorLabel(sensorId, sensorName, live.connection)
+        SensorLabel(sensorId, sensorName, (live ?: snapshot).connection)
         DeviceStatus()
     }
     val warnings: @Composable () -> Unit = {
@@ -128,7 +132,7 @@ fun MonitorTopBar(
             warnings()
             vitalsGrid()
             heart()
-            StopButton(onStop)
+            onStop?.let { StopButton(it) }
             LockButton(locked, onLock, onLockPlaced)
         }
     } else {
@@ -137,7 +141,7 @@ fun MonitorTopBar(
                 start()
                 Spacer(Modifier.weight(1f))
                 warnings()
-                StopButton(onStop)
+                onStop?.let { StopButton(it) }
                 LockButton(locked, onLock, onLockPlaced)
             }
             Row(rowModifier, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {

@@ -87,6 +87,8 @@
     <!-- In the files section, when the first file continues one that is not on the device. -->
     <string name="recording_continues_missing">Continues %1$s, which is not on this device</string>
     <string name="recording_running">This recording is running. Open the monitor to see it or stop it.</string>
+    <!-- Opens a finished recording in the monitor, played back from its start. -->
+    <string name="recording_view">View</string>
     <string name="recording_gone">This recording is no longer on this device.</string>
 
     <!-- The bin. -->

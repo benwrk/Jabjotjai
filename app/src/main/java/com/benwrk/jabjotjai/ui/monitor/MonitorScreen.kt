@@ -92,6 +92,7 @@ import com.benwrk.jabjotjai.monitor.chartGraphs
 import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rrFilter
+import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import kotlinx.coroutines.delay
@@ -116,9 +117,47 @@ fun MonitorScreen(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Monitor(viewModel, running.sensorId, running.sensorName, running.file.nameWithoutExtension, viewed = null, onStop = onStop, onBack = {}, modifier)
+}
+
+/**
+ * The monitor playing back the finished [recording] from [viewModel], the viewer's (`docs/spec.md`
+ * 0.8 item 11): as the running recording's past is played, from its start to its end, under a bar
+ * that names it. It has no LIVE and no Stop, and the beat beep does not follow it. Until its
+ * segments have been read, it shows how far that has got.
+ */
+@Composable
+fun ViewerScreen(
+    viewModel: MonitorViewModel,
+    recording: Recording,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LaunchedEffect(recording) { viewModel.view(recording) }
+    Monitor(viewModel, recording.sensor.id, recording.sensor.name, recording.segments.last().id, viewed = recording, onStop = null, onBack = onBack, modifier)
+}
+
+/**
+ * The monitor for the running recording, or with [viewed] for a finished one, which [onBack]
+ * leaves; the running monitor's Back is its host's. [segment] tags the history of earlier segments
+ * that belongs on screen: the running segment's, or a finished recording's last.
+ */
+@Composable
+private fun Monitor(
+    viewModel: MonitorViewModel,
+    sensorId: String,
+    sensorName: String,
+    segment: String,
+    viewed: Recording?,
+    onStop: (() -> Unit)?,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
+    val finished = viewed != null
     KeepScreenOn()
     HideStatusBar()
-    ReportMonitorVisible()
+    // The beep follows the monitor only for the running recording.
+    if (!finished) ReportMonitorVisible()
     val liveWaves = viewModel.snapshot.collectAsState()
     val live = viewModel.live.collectAsState()
     val replay = viewModel.replay.collectAsState()
@@ -127,7 +166,7 @@ fun MonitorScreen(
     val readError by viewModel.readError.collectAsState()
     val beepError by Capture.beepError.collectAsState()
     val settings = viewModel.displaySettings.collectAsState()
-    MediaVolumeKeys(enabled = settings.value.beep)
+    MediaVolumeKeys(enabled = settings.value.beep && !finished)
     val frameClock = rememberFrameClock()
     val secondsClock = rememberSecondsClock()
     val pxPerMm = rememberPxPerMm()
@@ -164,15 +203,23 @@ fun MonitorScreen(
     // Every argument is a remembered state object, so one holder serves for as long as the scale holds.
     val scales = mapOf(RowSignal.ECG to ecgScale, RowSignal.ACC to accScale) + axisScales
     // Heart-rate and RR rows draw on the capture service's reading, which holds their whole history.
+    // A finished recording's whole history is in its earlier trends.
     val trends = remember { derivedStateOf { live.value.snapshot } }
     // The history of the segments this recording continues: only ever this segment's, never a late
     // result for another.
-    val earlierTrends = Capture.earlierTrends.collectAsState()
-    val segment = running.file.nameWithoutExtension
+    val earlierTrends = viewModel.earlierTrends.collectAsState()
     val earlier = remember(segment) { derivedStateOf { earlierTrends.value.takeIf { it.segment == segment } ?: EarlierTrends.None } }
+    val viewing = viewModel.viewing.collectAsState().value?.takeIf { it.recording.id == viewed?.id }
     // The whole recording's start, once its earlier segments are read; until then, this segment's.
-    val captureStartNs = (earlier.value as? EarlierTrends.Read)?.segments?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
-    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, scales, bandMm) }
+    // A finished recording's, only once all its segments are read: until then nothing moves.
+    val captureStartNs = if (finished) {
+        viewing?.takeIf { it.read is EarlierTrends.Read }?.startNs
+    } else {
+        (earlier.value as? EarlierTrends.Read)?.segments?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
+    }
+    // Where the timeline ends: now, or a finished recording's last line.
+    val timelineEndNs = viewing?.endNs ?: secondsClock.value
+    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, scales, bandMm, finished) }
     val playheadAtSecond = playback.value.positionNs(secondsClock.value)
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
     // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the
@@ -203,15 +250,20 @@ fun MonitorScreen(
         CompositionLocalProvider(LocalCutout provides cutout) {
             // While locked, a screen reader cannot reach the controls under the lock either.
             Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+                if (viewed != null) {
+                    ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                        ViewingBar(viewed.startWallMs, unreadable = (earlier.value as? EarlierTrends.Read)?.unreadable ?: 0, onBack = onBack)
+                    }
+                }
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
                     MonitorTopBar(
-                        sensorId = running.sensorId,
-                        sensorName = running.sensorName,
-                        live = live.value.snapshot,
+                        sensorId = sensorId,
+                        sensorName = sensorName,
+                        live = if (finished) null else live.value.snapshot,
                         vitals = vitals,
                         frameClock = displayClock,
                         playheadNs = playheadAtSecond,
-                        beepError = beepError,
+                        beepError = if (finished) null else beepError,
                         wide = wide,
                         onStop = onStop,
                         locked = locked,
@@ -226,13 +278,19 @@ fun MonitorScreen(
                         modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
                     )
                 }
-                Waveforms(bands, Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides))
+                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {
+                    Waveforms(bands, Modifier.fillMaxSize())
+                    val reading = earlier.value as? EarlierTrends.Reading
+                    if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
+                }
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                     PlaybackBar(
                         playback = playback.value,
                         startNs = captureStartNs,
                         nowNs = secondsClock.value,
-                        recordingSeconds = captureStartNs?.let { ((secondsClock.value - it) / 1_000_000_000L).coerceAtLeast(0) },
+                        endNs = timelineEndNs,
+                        recordingSeconds = captureStartNs?.let { ((timelineEndNs - it) / 1_000_000_000L).coerceAtLeast(0) },
+                        finished = finished,
                         settings = settings.value,
                         onSettings = viewModel::updateDisplaySettings,
                         onOpenSettings = { showDisplaySheet = true },
@@ -271,6 +329,8 @@ private class Bands(
     val settings: State<DisplaySettings>,
     val scales: Map<RowSignal, State<BandScale>>,
     val bandMm: Map<RowSignal, MutableFloatState>,
+    /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
+    val finished: Boolean,
 ) {
     val ecgScale: State<BandScale> get() = scales.getValue(RowSignal.ECG)
 
@@ -665,7 +725,7 @@ private fun TrendBand(
     ) {
         Box(Modifier.fillMaxSize()) {
             TrendTrace(trends, bands.frameClock, graph, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
-            if (graph.cascadeIndex == 0) EarlierTrendsNote(bands.earlier.value, color)
+            if (graph.cascadeIndex == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
         }
     }
 }
@@ -674,13 +734,13 @@ private const val TREND_JOIN_NS = 10_000_000_000L
 
 /**
  * How the history of the segments a recording continues stands, on a heart-rate or RR graph: while
- * it is read, how far, as a bar and a percentage; once read, how many earlier segments could not
- * be, so a stretch missing for that reason never passes for a quiet one.
+ * it is read, how far, as a bar and a percentage, unless not [showReading]; once read, how many
+ * earlier segments could not be, so a stretch missing for that reason never passes for a quiet one.
  */
 @Composable
-private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color) {
+private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color, showReading: Boolean) {
     when (earlier) {
-        is EarlierTrends.Reading -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        is EarlierTrends.Reading -> if (showReading) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 stringResource(R.string.monitor_trend_reading, (earlier.fraction * 100).roundToInt()),
                 color = MonitorColors.Secondary,

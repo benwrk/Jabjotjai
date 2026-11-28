@@ -1,0 +1,72 @@
+package com.benwrk.jabjotjai.ui.monitor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
+import com.benwrk.jabjotjai.ui.theme.MonitorColors
+
+/**
+ * The bar across the top of the monitor while it plays back a finished recording, naming it by
+ * the date and time it started in the device's formats ("Viewing 28 Nov 2026, 04:51"), so it is
+ * never taken for live (`docs/spec.md` 0.8 item 11). Back returns to the recording's page. If part
+ * of the recording could not be read, it says so here too, whichever rows the chart shows, so the
+ * time that part would have filled never passes for a quiet one.
+ */
+@Composable
+internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val title = stringResource(R.string.monitor_viewing, RecordingText.date(context, startWallMs), RecordingText.time(context, startWallMs))
+    Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = MonitorColors.Text) }
+        Text(title, color = MonitorColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
+        if (unreadable > 0) {
+            Text(
+                pluralStringResource(R.plurals.monitor_trend_unreadable, unreadable, unreadable),
+                color = MonitorColors.Warning,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+    }
+}
+
+/**
+ * How far reading a finished recording's segments has got, before it can be shown: a bar and a
+ * percentage, on a backing of its own, since it is drawn over the chart and may fall on a row's label.
+ */
+@Composable
+internal fun ViewingProgress(fraction: Float, modifier: Modifier = Modifier) {
+    Column(
+        modifier.background(MonitorColors.Background, RoundedCornerShape(8.dp)).padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.monitor_viewing_reading, (fraction * 100).toInt()),
+            color = MonitorColors.Secondary,
+            style = MaterialTheme.typography.labelMedium,
+        )
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.padding(top = 6.dp).width(240.dp),
+            color = MonitorColors.Text,
+            trackColor = MonitorColors.Divider,
+        )
+    }
+}

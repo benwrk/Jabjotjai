@@ -51,6 +51,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.JUMP_NS
 import com.benwrk.jabjotjai.monitor.Playback
+import com.benwrk.jabjotjai.monitor.atEnd
 import com.benwrk.jabjotjai.monitor.elapsedText
 import com.benwrk.jabjotjai.monitor.paused
 import com.benwrk.jabjotjai.monitor.positionNs
@@ -70,7 +71,14 @@ import com.benwrk.jabjotjai.ui.theme.inCells
  * speaker mutes or unmutes the beat beep, and the slider beside it sets its volume; dragging that
  * to nothing mutes it. The cog opens the display settings.
  *
- * @param startNs the recording's start, or null until its header has been read
+ * A [finished] recording's line runs from its start to its end. It has no LIVE, and no speaker or
+ * volume, since the beep does not follow it; its time counts from its start; and at its end, play
+ * and the forward jump are off, since there is nothing after it.
+ *
+ * @param startNs the recording's start, or null until its header has been read, or for a finished
+ *   recording until its segments have been
+ * @param nowNs the real time, which moves the playhead
+ * @param endNs where the line ends: now for the running recording, a finished one's last line
  * @param recordingSeconds how long the recording has run, shown under the playhead's time
  */
 @Composable
@@ -78,6 +86,7 @@ fun PlaybackBar(
     playback: Playback,
     startNs: Long?,
     nowNs: Long,
+    endNs: Long,
     recordingSeconds: Long?,
     settings: DisplaySettings,
     onSettings: ((DisplaySettings) -> DisplaySettings) -> Unit,
@@ -89,10 +98,12 @@ fun PlaybackBar(
     onJump: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    finished: Boolean = false,
 ) {
     val live = playback is Playback.Live
-    val lengthNs = if (startNs == null) 0L else (nowNs - startNs).coerceAtLeast(1L)
+    val lengthNs = if (startNs == null) 0L else (endNs - startNs).coerceAtLeast(1L)
     val positionNs = playback.positionNs(nowNs)
+    val atEnd = playback.atEnd(nowNs)
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: if (startNs == null || live) 1f else ((positionNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)
 
@@ -122,19 +133,21 @@ fun PlaybackBar(
                     icon = if (playback.paused) R.drawable.ic_play else R.drawable.ic_pause,
                     description = stringResource(if (playback.paused) R.string.playback_play else R.string.playback_pause),
                     onClick = onTogglePause,
+                    enabled = !finished || (startNs != null && !(playback.paused && atEnd)),
                 )
-                JumpButton(R.drawable.ic_jump_forward, stringResource(R.string.playback_jump_forward, JUMP_SECONDS), enabled = startNs != null && !live) {
+                JumpButton(R.drawable.ic_jump_forward, stringResource(R.string.playback_jump_forward, JUMP_SECONDS), enabled = startNs != null && !live && !atEnd) {
                     onJump(JUMP_NS)
                 }
-                val time = if (settings.timeFromStart) {
+                val time = if (settings.timeFromStart || finished) {
                     elapsedText((fraction * lengthNs).toLong() / 1_000_000_000L)
                 } else {
                     stringResource(R.string.playback_behind, elapsedText(((1f - fraction) * lengthNs).toLong() / 1_000_000_000L))
                 }
-                // The playhead's time, and under it how long the recording has run.
+                // The playhead's time, and under it how long the recording has run. A finished
+                // recording has no live to count back from.
                 Column(
                     Modifier
-                        .clickable(onClickLabel = stringResource(R.string.playback_time_switch)) {
+                        .clickable(enabled = !finished, onClickLabel = stringResource(R.string.playback_time_switch)) {
                             onSettings { it.copy(timeFromStart = !it.timeFromStart) }
                         }
                         .padding(horizontal = 8.dp),
@@ -149,7 +162,7 @@ fun PlaybackBar(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                LiveButton(live, onLive)
+                if (!finished) LiveButton(live, onLive)
                 // What is left once every control either side has its full size: the beep's speaker, its
                 // volume slider, and the credit in whatever then remains. On a narrow screen the slider gives
                 // way, down to none, so the controls after it are never squeezed; in portrait on the test
@@ -158,7 +171,7 @@ fun PlaybackBar(
                     val slider = volumeSliderWidth(maxWidth)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Credit(Modifier.weight(1f))
-                        BeepVolume(settings, onSettings, slider)
+                        if (!finished) BeepVolume(settings, onSettings, slider)
                     }
                 }
                 SpeedButton(playback, onSpeed)
@@ -220,10 +233,12 @@ private fun ThinSlider(
     )
 }
 
+/** A small grey icon button, fainter while not [enabled], as the jump buttons are. */
 @Composable
-private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(BUTTON_SIZE)) {
-        Icon(painterResource(icon), contentDescription = description, tint = MonitorColors.Secondary, modifier = Modifier.size(20.dp))
+private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val tint = if (enabled) MonitorColors.Secondary else MonitorColors.Secondary.copy(alpha = 0.38f)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(BUTTON_SIZE)) {
+        Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 

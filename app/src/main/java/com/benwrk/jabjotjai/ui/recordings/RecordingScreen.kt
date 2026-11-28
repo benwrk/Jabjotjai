@@ -33,7 +33,8 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 /**
  * A recording's page (`docs/spec.md` 0.8 item 6): when it ran, its sensor, its interruptions and
  * how it ended; its files only in a section that stays closed until opened (decision `0022`).
- * Delete moves it to the bin and goes back to Main, which says so, with Undo.
+ * View plays a finished recording back in the monitor (0.8 item 11); the running one has the
+ * monitor instead. Delete moves it to the bin and goes back to Main, which says so, with Undo.
  */
 @Composable
 fun RecordingScreen(
@@ -42,6 +43,7 @@ fun RecordingScreen(
     running: CaptureState.Running?,
     onBack: () -> Unit,
     onOpenMonitor: () -> Unit,
+    onView: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -105,12 +107,12 @@ fun RecordingScreen(
             Text(stringResource(R.string.recording_running), color = MonitorColors.Secondary, modifier = Modifier.padding(top = 8.dp))
             Button(onClick = onOpenMonitor) { Text(stringResource(R.string.main_recording_open)) }
         } else {
+            Button(onClick = onView, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.recording_view)) }
             OutlinedButton(
                 onClick = {
                     viewModel.delete(listOf(recording))
                     onBack()
                 },
-                modifier = Modifier.padding(top = 8.dp),
             ) { Text(stringResource(R.string.main_delete), color = MonitorColors.Alarm) }
         }
     }

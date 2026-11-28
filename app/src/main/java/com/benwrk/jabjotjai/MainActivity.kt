@@ -30,12 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
+import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
 import com.benwrk.jabjotjai.ui.picker.DevicePickerScreen
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
 import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
@@ -49,8 +51,9 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 /**
  * The only screen host. It shows the monitor while a recording runs, until Back leaves it for
  * Main, and otherwise Main, the list of recordings, and the pages reached from it (`docs/spec.md`
- * 0.8 items 3 to 7). Capturing itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and
- * does not depend on this activity existing.
+ * 0.8 items 3 to 7), one of which plays a finished recording back in the monitor (item 11).
+ * Capturing itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and does not depend on
+ * this activity existing.
  */
 class MainActivity : ComponentActivity() {
 
@@ -58,12 +61,24 @@ class MainActivity : ComponentActivity() {
     private val monitorViewModel: MonitorViewModel by viewModels()
     private val recordingsViewModel: RecordingsViewModel by viewModels()
 
+    /**
+     * The monitor that plays back a finished recording, beside the running recording's. An
+     * activity's view models are kept in its store by key, and survive the activity being
+     * recreated, as on rotation; `by viewModels()` keys one by its class, so a second of the same
+     * class needs a key of its own. One serves every recording viewed, and lets each go when the
+     * viewer closes (see [MonitorViewModel.close]): a key per recording would keep each one read
+     * until the activity finished.
+     */
+    private val viewerViewModel: MonitorViewModel by lazy {
+        ViewModelProvider(this, MonitorViewModel.VIEWER_FACTORY)[VIEWER_KEY, MonitorViewModel::class.java]
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             JabjotjaiTheme(darkTheme = true, dynamicColor = false) {
-                App(scanViewModel, monitorViewModel, recordingsViewModel)
+                App(scanViewModel, monitorViewModel, viewerViewModel, recordingsViewModel)
             }
         }
         askToStopIf(intent)
@@ -87,15 +102,20 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ASK_TO_STOP = "com.benwrk.jabjotjai.extra.ASK_TO_STOP"
+
+        private const val VIEWER_KEY = "viewer"
     }
 }
 
-/** What the app shows when the monitor is not on screen. */
+/** What the app shows when the running recording's monitor is not on screen. */
 private sealed interface Page {
     data object Main : Page
     data object Picker : Page
     data object Bin : Page
     data class Recording(val recordingId: String) : Page
+
+    /** A finished recording, played back in the monitor; Back returns to its page. */
+    data class View(val recordingId: String) : Page
 }
 
 /** Keeps the page across the activity being recreated, as one string. */
@@ -106,6 +126,7 @@ private val PageSaver = Saver<Page, String>(
             Page.Picker -> "picker"
             Page.Bin -> "bin"
             is Page.Recording -> "recording:" + page.recordingId
+            is Page.View -> "view:" + page.recordingId
         }
     },
     restore = { saved ->
@@ -113,13 +134,19 @@ private val PageSaver = Saver<Page, String>(
             saved == "picker" -> Page.Picker
             saved == "bin" -> Page.Bin
             saved.startsWith("recording:") -> Page.Recording(saved.removePrefix("recording:"))
+            saved.startsWith("view:") -> Page.View(saved.removePrefix("view:"))
             else -> Page.Main
         }
     },
 )
 
 @Composable
-private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel, recordingsViewModel: RecordingsViewModel) {
+private fun App(
+    scanViewModel: ScanViewModel,
+    monitorViewModel: MonitorViewModel,
+    viewerViewModel: MonitorViewModel,
+    recordingsViewModel: RecordingsViewModel,
+) {
     val context = LocalContext.current
     val state by Capture.state.collectAsState()
     val running = state as? CaptureState.Running
@@ -137,12 +164,16 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
             monitorFor = runningPath
             monitorOpen = true
         } else if (runningPath == null && monitorFor != null) {
-            // The recording ended: back to Main, whichever page it was started from.
+            // The recording ended: back to Main, whichever page it was started from, unless another
+            // recording is being viewed, which goes on (`docs/spec.md` 0.8 item 11).
             monitorFor = null
             monitorOpen = false
-            page = Page.Main
+            if (page !is Page.View) page = Page.Main
         }
     }
+    // What was read of a viewed recording is let go once it is no longer viewed. The page is kept
+    // across the activity being recreated, so a rotation does not read it again.
+    LaunchedEffect(page) { if (page !is Page.View) viewerViewModel.close() }
     // The notification's Stop asks on the monitor.
     LaunchedEffect(stopAsked) { if (stopAsked) monitorOpen = true }
     val monitored = running?.takeIf { monitorOpen || runningPath != monitorFor || stopAsked }
@@ -153,7 +184,7 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
     // chart can reach under the cut-out (see MonitorScreen); every other screen keeps clear of both.
     Scaffold(containerColor = MonitorColors.Background, contentWindowInsets = WindowInsets(0)) { frame ->
-        val insets = if (monitored != null) Modifier else Modifier.windowInsetsPadding(ScaffoldDefaults.contentWindowInsets)
+        val insets = if (monitored != null || page is Page.View) Modifier else Modifier.windowInsetsPadding(ScaffoldDefaults.contentWindowInsets)
         // [frame] is only what the Scaffold's own bars take, none so far.
         Box(Modifier.fillMaxSize().padding(frame).then(insets)) {
             if (monitored != null) {
@@ -205,7 +236,24 @@ private fun App(scanViewModel: ScanViewModel, monitorViewModel: MonitorViewModel
                         running = running,
                         onBack = { page = Page.Main },
                         onOpenMonitor = { monitorOpen = true },
+                        onView = { page = Page.View(current.recordingId) },
                     )
+                }
+                is Page.View -> {
+                    val back = { page = Page.Recording(current.recordingId) }
+                    BackHandler(onBack = back)
+                    val list by recordingsViewModel.list.collectAsState()
+                    val loaded by recordingsViewModel.loaded.collectAsState()
+                    // Opened straight into the viewer after the operating system ended the app, the
+                    // list has not been read yet.
+                    LaunchedEffect(Unit) { if (!loaded) recordingsViewModel.refresh() }
+                    val recording = list.recordings.firstOrNull { it.id == current.recordingId }
+                    if (recording != null) {
+                        ViewerScreen(viewModel = viewerViewModel, recording = recording, onBack = back)
+                    } else if (loaded) {
+                        // Gone meanwhile: its page says so.
+                        LaunchedEffect(Unit) { back() }
+                    }
                 }
                 Page.Bin -> {
                     BackHandler { page = Page.Main }

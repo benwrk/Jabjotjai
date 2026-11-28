@@ -20,9 +20,11 @@ internal object RecordingText {
     /** [wallMs] as a time of day, in the 12- or 24-hour format the device is set to. */
     fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
 
+    /** The date [wallMs] falls on, in the device's medium form, such as "28 Nov 2026". */
+    fun date(context: Context, wallMs: Long): String = DateFormat.getMediumDateFormat(context).format(Date(wallMs))
+
     /** [wallMs] as a date and a time of day, in the device's formats. */
-    fun dateAndTime(context: Context, wallMs: Long): String =
-        DateFormat.getMediumDateFormat(context).format(Date(wallMs)) + " " + time(context, wallMs)
+    fun dateAndTime(context: Context, wallMs: Long): String = date(context, wallMs) + " " + time(context, wallMs)
 
     /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()

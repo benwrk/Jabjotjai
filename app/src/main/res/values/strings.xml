@@ -69,6 +69,9 @@
         <item quantity="one">%d part of this recording could not be read</item>
         <item quantity="other">%d parts of this recording could not be read</item>
     </plurals>
+    <!-- Across the top of the monitor playing back a finished recording: the date and the time it started. -->
+    <string name="monitor_viewing">Viewing %1$s, %2$s</string>
+    <string name="monitor_viewing_reading">Reading this recording · %1$d%%</string>
     <string name="monitor_auto">· auto</string>
     <string name="monitor_read_error">Cannot read this recording: %1$s</string>
     <string name="monitor_beep_unavailable">No beep: %1$s</string>

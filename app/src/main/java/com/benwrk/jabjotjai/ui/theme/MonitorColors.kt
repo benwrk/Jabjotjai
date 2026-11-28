@@ -18,6 +18,9 @@ object MonitorColors {
     val Warning = Color(0xFFFFB020)
     val Alarm = Color(0xFFFF3B30)
 
+    /** The bar that names a finished recording being played back, so the monitor is not taken for live. */
+    val Viewing = Color(0xFF1B2A3A)
+
     /**
      * A stretch of trace cut off at the band's edge. White, because the warning amber is too close
      * to the accelerometer's yellow X to tell apart on the same band.
