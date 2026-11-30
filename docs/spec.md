@@ -366,6 +366,13 @@ The current scope.
    becomes one of five, and a cascade holding a joined block takes the average height of its graphs,
    rounded.
 
+3. **The screen stays on while the monitor shows**, the running recording's or a finished one's,
+   past the device's own screen timeout. A choice in the cog menu, on by default, can let it go off
+   at the timeout as any other screen does.
+4. **Locking the monitor holds its orientation** (0.8 item 10): a choice in the cog menu, on by
+   default, keeps the screen upright or sideways, as it was, however the device is turned, until the
+   monitor is unlocked. On a display 600 dp wide or more, the operating system may turn it anyway.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
