@@ -417,6 +417,12 @@ The current scope.
    in the device's time zone as Main's days are, has a small raised "+1", or however many days
    later, after the end, as a flight's arrival does: "23:50–01:10⁺¹". A screen reader hears
    "23:50 to 01:10 the next day", or so many days later. The running recording's row is unchanged.
+10. **Main's list has a fast scroller**, as a phone's gallery does. While the list moves, and for a
+    moment and a half after, a thumb shows at its right edge, as far down as the list is through its
+    recordings. Dragging it moves the list to the same place, and a bubble beside it names the day
+    reached: "Today", "Yesterday", or the date in the device's form, such as "28 Nov 2026". Only the
+    thumb takes touches, and only while it shows, so each row's buttons at the same edge stay
+    reachable. A list that fits on the screen has none. A screen reader scrolls the list itself.
 
 ## Later
 
