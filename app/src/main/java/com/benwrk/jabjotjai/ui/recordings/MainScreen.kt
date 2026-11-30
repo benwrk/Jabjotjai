@@ -162,29 +162,25 @@ fun MainScreen(
             }
         } else {
             ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { Signature() }) {
-                // The bin as its icon, with how many recordings it holds as a badge. Material's badge is
-                // red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
-                val binDescription = if (inBin.isEmpty()) {
-                    stringResource(
-                        R.string.main_bin,
-                    )
-                } else {
-                    pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
-                }
-                Tooltipped(stringResource(R.string.main_bin)) {
-                    IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
-                        BadgedBox(
-                            badge = {
-                                if (inBin.isNotEmpty()) {
+                // The bin as its icon, with how many recordings it holds as a badge, and only while it
+                // holds any: an empty bin has nothing to show. It appears with the snackbar that says a
+                // recording was moved there. Material's badge is red by default; red is kept for alarms
+                // and destructive actions (docs/rules/ui.md).
+                if (inBin.isNotEmpty()) {
+                    val binDescription = pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
+                    Tooltipped(stringResource(R.string.main_bin)) {
+                        IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
+                            BadgedBox(
+                                badge = {
                                     Badge(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                     ) {
                                         Text("${inBin.size}", modifier = Modifier.clearAndSetSemantics {})
                                     }
-                                }
-                            },
-                        ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                },
+                            ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
                     }
                 }
             }

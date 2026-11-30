@@ -481,7 +481,8 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
    permanently: Main's action reads "Move to bin", and a recording in the bin reads "Binned 1 Dec
    02:22 · kept until 31 Dec 02:22".
 5. **Main opens the bin from its icon**, a bin on Main's top bar with how many recordings it holds
-   as a badge, in place of the words "Bin · 2". A screen reader hears "Bin, 2 recordings".
+   as a badge, in place of the words "Bin · 2", and shown only while the bin holds any. A screen
+   reader hears "Bin, 2 recordings".
 6. **A duration's two units are written together**, "1m05s", "14h04m" and "1d02h", in place of
    0.9 item 11's "1m 05s", everywhere a duration is shown, so one never breaks across two lines. A
    screen reader still hears it in words.
