@@ -8,6 +8,9 @@
 # raw files named below, copied off the test phone. Run it from the root of a checkout of the
 # version the README describes: it builds and installs that checkout's debug app and its tests,
 # uninstalling the app from the emulator first, so it refuses anything that is not an emulator.
+# Give it an emulator of its own, not the one Gradle manages for the tests: the settings it makes,
+# such as a 24-hour clock and Bangkok time, outlast it, and on 2026-11-30 they reached that emulator
+# and failed a test that needs a 12-hour clock.
 #
 # The pictures show the owner's real recordings, every one from 27 November 2026 to the night of
 # 30 November (decision 0029), each copied with the sensor's identity replaced by the fake
