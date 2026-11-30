@@ -216,11 +216,22 @@ in `dumpsys battery`). For a check of the status bar the battery level was faked
 screen on and level 16, is that check. It also shows light Doze at `IDLE`, reached since the line
 before.
 
-To read it: `adb pull` the log; check that night's raw file for gaps, `stream_silent`, holes in
-`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed from 9478 or
-went empty, read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop the logger
-(it ignored a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with the
-speaker on the playback bar, and write the result here with the date.
+That run ended at 02:22:28, when a new build was installed over it with `adb install -r` for a
+strap test, so the process id's next change, from 9478 to 18433, is that install, not the operating
+system. Segment `db1c` ran about 20 minutes, 14 of them unplugged, too short for this entry; its
+ending note's reason is `OTHER` ("Find why an update sometimes does not resume the recording").
+After it came a strap-test recording of 2 min 54 s, from 02:23 to 02:26; a recording started at
+02:51 and stopped from the app at 02:53:22 (`20261130T195110Z-46b4`, `user_stop`); and a debug
+build installed at about 02:54. Each changed the app's process id. The run to judge is the night's
+fresh one, the first started after 02:54, with the same settings and into the same log.
+
+To read it: `adb pull` the log; check the fresh run's raw file for gaps, `stream_silent`, holes in
+`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed or went empty
+after that run began, read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop
+the logger (it ignored a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with
+the speaker on the playback bar, and write the result here with the date. With the phone
+connected, the two claims only the test phone can settle, in "Tidy the comments, docs and
+leftovers", can be checked too.
 
 Done when a recording has run for at least 30 minutes with the phone unplugged, still, and its
 screen off, with battery optimisation left at its default, and the raw file shows no gaps and
