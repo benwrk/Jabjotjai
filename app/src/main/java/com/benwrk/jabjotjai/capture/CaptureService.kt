@@ -126,6 +126,7 @@ class CaptureService : Service() {
                 sensorAddress = requireNotNull(intent.getStringExtra(EXTRA_SENSOR_ADDRESS)),
                 continues = intent.getStringExtra(EXTRA_CONTINUES),
             )
+
             ACTION_STOP -> stop(STOP_BY_USER)
             // A null intent is the operating system re-creating the service after killing its
             // process (START_STICKY, below): resume if nobody chose that stop (decision 0013).
@@ -363,14 +364,6 @@ class CaptureService : Service() {
     }
 
     /**
-     * Reads the raw file from its first line, as it grows, and publishes what it has read as
-     * [Capture.live]: the one reader behind the notification, the beat beep, and the monitor's
-     * connection, heart rate, battery, gaps and beats (`AGENTS.md`, "Live is a reader tailing the
-     * raw file"). Reading the file, not the capturing, means a segment that stops being written
-     * shows as one. Frames are not published one by one, since nothing that reads [Capture.live]
-     * draws them.
-     */
-    /**
      * Reads the heart-rate and RR history of the segments [file]'s segment continues, in the
      * background, publishing its progress and then the history (see [EarlierTrends]); the
      * segment's own reading, the monitor and the notification never wait for it. It stops when the
@@ -417,6 +410,14 @@ class CaptureService : Service() {
         }
     }
 
+    /**
+     * Reads the raw file from its first line, as it grows, and publishes what it has read as
+     * [Capture.live]: the one reader behind the notification, the beat beep, and the monitor's
+     * connection, heart rate, battery, gaps and beats (`AGENTS.md`, "Live is a reader tailing the
+     * raw file"). Reading the file, not the capturing, means a segment that stops being written
+     * shows as one. Frames are not published one by one, since nothing that reads [Capture.live]
+     * draws them.
+     */
     private suspend fun readLive(file: File) = coroutineScope {
         // The heart-rate and RR history of the segments this one continues, read alongside (0.6).
         Capture.publishEarlierTrends(EarlierTrends.None)

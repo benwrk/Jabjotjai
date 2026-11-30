@@ -48,13 +48,16 @@ class SegmentCaptureTest {
     private fun ecg(monoNs: Long, vararg tNs: Long) = EcgRecord(monoNs / 1_000_000, monoNs, tNs.toList(), tNs.map { 100 })
     private fun acc(monoNs: Long, vararg tNs: Long) =
         AccRecord(monoNs / 1_000_000, monoNs, tNs.toList(), tNs.map { 1 }, tNs.map { 2 }, tNs.map { 3 })
-    private fun hr(monoNs: Long) = HrRecord(monoNs / 1_000_000, monoNs, 60, listOf(1024), listOf(1000),
+
+    private fun hr(monoNs: Long) = HrRecord(
+        monoNs / 1_000_000, monoNs, 60, listOf(1024), listOf(1000),
         rrAvailable = true,
         contact = true,
         contactSupported = true,
         correctedBpm = 0,
-        ppgQuality = 0
+        ppgQuality = 0,
     )
+
     private fun disconnect(monoNs: Long) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.DISCONNECTED, reason = "CONNECTION_LOST")
     private fun streamError(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_ERROR, stream = stream, message = "x")
 
@@ -163,6 +166,7 @@ class SegmentCaptureTest {
     private fun started(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_STARTED, stream = stream)
     private fun silentSince(monoNs: Long, stream: String, sinceMonoNs: Long) =
         EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_SILENT, stream = stream, sinceMonoNs = sinceMonoNs)
+
     @Suppress("SameParameterValue") // Its stream named, as started and silentSince name theirs.
     private fun heard(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_HEARD, stream = stream)
     private fun checkSilenceAt(monoNs: Long) = segment.checkSilence(Stamp(monoNs / 1_000_000, monoNs))

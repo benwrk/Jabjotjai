@@ -115,6 +115,7 @@ fun trendExtent(trends: List<TrendSnapshot>, fromNs: Long, toNs: Long, filter: T
         }
         return found.copyOf(size)
     }
+
     val values = valuesWhere(filter::scales).takeIf { it.isNotEmpty() } ?: valuesWhere(filter::shows)
     if (values.isEmpty()) return null
     values.sort()

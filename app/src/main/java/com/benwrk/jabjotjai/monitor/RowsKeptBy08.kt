@@ -40,6 +40,7 @@ object RowsKeptBy08 {
 
         // Each cascade, with the height of each of its graphs, in rows; a graph not cascaded is a cascade of one.
         class Cascade(val first: ChartTrace, val heights: MutableList<Int>)
+
         val cascades = mutableListOf<Cascade>()
         for (part in parts) {
             val joined = part.startsWith("+")

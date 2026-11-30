@@ -57,8 +57,12 @@ class ContrastTest {
         add(Pair("onTechnical on technical", clinical.onTechnical, clinical.technical, TEXT))
         // The signals: text on the monitor's black, and swatches on the cog menu's panels.
         val signal = mapOf(
-            "ecg" to signals.ecg, "heartRate" to signals.heartRate, "rr" to signals.rr,
-            "accX" to signals.accX, "accY" to signals.accY, "accZ" to signals.accZ,
+            "ecg" to signals.ecg,
+            "heartRate" to signals.heartRate,
+            "rr" to signals.rr,
+            "accX" to signals.accX,
+            "accY" to signals.accY,
+            "accZ" to signals.accZ,
         )
         for ((name, color) in signal) {
             addAll(on(name, color, mapOf("surface" to scheme.surface), TEXT))

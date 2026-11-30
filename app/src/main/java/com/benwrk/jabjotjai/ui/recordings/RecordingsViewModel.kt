@@ -175,7 +175,14 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private fun readAll() {
         val started = SystemClock.elapsedRealtime()
         val read = RecordingIndex.read(rawDirectory)
-        Log.i(TAG, "listed ${read.recordings.size} recordings, ${read.recordings.sumOf { it.segments.size }} segments, in ${SystemClock.elapsedRealtime() - started} ms")
+        Log.i(
+            TAG,
+            "listed ${read.recordings.size} recordings, ${
+                read.recordings.sumOf {
+                    it.segments.size
+                }
+            } segments, in ${SystemClock.elapsedRealtime() - started} ms",
+        )
         mutableList.value = read
         val running = (Capture.state.value as? CaptureState.Running)?.file
         mutableNothingRecordedIds.value = idsWithNothingRecorded(

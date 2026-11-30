@@ -105,7 +105,14 @@ class DisplaySettingsTest {
     @Test
     fun settingsKeptBeforeThereWereRowsGetTheRows08ShowedWithTheGainKept() {
         // What 0.3 kept: no rows, so 0.4 to 0.8 showed their default rows, at the gains kept.
-        val keptBy03 = mapOf("sweep" to "MM_12_5", "ecg_auto" to false, "ecg_gain_index" to 1, "acc_auto" to true, "acc_scale_index" to 2, "calibration_pulse" to false)
+        val keptBy03 = mapOf(
+            "sweep" to "MM_12_5",
+            "ecg_auto" to false,
+            "ecg_gain_index" to 1,
+            "acc_auto" to true,
+            "acc_scale_index" to 2,
+            "calibration_pulse" to false,
+        )
         assertEquals(
             DisplaySettings(
                 traces = listOf(

@@ -64,7 +64,10 @@ class RecordingWithFakeSensorTest {
 
         val file = startRecording()
         await("frames of every stream") {
-            records(file).takeIf { written -> written.count { it is EcgRecord } >= 3 && written.count { it is AccRecord } >= 3 && written.count { it is HrRecord } >= 2 }
+            records(file).takeIf { written ->
+                written.count { it is EcgRecord } >= 3 && written.count { it is AccRecord } >= 3 &&
+                    written.count { it is HrRecord } >= 2
+            }
         }
         stopAndWait(file)
 
@@ -83,7 +86,12 @@ class RecordingWithFakeSensorTest {
         val acc = written.filterIsInstance<AccRecord>()
         val sentAcc = synchronized(sensor.sentAcc) { sensor.sentAcc.drop(accSentBefore).take(acc.size) }
         assertEquals(sentAcc.map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
-        assertEquals(sentAcc.map { frame -> frame.samples.map { listOf(it.x, it.y, it.z) } }, acc.map { record -> record.tNs.indices.map { listOf(record.xMg[it], record.yMg[it], record.zMg[it]) } })
+        assertEquals(
+            sentAcc.map { frame ->
+                frame.samples.map { listOf(it.x, it.y, it.z) }
+            },
+            acc.map { record -> record.tNs.indices.map { listOf(record.xMg[it], record.yMg[it], record.zMg[it]) } },
+        )
 
         val hr = written.filterIsInstance<HrRecord>()
         val sentHr = synchronized(sensor.sentHr) { sensor.sentHr.drop(hrSentBefore).take(hr.size) }
@@ -99,7 +107,9 @@ class RecordingWithFakeSensorTest {
     fun aDropoutIsWrittenAsAGapInEachStreamSpanningTheTimeLost() {
         val file = startRecording()
         await("frames before the dropout") {
-            records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 && written.count { it is AccRecord } >= 2 && written.any { it is HrRecord } }
+            records(file).takeIf { written ->
+                written.count { it is EcgRecord } >= 2 && written.count { it is AccRecord } >= 2 && written.any { it is HrRecord }
+            }
         }
         sensor.dropOut()
         Thread.sleep(DROPOUT_MS)

@@ -135,6 +135,7 @@ object RecordingIndex {
             end != null -> SegmentEnding.Ended(end.reason)
             note.isFile -> RawCodec.decodeEnding(note.readText().trim())?.let { SegmentEnding.Noted(it) }
                 ?: SegmentEnding.NoteUnreadable("the ending note ${note.name} cannot be read")
+
             else -> SegmentEnding.Open
         }
         return Segment(file, header, file.length(), lastRecords.lastOrNull()?.receivedAt(), ending)

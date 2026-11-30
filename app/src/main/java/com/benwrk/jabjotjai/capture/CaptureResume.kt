@@ -129,8 +129,9 @@ enum class StopCause(val resumesByItself: Boolean) {
          * system delivered, rather than on the name this app stored beside it.
          */
         fun of(exit: ProcessExit?): StopCause = when (exit?.reasonCode) {
-            ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_LOW_MEMORY,
+            ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_LOW_MEMORY -> OPERATING_SYSTEM
             ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER -> OPERATING_SYSTEM
+
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
             ApplicationExitInfo.REASON_USER_STOPPED -> TASK_MANAGER
@@ -229,10 +230,12 @@ object CaptureRecovery {
                 RunningCaptureStore.clear(context)
                 Recovery.None
             }
+
             is Inspection.Unclean -> {
                 Log.i(TAG, "${running.segment} ended without its end record: ${inspected.note.exit?.reason ?: "no exit record"}")
                 Recovery.Found(UncleanEnd(running, inspected.note))
             }
+
             is Inspection.Failed -> {
                 Log.w(TAG, "cannot tell how ${running.segment} ended: ${inspected.message}")
                 Recovery.Failed(inspected.message)
@@ -262,6 +265,7 @@ object CaptureRecovery {
             lines.any { it is RawLine.Record && it.record is EndRecord } -> Inspection.Ended
             noteFile.isFile -> RawCodec.decodeEnding(noteFile.readText().trim())?.let { Inspection.Unclean(it) }
                 ?: Inspection.Failed("the ending note ${noteFile.name} cannot be read")
+
             else -> {
                 val note = EndingNote(
                     segment = segment,

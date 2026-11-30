@@ -111,6 +111,7 @@ object RawEvents {
     const val CONNECTED = "connected"
     const val DISCONNECTED = "disconnected"
     const val FEATURE_READY = "feature_ready"
+
     /** One item of the sensor's Bluetooth Device Information; `device_info` in schema 1.x. */
     const val SENSOR_INFO = "sensor_info"
     const val BATTERY = "battery"

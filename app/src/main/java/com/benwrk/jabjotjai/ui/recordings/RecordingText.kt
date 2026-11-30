@@ -106,6 +106,7 @@ internal object RecordingText {
                 StopCause.UNKNOWN -> R.string.ending_unknown
             },
         )
+
         SegmentEnding.Open -> context.getString(R.string.ending_open)
         is SegmentEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
     }

@@ -38,7 +38,12 @@ class RecordingIndexTest {
         // 5794 continues 3af1; 31fd continues 250d, which is not among the references.
         val list = RecordingIndex.read(File(reference, "1.2"))
         assertEquals(emptyList<UnreadableFile>(), list.unreadable)
-        assertEquals(listOf(listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")), list.recordings.map { r -> r.segments.map { it.id } })
+        assertEquals(
+            listOf(listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")),
+            list.recordings.map { r ->
+                r.segments.map { it.id }
+            },
+        )
 
         val (forceStopped, updated) = list.recordings
         assertTrue(forceStopped.beginningMissing)

@@ -21,7 +21,12 @@ class RecoveryGuardTest {
         val guard = RecoveryGuard()
         guard.hold()
         var looked = false
-        assertNull(guard.unlessHeld { looked = true; "found" })
+        assertNull(
+            guard.unlessHeld {
+                looked = true
+                "found"
+            },
+        )
         assertEquals(false, looked)
     }
 
@@ -31,7 +36,13 @@ class RecoveryGuardTest {
         guard.hold()
         val events = mutableListOf<String>()
         guard.release { events += "forgotten" }
-        assertEquals("found", guard.unlessHeld { events += "looked"; "found" })
+        assertEquals(
+            "found",
+            guard.unlessHeld {
+                events += "looked"
+                "found"
+            },
+        )
         assertEquals(listOf("forgotten", "looked"), events)
     }
 

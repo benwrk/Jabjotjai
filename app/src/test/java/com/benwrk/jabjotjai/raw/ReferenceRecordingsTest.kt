@@ -159,7 +159,10 @@ class ReferenceRecordingsTest {
         val segment = read.read.single()
         assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3), segment.timeline.stateAt(segment.endNs))
         assertEquals(live.heartRateTrend.breaks(), earlier.heartRateTrend.breaks())
-        for ((name, ofLive, ofEarlier) in listOf(Triple("heart rate", live.heartRateTrend, earlier.heartRateTrend), Triple("RR", live.rrTrend, earlier.rrTrend))) {
+        for ((name, ofLive, ofEarlier) in listOf(
+            Triple("heart rate", live.heartRateTrend, earlier.heartRateTrend),
+            Triple("RR", live.rrTrend, earlier.rrTrend),
+        )) {
             assertEquals(name, ofLive.size, ofEarlier.size)
             assertEquals(name, ofLive.tNs.take(ofLive.size), ofEarlier.tNs.take(ofEarlier.size))
             assertEquals(name, ofLive.values.take(ofLive.size), ofEarlier.values.take(ofEarlier.size))

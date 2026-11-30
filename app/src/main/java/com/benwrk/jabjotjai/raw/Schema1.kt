@@ -23,6 +23,7 @@ internal object Schema1 {
         } else {
             record
         }
+
         else -> record
     }
 

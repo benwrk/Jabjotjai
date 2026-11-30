@@ -67,7 +67,11 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
             modifier = Modifier.padding(top = spacing.small),
             inlineContent = sensorInlineContent(),
         )
-        Row(Modifier.padding(top = spacing.medium), horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(top = spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilledActionButton(stringResource(R.string.resume_resume), onClick = onResume)
             TextActionButton(stringResource(R.string.resume_dismiss), onClick = onDismiss)
         }

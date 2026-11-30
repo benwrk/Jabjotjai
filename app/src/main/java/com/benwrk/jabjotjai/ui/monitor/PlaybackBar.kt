@@ -128,14 +128,20 @@ fun PlaybackBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                JumpButton(R.drawable.ic_jump_back, pluralStringResource(R.plurals.playback_jump_back, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null) { onJump(-JUMP_NS) }
+                JumpButton(R.drawable.ic_jump_back, pluralStringResource(R.plurals.playback_jump_back, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null) {
+                    onJump(-JUMP_NS)
+                }
                 SmallIconButton(
                     icon = if (playback.paused) R.drawable.ic_play else R.drawable.ic_pause,
                     description = stringResource(if (playback.paused) R.string.playback_play else R.string.playback_pause),
                     onClick = onTogglePause,
                     enabled = !finished || (startNs != null && !(playback.paused && atEnd)),
                 )
-                JumpButton(R.drawable.ic_jump_forward, pluralStringResource(R.plurals.playback_jump_forward, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null && !live && !atEnd) {
+                JumpButton(
+                    R.drawable.ic_jump_forward,
+                    pluralStringResource(R.plurals.playback_jump_forward, JUMP_SECONDS, JUMP_SECONDS),
+                    enabled = startNs != null && !live && !atEnd,
+                ) {
                     onJump(JUMP_NS)
                 }
                 val time = if (settings.timeFromStart || finished) {

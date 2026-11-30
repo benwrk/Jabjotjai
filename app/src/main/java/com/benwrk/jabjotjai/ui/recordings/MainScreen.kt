@@ -148,7 +148,10 @@ fun MainScreen(
                             // The offer to resume comes first, as the main action while it shows.
                             val offer = recovery
                             when (offer) {
-                                is Recovery.Found -> ResumeOffer(offer.unclean, onResume = { onResume(offer.unclean.running) }, onDismiss = viewModel::dismissRecovery)
+                                is Recovery.Found -> ResumeOffer(offer.unclean, onResume = {
+                                    onResume(offer.unclean.running)
+                                }, onDismiss = viewModel::dismissRecovery)
+
                                 is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
                                 Recovery.None -> Unit
                             }
@@ -384,6 +387,7 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
         add(RecordingText.size(context, recording.bytes))
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
+
     val shownParts = parts { Durations.short(resources, it) }
     val sensor = SensorName.of(recording.sensor.name)
     val spokenKind = sensor.spokenKind(resources.getString(R.string.sensor_spoken))

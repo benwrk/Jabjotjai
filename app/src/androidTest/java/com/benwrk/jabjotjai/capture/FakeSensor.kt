@@ -63,6 +63,7 @@ class ReferenceFrames(
                     is EventRecord -> if (record.event == RawEvents.SETTINGS && record.stream != null && record.selected != null) {
                         selected[record.stream] = record.selected
                     }
+
                     else -> Unit
                 }
             }
@@ -111,11 +112,15 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    @Volatile private var callback: PolarBleApiCallbackProvider? = null
+    @Volatile
+    private var callback: PolarBleApiCallbackProvider? = null
 
     /** Counts connections, so a stream started on an earlier one stops. */
-    @Volatile private var connection = 0
-    @Volatile private var connected = false
+    @Volatile
+    private var connection = 0
+
+    @Volatile
+    private var connected = false
 
     /**
      * Streams held quiet by [hold]: each frame that falls due while its stream is held is skipped,
@@ -124,7 +129,8 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     private val held: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     /** When replaying began, on the device's monotonic clock; the reference's first frame is due then. */
-    @Volatile private var replayStartNs = 0L
+    @Volatile
+    private var replayStartNs = 0L
 
     private val firstNs = minOf(reference.ecg.first().monoNs, reference.acc.first().monoNs, reference.hr.first().monoNs)
 
@@ -172,8 +178,14 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             PolarHrData(
                 listOf(
                     PolarHrData.PolarHrSample(
-                        frame.bpm, frame.correctedBpm, frame.ppgQuality, frame.rr1024, frame.rrMs,
-                        frame.rrAvailable, frame.contact, frame.contactSupported,
+                        frame.bpm,
+                        frame.correctedBpm,
+                        frame.ppgQuality,
+                        frame.rr1024,
+                        frame.rrMs,
+                        frame.rrAvailable,
+                        frame.contact,
+                        frame.contactSupported,
                     ),
                 ),
             ).also { sentHr += it }

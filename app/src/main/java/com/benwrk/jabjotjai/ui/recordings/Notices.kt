@@ -24,6 +24,7 @@ fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
         val (text, action) = when (shown) {
             is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.deleted.size, shown.deleted.size) to
                 resources.getString(R.string.notice_undo)
+
             is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
             is Notice.Restored -> resources.getQuantityString(R.plurals.notice_restored, shown.count, shown.count) to null
             is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null

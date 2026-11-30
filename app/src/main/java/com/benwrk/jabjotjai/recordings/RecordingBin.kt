@@ -60,7 +60,9 @@ class RecordingBin(
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot make $directory")
         val note = File(directory, NOTE)
         // A recording deleted again after a delete was cut short keeps the time it first went.
-        if (!note.isFile) note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = nowWallMs())) + "\n")
+        if (!note.isFile) {
+            note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = nowWallMs())) + "\n")
+        }
         for (segment in recording.segments.map { it.id }) {
             for (file in filesOf(rawDirectory, segment)) move(file, File(directory, file.name))
         }

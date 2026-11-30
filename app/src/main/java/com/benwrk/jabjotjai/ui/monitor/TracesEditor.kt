@@ -127,7 +127,13 @@ fun TracesEditor(
                                     onChange(traces.swapped(index, index + 1))
                                     open = index + 1
                                 },
-                                unavailable = if (index == traces.lastIndex) unavailableBecause(stringResource(R.string.display_unavailable_bottom), explain) else null,
+                                unavailable = if (index ==
+                                    traces.lastIndex
+                                ) {
+                                    unavailableBecause(stringResource(R.string.display_unavailable_bottom), explain)
+                                } else {
+                                    null
+                                },
                             )
                             DestructiveActionButton(
                                 stringResource(R.string.display_trace_remove),
@@ -135,7 +141,13 @@ fun TracesEditor(
                                     onChange(traces.filterIndexed { i, _ -> i != index })
                                     open = null
                                 },
-                                unavailable = if (traces.size == 1) unavailableBecause(stringResource(R.string.display_unavailable_last_trace), explain) else null,
+                                unavailable = if (traces.size ==
+                                    1
+                                ) {
+                                    unavailableBecause(stringResource(R.string.display_unavailable_last_trace), explain)
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -264,7 +276,13 @@ private fun RangeSettings(trace: ChartTrace, steps: RangeSteps, rangeInUse: () -
             raiseDescription = stringResource(R.string.display_trace_high_up),
             onLower = { set(fixed.low, fixed.high - steps.step) },
             onRaise = { set(fixed.low, fixed.high + steps.step) },
-            lowerUnavailable = if (fixed.high - steps.step <= fixed.low) unavailableBecause(stringResource(R.string.display_unavailable_high_low), explain) else null,
+            lowerUnavailable = if (fixed.high - steps.step <=
+                fixed.low
+            ) {
+                unavailableBecause(stringResource(R.string.display_unavailable_high_low), explain)
+            } else {
+                null
+            },
             raiseUnavailable = if (fixed.high + steps.step > steps.highest) {
                 unavailableBecause(stringResource(R.string.display_unavailable_high_ceiling, steps.highest, unit), explain)
             } else {

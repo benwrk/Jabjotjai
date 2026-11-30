@@ -174,6 +174,7 @@ class PolarH10Link(
                         startStream(RawStreams.ECG)
                         startStream(RawStreams.ACC)
                     }
+
                     PolarBleSdkFeature.FEATURE_HR -> startStream(RawStreams.HR)
                     else -> Unit
                 }
@@ -219,20 +220,23 @@ class PolarH10Link(
         if (running != null && running.connection == connection && running.job.isActive) return
         running?.job?.cancel()
         val startedOn = connection
-        streams[stream] = RunningStream(startedOn, scope.launch {
-            keepStreaming(
-                attempt = {
-                    when (stream) {
-                        RawStreams.ECG -> streamEcg()
-                        RawStreams.ACC -> streamAcc()
-                        RawStreams.HR -> streamHr()
-                    }
-                },
-                onError = { message -> segment.streamError(streamError(stream, message)) },
-                wanted = { !stopped && connection == startedOn },
-                nowMs = { clock.monoNs() / 1_000_000 },
-            )
-        })
+        streams[stream] = RunningStream(
+            startedOn,
+            scope.launch {
+                keepStreaming(
+                    attempt = {
+                        when (stream) {
+                            RawStreams.ECG -> streamEcg()
+                            RawStreams.ACC -> streamAcc()
+                            RawStreams.HR -> streamHr()
+                        }
+                    },
+                    onError = { message -> segment.streamError(streamError(stream, message)) },
+                    wanted = { !stopped && connection == startedOn },
+                    nowMs = { clock.monoNs() / 1_000_000 },
+                )
+            },
+        )
     }
 
     private fun streamError(stream: String, message: String) =

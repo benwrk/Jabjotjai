@@ -221,6 +221,7 @@ private fun App(
                     onOpenBin = { page = Page.Bin },
                     onResume = { stopped -> Capture.resume(context, stopped) },
                 )
+
                 Page.Picker -> {
                     BackHandler { page = Page.Main }
                     // The scan ends with the picker, rather than running on behind Main until it times out.
@@ -239,6 +240,7 @@ private fun App(
                         }
                     }
                 }
+
                 is Page.Recording -> {
                     BackHandler { page = Page.Main }
                     RecordingScreen(
@@ -250,6 +252,7 @@ private fun App(
                         onView = { page = Page.View(current.recordingId) },
                     )
                 }
+
                 is Page.View -> {
                     val back = { page = if (current.fromMain) Page.Main else Page.Recording(current.recordingId) }
                     BackHandler(onBack = back)
@@ -266,6 +269,7 @@ private fun App(
                         LaunchedEffect(Unit) { back() }
                     }
                 }
+
                 Page.Bin -> {
                     BackHandler { page = Page.Main }
                     BinScreen(viewModel = recordingsViewModel, onBack = { page = Page.Main })

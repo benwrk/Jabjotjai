@@ -82,6 +82,7 @@ fun RecordingScreen(
             } else {
                 resources.getQuantityString(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs))
             }
+
             val facts = listOf(
                 Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs)),
                 Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs)),
@@ -96,7 +97,10 @@ fun RecordingScreen(
                     interrupted { Durations.short(resources, it) },
                     heard = interrupted { Durations.spoken(resources, it) },
                 ),
-                Fact(stringResource(R.string.recording_ended), if (isRunning) stringResource(R.string.ending_running) else RecordingText.ending(context, recording.ending)),
+                Fact(
+                    stringResource(R.string.recording_ended),
+                    if (isRunning) stringResource(R.string.ending_running) else RecordingText.ending(context, recording.ending),
+                ),
                 Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes)),
             )
             // The labels' column is as wide as the widest label as drawn, so the values line up and no
@@ -125,12 +129,22 @@ fun RecordingScreen(
                 if (filesOpen) {
                     Column(Modifier.padding(top = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
                         recording.segments.first().header.continues?.takeIf { recording.beginningMissing }?.let { missing ->
-                            Text(stringResource(R.string.recording_continues_missing, missing), color = MaterialTheme.clinicalColors.warning, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                stringResource(R.string.recording_continues_missing, missing),
+                                color = MaterialTheme.clinicalColors.warning,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                         for (segment in recording.segments) {
                             Column {
                                 Text(segment.file.name, style = MaterialTheme.typography.bodySmall)
-                                val ending = if (isRunning && segment == recording.segments.last()) stringResource(R.string.ending_running) else RecordingText.ending(context, segment.ending)
+                                val ending = if (isRunning &&
+                                    segment == recording.segments.last()
+                                ) {
+                                    stringResource(R.string.ending_running)
+                                } else {
+                                    RecordingText.ending(context, segment.ending)
+                                }
                                 Text(
                                     stringResource(R.string.recording_file, RecordingText.size(context, segment.bytes), ending),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

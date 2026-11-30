@@ -60,14 +60,24 @@ class MonitorModelTest {
     @Test
     fun showsHeartRateAsTheSensorReportedIt() {
         val model = MonitorModel()
-        model.feed(HrRecord(0, 9, bpm = 58, rr1024 = listOf(1060), rrMs = listOf(1035), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0))
+        model.feed(
+            HrRecord(
+                0, 9, bpm = 58,
+                rr1024 = listOf(
+                    1060,
+                ),
+                rrMs = listOf(1035), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0,
+            ),
+        )
         assertEquals(HeartRate(bpm = 58, lastRrMs = 1035, contact = true, receivedMonoNs = 9), model.snapshot().heartRate)
     }
 
     @Test
     fun contactIsUnknownWhenTheSensorDoesNotReportIt() {
         val model = MonitorModel()
-        model.feed(HrRecord(0, 9, 58, emptyList(), emptyList(), rrAvailable = false, contact = false, contactSupported = false, correctedBpm = 0, ppgQuality = 0))
+        model.feed(
+            HrRecord(0, 9, 58, emptyList(), emptyList(), rrAvailable = false, contact = false, contactSupported = false, correctedBpm = 0, ppgQuality = 0),
+        )
         assertNull(model.snapshot().heartRate!!.contact)
         assertNull(model.snapshot().heartRate!!.lastRrMs)
     }

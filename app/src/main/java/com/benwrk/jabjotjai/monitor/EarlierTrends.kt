@@ -188,6 +188,7 @@ private fun readSegments(
                             RawEvents.BATTERY -> true.also { battery = record.levelPct }
                             else -> false
                         }
+
                         is GapRecord -> true.also { gaps++ }
                         else -> false
                     }
@@ -267,14 +268,18 @@ sealed interface EarlierTrends {
  * earlier segment on the current segment's clock (see [clockShiftNs]); the sensor's own sample
  * times stay as it sent them. Nothing is copied when there is nothing to move, the usual case.
  */
-internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) this else when (this) {
-    is HeaderRecord -> copy(start = start.copy(monoNs = start.monoNs + ns))
-    is EventRecord -> copy(monoNs = monoNs + ns)
-    is EcgRecord -> copy(monoNs = monoNs + ns)
-    is AccRecord -> copy(monoNs = monoNs + ns)
-    is HrRecord -> copy(monoNs = monoNs + ns)
-    is GapRecord -> copy(fromMonoNs = fromMonoNs + ns, toMonoNs = toMonoNs?.plus(ns))
-    is EndRecord -> copy(monoNs = monoNs + ns)
+internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
+    this
+} else {
+    when (this) {
+        is HeaderRecord -> copy(start = start.copy(monoNs = start.monoNs + ns))
+        is EventRecord -> copy(monoNs = monoNs + ns)
+        is EcgRecord -> copy(monoNs = monoNs + ns)
+        is AccRecord -> copy(monoNs = monoNs + ns)
+        is HrRecord -> copy(monoNs = monoNs + ns)
+        is GapRecord -> copy(fromMonoNs = fromMonoNs + ns, toMonoNs = toMonoNs?.plus(ns))
+        is EndRecord -> copy(monoNs = monoNs + ns)
+    }
 }
 
 /**

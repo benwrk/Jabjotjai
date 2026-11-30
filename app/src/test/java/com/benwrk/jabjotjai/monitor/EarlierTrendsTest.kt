@@ -134,7 +134,10 @@ class EarlierTrendsTest {
         val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "a")
         val progress = mutableListOf<Float>()
         val read = readEarlierTrends(MonitorModel(), folder.root, b, onProgress = { progress += it })
-        assertEquals(EarlierTrendsRead(segments = 1, bytes = File(folder.root, "a.jsonl").length(), unreadable = 0, finished = true), read.copy(read = emptyList()))
+        assertEquals(
+            EarlierTrendsRead(segments = 1, bytes = File(folder.root, "a.jsonl").length(), unreadable = 0, finished = true),
+            read.copy(read = emptyList()),
+        )
         assertEquals(listOf("a.jsonl"), read.read.map { it.file.name })
         assertTrue("several steps reported: $progress", progress.size > 2)
         assertEquals(progress.sorted(), progress)

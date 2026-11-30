@@ -38,7 +38,13 @@ class NotificationContentTest {
         listOf(
             EventRecord(0, startMonoNs, RawEvents.CONNECTED),
             EventRecord(0, startMonoNs, RawEvents.BATTERY, levelPct = 90),
-            HrRecord(0, startMonoNs + second, bpm = 72, rr1024 = listOf(850), rrMs = listOf(830), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0),
+            HrRecord(
+                0, startMonoNs + second, bpm = 72,
+                rr1024 = listOf(
+                    850,
+                ),
+                rrMs = listOf(830), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0,
+            ),
         ).forEach { model.accept(RawLine.Record(it)) }
         return model.snapshot()
     }
@@ -48,17 +54,42 @@ class NotificationContentTest {
     @Test
     fun withTheScreenOnItShowsTheHeartRateAndTheLastRrInterval() {
         val fresh = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 2 * second, readFailed = false, screenOn = true)
-        assertEquals(NotificationContent(bpm = 72, rrMs = 830, contact = true, connection = RawEvents.CONNECTED, gaps = 0, batteryPercentage = 90, readFailed = false), fresh)
+        assertEquals(
+            NotificationContent(bpm = 72, rrMs = 830, contact = true, connection = RawEvents.CONNECTED, gaps = 0, batteryPercentage = 90, readFailed = false),
+            fresh,
+        )
 
         // 3725 s after the start the heart rate is stale, and its RR interval and contact go with it.
         val stale = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 3_725 * second, readFailed = false, screenOn = true)
-        assertEquals(NotificationContent(bpm = null, rrMs = null, contact = null, connection = RawEvents.CONNECTED, gaps = 0, batteryPercentage = 90, readFailed = false), stale)
+        assertEquals(
+            NotificationContent(
+                bpm = null,
+                rrMs = null,
+                contact = null,
+                connection = RawEvents.CONNECTED,
+                gaps = 0,
+                batteryPercentage = 90,
+                readFailed = false,
+            ),
+            stale,
+        )
     }
 
     @Test
     fun withTheScreenOffItLeavesOutWhatChangesAtEveryBeatAndKeepsTheRest() {
         val content = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 2 * second, readFailed = false, screenOn = false)
-        assertEquals(NotificationContent(bpm = null, rrMs = null, contact = true, connection = RawEvents.CONNECTED, gaps = 0, batteryPercentage = 90, readFailed = false), content)
+        assertEquals(
+            NotificationContent(
+                bpm = null,
+                rrMs = null,
+                contact = true,
+                connection = RawEvents.CONNECTED,
+                gaps = 0,
+                batteryPercentage = 90,
+                readFailed = false,
+            ),
+            content,
+        )
     }
 
     @Test
@@ -71,6 +102,9 @@ class NotificationContentTest {
     @Test
     fun beforeAnythingIsReadOnlyTheFailureIsKnown() {
         val content = NotificationContent.of(MonitorSnapshot.EMPTY, nowMonoNs = 5 * second, readFailed = true, screenOn = true)
-        assertEquals(NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = true), content)
+        assertEquals(
+            NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = true),
+            content,
+        )
     }
 }

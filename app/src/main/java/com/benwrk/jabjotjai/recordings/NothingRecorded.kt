@@ -55,6 +55,7 @@ private fun holdsNoFrame(file: File, header: HeaderRecord): Boolean {
                     is HeaderRecord, is EventRecord, is GapRecord, is EndRecord -> false
                     is EcgRecord, is AccRecord, is HrRecord -> true
                 }
+
                 is RawLine.Unknown, is RawLine.Malformed -> true
             }
         }

@@ -44,10 +44,11 @@ fun Playback.positionNs(nowNs: Long): Long = when (this) {
 }
 
 /** The speed playing at: 1× at live. */
-val Playback.speed: Float get() = when (this) {
-    Playback.Live -> 1f
-    is Playback.Past -> speed
-}
+val Playback.speed: Float
+    get() = when (this) {
+        Playback.Live -> 1f
+        is Playback.Past -> speed
+    }
 
 /** Whether time is standing still. */
 val Playback.paused: Boolean get() = this is Playback.Past && paused
@@ -103,7 +104,10 @@ fun Playback.caughtUp(nowNs: Long): Playback {
 fun Playback.jump(byNs: Long, startNs: Long, nowNs: Long): Playback = seek(positionNs(nowNs) + byNs, startNs, nowNs)
 
 /** Paused at [targetNs], at the same speed, still bounded by a finished recording's end. */
-fun Playback.pausedAt(targetNs: Long, nowNs: Long): Playback.Past = Playback.Past(targetNs, nowNs, speed, paused = true, endNs = (this as? Playback.Past)?.endNs)
+fun Playback.pausedAt(
+    targetNs: Long,
+    nowNs: Long,
+): Playback.Past = Playback.Past(targetNs, nowNs, speed, paused = true, endNs = (this as? Playback.Past)?.endNs)
 
 /** How far the jump buttons move the playhead. */
 const val JUMP_NS: Long = 15_000_000_000L

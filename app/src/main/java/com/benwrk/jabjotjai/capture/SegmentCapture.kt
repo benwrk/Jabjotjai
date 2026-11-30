@@ -47,9 +47,11 @@ class SegmentCapture(private val writer: RawWriter) {
 
     fun event(event: EventRecord) {
         write(event)
-        if (event.event == RawEvents.STREAM_STARTED) event.stream?.let { stream ->
-            heardSince[stream] = event.monoNs
-            silent -= stream
+        if (event.event == RawEvents.STREAM_STARTED) {
+            event.stream?.let { stream ->
+                heardSince[stream] = event.monoNs
+                silent -= stream
+            }
         }
     }
 

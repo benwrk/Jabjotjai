@@ -21,7 +21,10 @@ object RawFileEnd {
         val (atLineStart, text) = RandomAccessFile(file, "r").use { raf ->
             val start = (raf.length() - tailBytes).coerceAtLeast(0L)
             // The part read starts at a line's start if it starts the file, or follows a newline.
-            val atLineStart = start == 0L || raf.run { seek(start - 1); read() == '\n'.code }
+            val atLineStart = start == 0L || raf.run {
+                seek(start - 1)
+                read() == '\n'.code
+            }
             val bytes = ByteArray((raf.length() - start).toInt())
             raf.seek(start)
             raf.readFully(bytes)

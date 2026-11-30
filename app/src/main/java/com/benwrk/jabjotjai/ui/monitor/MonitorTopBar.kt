@@ -148,6 +148,7 @@ fun MonitorTopBar(
         val side = TOP_BAR_SIDE.roundToPx()
         val edge = TOP_BAR_EDGE.roundToPx()
         val gap = TOP_BAR_GAP.roundToPx()
+
         // A width each part needs to stay on one line, asked without measuring it, since a part can
         // be measured only once.
         fun Measurable.natural() = maxIntrinsicWidth(Constraints.Infinity)
@@ -161,6 +162,7 @@ fun MonitorTopBar(
             heart = heartPart.natural(),
             controls = controlsPart.natural(),
         )
+
         fun Measurable.within(width: Int) = measure(Constraints(maxWidth = width))
         val all = plan.width
         val start = startPart.within(plan.startRoom)
@@ -171,8 +173,10 @@ fun MonitorTopBar(
         val outer = if (constraints.hasBoundedWidth) {
             constraints.maxWidth
         } else {
-            2 * side + listOf(start, warnings, vitals, heart, controls).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) }
+            2 * side +
+                listOf(start, warnings, vitals, heart, controls).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) }
         }
+
         // From the right edge leftwards, each after a gap from the last, skipping a part with nothing in it.
         fun Placeable.PlacementScope.fromRight(parts: List<Placeable>, top: Int, height: Int) {
             var right = outer - side
@@ -258,7 +262,13 @@ private fun SensorLabel(sensorId: String, sensorName: String, connection: String
         WithTip(sensorName) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_sensor), contentDescription = null, tint = MonitorColors.Text, modifier = Modifier.size(18.dp))
-                Text(sensorId, color = MonitorColors.Text, fontFamily = MonitorMono, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp))
+                Text(
+                    sensorId,
+                    color = MonitorColors.Text,
+                    fontFamily = MonitorMono,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
         }
         WithTip(stringResource(state), Modifier.padding(start = 6.dp), tint = color) {
@@ -388,7 +398,12 @@ private fun BatteryOptimisationWarning() {
         tint = MonitorColors.Warning,
         onClick = { askToRunUnrestricted(context) },
     ) {
-        Icon(painterResource(R.drawable.ic_battery_alert), contentDescription = stringResource(R.string.monitor_battery_optimised), tint = MonitorColors.Warning, modifier = Modifier.size(24.dp))
+        Icon(
+            painterResource(R.drawable.ic_battery_alert),
+            contentDescription = stringResource(R.string.monitor_battery_optimised),
+            tint = MonitorColors.Warning,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
@@ -474,7 +489,13 @@ private fun IconSlot(icon: @Composable () -> Unit) {
  */
 @Composable
 private fun Value(value: String, cells: Int, color: Color, alignEnd: Boolean = true) {
-    Text(if (alignEnd) value.inCells(cells) else value.padEnd(cells), color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp))
+    Text(
+        if (alignEnd) value.inCells(cells) else value.padEnd(cells),
+        color = color,
+        fontFamily = MonitorMono,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(start = 4.dp),
+    )
 }
 
 /** What a battery glyph carries inside it, to tell the device's from the sensor's. */
@@ -514,6 +535,7 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
                 }
                 drawPath(bolt, markColor)
             }
+
             BatteryMark.PLUGGED -> {
                 // A plug on its side, prongs to the right and its cord to the left.
                 val unit = height
@@ -523,6 +545,7 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
                 }
                 drawRect(markColor, Offset(centre.x - unit * 0.4f, centre.y - unit * 0.05f), Size(unit * 0.18f, unit * 0.1f))
             }
+
             BatteryMark.SENSOR -> {
                 // A square as tall as the battery, named so; the IDE's UnnecessaryVariable would inline it.
                 @Suppress("UnnecessaryVariable")
@@ -536,7 +559,13 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
 }
 
 /** Amber when low, as the system status bar warns. */
-private fun batteryColor(percentage: Int?): Color = if (percentage != null && percentage <= LOW_BATTERY_PERCENTAGE) MonitorColors.Warning else MonitorColors.Secondary
+private fun batteryColor(percentage: Int?): Color = if (percentage != null &&
+    percentage <= LOW_BATTERY_PERCENTAGE
+) {
+    MonitorColors.Warning
+} else {
+    MonitorColors.Secondary
+}
 
 @Composable
 private fun percent(percentage: Int?): String =
@@ -630,4 +659,3 @@ private const val PERCENT_CELLS = 4
 private const val RR_CELLS = 4
 private const val GAP_CELLS = 3
 private const val CONTACT_CELLS = 3
-

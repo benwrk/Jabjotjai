@@ -139,6 +139,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                         ecgGaps.trim(it, keepNs)
                     }
                 }
+
                 is AccRecord -> {
                     accX.append(record.tNs, record.xMg, keepNs)
                     accY.append(record.tNs, record.yMg, keepNs)
@@ -148,6 +149,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                         accGaps.trim(it, keepNs)
                     }
                 }
+
                 is HrRecord -> {
                     heartRate = HeartRate(
                         bpm = record.bpm,
@@ -159,6 +161,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                     if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
                     appendTrends(record, shiftNs = 0)
                 }
+
                 is EventRecord -> when (record.event) {
                     RawEvents.CONNECTING, RawEvents.CONNECTED -> connection = record.event
                     RawEvents.DISCONNECTED -> {
@@ -166,8 +169,10 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                         beats.restart()
                         breakTrends(record.monoNs)
                     }
+
                     RawEvents.BATTERY -> batteryPercentage = record.levelPct
                 }
+
                 is GapRecord -> {
                     gaps++
                     when (record.stream) {
@@ -175,10 +180,12 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                             beats.restart()
                             breakTrends(record.fromMonoNs)
                         }
+
                         RawStreams.ECG -> ecgGaps.add(record)
                         RawStreams.ACC -> accGaps.add(record)
                     }
                 }
+
                 is EndRecord -> ended = true
             }
         }

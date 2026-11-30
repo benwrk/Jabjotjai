@@ -64,7 +64,9 @@ class PolarH10LinkTest {
 
     private val captureExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-capture") }
     private val captureDispatcher = captureExecutor.asCoroutineDispatcher()
-    @Volatile private var intakeThread: Thread? = null
+
+    @Volatile
+    private var intakeThread: Thread? = null
     private val intakeExecutor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "test-intake").also { intakeThread = it } }
     private val clock = TestClock()
     private val failures: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
@@ -179,9 +181,13 @@ class PolarH10LinkTest {
             .filter { it.stream == RawStreams.ECG || it.event == RawEvents.CONNECTED || it.event == RawEvents.DISCONNECTED }
         assertEquals(
             listOf(
-                RawEvents.CONNECTED, RawEvents.SETTINGS, RawEvents.STREAM_STARTED,
+                RawEvents.CONNECTED,
+                RawEvents.SETTINGS,
+                RawEvents.STREAM_STARTED,
                 RawEvents.DISCONNECTED,
-                RawEvents.CONNECTED, RawEvents.SETTINGS, RawEvents.STREAM_STARTED,
+                RawEvents.CONNECTED,
+                RawEvents.SETTINGS,
+                RawEvents.STREAM_STARTED,
             ),
             connectionAndEcg.map { it.event },
         )
@@ -277,7 +283,9 @@ class PolarH10LinkTest {
      */
     private class SdkLikeSensor : SensorApi {
         private val ecgBuffers = CopyOnWriteArraySet<Channel<PolarEcgData>>()
-        @Volatile private var callback: PolarBleApiCallbackProvider? = null
+
+        @Volatile
+        private var callback: PolarBleApiCallbackProvider? = null
         private val accepted = AtomicInteger()
         private val taken = AtomicInteger()
         val dropped = AtomicInteger()
@@ -352,7 +360,8 @@ class PolarH10LinkTest {
             fun send(frame: PolarEcgData) = check(frames.trySend(frame).isSuccess) { "the ECG stream did not take the frame" }
         }
 
-        @Volatile private var callback: PolarBleApiCallback? = null
+        @Volatile
+        private var callback: PolarBleApiCallback? = null
 
         /** Counted when the link asks for the stream, on its capture thread. */
         val ecgStarts = AtomicInteger()

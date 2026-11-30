@@ -72,7 +72,10 @@ fun DisplaySheet(
         }
     }
     // Fully open at once: half open, a device in landscape shows only the first row or two.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
+    ) {
         // The sheet has a window of its own, which would bring the status bar back over the monitor.
         HideStatusBar()
         Box {

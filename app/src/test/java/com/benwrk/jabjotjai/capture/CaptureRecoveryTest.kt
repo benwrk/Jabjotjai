@@ -32,7 +32,10 @@ class CaptureRecoveryTest {
     /** Inspects [file], recording the start time it asked the process exits about. */
     private fun inspect(file: File, exit: ProcessExit? = updated): Pair<Inspection, List<Long?>> {
         val asked = mutableListOf<Long?>()
-        val found = CaptureRecovery.inspect(file, segment, notedWallMs = 42) { asked += it; exit }
+        val found = CaptureRecovery.inspect(file, segment, notedWallMs = 42) {
+            asked += it
+            exit
+        }
         return found to asked
     }
 

@@ -44,16 +44,19 @@ object Durations {
         } else {
             resources.getString(R.string.duration_days_hours, parts.days, parts.hours)
         }
+
         is DurationParts.Hours -> if (parts.minutes == 0L) {
             resources.getString(R.string.duration_hours, parts.hours)
         } else {
             resources.getString(R.string.duration_hours_minutes, parts.hours, parts.minutes)
         }
+
         is DurationParts.Minutes -> if (parts.seconds == 0L) {
             resources.getString(R.string.duration_minutes, parts.minutes)
         } else {
             resources.getString(R.string.duration_minutes_seconds, parts.minutes, parts.seconds)
         }
+
         is DurationParts.Seconds -> resources.getString(R.string.duration_seconds, parts.seconds)
         is DurationParts.Tenths -> resources.getString(R.string.duration_fraction, tenthsText(parts.tenths))
     }

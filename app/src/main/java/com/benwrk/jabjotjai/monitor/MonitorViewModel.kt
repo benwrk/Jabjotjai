@@ -175,7 +175,8 @@ class MonitorViewModel private constructor(application: Application, private val
                 mutableReadError.value = null
                 // A finished recording is never live: it waits at its start, paused, while it is read.
                 val viewing = mutableViewing.value
-                mutablePlayback.value = if (source is Source.Finished && viewing != null) Playback.finished(viewing.startNs, viewing.endNs, nowNs()) else Playback.Live
+                mutablePlayback.value =
+                    if (source is Source.Finished && viewing != null) Playback.finished(viewing.startNs, viewing.endNs, nowNs()) else Playback.Live
                 if (source is Source.Finished) readFinished(source.recording)
             }
         }
@@ -444,6 +445,7 @@ class MonitorViewModel private constructor(application: Application, private val
                     Segment(source.file, shiftNs = 0, header.start.monoNs, timeline, running = true)
             }
         }
+
         is Source.Finished -> finishedRead(source)?.segments?.map { Segment(it.file, it.shiftNs, it.startNs, it.timeline, running = false) }
     }
 
@@ -554,7 +556,8 @@ class MonitorViewModel private constructor(application: Application, private val
          */
         val VIEWER_FACTORY: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
-                val application = checkNotNull(extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) { "no application to make the viewer's view model with" }
+                val application =
+                    checkNotNull(extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]) { "no application to make the viewer's view model with" }
                 @Suppress("UNCHECKED_CAST")
                 return MonitorViewModel(application, viewer = true) as T
             }

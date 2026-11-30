@@ -44,9 +44,13 @@ class ChartReadoutTest {
     }
 
     private val header = HeaderRecord(
-        schema = "2.0", segment = "test", app = "test", sdk = "test",
+        schema = "2.0",
+        segment = "test",
+        app = "test",
+        sdk = "test",
         device = Device(make = "test", model = "test", android = "17", api = 37),
-        start = Stamp(wallMs = 0, monoNs = 0), sensor = Sensor(id = "0FA4E001", name = "Polar H10 0FA4E001"),
+        start = Stamp(wallMs = 0, monoNs = 0),
+        sensor = Sensor(id = "0FA4E001", name = "Polar H10 0FA4E001"),
         sensorEpoch = "2000-01-01",
     )
 

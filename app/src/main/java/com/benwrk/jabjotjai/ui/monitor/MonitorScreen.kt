@@ -384,13 +384,31 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                     when (trace.signal) {
                         TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
                         TraceSignal.HR -> TrendBand(
-                            stringResource(R.string.monitor_hr_trend, Durations.short(LocalResources.current, trace.span.ms)), stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            stringResource(
+                                R.string.monitor_hr_trend,
+                                Durations.short(LocalResources.current, trace.span.ms),
+                            ),
+                            stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal),
+                            {
+                                bands.trendSeries(trace.signal)
+                            },
+                            bands, trace, row,
                             MonitorColors.Ecg, dots = false, heldX, rowModifier,
                         )
+
                         TraceSignal.RR -> TrendBand(
-                            stringResource(R.string.monitor_rr_trend, Durations.short(LocalResources.current, trace.span.ms)), stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            stringResource(
+                                R.string.monitor_rr_trend,
+                                Durations.short(LocalResources.current, trace.span.ms),
+                            ),
+                            stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal),
+                            {
+                                bands.trendSeries(trace.signal)
+                            },
+                            bands, trace, row,
                             MonitorColors.Text, dots = true, heldX, rowModifier,
                         )
+
                         TraceSignal.ACC, TraceSignal.ACC_X, TraceSignal.ACC_Y, TraceSignal.ACC_Z ->
                             if (scale != null) AccBand(bands, accAxes(trace.signal), scale, trace, row, heldX, rowModifier)
                     }
@@ -783,7 +801,13 @@ private fun TrendBand(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            TrendTrace(trends, bands.frameClock, trace, row, color, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, hold = bands.holdOf(trace), modifier = Modifier.fillMaxSize())
+            TrendTrace(
+                trends, bands.frameClock, trace, row, color, dots, maxJoinNs = TREND_JOIN_NS, filter = filter,
+                hold = bands.holdOf(
+                    trace,
+                ),
+                modifier = Modifier.fillMaxSize(),
+            )
             if (row == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
         }
     }
@@ -799,20 +823,23 @@ private const val TREND_JOIN_NS = 10_000_000_000L
 @Composable
 private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color, showReading: Boolean) {
     when (earlier) {
-        is EarlierTrends.Reading -> if (showReading) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                stringResource(R.string.monitor_trend_reading, (earlier.fraction * 100).roundToInt()),
-                color = MonitorColors.Secondary,
-                fontFamily = MonitorMono,
-                style = MaterialTheme.typography.labelSmall,
-            )
-            LinearProgressIndicator(
-                progress = { earlier.fraction },
-                modifier = Modifier.padding(top = 4.dp).width(160.dp),
-                color = color,
-                trackColor = MonitorColors.Divider,
-            )
+        is EarlierTrends.Reading -> if (showReading) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(R.string.monitor_trend_reading, (earlier.fraction * 100).roundToInt()),
+                    color = MonitorColors.Secondary,
+                    fontFamily = MonitorMono,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                LinearProgressIndicator(
+                    progress = { earlier.fraction },
+                    modifier = Modifier.padding(top = 4.dp).width(160.dp),
+                    color = color,
+                    trackColor = MonitorColors.Divider,
+                )
+            }
         }
+
         is EarlierTrends.Read -> if (earlier.unreadable > 0) {
             Text(
                 pluralStringResource(R.plurals.monitor_trend_unreadable, earlier.unreadable, earlier.unreadable),
@@ -821,6 +848,7 @@ private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color, sho
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 2.dp),
             )
         }
+
         EarlierTrends.None -> Unit
     }
 }

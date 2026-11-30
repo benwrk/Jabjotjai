@@ -38,6 +38,7 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
                 index = fitting
                 largerFitsSinceNs = null
             }
+
             fitting > index -> {
                 val since = largerFitsSinceNs ?: nowNs.also { largerFitsSinceNs = it }
                 if (nowNs - since >= RAISE_AFTER_NS) {
@@ -45,6 +46,7 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
                     largerFitsSinceNs = null
                 }
             }
+
             else -> largerFitsSinceNs = null
         }
 

@@ -58,7 +58,7 @@ object Sweep {
             val breaks = previous < 0 ||
                 previous != i - 1 ||
                 t - tNs[previous] > maxJoinNs ||
-                wraps && Math.floorMod(t, windowNs) < Math.floorMod(tNs[previous], windowNs)
+                (wraps && Math.floorMod(t, windowNs) < Math.floorMod(tNs[previous], windowNs))
             if (breaks) {
                 if (runStart >= 0) runs.add(runStart..previous)
                 runStart = i
