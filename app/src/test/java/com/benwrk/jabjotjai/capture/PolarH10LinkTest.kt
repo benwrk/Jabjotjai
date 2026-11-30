@@ -1,13 +1,20 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
 import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
+import com.polar.sdk.api.PolarBleApiCallback
 import com.polar.sdk.api.PolarBleApiCallbackProvider
+import com.polar.sdk.api.PolarBleDisconnectInfo
+import com.polar.sdk.api.PolarBleDisconnectReason
+import com.polar.sdk.api.PolarBleRecoveryAction
 import com.polar.sdk.api.model.EcgSample
 import com.polar.sdk.api.model.PolarAccelerometerData
 import com.polar.sdk.api.model.PolarDeviceInfo
@@ -22,6 +29,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -37,6 +45,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -120,6 +129,105 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
+    /**
+     * The SDK reports a feature ready more than once on one connection, and starting heart rate again
+     * on each report once lost it for a whole recording (see `PolarH10Link.startStream`), so a stream
+     * is started once per connection.
+     */
+    @Test
+    fun aFeatureReportedAgainOnTheSameConnectionLeavesItsStreamAsItIs() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val first = sensor.awaitEcgCollection(1)
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        // Each report is handled in turn on the capture thread, and a stream it starts is queued there
+        // behind it. Heart rate is reported last, so by the time its stream has been asked for, a
+        // second ECG stream would have been asked for too.
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
+        assertTrue("heart rate was never asked for", sensor.heartRateStarted.await(5, TimeUnit.SECONDS))
+        assertEquals(1, sensor.ecgStarts.get())
+        assertEquals("the first ECG stream was ended", 1L, first.ended.count)
+        linked.stop()
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
+     * A disconnection ends the streams at once, while nothing is connected, and the next connection
+     * starts them again. Ending a collection can switch the sensor's notifications off, so one ended
+     * after the next connection's stream had started could switch that one off (see
+     * `PolarH10Link.startStream`).
+     */
+    @Test
+    fun aDisconnectionEndsTheStreamsAndTheNextConnectionStartsThemAgain() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val first = sensor.awaitEcgCollection(1)
+        sensor.disconnect()
+        assertTrue("the ECG stream was still open after the disconnection", first.ended.await(5, TimeUnit.SECONDS))
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        sensor.awaitEcgCollection(2).send(ecgFrame(7))
+        awaitEcgLines(linked.file, 1)
+        linked.stop()
+
+        val written = written(linked.file)
+        val connectionAndEcg = written.filterIsInstance<EventRecord>()
+            .filter { it.stream == RawStreams.ECG || it.event == RawEvents.CONNECTED || it.event == RawEvents.DISCONNECTED }
+        assertEquals(
+            listOf(
+                RawEvents.CONNECTED, RawEvents.SETTINGS, RawEvents.STREAM_STARTED,
+                RawEvents.DISCONNECTED,
+                RawEvents.CONNECTED, RawEvents.SETTINGS, RawEvents.STREAM_STARTED,
+            ),
+            connectionAndEcg.map { it.event },
+        )
+        assertEquals(listOf(listOf(7L)), written.filterIsInstance<EcgRecord>().map { it.tNs })
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
+     * A stream started on an earlier connection is replaced when the sensor connects again, even with
+     * no disconnection reported in between, rather than taken for one already running on this one.
+     */
+    @Test
+    fun aStreamLeftFromAnEarlierConnectionIsReplacedOnTheNext() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val first = sensor.awaitEcgCollection(1)
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        sensor.awaitEcgCollection(2)
+        assertTrue("the earlier connection's ECG stream was left open", first.ended.await(5, TimeUnit.SECONDS))
+        linked.stop()
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /** A [ScriptedSensor], a link to it, and the file the link writes. */
+    private inner class Linked {
+        val file = File(temp.root, "segment.jsonl")
+        val sensor = ScriptedSensor()
+        val link = PolarH10Link(
+            sensor,
+            DEVICE_ID,
+            ADDRESS,
+            SegmentCapture(RawWriter.createWithSync(file, clock::monoNs, RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})),
+            clock,
+            scope,
+            intakeExecutor.asCoroutineDispatcher(),
+        )
+
+        fun stop() = runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+    }
+
+    /** A [Linked] whose link has given the sensor its callback. */
+    private fun linked(): Linked = Linked().also { runBlocking { withContext(captureDispatcher) { it.link.connect() } } }
+
     private fun ecgFrame(index: Int) = PolarEcgData(listOf(EcgSample(index.toLong(), 100)))
 
     private fun written(file: File): List<RawRecord> =
@@ -198,27 +306,13 @@ class PolarH10LinkTest {
 
         override fun connectToDevice(identifier: String) {
             val callback = checkNotNull(callback)
-            callback.deviceConnected(
-                PolarDeviceInfo(
-                    DEVICE_ID,
-                    ADDRESS,
-                    -50,
-                    "Polar H10 $DEVICE_ID",
-                    isConnectable = true,
-                    hasHeartRateService = true,
-                    hasFileSystemService = false,
-                    hasSAGRFCFileSystem = false,
-                ),
-            )
+            callback.deviceConnected(SENSOR)
             callback.bleSdkFeatureReady(DEVICE_ID, PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
         }
 
         override fun disconnectFromDevice(identifier: String) = Unit
 
-        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = when (feature) {
-            PolarDeviceDataType.ECG -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 130, SettingType.RESOLUTION to 14))
-            else -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 200, SettingType.RESOLUTION to 16, SettingType.RANGE to 8))
-        }
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = settingsFor(feature)
 
         override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = callbackFlow {
             val buffer = Channel<PolarEcgData>(Channel.BUFFERED)
@@ -244,10 +338,98 @@ class PolarH10LinkTest {
         override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
     }
 
+    /**
+     * A sensor that reports only what the test tells it to, one callback at a time, as the SDK would
+     * report them. It keeps each ECG stream it is asked for, so the test can send frames into one
+     * and see whether it was ended; its other streams deliver nothing.
+     */
+    private class ScriptedSensor : SensorApi {
+
+        /** One collection of the ECG stream: frames sent to it are delivered, and [ended] once it is. */
+        class EcgCollection(private val frames: SendChannel<PolarEcgData>) {
+            val ended = CountDownLatch(1)
+
+            fun send(frame: PolarEcgData) = check(frames.trySend(frame).isSuccess) { "the ECG stream did not take the frame" }
+        }
+
+        @Volatile private var callback: PolarBleApiCallback? = null
+
+        /** Counted when the link asks for the stream, on its capture thread. */
+        val ecgStarts = AtomicInteger()
+        val ecgCollections = CopyOnWriteArrayList<EcgCollection>()
+        val heartRateStarted = CountDownLatch(1)
+
+        fun connect() = checkNotNull(callback).deviceConnected(SENSOR)
+
+        fun disconnect() = checkNotNull(callback).deviceDisconnected(
+            SENSOR,
+            PolarBleDisconnectInfo(PolarBleDisconnectReason.CONNECTION_LOST, PolarBleRecoveryAction.NONE, null, null),
+        )
+
+        fun ready(feature: PolarBleSdkFeature) = checkNotNull(callback).bleSdkFeatureReady(DEVICE_ID, feature)
+
+        /** The [number]th ECG collection, counting from 1, once it has begun; fails after 5 s without it. */
+        fun awaitEcgCollection(number: Int): EcgCollection {
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (ecgCollections.size < number) {
+                if (System.nanoTime() > deadline) throw AssertionError("ECG stream $number never began; ${ecgCollections.size} did")
+                Thread.sleep(1)
+            }
+            return ecgCollections[number - 1]
+        }
+
+        // The typed disconnect is on the SDK's callback class, not its provider interface; the link
+        // passes one of those.
+        override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
+            this.callback = callback as PolarBleApiCallback
+        }
+
+        override fun connectToDevice(identifier: String) = Unit
+
+        override fun disconnectFromDevice(identifier: String) = Unit
+
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = settingsFor(feature)
+
+        override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> {
+            ecgStarts.incrementAndGet()
+            return callbackFlow {
+                val collection = EcgCollection(channel)
+                ecgCollections += collection
+                awaitClose { collection.ended.countDown() }
+            }
+        }
+
+        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
+            flow { awaitCancellation() }
+
+        override fun startHrStreaming(identifier: String): Flow<PolarHrData> {
+            heartRateStarted.countDown()
+            return flow { awaitCancellation() }
+        }
+
+        override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
+    }
+
     private companion object {
         const val DEVICE_ID = "0FA4E001"
         const val ADDRESS = "02:00:00:00:00:01"
         const val ECG_LINE = "{\"type\":\"ecg\""
+
+        val SENSOR = PolarDeviceInfo(
+            DEVICE_ID,
+            ADDRESS,
+            -50,
+            "Polar H10 $DEVICE_ID",
+            isConnectable = true,
+            hasHeartRateService = true,
+            hasFileSystemService = false,
+            hasSAGRFCFileSystem = false,
+        )
+
+        fun settingsFor(feature: PolarDeviceDataType): PolarSensorSetting = when (feature) {
+            PolarDeviceDataType.ECG -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 130, SettingType.RESOLUTION to 14))
+            else -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 200, SettingType.RESOLUTION to 16, SettingType.RANGE to 8))
+        }
 
         /** 200 frames in all, while the first is being written: well past the SDK's 64. */
         const val BATCHES = 4
