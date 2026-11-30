@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.StopCause
@@ -16,10 +17,10 @@ import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
-import java.text.DateFormat
-import java.util.Date
+import java.time.LocalDate
 
 /**
  * Offers to resume a recording the app did not end, when nothing resumed it by itself: after Force
@@ -30,7 +31,9 @@ import java.util.Date
  */
 @Composable
 fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    val stoppedAt = unclean.note.lastLine?.wallMs?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+    // With its day, since the offer can come the morning after a recording stopped in the night.
+    val context = LocalContext.current
+    val stoppedAt = unclean.note.lastLine?.wallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
     // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
         when (unclean.cause) {
@@ -47,7 +50,7 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
         Text(stringResource(R.string.resume_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
         Text(
             if (stoppedAt != null) {
-                stringResource(R.string.resume_body_at, unclean.running.sensorName, stoppedAt, why)
+                stringResource(R.string.resume_body_when, unclean.running.sensorName, stoppedAt, why)
             } else {
                 stringResource(R.string.resume_body, unclean.running.sensorName, why)
             },

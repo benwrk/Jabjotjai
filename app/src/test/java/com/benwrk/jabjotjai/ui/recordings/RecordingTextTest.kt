@@ -79,4 +79,36 @@ class RecordingTextTest {
         assertEquals(null, RecordingText.dayAt(listOf(null), 0))
         assertEquals(null, RecordingText.dayAt(emptyList(), 0))
     }
+
+    // The day the offer to resume names for when a recording stopped: a time alone was ambiguous the
+    // morning after a recording stopped in the night.
+
+    @Test
+    fun aMomentSinceMidnightIsToday() {
+        assertEquals(RecordingText.RelativeDay.TODAY, RecordingText.relativeDay(wallMs("2026-11-28T00:00+07:00"), nov28, bangkok))
+    }
+
+    @Test
+    fun aMomentJustBeforeMidnightIsYesterday() {
+        assertEquals(RecordingText.RelativeDay.YESTERDAY, RecordingText.relativeDay(wallMs("2026-11-27T23:59:59+07:00"), nov28, bangkok))
+    }
+
+    @Test
+    fun aMomentTwoDaysBackIsDated() {
+        assertEquals(RecordingText.RelativeDay.OTHER, RecordingText.relativeDay(wallMs("2026-11-26T23:59:59+07:00"), nov28, bangkok))
+    }
+
+    @Test
+    fun aMomentAfterTodayIsDatedRatherThanCalledToday() {
+        // The device's clock set back after the recording stopped.
+        assertEquals(RecordingText.RelativeDay.OTHER, RecordingText.relativeDay(wallMs("2026-11-29T00:30+07:00"), nov28, bangkok))
+    }
+
+    @Test
+    fun theDayIsTheZonesOwn() {
+        // 18:00 UTC on 27 Nov is 01:00 on 28 Nov in Bangkok.
+        val moment = wallMs("2026-11-27T18:00Z")
+        assertEquals(RecordingText.RelativeDay.TODAY, RecordingText.relativeDay(moment, nov28, bangkok))
+        assertEquals(RecordingText.RelativeDay.YESTERDAY, RecordingText.relativeDay(moment, nov28, ZoneOffset.UTC))
+    }
 }

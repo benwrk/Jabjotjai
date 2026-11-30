@@ -30,6 +30,27 @@ internal object RecordingText {
     /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
 
+    /** Which day a moment fell on, seen from today: the day words can name, or another. */
+    enum class RelativeDay { TODAY, YESTERDAY, OTHER }
+
+    /** Which day [wallMs] falls on in [zone], seen from [today]. A moment after today is [RelativeDay.OTHER], so it is dated. */
+    fun relativeDay(wallMs: Long, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): RelativeDay = when (day(wallMs, zone)) {
+        today -> RelativeDay.TODAY
+        today.minusDays(1) -> RelativeDay.YESTERDAY
+        else -> RelativeDay.OTHER
+    }
+
+    /**
+     * [wallMs] for the middle of a sentence, its day as well as its time: "today at 03:12",
+     * "yesterday at 23:50" or "on 28 Nov 2026 at 23:50", the time in the 12- or 24-hour format the
+     * device is set to.
+     */
+    fun moment(context: Context, wallMs: Long, today: LocalDate): String = when (relativeDay(wallMs, today)) {
+        RelativeDay.TODAY -> context.getString(R.string.moment_today, time(context, wallMs))
+        RelativeDay.YESTERDAY -> context.getString(R.string.moment_yesterday, time(context, wallMs))
+        RelativeDay.OTHER -> context.getString(R.string.moment_on, date(context, wallMs), time(context, wallMs))
+    }
+
     /**
      * How many days after the day it started a recording from [startWallMs] to [endWallMs] ended,
      * each day taken in [zone], as Main groups recordings by [day]: 0 the same day, 1 the next,

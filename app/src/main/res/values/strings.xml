@@ -20,7 +20,8 @@
     <string name="picker_rssi">Signal %1$d dBm</string>
 
     <string name="resume_title">The last recording stopped</string>
-    <string name="resume_body_at">The recording with %1$s stopped at %2$s: %3$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
+    <!-- %2$s is a moment_ string: "today at 03:12", "yesterday at 23:50" or "on 28 Nov 2026 at 23:50". -->
+    <string name="resume_body_when">The recording with %1$s stopped %2$s: %3$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
     <string name="resume_body">The recording with %1$s stopped: %2$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
     <string name="resume_why_operating_system">the operating system stopped the app</string>
     <string name="resume_why_updated">the app was updated</string>
@@ -28,6 +29,9 @@
     <string name="resume_why_task_manager">it was stopped from the task manager</string>
     <string name="resume_why_crashed">the app stopped working</string>
     <string name="resume_why_unknown">the app was stopped</string>
+    <string name="moment_today">today at %1$s</string>
+    <string name="moment_yesterday">yesterday at %1$s</string>
+    <string name="moment_on">on %1$s at %2$s</string>
     <string name="resume_resume">Resume</string>
     <string name="resume_dismiss">Dismiss</string>
     <string name="recovery_failed_title">The last recording could not be checked</string>
