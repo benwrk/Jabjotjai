@@ -245,12 +245,21 @@ wireless debugging is on. It holds no wake lock, so a longer interval between li
 slept, and it stops if the phone restarts. Whether wireless debugging being on changes how the phone
 idles is not known; the last column records it.
 
+The night's recording was started at 02:01 and its process killed at 02:02:01 for the check in
+"Finish proving 0.3 on the test phone", so the log's process id changing from 7993 to 9478 at
+02:02 was that kill, not the night. The night's segment is `20261130T190202Z-db1c`, which
+continues `20261130T190120Z-be67`. The phone was unplugged at 02:08:37 (`ACTION_POWER_DISCONNECTED`
+in `dumpsys battery`). For a check of the status bar the battery level was faked twice: from
+02:07:16 to 02:07:26, on the charger and between two of the log's lines, and from 02:11:03 to
+02:11:13, on battery, with the screen woken from 02:11:00 to 02:11:13; the log's line at 02:11:04,
+screen on and level 16, is that check. It also shows light Doze at `IDLE`, reached since the line
+before.
+
 To read it: `adb pull` the log; check that night's raw file for gaps, `stream_silent`, holes in
-`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed or went empty,
-read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop the logger (it ignored
-a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with the speaker on the
-playback bar, and write the result here with the date. With the phone connected, the two claims
-only the test phone can settle, in "Tidy the comments, docs and leftovers", can be checked too.
+`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed from 9478 or
+went empty, read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop the logger
+(it ignored a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with the
+speaker on the playback bar, and write the result here with the date.
 
 Done when a recording has run for at least 30 minutes with the phone unplugged, still, and its
 screen off, with battery optimisation left at its default, and the raw file shows no gaps and
