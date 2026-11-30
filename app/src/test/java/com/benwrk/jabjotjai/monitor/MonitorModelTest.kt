@@ -206,6 +206,31 @@ class MonitorModelTest {
         assertEquals(FrameTiming(10, 5_000), model.snapshot().ecgTiming)
     }
 
+    /**
+     * A frame that came through quickly sets the least delay for 30 s after it arrived, and no longer,
+     * so the sweep follows the sensor's clock drifting against the device's.
+     */
+    @Test
+    fun theLeastDelayCountsForThirtySecondsAfterItsFrameArrivedAndThenNoLonger() {
+        val second = 1_000_000_000L
+        val quick = 10_000_000L
+        val usual = 50_000_000L
+        val delay = ArrivalDelay()
+        var timing = delay.timing(null, lastSampleTNs = 0, receivedMonoNs = quick)
+        timing = delay.timing(timing, lastSampleTNs = 20 * second, receivedMonoNs = 20 * second + usual)
+        assertEquals(FrameTiming(20 * second, 20 * second + quick), timing)
+
+        // Exactly 30 s after the quick frame arrived, it still counts.
+        val atThirty = 30 * second + quick
+        timing = delay.timing(timing, lastSampleTNs = atThirty - usual, receivedMonoNs = atThirty)
+        assertEquals(FrameTiming(atThirty - usual, atThirty - usual + quick), timing)
+
+        // A nanosecond later it has gone, and the frames since, each 50 ms on the way, are all there is.
+        val after = atThirty + 1
+        timing = delay.timing(timing, lastSampleTNs = after - usual, receivedMonoNs = after)
+        assertEquals(FrameTiming(after - usual, after), timing)
+    }
+
     // A gap as SegmentCapture writes it: just before the first frame after it, with both ends' sensor times.
     private fun gap(stream: String, fromTNs: Long, toTNs: Long) =
         GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
