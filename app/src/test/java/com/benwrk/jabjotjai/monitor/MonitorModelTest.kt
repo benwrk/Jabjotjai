@@ -231,6 +231,22 @@ class MonitorModelTest {
         assertEquals(FrameTiming(after - usual, after), timing)
     }
 
+    /**
+     * Trimming moves the series' start along its arrays rather than copying, so growing after a trim
+     * has to copy only what is kept, from where it now starts.
+     */
+    @Test
+    fun aSeriesThatGrowsAfterATrimKeepsWhatItHeldInOrder() {
+        val series = SampleSeries(initialCapacity = 4)
+        series.append(listOf(10, 20, 30), listOf(1, 2, 3), keepNs = 15)
+        // 30 - 15 = 15, so 10 is dropped: 20 and 30 are held from the second place on, with room for one.
+        assertArrayEquals(longArrayOf(20, 30), series.snapshot().tNs)
+        series.append(listOf(40, 50, 60), listOf(4, 5, 6), keepNs = 100)
+        val grown = series.snapshot()
+        assertArrayEquals(longArrayOf(20, 30, 40, 50, 60), grown.tNs)
+        assertArrayEquals(intArrayOf(2, 3, 4, 5, 6), grown.values)
+    }
+
     // A gap as SegmentCapture writes it: just before the first frame after it, with both ends' sensor times.
     private fun gap(stream: String, fromTNs: Long, toTNs: Long) =
         GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
