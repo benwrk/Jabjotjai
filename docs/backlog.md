@@ -651,12 +651,17 @@ worn. Read together on 2026-11-30:
   the middle, in a noisy stretch, so the H10 missed it. The watch's intervals have those 64 and
   about 70 more that the app's Bluetooth stream has whole.
 - No interval showed an early beat followed by a pause.
+- Through the steady run, DFA alpha1 over two-minute windows stayed between 0.22 and 0.35, with
+  RMSSD 4 to 5 ms, at 163 to 170 bpm. Heart rate fell from 175 to 154 in the first minute after
+  stopping. Its fall from about 170 to 164 from lap 12 on, at the same pace, was most likely the
+  room's air conditioning getting colder, as the owner remembers it.
 - The FIT holds the RD Pod's running dynamics every second: on average vertical oscillation 74 mm,
   ground contact time 208 ms, vertical ratio 5.9%, ground contact balance 47.3% left, step length
   1.21 m; cadence about 198 steps a minute, which the H10's accelerometer also gives.
 
-So it has ground truth for two things the spec lists for later: the 64 beats the H10 missed, for
-an R-peak detector, and the RD Pod's measures, for running dynamics from the H10's accelerometer.
+So it serves two things the spec lists for later: an R-peak detector, with the 64 beats the H10
+missed as ground truth, since the ECG shows each; and running dynamics from the H10's
+accelerometer, with the RD Pod's measures to compare against, which are estimates too (below).
 
 A first, rough try at the running dynamics, on one minute from each lap (2026-11-30):
 
@@ -668,8 +673,49 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
 - Ground contact time, from the time the total acceleration reads below 400 mG, as in free fall:
   257 to 269 ms against the RD Pod's 205 to 212, about 60 ms long, and not following it
   (correlation 0.2).
-- Step length needs the running speed, which the sensor does not give; left and right balance
-  needs left and right steps told apart.
+- Step length needs the running speed, which the sensor does not give: on a treadmill, the speed
+  the belt was set to. Left and right balance needs left and right steps told apart.
+
+The watch's own numbers are not ground truth either. Its distance, 21.11 km, is the treadmill's,
+which the owner enters by hand at the end of every treadmill run; its pace from second to second,
+and the step length that goes with it, are its own estimates, which the owner finds wrong. The
+step length times cadence that matches its speed is the watch agreeing with itself.
+
+Published work, from a web search on 2026-11-30 (read as the search summarised the papers, not in
+full):
+
+- Garmin's running dynamics against references: the RD Pod's ground contact time was 81.5 ms
+  short of a force plate's, though while running in place rather than running
+  (https://pmc.ncbi.nlm.nih.gov/articles/PMC10459607/); a Forerunner 735XT with an HRM-Run
+  overstated vertical oscillation and understated ground contact time against inertial sensors,
+  in a student thesis
+  (https://projekter.aau.dk/projekter/files/259997625/Reliability_and_Validity_of_Garmin_Forerunner_735XT_for_Measuring_Running_Dynamics_In_field.pdf);
+  the HRM-Pro was judged valid against video, a reference its reviewer disputed
+  (https://pmc.ncbi.nlm.nih.gov/articles/PMC12431186). No study of loose clothing was found;
+  sensor placement drifting is a known source of error
+  (https://www.mdpi.com/1424-8220/24/2/656/review_report). So the RD Pod measures agreement, not
+  accuracy: a true reference would be slow-motion video of the feet, 240 frames a second timing
+  contact to about 4 ms, and the belt's set speed for step length.
+- Methods: foot strike and push-off from a low-back accelerometer, freely available and checked
+  against force plates (Benson et al. 2019, https://pmc.ncbi.nlm.nih.gov/articles/PMC6480623);
+  18 such methods compared for a shank or sacrum sensor (Kiernan et al. 2023,
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC10255839); a torso sensor tracks the torso's vertical
+  oscillation but overstates the centre of mass's (https://www.pubmed.gov/26695636/). None is for
+  a chest strap.
+- Code: sensormotion (https://pypi.org/project/sensormotion/1.0.1) and GaitPy
+  (https://joss.theoj.org/papers/10.21105/joss.01778.pdf, built for the low back) for gait from an
+  accelerometer, neither tested on the H10; nothing was found doing running dynamics from the
+  H10. FatMaxxer (https://github.com/IanPeake/FatMaxxer/) computes DFA alpha1 live from an H10,
+  open source; its licence is to be checked before borrowing from it. NeuroKit's R-peak
+  benchmark includes treadmill running
+  (https://neuropsychology.github.io/NeuroKit/studies/ecg_benchmark.html).
+- The H10 itself: 99.4% of its beat-to-beat intervals correct in high-intensity exercise, where a
+  Holter recorder managed 89.8% (Gilgen-Ammann et al. 2019,
+  https://pubmed.ncbi.nlm.nih.gov/31004219/), as this run's 64 missed of about 16,400, 99.6%,
+  agrees; and close to a 12-lead ECG for linear heart-rate variability but less so for DFA alpha1
+  at higher intensities (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9459793/), so this run's
+  alpha1 of 0.22 to 0.35 is approximate.
+
 Done when the detector and the running dynamics are checked against it, from a copy tests can
 read: in the repository only once the decision above is recorded and the owner agrees to publish
 this recording, otherwise from a folder of the owner's own.
