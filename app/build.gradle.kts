@@ -138,6 +138,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
+    // Declared again, though the IDE calls it a duplicate: the test APK's classpath does not take
+    // the platform from `implementation`, and without this line ui-test-junit4, which names no
+    // version of its own, failed to resolve (debugAndroidTestRuntimeClasspath, AGP 9.5.3, 2026-11-30).
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
