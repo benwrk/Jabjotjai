@@ -454,7 +454,7 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     protection holds the level. Before, it showed the bolt only while the level was going up, so a
     device just plugged in, or held by protection, looked unplugged.
 
-## 0.10: screens built to Material 3's guidelines, and a bin worked like Main
+## 0.10: Material 3's guidelines throughout, a bin worked like Main, and the recording live on Main
 
 The screens follow Material 3's guidelines for icons, list items, selecting several and asking
 first (`docs/rules/ui.md`, decision `0037`). Items 1 to 8 seen working on the test phone on
@@ -462,6 +462,20 @@ first (`docs/rules/ui.md`, decision `0037`). Items 1 to 8 seen working on the te
 checkbox's dash, Restore with Undo, which put the recording back with its first deletion date, the
 dialogs, which were cancelled, the bin's icon on Main, durations on Main, and Main's rows: a tap
 opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking the last one.
+
+Items 10 to 17 seen working on the test phone the same day: the running recording's card with the
+strap on, its strip, heart rate and heart, readings and size, through a recording interrupted six
+times by a force-stop and five installs; the sizes and interruptions on Main's rows; the title; the
+card to start, Main with nothing listed and the bin's icon hidden while empty, in a copy of the app
+never opened before; and the picker, its Bluetooth card in that copy and a scan finding the sensor.
+Not seen on a device:
+
+- a past recording playing once it is opened (item 14), built and unit-tested only;
+- a three-digit heart rate leaving the card still (item 11), which follows from the room kept for
+  it, not from watching one;
+- the strip's reading stopping while the app is in the background (item 11);
+- "No H10 found" (item 17), the sensor having been in range;
+- a recording's page (item 9), not looked at again after its rework.
 
 1. **A recording in the bin has icons, as on Main**: Restore, and Delete permanently in red, at the
    end of its row, in place of 0.8 item 7's Restore and Delete for good buttons under it.
