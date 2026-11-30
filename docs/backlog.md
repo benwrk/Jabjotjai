@@ -841,8 +841,9 @@ newer version or recorded as not reachable.
   (`ic_settings`, `ic_pause`, `ic_heart`, `ic_volume_on`, `ic_battery_alert`,
   `ic_link_connected`, matched against google/material-design-icons, Apache 2.0); the others and
   the launcher icon, still Android Studio's, are not checked.
-- The version is in `app/build.gradle.kts`, which is part of CI's cache key, so every release
-  builds from an empty cache, and setup-gradle saves a cache after a failed build too.
+- setup-gradle saves a cache after a failed build too, and every later run with the same build
+  files restores it until it is deleted by hand
+  (`docs/memories/ci-plugin-not-found-can-be-a-network-failure.md`).
 - `AGENTS.md` says the hook and CI reject a commit message with a body; both check only the
   subject. The hook also lets any subject starting "Merge " through, and its attribution pattern
   is not anchored, so a subject containing it is deleted.
@@ -1018,10 +1019,6 @@ Done when each listed case has a test that fails when the code is broken on purp
   `readEarlierTrendsOf`, `MonitorScreen` above a function that no longer exists), "Landscape puts
   the numerics on the right" and "the two layouts" in `MonitorScreen`, "(0.6)" used as shorthand
   in comments.
-- Template leftovers: `Theme.kt`'s purple schemes and dynamic colour, which colour the Stop
-  dialog's button and the sheet's chips.
-- Calls Material 3 1.5 deprecates: `rememberModalBottomSheetState` in `DisplaySheet` and the
-  `ListItem` taking `headlineContent` in `DevicePickerScreen`; both still work.
 - Names: `raf`, `prefs`, `dir`, `mid` (`AGENTS.md`: whole words).
 - `docs/raw-format.md` does not list the values of `end.reason` (`user_stop`, `error`,
   `service_destroyed`).
