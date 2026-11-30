@@ -210,6 +210,15 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
      * keeps the sensor's clock running on from pass to pass. It fails once the connection it
      * started on has gone, as the SDK's streams did when the connection dropped.
      */
+    /**
+     * How long the replay has gone on since its last silence ended, the pause between one pass of
+     * the reference and the next; nothing sent during that pause, a sweep shows it as a hole.
+     */
+    fun sinceLoopPauseNs(): Long = (SystemClock.elapsedRealtimeNanos() - replayStartNs).mod(loopNs)
+
+    /** How long a pass lasts with its pause: frames are sent for this less [LOOP_PAUSE_NS]. */
+    val passNs: Long get() = loopNs
+
     private fun <F, T> replay(frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
         val startedOn = connection
         val elapsedNs = SystemClock.elapsedRealtimeNanos() - replayStartNs
