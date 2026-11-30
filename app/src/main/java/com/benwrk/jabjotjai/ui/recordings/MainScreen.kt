@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,9 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +42,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,7 +70,7 @@ import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
-import com.benwrk.jabjotjai.ui.components.Unavailable
+import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.withSensor
@@ -73,7 +78,6 @@ import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
-import kotlinx.coroutines.launch
 
 /**
  * Main: Start, or the running recording, above the list of recordings by day, newest first, each
@@ -109,7 +113,6 @@ fun MainScreen(
     val recovery by viewModel.recovery.collectAsState()
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     // Read again on arrival, and whenever a recording starts or ends.
     LaunchedEffect(running?.file) { viewModel.refresh() }
@@ -120,7 +123,6 @@ fun MainScreen(
     val lastSensor = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
-    val nothingToView = stringResource(R.string.view_nothing_recorded)
     val spacing = MaterialTheme.spacing
     val listState = rememberLazyListState()
     // The day of each of the list's items, in the order the list below emits them, for the fast
@@ -130,31 +132,58 @@ fun MainScreen(
         for ((day, ofDay) in days) repeat(1 + ofDay.size) { add(day) }
         if (list.unreadable.isNotEmpty()) add(null)
     }
+    var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
+    // Only what is still listed counts, so one moved to the bin since it was picked drops out.
+    val ids = recordings.map { it.id }
+    val selection = picked.within(ids)
+    BackHandler(enabled = selection.selecting) { picked = Selection() }
 
     Column(modifier.fillMaxSize()) {
-        ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
-            // The bin as its icon, with how many recordings it holds as a badge. Material's badge is
-            // red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
-            val binDescription = if (inBin.isEmpty()) {
-                stringResource(
-                    R.string.main_bin,
-                )
-            } else {
-                pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
-            }
-            IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
-                BadgedBox(
-                    badge = {
-                        if (inBin.isNotEmpty()) {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            ) {
-                                Text("${inBin.size}", modifier = Modifier.clearAndSetSemantics {})
-                            }
-                        }
+        if (selection.selecting) {
+            val chosen = selection.chosen(recordings) { it.id }
+            SelectingTopBar(
+                chosen = chosen.size,
+                allChosen = selection.allChosen(ids),
+                onToggleAll = { picked = selection.allToggled(ids) },
+                onStop = { picked = Selection() },
+            ) {
+                IconActionButton(
+                    R.drawable.ic_delete,
+                    stringResource(R.string.main_selected_move),
+                    onClick = {
+                        picked = Selection()
+                        viewModel.delete(chosen)
                     },
-                ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    destructive = true,
+                )
+            }
+        } else {
+            ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
+                // The bin as its icon, with how many recordings it holds as a badge. Material's badge is
+                // red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
+                val binDescription = if (inBin.isEmpty()) {
+                    stringResource(
+                        R.string.main_bin,
+                    )
+                } else {
+                    pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
+                }
+                Tooltipped(stringResource(R.string.main_bin)) {
+                    IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
+                        BadgedBox(
+                            badge = {
+                                if (inBin.isNotEmpty()) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ) {
+                                        Text("${inBin.size}", modifier = Modifier.clearAndSetSemantics {})
+                                    }
+                                }
+                            },
+                        ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -200,16 +229,18 @@ fun MainScreen(
                     // Every recording its own row, however short, in place of 0.8's one row of short
                     // recordings per day (docs/spec.md 0.9 item 5).
                     items(ofDay, key = { it.id }) { recording ->
-                        Panel(contentPadding = PaddingValues()) {
-                            RecordingRow(
-                                recording,
-                                onOpen = { onOpenRecording(recording.id) },
-                                onDelete = { viewModel.delete(listOf(recording)) },
-                                onView = { onViewRecording(recording.id) },
-                                nothingRecorded = recording.id in nothingRecordedIds,
-                                onNothingToView = { scope.launch { snackbar.showSnackbar(nothingToView) } },
-                            )
-                        }
+                        val nothingRecorded = recording.id in nothingRecordedIds
+                        MainEntry(
+                            recording,
+                            nothingRecorded = nothingRecorded,
+                            selecting = selection.selecting,
+                            selected = recording.id in selection,
+                            onToggle = { picked = selection.toggled(recording.id) },
+                            // Nothing to watch in a recording with nothing recorded, so its page opens.
+                            onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
+                            onDetails = { onOpenRecording(recording.id) },
+                            onMoveToBin = { viewModel.delete(listOf(recording)) },
+                        )
                     }
                 }
                 if (list.unreadable.isNotEmpty()) {
@@ -223,6 +254,70 @@ fun MainScreen(
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
+    }
+}
+
+/**
+ * One recording on Main, on its panel (`docs/rules/ui.md`, decision `0037`). A tap does [onOpen]:
+ * the recording opens in the monitor. Its ⋮ menu holds Details and Move to bin, and holding it starts
+ * selecting with it chosen. While selecting it starts with a checkbox, the whole panel chooses or
+ * unchooses it, and its menu is hidden.
+ */
+@Composable
+private fun MainEntry(
+    recording: Recording,
+    nothingRecorded: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    onDetails: () -> Unit,
+    onMoveToBin: () -> Unit,
+) {
+    val context = LocalContext.current
+    val spacing = MaterialTheme.spacing
+    var menu by remember { mutableStateOf(false) }
+    // Drawn only: the panel, toggleable as a checkbox, takes the tap and tells a screen reader. Not
+    // tappable itself, it has no 48dp target around it, so it takes the row's own start margin.
+    val checkbox: (@Composable () -> Unit)? = if (selecting) {
+        { Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(start = spacing.medium)) }
+    } else {
+        null
+    }
+    val more: (@Composable RowScope.() -> Unit)? = if (selecting) {
+        null
+    } else {
+        {
+            Box {
+                IconActionButton(
+                    R.drawable.ic_more_vert,
+                    stringResource(R.string.main_row_more, RecordingText.time(context, recording.startWallMs)),
+                    onClick = { menu = true },
+                    tooltip = stringResource(R.string.main_row_more_tooltip),
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_details)) }, onClick = {
+                        menu = false
+                        onDetails()
+                    })
+                    DestructiveMenuItem(stringResource(R.string.main_delete)) {
+                        menu = false
+                        onMoveToBin()
+                    }
+                }
+            }
+        }
+    }
+    val panel = if (selecting) Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() }) else Modifier
+    Panel(panel, contentPadding = PaddingValues()) {
+        RecordingRow(
+            recording,
+            onOpen = if (selecting) onToggle else onOpen,
+            nothingRecorded = nothingRecorded,
+            onLongClick = onToggle,
+            leading = checkbox,
+            trailing = more,
+        )
     }
 }
 
@@ -278,85 +373,56 @@ private fun RunningPanel(running: CaptureState.Running, recording: Recording?, o
 /**
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
  * how long, then its sensor, how it ended, its interruptions and its size, with an amber mark if
- * [nothingRecorded]. Never its files (decision `0022`). Tapped, it opens its page; held, it offers
- * Delete. With [onView], its details, View and Delete are also buttons on the row (0.9 item 5).
- * View is greyed out where [nothingRecorded], but still answers a tap, with [onNothingToView], so
- * the greying is explained rather than dead. [onLongClick], where given, is what holding it does in
- * place of offering Delete; [leading] goes before it and [trailing] after its buttons, as the bin
- * puts a checkbox and its own buttons there. It draws no panel of its own: Main and the bin each
- * put it on theirs.
+ * [nothingRecorded]. Never its files (decision `0022`). A tap does [onOpen] and holding it
+ * [onLongClick]; [leading] goes before it and [trailing] at its end, as Main puts its menu there and
+ * the bin its buttons, and both a checkbox before it while selecting. It draws no panel of its own:
+ * Main and the bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
     recording: Recording,
     onOpen: () -> Unit,
-    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier,
     withDate: Boolean = false,
-    onView: (() -> Unit)? = null,
     nothingRecorded: Boolean = false,
-    onNothingToView: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
-    var menu by remember { mutableStateOf(false) }
     val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
-    Box(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            leading?.invoke()
-            Column(
-                Modifier.weight(1f)
-                    .combinedClickable(onLongClick = onLongClick ?: if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
-                    .padding(horizontal = spacing.medium, vertical = spacing.small),
-            ) {
-                // The length goes under the time when both do not fit on one line, as at a large font
-                // size.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
-                    // The bin, with each start's date, keeps to the start; Main shows the end too.
-                    if (withDate) Text(started) else TimeRange(recording, started)
-                    val resources = LocalResources.current
-                    val spoken = Durations.spoken(resources, recording.durationMs)
-                    Text(
-                        Durations.short(resources, recording.durationMs),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { contentDescription = spoken },
-                    )
-                }
-                val (shown, spoken) = details(recording, nothingRecorded)
-                val detailsColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        leading?.invoke()
+        Column(
+            Modifier.weight(1f)
+                .combinedClickable(onLongClick = onLongClick, onClick = onOpen)
+                .padding(horizontal = spacing.medium, vertical = spacing.small),
+        ) {
+            // The length goes under the time when both do not fit on one line, as at a large font
+            // size.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
+                // The bin, with each start's date, keeps to the start; Main shows the end too.
+                if (withDate) Text(started) else TimeRange(recording, started)
+                val resources = LocalResources.current
+                val spoken = Durations.spoken(resources, recording.durationMs)
                 Text(
-                    shown,
-                    color = detailsColor,
-                    style = MaterialTheme.typography.bodySmall,
+                    Durations.short(resources, recording.durationMs),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { contentDescription = spoken },
-                    inlineContent = sensorInlineContent(detailsColor),
                 )
             }
-            if (onView != null) {
-                IconActionButton(R.drawable.ic_info, stringResource(R.string.main_row_details, started), onClick = onOpen)
-                IconActionButton(
-                    R.drawable.ic_play,
-                    stringResource(R.string.main_row_view, started),
-                    onClick = onView,
-                    unavailable = if (nothingRecorded) Unavailable(stringResource(R.string.view_unavailable), onNothingToView) else null,
-                )
-                if (onDelete != null) {
-                    IconActionButton(R.drawable.ic_delete, stringResource(R.string.main_row_delete, started), onClick = onDelete, destructive = true)
-                }
-            }
-            trailing?.invoke(this)
+            val (shown, spoken) = details(recording, nothingRecorded)
+            val detailsColor = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                shown,
+                color = detailsColor,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.semantics { contentDescription = spoken },
+                inlineContent = sensorInlineContent(detailsColor),
+            )
         }
-        if (onDelete != null) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DestructiveMenuItem(stringResource(R.string.main_delete)) {
-                    menu = false
-                    onDelete()
-                }
-            }
-        }
+        trailing?.invoke(this)
     }
 }
 

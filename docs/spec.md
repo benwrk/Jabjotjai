@@ -464,13 +464,13 @@ dialogs, which were cancelled, the bin's icon on Main, and durations on Main.
 
 1. **A recording in the bin has icons, as on Main**: Restore, and Delete permanently in red, at the
    end of its row, in place of 0.8 item 7's Restore and Delete for good buttons under it.
-2. **The bin's top bar holds Select and Empty the bin**, as icons, both greyed when the bin is
-   empty. Selecting starts there or by holding a recording. While selecting, the top bar shows a
-   cross in place of Back, a checkbox that selects every recording and shows a dash when only some
-   are, how many are selected, and Restore and Delete permanently for them, greyed until one is.
-   Each recording shows a checkbox, a tap anywhere on it selects or unselects it, and its own icons
-   are hidden. The cross, Back or an action ends selecting. Nothing on the screen moves when it
-   starts.
+2. **Selecting several follows Material 3 exactly** (decision `0037`): holding a recording chooses
+   it and starts selecting, and a tap anywhere on another chooses or unchooses it. While selecting,
+   the top bar shows a cross in place of Back, a checkbox that chooses every recording and shows a
+   dash when only some are, how many are chosen, and Restore and Delete permanently for them. Each
+   recording shows a checkbox, and its own icons are hidden. Unchoosing the last one, the cross,
+   Back or an action ends selecting. Nothing on the screen moves when it starts. Empty the bin is an
+   icon on the bin's top bar, greyed when the bin is empty.
 3. **Only what cannot be undone asks first**: deleting one or more permanently, and emptying the
    bin. Restoring, one or several, happens at once and says "Recording restored" or "3 recordings
    restored" with Undo, which puts them back in the bin with the date each first went there, so
@@ -485,7 +485,14 @@ dialogs, which were cancelled, the bin's icon on Main, and durations on Main.
    0.9 item 11's "1m 05s", everywhere a duration is shown, so one never breaks across two lines. A
    screen reader still hears it in words.
 7. **Every icon button says what it does when held**, in Material's tooltip, as the monitor's
-   icons did, and icons are Material's filled ones throughout, the monitor's included.
+   icons did, and icons are Material's filled ones throughout, the monitor's included. On a row,
+   the tooltip names only the action, since the finger is already on the row; a screen reader
+   still hears which recording it acts on.
+8. **A tap on a recording on Main opens it in the monitor**, in place of its page, so watching one
+   takes one step. A ⋮ menu at the end of its row holds Details, which opens its page, and Move to
+   bin, in place of 0.9 item 5's Details, View and Delete buttons. A recording in which nothing was
+   recorded opens its page instead, as there is nothing to watch. Holding a recording starts
+   selecting, as in the bin, with Move to bin for the selected, which says so with Undo.
 
 ## Later
 

@@ -171,11 +171,7 @@ fun IconActionButton(
     tooltip: String = description,
 ) {
     val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(tooltip) } },
-        state = rememberTooltipState(),
-    ) {
+    Tooltipped(tooltip) {
         IconButton(
             onClick = unavailable?.explain ?: onClick,
             modifier = modifier.semantics { contentDescription = description }.heardAs(unavailable),
@@ -236,5 +232,22 @@ fun DestructiveMenuItem(text: String, onClick: () -> Unit) {
         text = { Text(text) },
         onClick = onClick,
         colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
+    )
+}
+
+/**
+ * [content], an icon-only control, with [tooltip] shown in Material's plain tooltip while it is held
+ * (`docs/rules/ui.md`). [IconActionButton] has it already; a control drawn another way, such as one
+ * with a badge, takes it from here. Material 3 1.5.0 marks the tooltip experimental (see
+ * [IconActionButton]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Tooltipped(tooltip: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(tooltip) } },
+        state = rememberTooltipState(),
+        content = content,
     )
 }

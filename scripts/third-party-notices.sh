@@ -148,7 +148,6 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_arrow_back`: arrow_back
 - `ic_battery_alert`: battery_alert
 - `ic_check`: check
-- `ic_checklist`: checklist
 - `ic_close`: close
 - `ic_clock`: schedule
 - `ic_delete`: delete
@@ -156,7 +155,6 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_delete_sweep`: delete_sweep
 - `ic_gap`: link_off
 - `ic_heart`: favorite
-- `ic_info`: info
 - `ic_jump_back`: replay
 - `ic_jump_forward`: replay, mirrored
 - `ic_link_connected`: bluetooth_connected
@@ -164,6 +162,7 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_link_searching`: bluetooth_searching
 - `ic_lock`: lock
 - `ic_lock_open`: lock_open
+- `ic_more_vert`: more_vert
 - `ic_pause`: pause
 - `ic_play`: play_arrow
 - `ic_remove`: remove

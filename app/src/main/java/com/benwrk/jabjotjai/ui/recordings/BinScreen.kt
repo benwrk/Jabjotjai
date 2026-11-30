@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,9 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
@@ -65,9 +60,10 @@ import kotlinx.coroutines.launch
 fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val inBin by viewModel.inBin.collectAsState()
-    var picked by rememberSaveable(stateSaver = SELECTION_SAVER) { mutableStateOf(BinSelection()) }
+    var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
     // Only what is still in the bin counts, so one restored or deleted since it was picked drops out.
-    val selection = picked.within(inBin)
+    val ids = inBin.map { it.id }
+    val selection = picked.within(ids)
     var confirming by remember { mutableStateOf<BinConfirmation?>(null) }
     val spacing = MaterialTheme.spacing
     val snackbar = remember { SnackbarHostState() }
@@ -76,56 +72,38 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
 
     LaunchedEffect(Unit) { viewModel.refresh() }
     ShowNotices(viewModel, snackbar)
-    BackHandler(enabled = selection.selecting) { picked = BinSelection() }
+    BackHandler(enabled = selection.selecting) { picked = Selection() }
 
     fun restore(chosen: List<DeletedRecording>) {
-        picked = BinSelection()
+        picked = Selection()
         viewModel.restore(chosen, say = true)
     }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (selection.selecting) {
-                val chosen = selection.chosen(inBin)
-                val noneChosen = if (chosen.isEmpty()) unavailableBecause(stringResource(R.string.bin_none_selected), explain) else null
-                val selectAll = stringResource(R.string.bin_select_all)
-                ScreenTopBar(
-                    title = pluralStringResource(R.plurals.bin_selected, chosen.size, chosen.size),
-                    onBack = { picked = BinSelection() },
-                    backIcon = R.drawable.ic_close,
-                    backDescription = stringResource(R.string.bin_stop_selecting),
-                    beforeTitle = {
-                        TriStateCheckbox(
-                            state = when (selection.allChosen(inBin)) {
-                                BinSelection.AllChosen.NONE -> ToggleableState.Off
-                                BinSelection.AllChosen.SOME -> ToggleableState.Indeterminate
-                                BinSelection.AllChosen.ALL -> ToggleableState.On
-                            },
-                            onClick = { picked = selection.allToggled(inBin) },
-                            modifier = Modifier.semantics { contentDescription = selectAll },
-                        )
-                    },
+                val chosen = selection.chosen(inBin) { it.id }
+                SelectingTopBar(
+                    chosen = chosen.size,
+                    allChosen = selection.allChosen(ids),
+                    onToggleAll = { picked = selection.allToggled(ids) },
+                    onStop = { picked = Selection() },
                 ) {
                     IconActionButton(
                         R.drawable.ic_restore,
                         stringResource(R.string.bin_selected_restore),
                         onClick = { restore(chosen) },
-                        unavailable = noneChosen,
                     )
                     IconActionButton(
                         R.drawable.ic_delete_permanently,
                         stringResource(R.string.bin_selected_delete),
                         onClick = { confirming = BinConfirmation.Delete(chosen) },
                         destructive = true,
-                        unavailable = noneChosen,
                     )
                 }
             } else {
                 val empty = if (inBin.isEmpty()) unavailableBecause(stringResource(R.string.bin_empty), explain) else null
                 ScreenTopBar(title = stringResource(R.string.bin_title), onBack = onBack) {
-                    IconActionButton(R.drawable.ic_checklist, stringResource(R.string.bin_select), onClick = {
-                        picked = BinSelection().started()
-                    }, unavailable = empty)
                     IconActionButton(
                         R.drawable.ic_delete_sweep,
                         stringResource(R.string.bin_empty_all),
@@ -151,8 +129,8 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                         entry,
                         keptUntilWallMs = viewModel.keptUntilWallMs(entry),
                         selecting = selection.selecting,
-                        selected = entry in selection,
-                        onToggle = { picked = selection.toggled(entry) },
+                        selected = entry.id in selection,
+                        onToggle = { picked = selection.toggled(entry.id) },
                         onRestore = { restore(listOf(entry)) },
                         onDelete = { confirming = BinConfirmation.Delete(listOf(entry)) },
                     )
@@ -172,7 +150,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
             confirmButton = {
                 DestructiveTextButton(stringResource(if (empty) R.string.bin_empty_all else R.string.bin_delete_permanently), onClick = {
                     confirming = null
-                    picked = BinSelection()
+                    picked = Selection()
                     viewModel.deletePermanently(asked.chosen)
                 })
             },
@@ -244,7 +222,7 @@ private fun BinEntry(
     )
     Panel(panel, contentPadding = PaddingValues(bottom = spacing.small)) {
         if (recording != null) {
-            RecordingRow(recording, onOpen = onTap, onDelete = null, withDate = true, onLongClick = onToggle, leading = checkbox, trailing = actions)
+            RecordingRow(recording, onOpen = onTap, withDate = true, onLongClick = onToggle, leading = checkbox, trailing = actions)
         } else {
             Row(Modifier.combinedClickable(onLongClick = onToggle, onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
                 checkbox?.invoke()
@@ -279,9 +257,3 @@ private sealed interface BinConfirmation {
     /** Delete everything in the bin permanently. */
     data class Empty(override val chosen: List<DeletedRecording>) : BinConfirmation
 }
-
-/** Keeps the selection across a configuration change, such as turning the device. */
-private val SELECTION_SAVER = listSaver<BinSelection, String>(
-    save = { listOf(it.selecting.toString()) + it.ids },
-    restore = { BinSelection(selecting = it.first().toBoolean(), ids = it.drop(1).toSet()) },
-)

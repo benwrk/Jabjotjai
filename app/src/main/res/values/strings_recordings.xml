@@ -27,9 +27,6 @@
     <!-- After the size, in amber, for a recording that holds no ECG, accelerometer or heart-rate frame. -->
     <string name="main_nothing_recorded">nothing recorded</string>
     <!-- The buttons on a recording's row, as a screen reader names them; %1$s is when it started. -->
-    <string name="main_row_details">Details of the recording from %1$s</string>
-    <string name="main_row_view">View the recording from %1$s</string>
-    <string name="main_row_delete">Move the recording from %1$s to the bin</string>
     <!-- When a recording ran, first on its row on Main: its start and its last moment, each in the device's time format. The zero-width space after the dash is where a narrow row may break the line. -->
     <string name="main_row_range">%1$s–&#8203;%2$s</string>
     <!-- Raised after the end when a recording ended on a later day than it started: how many days later, as a flight's arrival is marked. -->
@@ -43,6 +40,11 @@
     <!-- Under the list, when a raw file cannot be read; tapping it names the files. -->
     <string name="main_unreadable">Some recorded data cannot be read</string>
     <string name="main_delete">Move to bin</string>
+    <string name="main_details">Details</string>
+    <!-- The menu at the end of a recording's row: as a screen reader hears it, naming when the recording started, and as its tooltip. -->
+    <string name="main_row_more">More for the recording from %1$s</string>
+    <string name="main_row_more_tooltip">More</string>
+    <string name="main_selected_move">Move the selected recordings to the bin</string>
     <plurals name="notice_deleted">
         <item quantity="one">Recording moved to the bin</item>
         <item quantity="other">%1$d recordings moved to the bin</item>
@@ -121,16 +123,13 @@
     <string name="bin_row_delete">Delete the recording from %1$s permanently</string>
     <string name="bin_row_restore_unreadable">Restore the unreadable recording</string>
     <string name="bin_row_delete_unreadable">Delete the unreadable recording permanently</string>
-    <!-- The top bar while recordings are selected. -->
-    <plurals name="bin_selected">
+    <!-- Selecting several recordings, on Main and in the bin: the top bar while selecting. -->
+    <plurals name="selection_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
-    <string name="bin_stop_selecting">Stop selecting</string>
-    <string name="bin_select">Select recordings</string>
-    <!-- Why Restore and Delete permanently are greyed out while nothing is selected. -->
-    <string name="bin_none_selected">Select recordings first, by tapping them.</string>
-    <string name="bin_select_all">Select all</string>
+    <string name="selection_stop">Stop selecting</string>
+    <string name="selection_all">Select all</string>
     <string name="bin_selected_restore">Restore the selected recordings</string>
     <string name="bin_selected_delete">Delete the selected recordings permanently</string>
     <!-- Asked before deleting one or more recordings permanently. -->

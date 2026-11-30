@@ -52,12 +52,12 @@ target is at least 48dp.
 
 **A top app bar holds at most two icon actions**, each acting on the whole screen, and no ⋮ menu.
 
-**Selecting several** starts by holding an item, or from a Select icon on the top app bar, so the
-gesture is never the only way in. While selecting, the top bar shows a cross in place of Back, a
-checkbox that selects every item and shows a dash when only some are, how many are selected, and
-the actions on them. Each item shows a checkbox, its whole row selects or unselects it, and its own
-actions are hidden. The cross, Back or an action on the selected ends it. Nothing moves on the
-screen when it starts.
+**Selecting several follows Material 3 exactly** (decision `0037`): holding an item chooses it and
+starts selecting, a tap chooses or unchooses each further one, and there is no Select action.
+While selecting, the top bar shows a cross in place of Back, a checkbox that chooses every item and
+shows a dash when only some are, how many are chosen, and the actions on them. Each item shows a
+checkbox, its whole row chooses or unchooses it, and its own actions are hidden. Unchoosing the
+last one, the cross, Back or an action ends it. Nothing moves on the screen when it starts.
 
 **Ask first only before what cannot be undone.** Deleting permanently and emptying a bin ask in a
 dialog whose headline names the action, never "Are you sure?", with two buttons: Cancel, and the

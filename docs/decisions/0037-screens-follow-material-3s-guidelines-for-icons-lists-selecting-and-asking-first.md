@@ -38,7 +38,8 @@ What they say:
 - Top app bar: "Up to two icon buttons can be placed after the headline"; "Avoid placing an
   overflow menu in the app bar when possible" (components/app-bars/guidelines).
 - Selecting: "To select an item and enter selection mode, long press the item or use a shortcut,
-  such as tapping the item's avatar. To select additional items, tap each of them"
+  such as tapping the item's avatar. To select additional items, tap each of them", and "To exit a
+  selection mode, tap each selected item until they're unselected, or tap an action on the toolbar"
   (foundations/interaction/selection); multi-select items "Can't have secondary nested actions"
   (lists guidelines); "A parent checkbox allows for easy selection or deselection of all items. If
   some, but not all, child checkboxes are checked, the parent checkbox becomes an indeterminate
@@ -63,8 +64,11 @@ the top app bar, says how a selection mode's top bar looks, or covers empty stat
 - **A recording's tap opens it in the monitor**, and Details and Delete go in a ⋮ menu at the end of
   its row, so watching a recording takes one step and its page, with room for details that may
   become editable, is one more.
-- **Selecting several** starts by holding an item or from a Select icon on the top app bar. The
-  selected are counted on the top bar beside a select-all checkbox, with a dash when only some are.
+- **Selecting several follows Material 3 exactly**: holding an item chooses it and starts
+  selecting, a tap chooses or unchooses each further one, and selecting lasts while anything is
+  chosen, so unchoosing the last one ends it, as the cross, Back and an action do. There is no
+  Select action, so nothing on the screen says that holding selects. The chosen are counted on the
+  top bar beside a select-all checkbox, with a dash when only some are.
 - **Only what cannot be undone asks first**: deleting permanently and emptying the bin. Restoring,
   one or several, happens at once and says so with Undo.
 
@@ -75,6 +79,12 @@ details on a phone, and a row opening pushes the list down under the finger.
 
 **Checkboxes always shown on every row.** Material 3 keeps them for desktop, "when selection is the
 primary activity"; on a phone they crowd rows that already end in their actions.
+
+**A Select icon on the top app bar**, so that holding is not the only way in, as Android's gesture
+guidance would have it. Select starts with nothing chosen, so selecting would have to last until
+the cross, Back or an action, against Material 3's way out by unchoosing the last item; or keep two
+rules for the same empty selection, depending on how it was reached. Tried on the test phone, and
+turned down by the owner in favour of Material 3 as it stands.
 
 **A dialog before restoring several.** Restoring can be undone, and dialogs are to be used
 sparingly; Undo in a snackbar is Material 3's way to amend such a choice.
