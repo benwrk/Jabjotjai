@@ -37,7 +37,7 @@ sealed interface DurationParts {
 /** Durations written for the eye and for a screen reader. */
 object Durations {
 
-    /** [ms] as written on screen: "1d 02h", "14h 04m", "1m 05s", "39s", "1h", "0.4s". */
+    /** [ms] as written on screen: "1d02h", "14h04m", "1m05s", "39s", "1h", "0.4s". */
     fun short(resources: Resources, ms: Long): String = when (val parts = DurationParts.of(ms)) {
         is DurationParts.Days -> if (parts.hours == 0L) {
             resources.getString(R.string.duration_days, parts.days)

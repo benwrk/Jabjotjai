@@ -26,8 +26,9 @@ receives no taps, so it is drawn with the disabled colours while still taking th
 explains. A screen reader hears it as unavailable, with the reason.
 
 **Write every duration through `ui/Durations.kt`, in d, h, m and s.** That means the two largest
-units, the second with two digits and left out when zero ("1d 02h", "14h 04m", "1m 05s", "39s",
-"1h"), and below a second, tenths after a point ("0.4s"). Give a screen reader its spoken form
+units written together with no space, the second with two digits and left out when zero ("1d02h",
+"14h04m", "1m05s", "39s", "1h"), and below a second, tenths after a point ("0.4s"). With no space,
+a duration never breaks across two lines. Give a screen reader its spoken form
 (`Durations.spoken`), since "4m" can be read as metres. Two kinds of time are not durations and
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.

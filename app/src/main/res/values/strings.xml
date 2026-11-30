@@ -222,13 +222,13 @@
     <string name="capture_notification_read_error">Cannot read the recording</string>
 
     <!-- How long something lasted, written the same way everywhere (docs/rules/ui.md): days,
-         hours, minutes and seconds as d, h, m and s, the two largest units, the second with two
-         digits; below a second, tenths after a point. -->
-    <string name="duration_days_hours">%1$dd %2$02dh</string>
+         hours, minutes and seconds as d, h, m and s, the two largest units written together with
+         no space, the second with two digits; below a second, tenths after a point. -->
+    <string name="duration_days_hours">%1$dd%2$02dh</string>
     <string name="duration_days">%1$dd</string>
-    <string name="duration_hours_minutes">%1$dh %2$02dm</string>
+    <string name="duration_hours_minutes">%1$dh%2$02dm</string>
     <string name="duration_hours">%1$dh</string>
-    <string name="duration_minutes_seconds">%1$dm %2$02ds</string>
+    <string name="duration_minutes_seconds">%1$dm%2$02ds</string>
     <string name="duration_minutes">%1$dm</string>
     <string name="duration_seconds">%1$ds</string>
     <string name="duration_fraction">%1$ss</string>

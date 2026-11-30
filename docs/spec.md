@@ -476,6 +476,9 @@ tapping, the three dialogs, which were cancelled, and the bin's icon on Main wit
    02:22".
 5. **Main opens the bin from its icon**, a bin on Main's top bar with how many recordings it holds
    as a badge, in place of the words "Bin · 2". A screen reader hears "Bin, 2 recordings".
+6. **A duration's two units are written together**, "1m05s", "14h04m" and "1d02h", in place of
+   0.9 item 11's "1m 05s", everywhere a duration is shown, so one never breaks across two lines. A
+   screen reader still hears it in words.
 
 ## Later
 

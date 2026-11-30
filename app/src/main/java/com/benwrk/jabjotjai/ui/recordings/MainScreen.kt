@@ -313,8 +313,8 @@ internal fun RecordingRow(
                     .combinedClickable(onLongClick = onLongClick ?: if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
                     .padding(horizontal = spacing.medium, vertical = spacing.small),
             ) {
-                // The length goes under the time whole when both do not fit on one line, as at a large
-                // font size, rather than breaking inside "2m 59s".
+                // The length goes under the time when both do not fit on one line, as at a large font
+                // size.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
                     // The bin, with each start's date, keeps to the start; Main shows the end too.
                     if (withDate) Text(started) else TimeRange(recording, started)
