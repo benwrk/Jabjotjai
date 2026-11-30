@@ -1,12 +1,10 @@
 package com.benwrk.jabjotjai.ui.recordings
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
@@ -19,6 +17,7 @@ import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.ui.Durations
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,9 +25,10 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * A recording's row on Main, with its details, View and Delete as buttons (`docs/spec.md` 0.9
- * item 5), for a recording read from a raw file written here. Run on a device or an emulator; CI
- * runs only the unit tests.
+ * A recording's row, as Main and the bin draw it (`docs/spec.md` 0.10 items 2 and 8): a tap does
+ * what the row is for and holding it starts selecting, and a recording that holds nothing says so,
+ * for a recording read from a raw file written here. Main's ⋮ menu and the bin's buttons are their
+ * own, passed in beside the row. Run on a device or an emulator; CI runs only the unit tests.
  */
 @RunWith(AndroidJUnit4::class)
 class RecordingRowTest {
@@ -38,11 +38,10 @@ class RecordingRowTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val startWallMs = 1795766523219
+    private val lengthMs = 600_000L
 
     private var opened = 0
-    private var viewed = 0
-    private var deleted = 0
-    private var explained = 0
+    private var held = 0
 
     /** A recording of one segment, read back from the file it is written to, as Main reads one. */
     private fun recording(): Recording {
@@ -60,7 +59,7 @@ class RecordingRowTest {
             sensor = Sensor(id = "A0B1C2D3", name = "Polar H10 A0B1C2D3", address = "00:11:22:33:44:55"),
             sensorEpoch = "2000-01-01",
         )
-        val end = EndRecord(wallMs = startWallMs + 600_000, monoNs = 81_834_567_890_123, reason = "user_stop")
+        val end = EndRecord(wallMs = startWallMs + lengthMs, monoNs = 81_234_567_890_123 + lengthMs * 1_000_000, reason = "user_stop")
         File(directory, "${header.segment}.jsonl").writeText(RawCodec.encode(header) + "\n" + RawCodec.encode(end) + "\n")
         return RecordingIndex.read(directory).recordings.single()
     }
@@ -68,41 +67,28 @@ class RecordingRowTest {
     private fun show(nothingRecorded: Boolean) {
         val recording = recording()
         rule.setContent {
-            RecordingRow(
-                recording,
-                onOpen = { opened++ },
-                onDelete = { deleted++ },
-                onView = { viewed++ },
-                nothingRecorded = nothingRecorded,
-                onNothingToView = { explained++ },
-            )
+            RecordingRow(recording, onOpen = { opened++ }, nothingRecorded = nothingRecorded, onLongClick = { held++ })
         }
     }
 
-    private fun button(name: Int) = rule.onNodeWithContentDescription(context.getString(name, RecordingText.time(context, startWallMs)))
+    /** The row, found by its length, "10m". */
+    private fun row() = rule.onNodeWithText(Durations.short(context.resources, lengthMs))
 
     @Test
-    fun eachButtonOnTheRowDoesItsOwnThing() {
+    fun aTapDoesWhatTheRowIsForAndHoldingItStartsSelecting() {
         show(nothingRecorded = false)
-        button(R.string.main_row_details).performClick()
-        button(R.string.main_row_view).performClick()
-        button(R.string.main_row_delete).performClick()
-        assertEquals(listOf(1, 1, 1, 0), listOf(opened, viewed, deleted, explained))
+        row().performClick()
+        assertEquals(listOf(1, 0), listOf(opened, held))
+        row().performTouchInput { longClick() }
+        assertEquals(listOf(1, 1), listOf(opened, held))
         rule.onNodeWithText(context.getString(R.string.main_nothing_recorded), substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun aRecordingThatHoldsNothingIsMarkedAndItsViewExplainsItselfInstead() {
+    fun aRecordingThatHoldsNothingIsMarkedAndStillOpens() {
         show(nothingRecorded = true)
         rule.onNodeWithText(context.getString(R.string.main_nothing_recorded), substring = true).assertExists()
-        button(R.string.main_row_view)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, context.getString(R.string.view_unavailable)))
-            .performClick()
-        assertEquals(0, viewed)
-        assertEquals(1, explained)
-        // Its details and Delete still work.
-        button(R.string.main_row_details).performClick()
-        button(R.string.main_row_delete).performClick()
-        assertEquals(listOf(1, 1), listOf(opened, deleted))
+        row().performClick()
+        assertEquals(1, opened)
     }
 }
