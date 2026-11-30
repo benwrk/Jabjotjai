@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -399,7 +401,7 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
         plainNumber(trace.speed.mmPerSecond),
     ) + if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
     Band(
-        label = { if (row == 0) Text(label, color = MonitorColors.Ecg, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) RowLabel(AnnotatedString(label), MonitorColors.Ecg) },
         modifier,
         overlay = {
             WaveReadout(
@@ -458,7 +460,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, 
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $scaleText") }
     }
     Band(
-        label = { if (row == 0) Text(label, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) RowLabel(label) },
         modifier,
         overlay = {
             WaveReadout(
@@ -553,6 +555,29 @@ private fun Band(label: @Composable () -> Unit, modifier: Modifier, overlay: @Co
 
 private val LABEL_START = 8.dp
 private val LABEL_TOP = 2.dp
+
+/**
+ * How wide the black stroke around each letter of the chart's text is. The stroke is centred on
+ * the letter's edge, so the dark rim it leaves outside the letter is half this.
+ */
+internal val TEXT_OUTLINE = 2.dp
+
+/**
+ * A row's label: [text], in [color] or its own spans' colours, over the same letters stroked in
+ * the monitor's black [TEXT_OUTLINE] wide, so a busy trace under it stops just short of each
+ * letter rather than running through it. The outline is not read out, so a screen reader reads the
+ * label once.
+ */
+@Composable
+private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified) {
+    val style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonitorMono)
+    val outline = Stroke(width = with(LocalDensity.current) { TEXT_OUTLINE.toPx() }, join = StrokeJoin.Round)
+    Box {
+        // The letters alone, without the spans' colours, so the whole outline is black.
+        Text(text.text, color = MonitorColors.Background, style = style.copy(drawStyle = outline), modifier = Modifier.clearAndSetSemantics { })
+        Text(text, color = color, style = style)
+    }
+}
 
 /** How far clear of the camera cut-out a label or the calibration pulse is kept. */
 internal val CUTOUT_GAP = 4.dp
@@ -729,7 +754,7 @@ private fun TrendBand(
     modifier: Modifier,
 ) {
     Band(
-        label = { if (row == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) RowLabel(AnnotatedString(label), color) },
         modifier,
         overlay = {
             TrendReadout(

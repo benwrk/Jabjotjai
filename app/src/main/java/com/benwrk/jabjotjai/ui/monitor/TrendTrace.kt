@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -141,11 +142,18 @@ fun TrendTrace(
         val top = textMeasurer.measure(high.toString(), style)
         val bottom = textMeasurer.measure(low.toString(), style)
         val margin = 4.dp.toPx()
-        // Each moved left of the camera cut-out if it would be under it.
+        val outline = Stroke(width = TEXT_OUTLINE.toPx(), join = StrokeJoin.Round)
+        // Each moved left of the camera cut-out if it would be under it, and outlined in black like
+        // the row's label, so the values drawn under it cannot hide it.
         for ((text, y) in listOf(top to margin, bottom to size.height - bottom.size.height - margin)) {
             val x = size.width - text.size.width - margin
             val shift = clearanceLeft(Rect(x, y, x + text.size.width, y + text.size.height), cutout, CUTOUT_GAP.toPx())
-            drawText(text, topLeft = Offset(x - shift, y))
+            val at = Offset(x - shift, y)
+            drawText(text, color = MonitorColors.Background, topLeft = at, drawStyle = outline)
+            // Fill is named: a layout's paint keeps the last draw style when none is given, so the
+            // digits would be stroked again (AndroidTextPaint.setDrawStyle returns on null in Compose
+            // UI text 1.13.0, read 2026-11-30, and the test phone drew them so).
+            drawText(text, color = style.color, topLeft = at, drawStyle = Fill)
         }
     }
 }

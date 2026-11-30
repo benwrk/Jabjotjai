@@ -546,10 +546,6 @@ Found by reading, not yet tried on the phone:
 - The past reader is not restarted when the number of sweeps kept changes, and a scrub reads 10 s
   ahead, less than one sweep at 6.25 mm/s.
 
-Seen on the test phone on 2026-11-30, in 0.8 and in 0.9's traces alike: a row's label is drawn
-over its trace with nothing behind it, so a busy trace hides it. The RR row's dots, at 60 minutes
-in landscape, made "RR · ms · 60 min" unreadable.
-
 Done when each is fixed or shown not to happen.
 
 ## Make the app dark from launch, and check the screen's edges on the test phone
