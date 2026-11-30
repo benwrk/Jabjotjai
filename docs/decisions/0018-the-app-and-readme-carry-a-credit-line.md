@@ -10,6 +10,7 @@ date: 2026-11-28
 # 0018 — The app and the README carry the credit "Made with ♥ in Bangkok by benwrk"
 
 Amends: `0014`
+Amended by: `0038`
 
 ## Context
 

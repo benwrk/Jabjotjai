@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Main, a recording's page and the bin (docs/spec.md 0.8 items 3 to 8). -->
 <resources>
-    <string name="main_title">Recordings</string>
+    <!-- Beside the app's name on Main's top bar, under its version, the same in every language
+         (decision 0038). -->
+    <string name="main_by" translatable="false">by benwrk</string>
+    <!-- Heads the list on Main, under the running recording. -->
+    <string name="main_past">Past recordings</string>
     <!-- Start, naming the sensor of the newest recording, which it connects to without a scan. -->
     <string name="main_start_with">Start with %1$s</string>
     <string name="main_start">Start</string>

@@ -20,7 +20,8 @@ import com.benwrk.jabjotjai.R
  * is given (`docs/rules/ui.md`), and [actions] at the end. Material's small top app bar, on the
  * black of the screen. While a screen is in a mode that Back leaves, such as selecting, the
  * navigation icon is [backIcon], named [backDescription], in place of the arrow, and [beforeTitle]
- * can put a control before the title, such as the checkbox that selects every item.
+ * can put a control before the title, such as the checkbox that selects every item. [afterTitle]
+ * puts something small after it, such as the version and credit beside the app's name on Main.
  */
 @Composable
 fun ScreenTopBar(
@@ -30,13 +31,15 @@ fun ScreenTopBar(
     @DrawableRes backIcon: Int = R.drawable.ic_arrow_back,
     backDescription: String = stringResource(R.string.back),
     beforeTitle: (@Composable () -> Unit)? = null,
+    afterTitle: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 beforeTitle?.invoke()
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                afterTitle?.invoke()
             }
         },
         modifier = modifier,

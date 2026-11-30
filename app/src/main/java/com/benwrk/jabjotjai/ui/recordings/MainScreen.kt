@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -75,6 +76,7 @@ import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
+import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
@@ -163,7 +165,7 @@ fun MainScreen(
                 )
             }
         } else {
-            ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
+            ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { Signature() }) {
                 // The bin as its icon, with how many recordings it holds as a badge. Material's badge is
                 // red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
                 val binDescription = if (inBin.isEmpty()) {
@@ -222,13 +224,24 @@ fun MainScreen(
                         }
                     }
                 }
+                if (days.isNotEmpty()) {
+                    item(key = "past") {
+                        Text(
+                            stringResource(R.string.main_past),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(top = spacing.large).semantics { heading() },
+                        )
+                    }
+                }
+                val firstDay = days.keys.firstOrNull()
                 for ((day, ofDay) in days) {
                     item(key = "day-$day") {
                         Text(
                             RecordingText.dayHeading(context, day, today),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = spacing.large, bottom = spacing.extraSmall),
+                            // Close under Past recordings for the first day, apart for each after it.
+                            modifier = Modifier.padding(top = if (day == firstDay) spacing.small else spacing.large, bottom = spacing.extraSmall),
                         )
                     }
                     // Every recording its own row, however short, in place of 0.8's one row of short
@@ -491,6 +504,20 @@ internal fun lostParts(resources: Resources, recording: Recording, length: (Long
         add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
     }
     if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
+}
+
+/**
+ * Beside the app's name on Main's top bar, small and in the grey of secondary text: the version
+ * running, above "by benwrk" (decision `0038`).
+ */
+@Composable
+private fun Signature() {
+    val style = MaterialTheme.typography.labelSmall
+    val colour = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = MaterialTheme.spacing.small)) {
+        Text(rememberAppVersion(), style = style, color = colour, maxLines = 1)
+        Text(stringResource(R.string.main_by), style = style, color = colour, maxLines = 1)
+    }
 }
 
 /**

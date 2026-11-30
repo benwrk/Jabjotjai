@@ -514,6 +514,9 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
     screen.
 12. **A recording's size comes before what it lost**, on Main's rows, its card and the bin: its
     sensor, how it ended, its size, then its interruptions in amber.
+13. **Main is titled "Jabjotjai"**, with the version running above "by benwrk" small and in grey
+    beside it (decision `0038`), and its list is headed "Past recordings", under the running
+    recording's card.
 
 ## Later
 
