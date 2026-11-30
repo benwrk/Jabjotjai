@@ -58,18 +58,18 @@ class RawTail(
     /** As [lines], with each line's byte offset, so a reader can later start again at that line. */
     fun linesWithOffsets(from: Start = Start.Beginning): Flow<OffsetLine> = flow {
         val decode = RawDecoders.forHeaderLine(awaitFirstLine(), file)
-        RandomAccessFile(file, "r").use { raf ->
+        RandomAccessFile(file, "r").use { randomAccess ->
             var position = when (from) {
                 Start.Beginning -> 0L
-                is Start.NearEnd -> (raf.length() - from.bytes).coerceAtLeast(0L)
-                is Start.At -> from.offset.coerceIn(0L, raf.length())
+                is Start.NearEnd -> (randomAccess.length() - from.bytes).coerceAtLeast(0L)
+                is Start.At -> from.offset.coerceIn(0L, randomAccess.length())
             }
-            var skippingPartialLine = position > 0L && raf.byteAt(position - 1) != NEWLINE
+            var skippingPartialLine = position > 0L && randomAccess.byteAt(position - 1) != NEWLINE
             var lineStart = position
             val pending = ByteArrayOutputStream()
             val buffer = ByteArray(BUFFER_BYTES)
             while (true) {
-                val length = raf.length()
+                val length = randomAccess.length()
                 if (length < position) {
                     throw IOException("raw file shrank from $position to $length bytes: $file")
                 }
@@ -77,8 +77,8 @@ class RawTail(
                     delay(pollIntervalMs.milliseconds)
                     continue
                 }
-                raf.seek(position)
-                val read = raf.read(buffer, 0, minOf(buffer.size.toLong(), length - position).toInt())
+                randomAccess.seek(position)
+                val read = randomAccess.read(buffer, 0, minOf(buffer.size.toLong(), length - position).toInt())
                 if (read <= 0) {
                     delay(pollIntervalMs.milliseconds)
                     continue

@@ -25,14 +25,14 @@ object DisplaySettingsStore {
      * Where the settings are kept, once [init] has run. The preferences themselves are held rather
      * than a context, which is all they were needed for.
      */
-    private var prefs: SharedPreferences? = null
+    private var preferences: SharedPreferences? = null
 
     /** Loads the saved settings, once per process; later calls do nothing. */
     @Synchronized
     fun init(context: Context) {
-        if (prefs != null) return
+        if (preferences != null) return
         val opened = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        prefs = opened
+        preferences = opened
         mutableSettings.value = DisplaySettingsForm.read(opened.all)
     }
 
@@ -40,11 +40,11 @@ object DisplaySettingsStore {
     fun update(change: (DisplaySettings) -> DisplaySettings) {
         val updated = change(mutableSettings.value)
         mutableSettings.value = updated
-        prefs?.let { save(it, updated) }
+        preferences?.let { save(it, updated) }
     }
 
-    private fun save(prefs: SharedPreferences, settings: DisplaySettings) {
-        prefs.edit {
+    private fun save(preferences: SharedPreferences, settings: DisplaySettings) {
+        preferences.edit {
             // Once traces are kept, what an earlier version kept in their place is not read again.
             for (key in DisplaySettingsForm.KEPT_BEFORE_TRACES) remove(key)
             for ((key, value) in DisplaySettingsForm.write(settings)) {

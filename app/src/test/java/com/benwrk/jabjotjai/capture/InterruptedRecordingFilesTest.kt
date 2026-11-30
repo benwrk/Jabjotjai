@@ -25,16 +25,16 @@ import java.io.File
  */
 class InterruptedRecordingFilesTest {
 
-    private val dir = File("build/interruptions")
+    private val directory = File("build/interruptions")
 
     @Test
     fun eachInterruptionLeftTheRecordingAsDecided() {
-        val expectedFile = File(dir, "expected")
+        val expectedFile = File(directory, "expected")
         assumeTrue("no run of scripts/interruptions.sh to check", expectedFile.isFile)
         val expected = expectedFile.readLines().filter { it.isNotBlank() }.map { it.substringBefore(' ') to it.substringAfter(' ') }
         assertEquals("segments the script expected", 4, expected.size)
 
-        val bin = RecordingBin(File(dir, "raw"), File(dir, "bin")).list()
+        val bin = RecordingBin(File(directory, "raw"), File(directory, "bin")).list()
         assertEquals("recordings in the bin", 1, bin.size)
         val deleted = bin.first()
         assertEquals("the recording in the bin", expected.first().first, deleted.id)

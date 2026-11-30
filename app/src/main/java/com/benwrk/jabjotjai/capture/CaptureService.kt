@@ -373,8 +373,8 @@ class CaptureService : Service() {
      */
     private suspend fun readEarlierTrendsOf(file: File) {
         val header = runCatching { RawTail.readHeader(file) }.getOrNull()
-        val dir = file.parentFile
-        if (header == null || dir == null) {
+        val directory = file.parentFile
+        if (header == null || directory == null) {
             // The file's own header names the segment it continues; without it, the earlier segments
             // cannot be found, which is shown as a failure rather than as a segment that continues
             // nothing.
@@ -388,7 +388,7 @@ class CaptureService : Service() {
         try {
             val read = readEarlierTrends(
                 earlier,
-                dir,
+                directory,
                 header,
                 onProgress = { fraction -> if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Reading(segment, fraction)) },
                 keepGoing = { context.isActive },

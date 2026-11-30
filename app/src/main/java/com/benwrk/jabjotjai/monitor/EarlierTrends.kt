@@ -50,14 +50,14 @@ data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val broken
 
 /**
  * The segments the one in [current] continues: each header's `continues` followed back through
- * [dir] until one started more than [historyNs] before [current], on its clock; at most
+ * [directory] until one started more than [historyNs] before [current], on its clock; at most
  * [MAX_EARLIER_SEGMENTS], so a chain that loops cannot run forever.
  */
-fun earlierSegments(dir: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
+fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
     val found = mutableListOf<Pair<File, HeaderRecord>>()
     var segment = current.continues
     while (segment != null && found.size < MAX_EARLIER_SEGMENTS) {
-        val file = File(dir, "$segment.jsonl")
+        val file = File(directory, "$segment.jsonl")
         val header = file.takeIf { it.isFile }?.let { runCatching { RawTail.readHeader(it) }.getOrNull() }
             ?: return EarlierChain(found.reversed(), brokenAt = segment)
         found += file to header
@@ -97,11 +97,11 @@ data class EarlierTrendsRead(
  */
 fun readEarlierTrends(
     model: MonitorModel,
-    dir: File,
+    directory: File,
     current: HeaderRecord,
     onProgress: (Float) -> Unit = {},
     keepGoing: () -> Boolean = { true },
-): EarlierTrendsRead = readSegments(model, earlierSegments(dir, current), current, onProgress, keepGoing)
+): EarlierTrendsRead = readSegments(model, earlierSegments(directory, current), current, onProgress, keepGoing)
 
 /**
  * Reads every segment of a finished [recording] into [model], its last included, each placed on the

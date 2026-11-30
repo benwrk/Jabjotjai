@@ -18,16 +18,16 @@ object RawFileEnd {
      * the part read.
      */
     fun lastLineTexts(file: File, tailBytes: Long = TAIL_BYTES): List<String> {
-        val (atLineStart, text) = RandomAccessFile(file, "r").use { raf ->
-            val start = (raf.length() - tailBytes).coerceAtLeast(0L)
+        val (atLineStart, text) = RandomAccessFile(file, "r").use { randomAccess ->
+            val start = (randomAccess.length() - tailBytes).coerceAtLeast(0L)
             // The part read starts at a line's start if it starts the file, or follows a newline.
-            val atLineStart = start == 0L || raf.run {
+            val atLineStart = start == 0L || randomAccess.run {
                 seek(start - 1)
                 read() == '\n'.code
             }
-            val bytes = ByteArray((raf.length() - start).toInt())
-            raf.seek(start)
-            raf.readFully(bytes)
+            val bytes = ByteArray((randomAccess.length() - start).toInt())
+            randomAccess.seek(start)
+            randomAccess.readFully(bytes)
             atLineStart to String(bytes, Charsets.UTF_8)
         }
         val lines = text.substringBeforeLast('\n', missingDelimiterValue = "").split('\n')

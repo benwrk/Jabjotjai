@@ -26,7 +26,7 @@ data class RunningCapture(val segment: String, val file: File, val sensorId: Str
 
 /** Remembers the segment being captured in shared preferences, from its start until it ends properly. */
 object RunningCaptureStore {
-    private const val PREFS = "capture"
+    private const val PREFERENCES_FILE = "capture"
 
     /**
      * The key the segment is stored under: its name before decision `0022`, kept because a
@@ -37,7 +37,7 @@ object RunningCaptureStore {
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
         // the point.
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) {
+        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit(commit = true) {
             putString(SEGMENT, running.segment)
             putString("file", running.file.path)
             putString("sensor_id", running.sensorId)
@@ -47,18 +47,18 @@ object RunningCaptureStore {
     }
 
     fun load(context: Context): RunningCapture? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
         return RunningCapture(
-            segment = prefs.getString(SEGMENT, null) ?: return null,
-            file = File(prefs.getString("file", null) ?: return null),
-            sensorId = prefs.getString("sensor_id", null) ?: return null,
-            sensorName = prefs.getString("sensor_name", null) ?: return null,
-            sensorAddress = prefs.getString("sensor_address", null) ?: return null,
+            segment = preferences.getString(SEGMENT, null) ?: return null,
+            file = File(preferences.getString("file", null) ?: return null),
+            sensorId = preferences.getString("sensor_id", null) ?: return null,
+            sensorName = preferences.getString("sensor_name", null) ?: return null,
+            sensorAddress = preferences.getString("sensor_address", null) ?: return null,
         )
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit(commit = true) { clear() }
     }
 }
 

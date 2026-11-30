@@ -95,12 +95,12 @@ class CaptureTimeline(private val stepNs: Long = STEP_NS) {
         var high = size - 1
         var found = -1
         while (low <= high) {
-            val mid = (low + high) ushr 1
-            if (sorted[mid] <= value) {
-                found = mid
-                low = mid + 1
+            val middle = (low + high) ushr 1
+            if (sorted[middle] <= value) {
+                found = middle
+                low = middle + 1
             } else {
-                high = mid - 1
+                high = middle - 1
             }
         }
         return found

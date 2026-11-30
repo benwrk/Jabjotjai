@@ -1012,6 +1012,5 @@ derived overlays are stamped in.
   of the resumed state, but not whether it is then stopped
   (developer.android.com/guide/components/activities/activity-lifecycle, read 2026-12-01), so it
   needs seeing on the test phone.
-- Names: `raf`, `prefs`, `dir`, `mid` (`AGENTS.md`: whole words).
 
 Done when each is fixed, sourced or removed.
