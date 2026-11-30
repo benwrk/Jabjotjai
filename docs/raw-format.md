@@ -46,6 +46,20 @@ That `mono_ns` keeps counting while the device sleeps is from Android's document
 real time: "The elapsed time includes any time during which the device was asleep"
 (developer.android.com/develop/background-work/services/alarms, read 2026-11-27).
 
+What `t_ns` counts on an H10 is from Polar's documentation of the SDK's times
+(github.com/polarofficial/polar-ble-sdk, `documentation/TimeSystemExplained.md`, read 2026-12-01,
+when 9.0.0 was the latest release): "The sensor time is nanoseconds since epoch
+2000-01-01T00:00:00Z", in UTC, unless the sensor's time has been set with the SDK's
+`setLocalTime`, which this app never calls, though another app could. Unset, an H10 "resets back
+to default time when the sensor shutdowns. Shutdown of sensor happen within in a minute, if sensor
+is detach from the strap and it has no bluetooth connection", and its default is
+2019-01-01T00:00:00Z, 599616000000000000 ns. So `t_ns` is not the time of day: it counts on from
+that default since the sensor last started, and goes back whenever the sensor shuts down. Every
+reference recording in `app/src/test/resources/raw-reference/` agrees (read 2026-12-01): each first
+ECG sample is 44 to 549 minutes after the default, and those of 2026-11-27 are as far apart in
+sensor time as in wall time. Across the one reconnection among them, with the sensor left on the
+strap, its time ran on.
+
 ## Where files live (not part of the schema)
 
 `files/raw/<segment>.jsonl` in the app's private storage, one file per segment of a recording
@@ -83,7 +97,7 @@ The first line.
 | `phone`        | object | `make`, `model`, `android` (release, as a string) and `api` (API level, an integer)                    |
 | `start`        | object | `wall_ms` and `mono_ns` when the file was created                                                      |
 | `sensor`       | object | `id`, the Polar device id, and `name`, its Bluetooth name                                              |
-| `sensor_epoch` | string | `"2000-01-01"`. The SDK documents the date ("The epoch of timestamp is 1.1.2000") but not a time zone. |
+| `sensor_epoch` | string | `"2000-01-01"`: the SDK's epoch for sensor time, at midnight UTC (see "Three clocks" above)            |
 
 ### `event`
 
