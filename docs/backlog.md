@@ -453,6 +453,25 @@ way and was not measured.
 Done when the scale moves only when the values need it to, a test replays a stretch that flips
 today and shows it holding, and `docs/spec.md` says how the scale is chosen.
 
+## Make every beat's beep equally loud on Bluetooth headphones
+
+The owner heard it on 2026-11-30: on Bluetooth headphones, the beat beeps are not all equally
+loud. Not yet known: whether they are even through the phone's speaker or a wired headset; which
+headphones and Bluetooth codec were in use; and whether the loudness varies at random or in a
+pattern, such as the first beep after a pause being quieter.
+
+What the app sends is the same at every beat. `BeatBeeper` builds one 80 ms tone at 880 Hz once,
+holds it in one static `AudioTrack`, and at each beat stops it, rewinds it and plays it again, at
+the same gain unless the beep-volume slider moves. So the difference comes either from how each
+replay is started or from somewhere after the app hands the tone over. Where it comes from is
+unconfirmed. Leads to check, not findings: the audio output going idle between beeps and waking
+for each one; a lossy Bluetooth codec coding so short a tone differently depending on where it
+falls in the codec's frames; and the headphones' own processing.
+
+Done when the beeps sound equally loud on the test phone's Bluetooth headphones, with each beep
+still following the media volume and never taking audio focus (decision `0009`), or when the
+cause is shown to lie outside the app and recorded here with the evidence.
+
 ## Keep the monitor's indicators current
 
 - `StopQuestion` is process-wide and cleared only when answered, so a question opened from the
