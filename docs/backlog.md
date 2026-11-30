@@ -455,11 +455,16 @@ today and shows it holding, and `docs/spec.md` says how the scale is chosen.
 
 ## Make every beat's beep sound alike and clean on Bluetooth headphones
 
-The owner heard it on 2026-11-30: on Bluetooth headphones, the beat beeps are not all equally
-loud, and each crackles a little at its end. Not yet known: whether they are even and clean
-through the phone's speaker or a wired headset; which headphones and Bluetooth codec were in use;
-and whether the loudness varies at random or in a pattern, such as the first beep after a pause
-being quieter.
+The owner heard it on 2026-11-30 on the test phone with a Sudio C8: each beat's beep is a little
+louder or quieter than the one before, and each crackles a little at its end. Through the phone's
+speaker the beeps sounded even and no crackle was heard, though the speaker's fidelity makes the
+owner unsure of the evenness. Not yet tried with a wired headset.
+
+The phone's Bluetooth state, read with `adb shell dumpsys bluetooth_manager` on 2026-11-30 while the
+C8 was disconnected, gives its last link as SBC at 44.1 kHz, 16-bit stereo; SBC is the only codec
+the C8 offered (its selectable capabilities list SBC alone, and it reports no optional codecs).
+A2DP offload is on. The tone is made at 48 kHz, so it is converted to 44.1 kHz somewhere on its
+way to the C8; where, and whether that matters, is unconfirmed.
 
 What the app sends is the same at every beat. `BeatBeeper` builds one 80 ms tone at 880 Hz once,
 holds it in one static `AudioTrack`, and at each beat stops it, rewinds it and plays it again, at
@@ -467,13 +472,17 @@ the same gain unless the beep-volume slider moves. The tone fades in over 5 ms a
 and its last sample is zero, so it ends in silence rather than being cut off mid-wave. So both
 differences come either from how each replay is started and runs out or from somewhere after the
 app hands the tone over. Where they come from is unconfirmed. Leads to check, not findings: the
-static track running out of samples at the tone's end; the audio output going idle between beeps
-and waking for each one; a lossy Bluetooth codec coding so short a tone differently depending on
-where it falls in the codec's frames; and the headphones' own processing.
+tone's conversion from 48 to 44.1 kHz; SBC coding so short a tone differently depending on where
+it falls in its frames; the static track running out of samples at the tone's end; the audio
+output going idle between beeps and waking for each one; and the C8's own processing.
 
-Done when the beeps sound equally loud and end cleanly on the test phone's Bluetooth headphones,
-with each beep still following the media volume and never taking audio focus (decision `0009`),
-or when the cause is shown to lie outside the app and recorded here with the evidence.
+What would tell them apart, each heard on the C8: the same tone played by another app from a
+file; a trial build that keeps the track playing and writes silence between beeps; a trial build
+that makes the tone at 44.1 kHz; and the beeps through a wired headset.
+
+Done when the beeps sound equally loud and end cleanly on the C8, with each beep still following
+the media volume and never taking audio focus (decision `0009`), or when the cause is shown to lie
+outside the app and recorded here with the evidence.
 
 ## Keep the monitor's indicators current
 
