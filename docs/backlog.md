@@ -565,19 +565,6 @@ Done when each is fixed or shown not to happen.
 Done when the app is dark from launch whatever the device's setting, and the bottom insets have
 been checked on the test phone.
 
-## Refresh the README's screenshots for 0.8
-
-The README's screenshots were taken with 0.7, and 0.8 changed what several of them show: the
-monitor's top bar now has Lock beside Stop; in portrait the playback bar sits clear of the gesture
-handle, which crosses the elapsed time in `monitor-portrait.png`; and a held finger reads every
-row, where `trend-readout.png` shows one heart-rate reading above a playback bar that names 0.7.0.
-The list of recordings, a recording's page, viewing a recording and the bin have no screenshot.
-The owner chose on 2026-11-30 to release 0.8.0 with the 0.7 screenshots and refresh them after.
-The earlier shots show the sensor as "A0B1C2D3"; how that was done is not recorded.
-
-Done when every screenshot in the README matches the released app, and the README shows the list
-of recordings and a viewed recording.
-
 ## Make the monitor usable with TalkBack and readable in low light
 
 The timeline has no description (TalkBack reads "slider, 100 percent"), Stop and the speed, time
