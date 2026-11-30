@@ -228,8 +228,8 @@ the form `type(scope): description`, which the release notes are generated from.
 ## Releases
 
 CI builds, tests and lints every push to master and every pull request, and checks that both APKs
-are signed with the project's key. To release, set `appVersion` in `app/build.gradle.kts`, push
-master, and once its CI run has finished, push a tag `vMAJOR.MINOR.PATCH` on that commit. CI then
+are signed with the project's key. To release, set the version in `app/version.txt`, push master,
+and once its CI run has finished, push a tag `vMAJOR.MINOR.PATCH` on that commit. CI then
 drafts a GitHub Release with both APKs and notes generated from the commit subjects since the
 previous tag. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
 [`0011`](docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md) and

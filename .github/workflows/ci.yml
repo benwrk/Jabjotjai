@@ -224,7 +224,7 @@ jobs:
           fi
 
           if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::The APKs have versionName $version, but the tag is $GITHUB_REF_NAME. Set appVersion in app/build.gradle.kts to ${GITHUB_REF_NAME#v}."
+            echo "::error::The APKs have versionName $version, but the tag is $GITHUB_REF_NAME. Set app/version.txt to ${GITHUB_REF_NAME#v}."
             exit 1
           fi
           cp "$release" "dist/jabjotjai-$version.apk"

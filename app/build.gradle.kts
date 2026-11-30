@@ -4,10 +4,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// The app's semantic version. Android refuses to install a lower versionCode over a higher one
+// The app's semantic version, set in version.txt beside this file. It is kept out of this file so
+// that setting it leaves CI's cache of Gradle's downloads in place: the cache is found by a hash of
+// the files matching `**/*.gradle*` and a few other patterns, with no fallback to an older entry
+// (setup-gradle v6.4.1 docs, "Basic Caching", read 2026-11-30). Set here, the version started every
+// release's CI run from an empty cache, and on 2026-11-30 Maven Central refused the downloads with
+// 429. Read through a provider, so the configuration cache sees the file as an input.
+//
+// Android refuses to install a lower versionCode over a higher one
 // (developer.android.com/studio/publish/versioning), so versionCode is derived from the version
 // rather than maintained by hand, and grows whenever the version does.
-val appVersion = "0.9.0"
+val appVersion = providers.fileContents(layout.projectDirectory.file("version.txt")).asText.get().trim()
+require(Regex("""\d+\.\d+\.\d+""").matches(appVersion)) { "app/version.txt must hold MAJOR.MINOR.PATCH, not \"$appVersion\"" }
 val appVersionCode = appVersion.split('.').map(String::toInt).let { (major, minor, patch) ->
     require(minor < 1000 && patch < 1000) { "minor and patch must stay below 1000: $appVersion" }
     major * 1_000_000 + minor * 1_000 + patch
