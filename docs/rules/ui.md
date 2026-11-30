@@ -37,8 +37,9 @@ physiological interval keeps its clinical unit, as an RR interval keeps ms.
 
 These follow Material 3's guidelines, read on 2026-12-01 (decision `0037`, which quotes them).
 
-**Name every icon-only control.** Its accessibility label says what it does, and holding it shows
-that label in Material's plain tooltip, as Material 3 asks for icon-only buttons on a touch screen.
+**Name every icon-only control.** Its accessibility label says what it does, and on a row, to which
+item. Holding it shows what it does in Material's plain tooltip, as Material 3 asks for icon-only
+buttons on a touch screen; a row's tooltip leaves the item out, since the finger is already on it.
 `IconActionButton` does both, so draw an icon button through it.
 
 **Use Material's filled icons, in one style.** An icon button takes the filled icon; an outlined one
