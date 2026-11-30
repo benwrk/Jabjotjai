@@ -81,7 +81,12 @@ Write it when the decision is made, not at the end of the task.
 
 ## Entries are append-only
 
-Never rewrite an entry to change its meaning. To change a decision, write a **new** numbered
+Once pushed, that is. An entry that has not been pushed yet is still a draft: edit it, or fold a
+later change into it, rather than writing a second entry against it (the owner's rule,
+2026-12-01). Check with `git branch -r --contains <commit>` that the commit adding it is on no
+remote branch.
+
+Never rewrite a pushed entry to change its meaning. To change a decision, write a **new** numbered
 entry and add a single pointer line to the old one's header. That pointer is the only edit ever
 made to an existing entry's text:
 
