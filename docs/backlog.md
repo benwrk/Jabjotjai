@@ -430,6 +430,13 @@ taken to show the status bar, so a finger may take the lock just below it. App p
 operating system asked "App is pinned", and unlocking unpinned it), but the owner chose hiding the
 navigation instead, as games do, so leaving takes two slides and no question.
 
+On stock Android the first lock brings up the operating system's one-time "Viewing full screen"
+notice, "To exit, swipe down from the top of your screen", over the top of the monitor, since the
+navigation is hidden; until it is dismissed with "Got it", a slide from the lock lands on the
+notice (an API 37 emulator, 2026-11-30; its window is `ImmersiveModeConfirmation` in
+`dumpsys window`). One UI 9 did not show it on the test phone. Whether to explain it, or keep the
+lock clear of it, is open.
+
 What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
 it has been through a session of exercise on the test phone and whatever got in the way is fixed.
