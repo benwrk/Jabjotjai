@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.ui.recordings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,19 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,14 +30,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -56,15 +45,28 @@ import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.UnreadableFile
+import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
+import com.benwrk.jabjotjai.ui.components.FilledActionButton
+import com.benwrk.jabjotjai.ui.components.IconActionButton
+import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
+import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.TonalActionButton
+import com.benwrk.jabjotjai.ui.components.Unavailable
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.theme.clinicalColors
+import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
 
 /**
  * Main: Start, or the running recording, above the list of recordings by day, newest first, each
  * with its details, View and Delete on its row (`docs/spec.md` 0.8 items 3 to 5, 0.9 item 5).
  * Nothing here needs Bluetooth, which Start asks for.
+ *
+ * Its one filled button is its main action (`docs/rules/ui.md`): Start, or Resume while the offer to
+ * resume shows, or Open the monitor while a recording runs.
  *
  * @param onStartWith starts a recording with the sensor of the newest recording, without a scan
  * @param onScan opens the scan, to start with another sensor or the first one
@@ -130,89 +132,110 @@ fun MainScreen(
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val nothingToView = stringResource(R.string.view_nothing_recorded)
+    val spacing = MaterialTheme.spacing
 
-    Box(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item(key = "top") {
-                Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.main_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onOpenBin) {
-                            Text(if (inBin.isEmpty()) stringResource(R.string.main_bin) else stringResource(R.string.main_bin_count, inBin.size))
-                        }
-                    }
-                    failure?.let { Text(stringResource(R.string.picker_failed, it), color = MonitorColors.Alarm) }
-                    if (running != null) {
-                        RunningRow(running, list.recordings.firstOrNull { it.holds(running.file) }, onOpenMonitor)
-                    } else {
-                        // Only once the list is read: until then the sensor to start with is not known.
-                        if (loaded) StartButtons(lastSensor, onStartWith, onScan)
-                        when (val found = recovery) {
-                            is Recovery.Found -> ResumeOffer(found.unclean, onResume = { onResume(found.unclean.running) }, onDismiss = viewModel::dismissRecovery)
-                            is Recovery.Failed -> RecoveryFailure(found.message, onDismiss = viewModel::dismissRecovery)
-                            Recovery.None -> Unit
-                        }
-                    }
-                    if (loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null) {
-                        Text(stringResource(R.string.main_empty), color = MonitorColors.Secondary)
-                    }
-                }
-            }
-            for ((day, ofDay) in days) {
-                item(key = "day-$day") {
-                    Text(
-                        RecordingText.dayHeading(context, day, today),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MonitorColors.Secondary,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
-                    )
-                }
-                // Every recording its own row, however short, in place of 0.8's one row of short
-                // recordings per day (docs/spec.md 0.9 item 5).
-                items(ofDay, key = { it.id }) { recording ->
-                    RecordingRow(
-                        recording,
-                        onOpen = { onOpenRecording(recording.id) },
-                        onDelete = { viewModel.delete(listOf(recording)) },
-                        onView = { onViewRecording(recording.id) },
-                        nothingRecorded = recording.id in nothingRecordedIds,
-                        onNothingToView = { scope.launch { snackbar.showSnackbar(nothingToView) } },
-                    )
-                }
-            }
-            if (list.unreadable.isNotEmpty()) {
-                item(key = "unreadable") { UnreadableRow(list.unreadable) }
-            }
-            item(key = "bottom") { Spacer(Modifier.padding(bottom = 72.dp)) }
+    Column(modifier.fillMaxSize()) {
+        ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
+            TextActionButton(
+                if (inBin.isEmpty()) stringResource(R.string.main_bin) else stringResource(R.string.main_bin_count, inBin.size),
+                onClick = onOpenBin,
+            )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        Box(Modifier.weight(1f)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = SNACKBAR_CLEARANCE),
+                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+            ) {
+                item(key = "top") {
+                    Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                        failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
+                        if (running != null) {
+                            RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, onOpenMonitor)
+                        } else {
+                            // The offer to resume comes first, as the main action while it shows.
+                            val offer = recovery
+                            when (offer) {
+                                is Recovery.Found -> ResumeOffer(offer.unclean, onResume = { onResume(offer.unclean.running) }, onDismiss = viewModel::dismissRecovery)
+                                is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
+                                Recovery.None -> Unit
+                            }
+                            // Only once the list is read: until then the sensor to start with is not known.
+                            if (loaded) StartButtons(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
+                        }
+                        if (loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null) {
+                            Text(stringResource(R.string.main_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                for ((day, ofDay) in days) {
+                    item(key = "day-$day") {
+                        Text(
+                            RecordingText.dayHeading(context, day, today),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = spacing.large, bottom = spacing.extraSmall),
+                        )
+                    }
+                    // Every recording its own row, however short, in place of 0.8's one row of short
+                    // recordings per day (docs/spec.md 0.9 item 5).
+                    items(ofDay, key = { it.id }) { recording ->
+                        Panel(contentPadding = PaddingValues()) {
+                            RecordingRow(
+                                recording,
+                                onOpen = { onOpenRecording(recording.id) },
+                                onDelete = { viewModel.delete(listOf(recording)) },
+                                onView = { onViewRecording(recording.id) },
+                                nothingRecorded = recording.id in nothingRecordedIds,
+                                onNothingToView = { scope.launch { snackbar.showSnackbar(nothingToView) } },
+                            )
+                        }
+                    }
+                }
+                if (list.unreadable.isNotEmpty()) {
+                    item(key = "unreadable") { UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large)) }
+                }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
+        }
     }
 }
 
+/**
+ * Start, naming the newest recording's sensor, and Another sensor, one above the other: Start names
+ * the sensor, which leaves no room beside it on a narrow screen. Start is the [main] action, filled,
+ * unless the offer to resume is, when it is tonal.
+ */
 @Composable
-private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit) {
-    // One above the other: Start names the sensor, which leaves no room beside it on a narrow screen.
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
+    val start: @Composable (String, () -> Unit) -> Unit = { text, onClick ->
+        if (main) FilledActionButton(text, onClick) else TonalActionButton(text, onClick)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         if (lastSensor != null) {
-            Button(onClick = { onStartWith(lastSensor) }) { Text(stringResource(R.string.main_start_with, lastSensor.name)) }
-            TextButton(onClick = onScan) { Text(stringResource(R.string.main_another_sensor)) }
+            start(stringResource(R.string.main_start_with, lastSensor.name)) { onStartWith(lastSensor) }
+            OutlinedActionButton(stringResource(R.string.main_another_sensor), onClick = onScan)
         } else {
-            Button(onClick = onScan) { Text(stringResource(R.string.main_start)) }
+            start(stringResource(R.string.main_start), onScan)
         }
     }
 }
 
+/** The running recording, on a panel of its own that opens the monitor, as its button does. */
 @Composable
-private fun RunningRow(running: CaptureState.Running, recording: Recording?, onOpenMonitor: () -> Unit) {
+private fun RunningPanel(running: CaptureState.Running, recording: Recording?, onOpenMonitor: () -> Unit) {
     val context = LocalContext.current
     val since = recording?.startWallMs?.let { RecordingText.time(context, it) }
-    Column(Modifier.fillMaxWidth().clickable(onClick = onOpenMonitor).padding(vertical = 8.dp)) {
+    Panel(Modifier.fillMaxWidth(), onClick = onOpenMonitor) {
         Text(
             if (since != null) stringResource(R.string.main_recording_now, since, running.sensorName) else stringResource(R.string.ending_running),
-            color = MonitorColors.Ecg,
             style = MaterialTheme.typography.titleMedium,
         )
-        Text(stringResource(R.string.main_recording_open), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+        FilledActionButton(
+            stringResource(R.string.main_recording_open),
+            onClick = onOpenMonitor,
+            modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
+        )
     }
 }
 
@@ -222,6 +245,7 @@ private fun RunningRow(running: CaptureState.Running, recording: Recording?, onO
  * it opens its page; held, it offers Delete. With [onView], its details, View and Delete are also
  * buttons on the row (`docs/spec.md` 0.9 item 5). View is greyed out where [nothingRecorded], but
  * still answers a tap, with [onNothingToView], so the greying is explained rather than dead.
+ * It draws no panel of its own: Main and the bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
@@ -235,6 +259,7 @@ internal fun RecordingRow(
     onNothingToView: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val spacing = MaterialTheme.spacing
     var menu by remember { mutableStateOf(false) }
     val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
     Box(modifier) {
@@ -242,67 +267,44 @@ internal fun RecordingRow(
             Column(
                 Modifier.weight(1f)
                     .combinedClickable(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = spacing.medium, vertical = spacing.small),
             ) {
                 Row {
-                    Text(started, color = MonitorColors.Text)
-                    Spacer(Modifier.width(16.dp))
-                    Text(RecordingText.duration(context, recording.durationMs), color = MonitorColors.Text)
+                    Text(started)
+                    Spacer(Modifier.width(spacing.large))
+                    Text(RecordingText.duration(context, recording.durationMs))
                 }
-                Text(details(recording, nothingRecorded), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+                Text(details(recording, nothingRecorded), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             if (onView != null) {
-                RowAction(R.drawable.ic_info, stringResource(R.string.main_row_details, started), onClick = onOpen)
-                if (nothingRecorded) {
-                    RowAction(
-                        R.drawable.ic_play,
-                        stringResource(R.string.main_row_view, started),
-                        onClick = onNothingToView,
-                        tint = MonitorColors.Secondary.copy(alpha = GREYED_ALPHA),
-                        unavailable = stringResource(R.string.view_unavailable),
-                    )
-                } else {
-                    RowAction(R.drawable.ic_play, stringResource(R.string.main_row_view, started), onClick = onView)
+                IconActionButton(R.drawable.ic_info, stringResource(R.string.main_row_details, started), onClick = onOpen)
+                IconActionButton(
+                    R.drawable.ic_play,
+                    stringResource(R.string.main_row_view, started),
+                    onClick = onView,
+                    unavailable = if (nothingRecorded) Unavailable(stringResource(R.string.view_unavailable), onNothingToView) else null,
+                )
+                if (onDelete != null) {
+                    IconActionButton(R.drawable.ic_delete, stringResource(R.string.main_row_delete, started), onClick = onDelete, destructive = true)
                 }
-                if (onDelete != null) RowAction(R.drawable.ic_delete, stringResource(R.string.main_row_delete, started), onClick = onDelete)
             }
         }
         if (onDelete != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.main_delete)) }, onClick = {
+                DestructiveMenuItem(stringResource(R.string.main_delete)) {
                     menu = false
                     onDelete()
-                })
+                }
             }
         }
     }
 }
-
-/**
- * A button on a recording's row, named [description] for a screen reader. Where it is [unavailable],
- * it is drawn greyed with [tint] and says so, and why, without being disabled, since a disabled
- * button would ignore the tap that explains it.
- */
-@Composable
-private fun RowAction(icon: Int, description: String, onClick: () -> Unit, tint: Color = MonitorColors.Secondary, unavailable: String? = null) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.semantics {
-            contentDescription = description
-            if (unavailable != null) stateDescription = unavailable
-        },
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint)
-    }
-}
-
-/** How faint a greyed-out button is drawn, as Material draws a disabled one. */
-private const val GREYED_ALPHA = 0.38f
 
 @Composable
 private fun details(recording: Recording, nothingRecorded: Boolean): AnnotatedString {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val warning = MaterialTheme.clinicalColors.warning
     val parts = buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
@@ -316,29 +318,35 @@ private fun details(recording: Recording, nothingRecorded: Boolean): AnnotatedSt
         append(parts.joinToString(" · "))
         if (nothingRecorded) {
             append(" · ")
-            withStyle(SpanStyle(color = MonitorColors.Warning)) { append(resources.getString(R.string.main_nothing_recorded)) }
+            withStyle(SpanStyle(color = warning)) { append(resources.getString(R.string.main_nothing_recorded)) }
         }
     }
 }
 
 /**
- * Recorded data that could not be read is said so, never left out without a word; the files it is
- * in are named only once this is tapped (decision `0022`).
+ * Recorded data that could not be read is said so, never left out without a word, in amber; the
+ * files it is in are named only once this is tapped (decision `0022`).
  */
 @Composable
-private fun UnreadableRow(unreadable: List<UnreadableFile>) {
+private fun UnreadableRow(unreadable: List<UnreadableFile>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.padding(top = 16.dp)) {
-        HorizontalDivider(color = MonitorColors.Divider)
-        Text(
-            (if (open) "▾ " else "▸ ") + stringResource(R.string.main_unreadable),
-            color = MonitorColors.Warning,
-            modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp),
-        )
+    Panel(modifier.fillMaxWidth(), onClick = { open = !open }) {
+        Text((if (open) "▾ " else "▸ ") + stringResource(R.string.main_unreadable), color = MaterialTheme.clinicalColors.warning)
         if (open) {
             for (file in unreadable) {
-                Text("${file.file.name}: ${file.message}", color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "${file.file.name}: ${file.message}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = MaterialTheme.spacing.extraSmall),
+                )
             }
         }
     }
 }
+
+/**
+ * Room under the list for a snackbar, so one that offers Undo never covers the last recording: a
+ * one-line snackbar's 48 dp and its margins.
+ */
+private val SNACKBAR_CLEARANCE = 72.dp

@@ -2,15 +2,16 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,61 +19,84 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.recordings.DeletedRecording
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.components.DestructiveActionButton
+import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
+import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.TonalActionButton
+import com.benwrk.jabjotjai.ui.theme.clinicalColors
+import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
- * The bin (`docs/spec.md` 0.8 item 7, decisions `0020`, `0022`): what it holds, with the day each goes for
- * good, to restore or to delete for good after asking.
+ * The bin (`docs/spec.md` 0.8 item 7, decisions `0020`, `0022`): what it holds, each on a panel with
+ * the day it goes for good, to restore or to delete for good after asking. With one Restore per
+ * recording, no action is the screen's main one, so none is filled.
  */
 @Composable
 fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val inBin by viewModel.inBin.collectAsState()
     var confirming by remember { mutableStateOf<List<DeletedRecording>?>(null) }
+    val spacing = MaterialTheme.spacing
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "top") {
-            Column(Modifier.padding(top = 24.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-                Text(stringResource(R.string.bin_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
-                Text(stringResource(R.string.bin_hint), color = MonitorColors.Secondary)
-                if (inBin.isEmpty()) {
-                    Text(stringResource(R.string.bin_empty), color = MonitorColors.Secondary)
-                } else {
-                    TextButton(onClick = { confirming = inBin }) { Text(stringResource(R.string.bin_empty_all), color = MonitorColors.Alarm) }
+    Column(modifier.fillMaxSize()) {
+        ScreenTopBar(title = stringResource(R.string.bin_title), onBack = onBack)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = spacing.extraLarge),
+            verticalArrangement = Arrangement.spacedBy(spacing.small),
+        ) {
+            item(key = "top") {
+                Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                    Text(stringResource(R.string.bin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (inBin.isEmpty()) {
+                        Text(stringResource(R.string.bin_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        DestructiveActionButton(stringResource(R.string.bin_empty_all), onClick = { confirming = inBin })
+                    }
                 }
             }
-        }
-        items(inBin, key = { it.id }) { entry ->
-            Column(Modifier.padding(vertical = 4.dp)) {
-                val recording = entry.contents.recordings.firstOrNull()
-                if (recording != null) {
-                    // With its date: the bin is not grouped by day.
-                    RecordingRow(recording, onOpen = {}, onDelete = null, withDate = true)
-                } else {
-                    Text(stringResource(R.string.bin_unreadable), color = MonitorColors.Warning)
-                }
-                Text(
-                    stringResource(
-                        R.string.bin_entry,
-                        RecordingText.dateAndTime(context, entry.deletedWallMs),
-                        RecordingText.dateAndTime(context, viewModel.goesForGoodAtWallMs(entry)),
-                    ),
-                    color = MonitorColors.Secondary,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { viewModel.restore(listOf(entry)) }) { Text(stringResource(R.string.bin_restore)) }
-                    TextButton(onClick = { confirming = listOf(entry) }) { Text(stringResource(R.string.bin_delete_for_good), color = MonitorColors.Alarm) }
+            items(inBin, key = { it.id }) { entry ->
+                Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = spacing.small)) {
+                    val recording = entry.contents.recordings.firstOrNull()
+                    if (recording != null) {
+                        // With its date: the bin is not grouped by day.
+                        RecordingRow(recording, onOpen = {}, onDelete = null, withDate = true)
+                    } else {
+                        Text(
+                            stringResource(R.string.bin_unreadable),
+                            color = MaterialTheme.clinicalColors.warning,
+                            modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
+                        )
+                    }
+                    Text(
+                        stringResource(
+                            R.string.bin_entry,
+                            RecordingText.dateAndTime(context, entry.deletedWallMs),
+                            RecordingText.dateAndTime(context, viewModel.goesForGoodAtWallMs(entry)),
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = spacing.medium),
+                    )
+                    Row(
+                        Modifier.padding(start = spacing.medium, end = spacing.medium, top = spacing.small),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TonalActionButton(stringResource(R.string.bin_restore), onClick = { viewModel.restore(listOf(entry)) })
+                        DestructiveTextButton(stringResource(R.string.bin_delete_for_good), onClick = { confirming = listOf(entry) })
+                    }
                 }
             }
         }
@@ -84,12 +108,12 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
             title = { Text(stringResource(R.string.bin_confirm_title)) },
             text = { Text(pluralStringResource(R.plurals.bin_confirm_body, chosen.size, chosen.size)) },
             confirmButton = {
-                TextButton(onClick = {
+                DestructiveTextButton(stringResource(R.string.bin_delete_for_good), onClick = {
                     confirming = null
                     viewModel.deleteForGood(chosen)
-                }) { Text(stringResource(R.string.bin_delete_for_good), color = MonitorColors.Alarm) }
+                })
             },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextActionButton(stringResource(R.string.cancel), onClick = { confirming = null }) },
         )
     }
 }
