@@ -676,10 +676,15 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
 - Step length needs the running speed, which the sensor does not give: on a treadmill, the speed
   the belt was set to. Left and right balance needs left and right steps told apart.
 
-The watch's own numbers are not ground truth either. Its distance, 21.11 km, is the treadmill's,
-which the owner enters by hand at the end of every treadmill run; its pace from second to second,
-and the step length that goes with it, are its own estimates, which the owner finds wrong. The
-step length times cadence that matches its speed is the watch agreeing with itself.
+The watch's own numbers are not ground truth either. Its session distance, 21.11 km, is the
+treadmill's display, which the owner enters by hand at the end of every treadmill run; only the
+session's total takes it. The per-second records keep the watch's own estimate: their running
+distance ends at 22,481 m, and their speed integrated over time gives 22,477 m, 6.5% more. So the
+FIT's 1 km laps are the watch's kilometres, 22 of them and 481 m; its pace in the middle half of
+the run reads 4:06 to 4:14/km, smooth from second to second, where the true average was 4:27/km
+(21.11 km in 1:33:59); and its step length, 1.21 m on average, compares with about 1.13 m from
+the true distance over some 18,600 steps. Step length times cadence matching its speed is the
+watch agreeing with itself.
 
 Published work, from a web search on 2026-11-30 (read as the search summarised the papers, not in
 full):
