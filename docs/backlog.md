@@ -289,24 +289,17 @@ the default and the largest font scale, and in US English, with the beep failing
 optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole. The first row's layout should come from the measured
 widths, not a fixed threshold.
 
-## Record a stream that goes silent while the sensor is connected
+## Find why every stream paused for 5 s on 2026-11-28
 
-A stream that is started but never delivers leaves nothing in the file but its `stream_started`
-event: a gap is only opened for a stream that has delivered before, and only on a disconnection
-or a stream error. On 2026-11-27 a recording had no heart rate at all for that reason (the stream's
-notifications ended switched off; see `PolarH10Link.startStream`), and only the empty numeric
-showed it. Done when a stream that has started, or has delivered, and then sends nothing for a
-set time while connected is recorded as such in the raw file, with the time chosen from each
-stream's measured frame interval, and a test shows the record being written.
-
-A silence can also end with nothing lost. In the segment `20261127T215128Z-68c3`, at 12:58:36 on
-2026-11-28, the device received nothing from any stream for 5.1 s and then caught up: the sensor's
-timestamps run on across the pause with no sample missing, so the frames came late rather than not
-at all. Ruled out: a disconnection, a gap or a stream error (none recorded), and loss; the receive
-times are otherwise never more than 2 s apart over the 8.5 hours. The cause is unknown. So a
-record of silence must not be a gap, and the time before writing it has to sit above pauses like
-this one. To explain the next one, log the Bluetooth connection's own events and the device's idle
-state around it.
+In the segment `20261127T215128Z-68c3`, at 12:58:36 on 2026-11-28, the device received nothing
+from any stream for 5.1 to 5.5 s and then caught up: the sensor's timestamps run on across the
+pause with no sample missing, so the frames came late rather than not at all. Ruled out: a
+disconnection, a gap or a stream error (none recorded), and loss; the receive times are otherwise
+never more than 2.4 s apart over the 8.5 hours. The cause is unknown. A pause of 10 s or more is
+now written as `stream_silent` (decision `0028`); a shorter one shows only in the receive times.
+To explain the next one, log the Bluetooth connection's own events and the device's idle state
+around it. Done when one has been caught with those logs and its cause named, or the cause is
+shown to be outside the app.
 
 ## Check the first night's other long RR intervals against the ECG
 
