@@ -12,6 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
 import java.util.Date
 
 /** How recordings are put into words on Main, a recording's page and the bin. */
@@ -28,6 +29,14 @@ internal object RecordingText {
 
     /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
+
+    /**
+     * How many days after the day it started a recording from [startWallMs] to [endWallMs] ended,
+     * each day taken in [zone], as Main groups recordings by [day]: 0 the same day, 1 the next,
+     * whatever the hours between. Negative only for an end before the start.
+     */
+    fun daysLater(startWallMs: Long, endWallMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
+        ChronoUnit.DAYS.between(day(startWallMs, zone), day(endWallMs, zone)).toInt()
 
     /** A day as a heading: today, yesterday, or its date in full. */
     fun dayHeading(context: Context, day: LocalDate, today: LocalDate): String = when (day) {

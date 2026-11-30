@@ -26,6 +26,16 @@
     <string name="main_row_details">Details of the recording from %1$s</string>
     <string name="main_row_view">View the recording from %1$s</string>
     <string name="main_row_delete">Delete the recording from %1$s</string>
+    <!-- When a recording ran, first on its row on Main: its start and its last moment, each in the device's time format. The zero-width space after the dash is where a narrow row may break the line. -->
+    <string name="main_row_range">%1$s–&#8203;%2$s</string>
+    <!-- Raised after the end when a recording ended on a later day than it started: how many days later, as a flight's arrival is marked. -->
+    <string name="main_row_days_later">+%1$d</string>
+    <!-- How a screen reader says when a recording ran, in words rather than the dash and the raised number. -->
+    <string name="main_row_range_heard">%1$s to %2$s</string>
+    <plurals name="main_row_range_heard_later">
+        <item quantity="one">%1$s to %2$s the next day</item>
+        <item quantity="other">%1$s to %2$s, %3$d days later</item>
+    </plurals>
     <!-- Under the list, when a raw file cannot be read; tapping it names the files. -->
     <string name="main_unreadable">Some recorded data cannot be read</string>
     <string name="main_delete">Delete</string>

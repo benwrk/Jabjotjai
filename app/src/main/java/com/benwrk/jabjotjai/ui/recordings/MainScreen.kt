@@ -31,10 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
@@ -239,12 +243,13 @@ private fun RunningPanel(running: CaptureState.Running, recording: Recording?, o
 }
 
 /**
- * One recording: when it started and for how long, then its sensor, how it ended, its interruptions
- * and its size, with an amber mark if [nothingRecorded]. Never its files (decision `0022`). Tapped,
- * it opens its page; held, it offers Delete. With [onView], its details, View and Delete are also
- * buttons on the row (`docs/spec.md` 0.9 item 5). View is greyed out where [nothingRecorded], but
- * still answers a tap, with [onNothingToView], so the greying is explained rather than dead.
- * It draws no panel of its own: Main and the bin each put it on theirs.
+ * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
+ * how long, then its sensor, how it ended, its interruptions and its size, with an amber mark if
+ * [nothingRecorded]. Never its files (decision `0022`). Tapped, it opens its page; held, it offers
+ * Delete. With [onView], its details, View and Delete are also buttons on the row (0.9 item 5).
+ * View is greyed out where [nothingRecorded], but still answers a tap, with [onNothingToView], so
+ * the greying is explained rather than dead. It draws no panel of its own: Main and the bin each
+ * put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
@@ -271,8 +276,9 @@ internal fun RecordingRow(
                 // The length goes under the time whole when both do not fit on one line, as at a large
                 // font size, rather than breaking inside "2 min 59 s".
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
-                    Text(started)
-                    Text(RecordingText.duration(context, recording.durationMs))
+                    // The bin, with each start's date, keeps to the start; Main shows the end too.
+                    if (withDate) Text(started) else TimeRange(recording, started)
+                    Text(RecordingText.duration(context, recording.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(details(recording, nothingRecorded), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
@@ -298,6 +304,46 @@ internal fun RecordingRow(
             }
         }
     }
+}
+
+/**
+ * When [recording] ran, from [started] to its last moment, in the device's time format (`docs/spec.md`
+ * 0.9 item 7): "17:44–17:46". One that ended on a later day than it started, as Main's days are
+ * counted, has the number of days raised after the end, as a flight's arrival does: "23:50–01:10⁺¹".
+ * A screen reader hears it in words, "23:50 to 01:10 the next day", never the dash or "plus one".
+ */
+@Composable
+private fun TimeRange(recording: Recording, started: String) {
+    val context = LocalContext.current
+    val ended = RecordingText.time(context, recording.lastWallMs)
+    val daysLater = RecordingText.daysLater(recording.startWallMs, recording.lastWallMs)
+    // Each time is kept on one line, its spaces made no-break ones, so a narrow row at a large font
+    // size breaks after the dash rather than between "1:10" and "AM".
+    val range = stringResource(R.string.main_row_range, started.replace(' ', NO_BREAK_SPACE), ended.replace(' ', NO_BREAK_SPACE))
+    val raised = stringResource(R.string.main_row_days_later, daysLater)
+    // Raised by the superscript baseline shift, in the type scale's smallest label size and the
+    // grey of the length beside it.
+    val raisedStyle = SpanStyle(
+        fontSize = MaterialTheme.typography.labelSmall.fontSize,
+        baselineShift = BaselineShift.Superscript,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val heard = if (daysLater > 0) {
+        pluralStringResource(R.plurals.main_row_range_heard_later, daysLater, started, ended, daysLater)
+    } else {
+        stringResource(R.string.main_row_range_heard, started, ended)
+    }
+    Text(
+        buildAnnotatedString {
+            append(range)
+            if (daysLater > 0) {
+                // Joined to the end time, so a line never breaks between it and its day count.
+                append(WORD_JOINER)
+                withStyle(raisedStyle) { append(raised) }
+            }
+        },
+        modifier = Modifier.semantics { contentDescription = heard },
+    )
 }
 
 @Composable
@@ -350,3 +396,9 @@ private fun UnreadableRow(unreadable: List<UnreadableFile>, modifier: Modifier =
  * one-line snackbar's 48 dp and its margins.
  */
 private val SNACKBAR_CLEARANCE = 72.dp
+
+/** A space a line is never broken at. */
+private const val NO_BREAK_SPACE = '\u00A0'
+
+/** An invisible character a line is never broken at, between the two it joins. */
+private const val WORD_JOINER = '\u2060'
