@@ -112,8 +112,8 @@ private val LABEL_SPACE = 20.dp
 
 /**
  * The live monitor, laid out like a bedside patient monitor: waveforms sweeping on black, with the
- * heart-rate numeric in the same colour as the ECG. Landscape puts the numerics on the right;
- * portrait puts them above the waveforms.
+ * heart-rate numeric in the same colour as the ECG. In either orientation the numerics sit in the
+ * one bar above the full-width chart, and the playback bar below it.
  */
 @Composable
 fun MonitorScreen(

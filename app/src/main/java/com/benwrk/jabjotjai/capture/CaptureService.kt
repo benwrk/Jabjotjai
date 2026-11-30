@@ -419,7 +419,8 @@ class CaptureService : Service() {
      * draws them.
      */
     private suspend fun readLive(file: File) = coroutineScope {
-        // The heart-rate and RR history of the segments this one continues, read alongside (0.6).
+        // The heart-rate and RR history of the segments this one continues, read alongside, so the
+        // trend rows reach back through a resumed recording (`docs/spec.md` 0.6 item 1).
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
         val model = MonitorModel(keepNs = 0)
