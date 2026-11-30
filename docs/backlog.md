@@ -337,8 +337,10 @@ around each, and what they were is written here.
 
 ## Decide what the gap count counts
 
-The gap count on the top bar and in the notification ("Gaps N") is the number of `gap` records in
-the segment being written (`MonitorModel`, `EarlierTrends`), which says less than it seems to:
+The gap count on the monitor's top bar, in the notification and on Main's card for the running
+recording ("Gaps N", or the count beside the gap icon) is the number of `gap` records in the
+segment being written, kept by `CaptureStateTracker` (`CaptureTimeline.kt`), which says less than it
+seems to:
 
 - A record is one stream, so one disconnection adds up to three, for ECG, motion and heart rate
   (`CaptureSession.disconnected`).
@@ -363,8 +365,11 @@ each across every segment of the recording and counted from the moment a dropout
 read from the code, 2026-11-28, and was seen on the test phone the same day: Bluetooth switched off
 for 6 s at 19:23:25 lost about 12 s of each stream and moved the count from 0 to 3, one `gap`
 record per stream, and only once the streams resumed; replayed from inside the gap, it read 0.
-Done when the owner has chosen what it shows, and the top bar, the notification, the tip and
-`docs/spec.md` agree.
+On 2026-12-01 a test recording resumed into seven segments, after a force-stop and five installs,
+was "interrupted 6 times, 20s not recorded" on Main while the card and the monitor both showed a
+gap count of 0.
+Done when the owner has chosen what it shows, and the top bar, the notification, Main's card, the
+tip and `docs/spec.md` agree.
 
 ## Let the user hide heart rate from the lock screen
 
