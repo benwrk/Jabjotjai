@@ -512,6 +512,8 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
     glance: a heart rate gone stale is a dash, and the strip breaks where samples are missing and is
     left empty when frames stop, never drawn flat. It reads the raw file only while the app is on
     screen.
+12. **A recording's size comes before what it lost**, on Main's rows, its card and the bin: its
+    sensor, how it ended, its size, then its interruptions in amber.
 
 ## Later
 

@@ -353,7 +353,7 @@ private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onS
 
 /**
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
- * how long, then its sensor, how it ended, its interruptions and its size, with what it lost in
+ * how long, then its sensor, how it ended, its size and its interruptions, with what it lost in
  * amber: its interruptions, a missing beginning, and nothing recorded where [nothingRecorded]. Never
  * its files (decision `0022`). A tap does [onOpen] and holding it
  * [onLongClick]; [leading] goes before it and [trailing] at its end, as Main puts its menu there and
@@ -463,8 +463,8 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
     fun parts(length: (Long) -> String): List<Pair<String, Boolean>> = buildList {
         add(recording.sensor.name to false)
         add(RecordingText.ending(context, recording.ending) to false)
-        addAll(lostParts(resources, recording, length).map { it to true })
         add(RecordingText.size(context, recording.bytes) to false)
+        addAll(lostParts(resources, recording, length).map { it to true })
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded) to true)
     }
 
