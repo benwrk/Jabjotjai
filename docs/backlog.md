@@ -8,6 +8,19 @@ are already known goes in `docs/decisions/` with `status: Open` instead, and wor
 one links to it. A design still taking shape stays here, where it can change in place, until it is
 decided.
 
+## Take new README screenshots for 0.9.0
+
+The README's text describes 0.9, but its pictures still show 0.8: the chart's old row settings,
+and Main, a recording's page and the sensor picker before the design system. The owner wants a
+new set, taken once 0.9's scope is closed, that shows 0.9's newer features rather than retaking
+0.8's pictures (2026-11-30). To settle with the owner first: which recordings the pictures are
+taken from, since decision `0024` fixes the night of 28 November, and which picture shows what,
+such as the list of traces, Main's rows with their end times and buttons, and the fast
+scroller's bubble. `ReadmeScreenshots` drives 0.8's screens and will need changing for 0.9's.
+
+Done when every picture in the README shows 0.9, each alt text says what its picture shows, and
+a decision records the recordings used if they are not the ones `0024` names.
+
 ## Back up the signing keystore somewhere that survives losing the machine
 
 Every build is signed with one stable key (decision `0010`), and the installed app accepts an
