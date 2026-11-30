@@ -994,16 +994,3 @@ output has to stop at them as analysis stops at a gap.
 
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in.
-
-## Tidy the comments, docs and leftovers
-
-- Claims about other systems that only the test phone can settle:
-  - The status bar's battery warning and its 15 % (`MonitorTopBar`): the level at which One UI
-    marks the battery low.
-  - Switching the screen off stopping the monitor, which the beat beep relies on to stop when the
-    screen goes off unless it is set to keep beeping (`BeatSignals.kt`). Android's activity
-    lifecycle page says the screen turning off takes an activity out of the resumed state, but not
-    whether it is then stopped (developer.android.com/guide/components/activities/activity-lifecycle,
-    read 2026-12-01).
-
-Done when each is fixed, sourced or removed.

@@ -558,7 +558,12 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
     }
 }
 
-/** Amber when low, as the system status bar warns. */
+/**
+ * Amber when low, from the level at which the status bar warns. On the test phone that is 15 %:
+ * the framework's `config_lowBatteryWarningLevel`, with no overlay replacing it (`cmd overlay
+ * lookup`), and with the phone on battery and its level set with `dumpsys battery set level`, One
+ * UI's status bar turned its battery red at 15, not at 16 (Galaxy S25, One UI 9.0, 2026-12-01).
+ */
 private fun batteryColor(percentage: Int?): Color = if (percentage != null &&
     percentage <= LOW_BATTERY_PERCENTAGE
 ) {
