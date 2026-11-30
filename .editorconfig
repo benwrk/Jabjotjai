@@ -19,3 +19,8 @@ ktlint_function_naming_ignore_when_annotated_with = Composable
 ktlint_standard_class-signature = disabled
 ktlint_standard_function-signature = disabled
 ktlint_standard_blank-line-between-when-conditions = disabled
+# Imports nothing uses are removed. ktlint 1.7.0 stopped running this rule by default, since "In some
+# cases the rule marks imports as unused, while after removal of the import the code no longer
+# compiles" (ktlint's standard rules, "No unused imports", read 2026-12-01); a wrong removal fails
+# the build at once, while an unused import otherwise stays unseen.
+ktlint_standard_no-unused-imports = enabled

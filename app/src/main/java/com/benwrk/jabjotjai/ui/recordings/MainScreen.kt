@@ -64,7 +64,6 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
-import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.components.Unavailable
 import com.benwrk.jabjotjai.ui.components.appendSensor
