@@ -987,6 +987,14 @@ between segments (`clockShiftNs`) and the mapping from the sensor's clock to the
 (`ArrivalDelay` in `MonitorModel`) are each written where the monitor needed them. A detector
 works on the sensor's clock, while the beep and the heart's flash run on the device's
 (decision `0009`), so without one shared mapping a detector-driven beep would need a second one.
+
+None of the clocks runs unbroken through a recording. An H10's clock starts again from its default
+whenever the sensor shuts down (`docs/raw-format.md`, "Three clocks"), so sensor time maps onto the
+device's clocks only within one stretch of the sensor staying on; `wall_ms` jumps when the device's
+clock is set, and `mono_ns` starts again when the device restarts (`clockShiftNs` guesses which).
+Whichever clock is chosen, the mapping has to be carried across each of these breaks, or derived
+output has to stop at them as analysis stops at a gap.
+
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in.
 
