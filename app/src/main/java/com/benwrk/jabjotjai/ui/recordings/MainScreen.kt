@@ -47,6 +47,7 @@ import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.UnreadableFile
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
@@ -262,13 +263,25 @@ internal fun RecordingRow(
                     .padding(horizontal = spacing.medium, vertical = spacing.small),
             ) {
                 // The length goes under the time whole when both do not fit on one line, as at a large
-                // font size, rather than breaking inside "2 min 59 s".
+                // font size, rather than breaking inside "2m 59s".
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
                     // The bin, with each start's date, keeps to the start; Main shows the end too.
                     if (withDate) Text(started) else TimeRange(recording, started)
-                    Text(RecordingText.duration(context, recording.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val resources = LocalResources.current
+                    val spoken = Durations.spoken(resources, recording.durationMs)
+                    Text(
+                        Durations.short(resources, recording.durationMs),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { contentDescription = spoken },
+                    )
                 }
-                Text(details(recording, nothingRecorded), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                val (shown, spoken) = details(recording, nothingRecorded)
+                Text(
+                    shown,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { contentDescription = spoken },
+                )
             }
             if (onView != null) {
                 IconActionButton(R.drawable.ic_info, stringResource(R.string.main_row_details, started), onClick = onOpen)
@@ -334,27 +347,35 @@ private fun TimeRange(recording: Recording, started: String) {
     )
 }
 
+/**
+ * A recording's details under its time, as shown, and as a screen reader says them: the same
+ * parts, each length in words (see [Durations.spoken]), separated by commas rather than dots.
+ */
 @Composable
-private fun details(recording: Recording, nothingRecorded: Boolean): AnnotatedString {
+private fun details(recording: Recording, nothingRecorded: Boolean): Pair<AnnotatedString, String> {
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
-    val parts = buildList {
+    fun parts(length: (Long) -> String) = buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
         if (recording.interruptions > 0) {
-            add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, RecordingText.duration(context, recording.interruptedMs)))
+            add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
         }
         if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
         add(RecordingText.size(context, recording.bytes))
+        if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
-    return buildAnnotatedString {
-        append(parts.joinToString(" · "))
+    val shownParts = parts { Durations.short(resources, it) }
+    val shown = buildAnnotatedString {
+        // The mark for nothing recorded, the last part when there is one, in amber.
+        append(shownParts.dropLast(if (nothingRecorded) 1 else 0).joinToString(" · "))
         if (nothingRecorded) {
             append(" · ")
-            withStyle(SpanStyle(color = warning)) { append(resources.getString(R.string.main_nothing_recorded)) }
+            withStyle(SpanStyle(color = warning)) { append(shownParts.last()) }
         }
     }
+    return shown to parts { Durations.spoken(resources, it) }.joinToString(", ")
 }
 
 /**

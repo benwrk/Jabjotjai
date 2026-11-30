@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.benwrk.jabjotjai.R
@@ -35,6 +36,7 @@ import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendSpan
 import com.benwrk.jabjotjai.monitor.chartRows
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveActionButton
 import com.benwrk.jabjotjai.ui.components.MenuChoice
 import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
@@ -190,7 +192,7 @@ private fun TraceSettings(
     }
     if (trace.signal.trend) {
         Setting(stringResource(R.string.display_trace_span)) {
-            SegmentedChoices(TrendSpan.entries, trace.span, { it.minutes.toString() }, { onChange(trace.copy(span = it)) })
+            SegmentedChoices(TrendSpan.entries, trace.span, { Durations.short(LocalResources.current, it.ms) }, { onChange(trace.copy(span = it)) })
         }
     } else {
         Setting(stringResource(R.string.display_trace_speed)) {
@@ -282,7 +284,7 @@ private fun summary(trace: ChartTrace): String = listOfNotNull(
     pluralStringResource(R.plurals.display_trace_rows_count, trace.rows, trace.rows),
     if (trace.height > 1) stringResource(R.string.display_trace_height_value, trace.height) else null,
     if (trace.signal.trend) {
-        stringResource(R.string.display_trace_minutes, trace.span.minutes)
+        Durations.short(LocalResources.current, trace.span.ms)
     } else {
         stringResource(R.string.display_trace_mm_per_second, plainNumber(trace.speed.mmPerSecond))
     },

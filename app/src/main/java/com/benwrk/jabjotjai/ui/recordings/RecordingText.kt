@@ -64,16 +64,6 @@ internal object RecordingText {
         else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
     }
 
-    /** How long, to the minute from an hour, to the second below it. */
-    fun duration(context: Context, ms: Long): String {
-        val seconds = ms / 1000
-        return when {
-            seconds >= 3600 -> context.getString(R.string.duration_hours, seconds / 3600, seconds % 3600 / 60)
-            seconds >= 60 -> context.getString(R.string.duration_minutes, seconds / 60, seconds % 60)
-            else -> context.getString(R.string.duration_seconds, seconds)
-        }
-    }
-
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
     /** How a segment, or the recording it ends, ended. */

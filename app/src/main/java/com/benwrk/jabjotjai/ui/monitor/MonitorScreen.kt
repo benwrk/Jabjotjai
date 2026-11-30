@@ -97,6 +97,7 @@ import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import kotlinx.coroutines.delay
@@ -385,11 +386,11 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                     when (trace.signal) {
                         TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
                         TraceSignal.HR -> TrendBand(
-                            stringResource(R.string.monitor_hr_trend, trace.span.minutes), stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            stringResource(R.string.monitor_hr_trend, Durations.short(LocalResources.current, trace.span.ms)), stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
                             MonitorColors.Ecg, dots = false, heldX, rowModifier,
                         )
                         TraceSignal.RR -> TrendBand(
-                            stringResource(R.string.monitor_rr_trend, trace.span.minutes), stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            stringResource(R.string.monitor_rr_trend, Durations.short(LocalResources.current, trace.span.ms)), stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
                             MonitorColors.Text, dots = true, heldX, rowModifier,
                         )
                         TraceSignal.ACC, TraceSignal.ACC_X, TraceSignal.ACC_Y, TraceSignal.ACC_Z ->

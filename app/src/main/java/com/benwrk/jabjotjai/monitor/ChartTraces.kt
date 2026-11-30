@@ -78,6 +78,7 @@ enum class TrendSpan(val minutes: Int) {
     ;
 
     val ns: Long get() = minutes * 60_000_000_000L
+    val ms: Long get() = minutes * 60_000L
 }
 
 /**
