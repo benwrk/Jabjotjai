@@ -12,7 +12,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 import com.benwrk.jabjotjai.R
 
@@ -46,6 +48,9 @@ const val SENSOR_MARK = ""
 /** The key of the sensor icon among a text's inline content (see [sensorInlineContent]). */
 private const val SENSOR_ICON = "sensor-icon"
 
+/** The space after the sensor icon, as a share of the text's size; see [appendSensor]. */
+private val SENSOR_SPACE_SIZE = 0.5.em
+
 /**
  * [text] with [SENSOR_MARK] replaced by the sensor icon and [name]'s id. The icon is an inline
  * placeholder whose alternate text, what the string holds in its place and a screen reader reads,
@@ -63,10 +68,14 @@ fun withSensor(text: String, name: SensorName, spokenKind: String): AnnotatedStr
     append(text.substring(at + SENSOR_MARK.length))
 }
 
-/** The sensor icon, then [name]'s id; see [withSensor]. */
+/**
+ * The sensor icon, then [name]'s id; see [withSensor]. The space between them is a real one, so the
+ * text reads "Polar H10 600D732D" when copied or read out, drawn at half size: in the app's
+ * monospaced font a space is a whole character wide, and the icon has room of its own either side.
+ */
 fun AnnotatedString.Builder.appendSensor(name: SensorName, spokenKind: String) {
     appendSensorIcon(spokenKind)
-    append(" ")
+    withStyle(SpanStyle(fontSize = SENSOR_SPACE_SIZE)) { append(" ") }
     append(name.id)
 }
 
@@ -76,13 +85,13 @@ fun AnnotatedString.Builder.appendSensorIcon(spoken: String) {
 }
 
 /**
- * Draws the sensor icon wherever [withSensor] or [appendSensor] put it, as wide as a character and a
- * fifth, centred on the line, in [tint]: give the colour of the text around it where the text sets
+ * Draws the sensor icon wherever [withSensor] or [appendSensor] put it, a square as tall as the text
+ * and centred on the line, in [tint]: give the colour of the text around it where the text sets
  * its own. Left unset, the icon takes the content colour where it is drawn, inside the text, such
  * as a button's; read where this map is made, before the button, it would be the screen's.
  */
 fun sensorInlineContent(tint: Color = Color.Unspecified): Map<String, InlineTextContent> = mapOf(
-    SENSOR_ICON to InlineTextContent(Placeholder(width = 1.2.em, height = 1.em, placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter)) {
+    SENSOR_ICON to InlineTextContent(Placeholder(width = 1.em, height = 1.em, placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter)) {
         Icon(
             painterResource(R.drawable.ic_sensor),
             contentDescription = null,
