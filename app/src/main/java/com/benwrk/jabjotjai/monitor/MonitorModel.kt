@@ -9,6 +9,7 @@ import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 
 /** One channel's samples, oldest first: sensor timestamps and values as the file holds them. */
@@ -126,7 +127,8 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         when (line) {
             is RawLine.Unknown -> unknownLines++
             is RawLine.Malformed -> malformedLines++
-            is RawLine.Record -> when (val record = line.record.also(captureState::accept)) {
+            // The state and the history by the rules kept once for this segment's lines and earlier ones'.
+            is RawLine.Record -> when (val record = line.record.also(captureState::accept).also { acceptTrends(it, shiftNs = 0) }) {
                 is HeaderRecord -> header = record
                 is EcgRecord -> {
                     ecg.append(record.tNs, record.uV, keepNs)
@@ -155,25 +157,16 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                     )
                     // The 1/1024 s values as sent, rather than the SDK's rounded milliseconds.
                     if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
-                    appendTrends(record, shiftNs = 0)
                 }
 
                 is EventRecord -> when (record.event) {
-                    RawEvents.DISCONNECTED -> {
-                        beats.restart()
-                        breakTrends(record.monoNs)
-                    }
-
+                    RawEvents.DISCONNECTED -> beats.restart()
                     else -> Unit
                 }
 
                 is GapRecord -> {
                     when (record.stream) {
-                        RawStreams.HR -> {
-                            beats.restart()
-                            breakTrends(record.fromMonoNs)
-                        }
-
+                        RawStreams.HR -> beats.restart()
                         RawStreams.ECG -> ecgGaps.add(record)
                         RawStreams.ACC -> accGaps.add(record)
                     }
@@ -190,7 +183,16 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      * earlier segment is shown. Its gaps and disconnections break the history, as this segment's do.
      */
     fun acceptEarlier(line: RawLine, shiftNs: Long) {
-        when (val record = (line as? RawLine.Record)?.record) {
+        (line as? RawLine.Record)?.record?.let { acceptTrends(it, shiftNs) }
+    }
+
+    /**
+     * Takes [record]'s effect on the heart-rate and RR history, its times moved by [shiftNs]: a heart
+     * rate adds to it, and a heart-rate gap or a disconnection breaks it. The one place these rules
+     * are kept, for this segment's lines and for those of the segments it continues.
+     */
+    private fun acceptTrends(record: RawRecord, shiftNs: Long) {
+        when (record) {
             is HrRecord -> appendTrends(record, shiftNs)
             is GapRecord -> if (record.stream == RawStreams.HR) breakTrends(record.fromMonoNs + shiftNs)
             is EventRecord -> if (record.event == RawEvents.DISCONNECTED) breakTrends(record.monoNs + shiftNs)
