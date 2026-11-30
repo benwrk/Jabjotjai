@@ -6,19 +6,18 @@
     <string name="main_by" translatable="false">by benwrk</string>
     <!-- Heads the list on Main, under the running recording. -->
     <string name="main_past">Past recordings</string>
-    <!-- Start, naming the sensor of the newest recording, which it connects to without a scan. -->
-    <string name="main_start_with">Start with %1$s</string>
-    <string name="main_start">Start</string>
-    <string name="main_another_sensor">Another sensor</string>
+    <!-- The button on Main's card while nothing records, naming the sensor of the newest recording,
+         which it connects to without a scan, and the scan for another under it. -->
+    <string name="main_start_with">New recording with %1$s</string>
+    <string name="main_start">New recording</string>
+    <string name="main_another_sensor">Use another sensor</string>
     <!-- Main's panel for the running recording: what a screen reader hears for its red live mark, and
          the sensor's battery level beside its icon. -->
     <string name="main_live_mark">Recording now</string>
-    <!-- Main's card while nothing records, beside the live mark's idle form, a ring. -->
-    <string name="main_not_recording">Not recording</string>
     <string name="main_live_percentage">%1$d%%</string>
     <!-- What a screen reader hears where the panel shows a dash for the heart rate. -->
     <string name="main_live_hr_unknown">Heart rate unknown</string>
-    <string name="main_empty">No recordings yet. Start finds your Polar H10 and records until you stop it.</string>
+    <string name="main_empty">No recordings yet. New recording finds your Polar H10 and records until you stop it.</string>
     <string name="main_bin">Bin</string>
     <!-- The bin's icon on Main's top bar, as a screen reader hears it while the bin holds recordings. -->
     <plurals name="main_bin_holding">

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -167,19 +166,16 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 }
 
 /**
- * Main's card while nothing records (`docs/spec.md` 0.10), laid out as the running recording's so
- * the two read as one card in two states. Start fills the strip's place, as tall as the strip:
- * pressed, that place becomes the live ECG. It names the newest recording's sensor by its icon and
- * id ("Start with ⦿ 600D732D"), or with no recording yet finds a sensor; it is filled as the
- * [main] action, and tonal while the offer to resume is. Under it, in the running card's title row,
- * a ring, the live mark's idle form, with "Not recording", and Another sensor at the row's end,
- * where the running card has the heart rate.
+ * Main's card while nothing records (`docs/spec.md` 0.10), the size of the running recording's.
+ * Starting fills the strip's place, as tall as the strip: pressed, that place becomes the live
+ * ECG. It names the newest recording's sensor by its icon and id ("New recording with ⦿ 600D732D"),
+ * or with no recording yet finds a sensor; it is filled as the [main] action, and tonal while the
+ * offer to resume is. Under it, centred, Use another sensor.
  */
 @Composable
 internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
     val spacing = MaterialTheme.spacing
     val style = MaterialTheme.liveStyle
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Panel(Modifier.fillMaxWidth()) {
         val icons = sensorInlineContent()
         val start = if (lastSensor != null) {
@@ -195,12 +191,12 @@ internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onSc
         } else {
             TonalActionButton(start, onStart, inStripsPlace, inlineContent = icons)
         }
-        Row(Modifier.padding(top = spacing.small), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
-                Box(Modifier.size(style.markSize).border(style.idleMarkStroke, secondary, CircleShape))
-                Text(stringResource(R.string.main_not_recording), color = secondary)
-            }
-            if (lastSensor != null) TextActionButton(stringResource(R.string.main_another_sensor), onClick = onScan)
+        if (lastSensor != null) {
+            TextActionButton(
+                stringResource(R.string.main_another_sensor),
+                onClick = onScan,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = spacing.small),
+            )
         }
     }
 }

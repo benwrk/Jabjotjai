@@ -519,10 +519,10 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
     recording's card.
 14. **A past recording plays once it is opened** in the monitor: it waits paused at its start while
     it is read, then plays from there, as a video does once it has loaded, where it stayed paused.
-15. **While nothing records, Main's card is the running one's idle form**, in place of the Start
-    and Another sensor buttons. Start fills the strip's place, as tall as the strip, naming the
-    sensor as before, so pressing it turns that place into the live ECG. Under it, in the title row,
-    are a ring, the live mark's idle form, with "Not recording", and Another sensor at the row's end.
+15. **While nothing records, Main's card is the size of the running one's**, in place of the Start
+    and Another sensor buttons. "New recording with ⦿ 600D732D" fills the strip's place, as tall as
+    the strip, so pressing it turns that place into the live ECG; with no recording yet it reads "New
+    recording" and finds a sensor. Under it, centred, is "Use another sensor".
 
 ## Later
 
