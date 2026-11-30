@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DisplaySettingsTest {
@@ -12,21 +13,131 @@ class DisplaySettingsTest {
     @Test
     fun theDefaultsAreTheOnesTheSpecSets() {
         val defaults = DisplaySettings()
-        assertEquals(SweepSpeed.MM_25, defaults.sweep)
-        assertEquals(true, defaults.ecgAuto)
-        assertEquals(ScaleLadder.ECG.standardIndex, defaults.ecgGainIndex)
-        assertEquals(true, defaults.accAuto)
-        assertEquals(ScaleLadder.ACC.standardIndex, defaults.accScaleIndex)
+        assertEquals(DEFAULT_CHART_TRACES, defaults.traces)
         assertEquals(true, defaults.calibrationPulse)
         assertEquals(false, defaults.beep)
         assertEquals(false, defaults.beepInBackground)
         assertEquals(1f, defaults.beepVolume)
         assertEquals(false, defaults.timeFromStart)
-        assertEquals(DEFAULT_CHART_ROWS, defaults.rows)
         assertEquals(false, defaults.chartUnderCutout)
         assertEquals(true, defaults.trendRobustScale)
         assertEquals(true, defaults.trendHideNoContact)
         assertEquals(2_000, defaults.rrCeilingMs)
         assertEquals(false, defaults.dimWhenLocked)
+    }
+
+    @Test
+    fun nothingKeptReadsAsAFreshInstall() {
+        assertEquals(DisplaySettings(), DisplaySettingsForm.read(emptyMap<String, Any>()))
+    }
+
+    @Test
+    fun settingsAreKeptAndReadBack() {
+        val settings = DisplaySettings(
+            traces = listOf(
+                ChartTrace(TraceSignal.ACC_Y, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_50, scale = TraceScale.Step(0)),
+                ChartTrace(TraceSignal.RR, height = 4, span = TrendSpan.MIN_30),
+            ),
+            calibrationPulse = false,
+            beep = true,
+            beepInBackground = true,
+            beepVolume = 0.25f,
+            timeFromStart = true,
+            chartUnderCutout = true,
+            trendRobustScale = false,
+            trendHideNoContact = false,
+            rrCeilingMs = null,
+            dimWhenLocked = true,
+        )
+        val kept = DisplaySettingsForm.write(settings)
+        assertEquals(settings, DisplaySettingsForm.read(kept))
+        // What 0.8 kept in place of the traces is not written again, so it cannot be read again.
+        for (key in DisplaySettingsForm.KEPT_BEFORE_TRACES) assertFalse(key, key in kept)
+    }
+
+    /**
+     * Exactly what 0.8 kept, types included, with a layout of every kind it had: a cascade, a joined
+     * graph, a separate row of the signal above, a fixed ECG gain and an automatic accelerometer scale.
+     * Set in 0.8.0's cog menu on an emulator and read back from its `shared_prefs/display.xml`,
+     * 2026-11-30.
+     */
+    private val keptBy08: Map<String, Any> = mapOf(
+        "sweep" to "MM_25",
+        "beep" to false,
+        "acc_scale_index" to 2,
+        "trend_robust_scale" to true,
+        "rr_ceiling_ms" to 2000,
+        "beep_in_background" to false,
+        "chart_under_cutout" to false,
+        "ecg_auto" to false,
+        "beep_volume" to 1.0f,
+        "time_from_start" to false,
+        "calibration_pulse" to true,
+        "chart_rows" to "ECG@MM_12_5,>ECG@MM_25,ACC@MM_25,+ACC@MM_25,HR@MIN_5~SCROLL,HR@MIN_1~SWEEP",
+        "ecg_gain_index" to 3,
+        "dim_when_locked" to false,
+        "trend_hide_no_contact" to true,
+        "acc_auto" to true,
+    )
+
+    @Test
+    fun theLayout08KeptBecomesTracesThatDrawTheSame() {
+        assertEquals(
+            DisplaySettings(
+                traces = listOf(
+                    // The two cascaded ECG rows at the speed of the first, with ECG's one gain, ×2.
+                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_12_5, scale = TraceScale.Step(3)),
+                    // The two accelerometer rows joined into one graph twice as tall as one row.
+                    ChartTrace(TraceSignal.ACC, height = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Auto),
+                    ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_5),
+                    // A separate row of the signal above, a trace of its own.
+                    ChartTrace(TraceSignal.HR, display = TraceDisplay.SWEEP, span = TrendSpan.MIN_1),
+                ),
+            ),
+            DisplaySettingsForm.read(keptBy08),
+        )
+    }
+
+    @Test
+    fun settingsKeptBeforeThereWereRowsGetTheRows08ShowedWithTheGainKept() {
+        // What 0.3 kept: no rows, so 0.4 to 0.8 showed their default rows, at the gains kept.
+        val keptBy03 = mapOf("sweep" to "MM_12_5", "ecg_auto" to false, "ecg_gain_index" to 1, "acc_auto" to true, "acc_scale_index" to 2, "calibration_pulse" to false)
+        assertEquals(
+            DisplaySettings(
+                traces = listOf(
+                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(1)),
+                    ChartTrace(TraceSignal.HR, span = TrendSpan.MIN_15),
+                    ChartTrace(TraceSignal.RR, span = TrendSpan.MIN_15),
+                ),
+                calibrationPulse = false,
+            ),
+            DisplaySettingsForm.read(keptBy03),
+        )
+    }
+
+    @Test
+    fun rowsKeptBy04AreReadAtTheOneSpeedItKept() {
+        val keptBy04 = mapOf("sweep" to "MM_6_25", "chart_rows" to "ECG,ECG,+ECG,ACC_Z")
+        assertEquals(
+            listOf(ChartTrace(TraceSignal.ECG, rows = 2, height = 2, speed = SweepSpeed.MM_6_25), ChartTrace(TraceSignal.ACC_Z, speed = SweepSpeed.MM_6_25)),
+            DisplaySettingsForm.read(keptBy04).traces,
+        )
+    }
+
+    @Test
+    fun rows08CouldNotReadBecomeTheTracesItShowedInstead() {
+        val kept = mapOf("chart_rows" to "ECG@MM_25,PPG@MM_25", "ecg_auto" to false, "ecg_gain_index" to 4)
+        assertEquals(
+            listOf(ChartTrace(TraceSignal.ECG, rows = 2, scale = TraceScale.Step(4))) + DEFAULT_CHART_TRACES.drop(1),
+            DisplaySettingsForm.read(kept).traces,
+        )
+    }
+
+    @Test
+    fun keptTracesAreReadInPlaceOfAnythingKeptBefore() {
+        val traces = listOf(ChartTrace(TraceSignal.RR, rows = 4))
+        assertEquals(traces, DisplaySettingsForm.read(keptBy08 + ("chart_traces" to encodeChartTraces(traces))).traces)
+        // Traces kept that cannot be read are not made up from what was kept before them.
+        assertEquals(DEFAULT_CHART_TRACES, DisplaySettingsForm.read(keptBy08 + ("chart_traces" to "[]")).traces)
     }
 }

@@ -13,21 +13,24 @@ import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.Sweep
+import com.benwrk.jabjotjai.monitor.TraceDisplay
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
+import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
- * One waveform drawn as a bedside-monitor sweep (see [Sweep]). The snapshot, the clock and the
- * lambdas' own state are read only while drawing, so a new frame, a clock tick or a scale change
- * redraws the trace without recomposing the screen.
+ * One row of a waveform trace, sweeping as a bedside monitor does or scrolling (see [TraceStrip]).
+ * The snapshot, the clock and the lambdas' own state are read only while drawing, so a new frame, a
+ * clock tick or a scale change redraws the trace without recomposing the screen.
  *
  * A sample beyond the band's edge is drawn on the edge, and each such stretch is drawn again in
  * [MonitorColors.Clipped], so a peak cut off by the display cannot pass for a flat-topped wave.
  *
- * @param mmPerSecond the sweep speed, read while drawing
+ * @param mmPerSecond the trace's speed, read while drawing
  * @param offsetPx how far above the band's centre a sample value is drawn
- * @param cascadeIndex this graph's place in its cascade, from 0 at the top
- * @param cascadeSize how many graphs the cascade folds one sweep across; 1 without a cascade
+ * @param row this row's place in its trace, from 0 at the top
+ * @param rows how many rows the trace is folded across
+ * @param display whether the trace sweeps or scrolls
  */
 @Composable
 fun SweepTrace(
@@ -39,8 +42,9 @@ fun SweepTrace(
     pxPerMm: Float,
     mmPerSecond: () -> Float,
     offsetPx: (value: Int) -> Float,
-    cascadeIndex: Int = 0,
-    cascadeSize: Int = 1,
+    row: Int,
+    rows: Int,
+    display: TraceDisplay,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier) {
@@ -49,30 +53,29 @@ fun SweepTrace(
         val samples = trace(current)
         if (samples.size == 0 || size.width <= 0f) return@Canvas
 
-        // One graph's width of time; a cascade is one sweep that many graphs long (see Sweep.cascadeAcross).
+        // One row's width of time; the trace is one strip that many rows long.
         val rowWindowNs = Sweep.windowNs(size.width / pxPerMm, mmPerSecond())
-        val windowNs = rowWindowNs * cascadeSize
-        val cursorNs = Sweep.cursorNs(frameTiming, nowMonoNs.value)
+        val strip = TraceStrip(Sweep.cursorNs(frameTiming, nowMonoNs.value), rowWindowNs, rows, display)
         val half = size.height / 2f
         val path = Path()
         val clipped = Path()
         val dotPx = 1.dp.toPx()
-        for (run in Sweep.runs(samples.tNs, cursorNs, windowNs, eraseNs = rowWindowNs / ERASE_FRACTION)) {
+        for (run in strip.runs(samples.tNs)) {
             var clipStartX = Float.NaN
             var clipEdgeY = Float.NaN
             var lastX = 0f
             var drawing = false
             for (i in run) {
-                val along = Sweep.cascadeAcross(samples.tNs[i], rowWindowNs, cascadeSize)
-                val row = along.toInt().coerceAtMost(cascadeSize - 1)
-                if (row != cascadeIndex) {
-                    // In another graph of the cascade: end this stretch here.
+                val along = strip.along(samples.tNs[i])
+                val sampleRow = along.toInt().coerceAtMost(rows - 1)
+                if (sampleRow != row) {
+                    // In another row of the trace: end this stretch here.
                     if (!clipEdgeY.isNaN()) clipped.edge(clipStartX, lastX, clipEdgeY, dotPx)
                     clipEdgeY = Float.NaN
                     drawing = false
                     continue
                 }
-                val x = (along - row) * size.width
+                val x = (along - sampleRow) * size.width
                 val unclipped = half - offsetPx(samples.values[i])
                 val y = unclipped.coerceIn(0f, size.height)
                 if (drawing) path.lineTo(x, y) else path.moveTo(x, y)
@@ -98,6 +101,3 @@ private fun Path.edge(fromX: Float, toX: Float, y: Float, minLengthPx: Float) {
     moveTo(fromX, y)
     lineTo(maxOf(toX, fromX + minLengthPx), y)
 }
-
-/** The blank stretch ahead of the cursor, as a fraction of the sweep: one fortieth. */
-internal const val ERASE_FRACTION = 40L

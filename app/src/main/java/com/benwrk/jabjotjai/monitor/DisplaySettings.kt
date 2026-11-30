@@ -1,6 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
-/** The sweep speeds a monitor conventionally offers, in millimetres of screen per second. */
+/** The speeds a monitor conventionally draws a waveform at, sweeping or scrolling, in millimetres of screen per second. */
 enum class SweepSpeed(val mmPerSecond: Float) {
     MM_6_25(6.25f),
     MM_12_5(12.5f),
@@ -51,34 +51,27 @@ class ScaleLadder(
 }
 
 /**
- * How the monitor draws and sounds, as the user set it. A fixed scale draws a band's zero in its
- * middle; an automatic one also moves the band to follow the trace (see [AutoScale]).
+ * How the monitor draws and sounds, as the user set it.
  *
- * @param ecgGainIndex the ECG step, in [ScaleLadder.ECG], used while [ecgAuto] is off
- * @param accScaleIndex the accelerometer step, in [ScaleLadder.ACC], used while [accAuto] is off
+ * @param traces the chart's traces, top to bottom, each with its own scale (see [ChartTrace])
+ * @param calibrationPulse each ECG trace shows a 1 mV pulse on its first row
  * @param beep a beep at each beat while the monitor is on screen: off is muted
  * @param beepVolume the beep's own level, from 0 to 1, under the media volume; see [beepGain]
  * @param beepInBackground with [beep], keep beeping while the monitor is not on screen as well
  * @param timeFromStart the timeline's time counts from the recording's start rather than back from live
- * @param rows the chart's rows, top to bottom; see [chartGraphs]
  * @param chartUnderCutout the chart reaches under the camera cut-out, its labels kept clear of the camera
- * @param trendRobustScale heart-rate and RR rows scale to their usual values (see [TrendFilter.robust])
- * @param trendHideNoContact heart-rate and RR rows leave out values sent without skin contact
- * @param rrCeilingMs RR rows count no longer interval than this towards their scale; null for no limit
+ * @param trendRobustScale heart-rate and RR traces scale to their usual values (see [TrendFilter.robust])
+ * @param trendHideNoContact heart-rate and RR traces leave out values sent without skin contact
+ * @param rrCeilingMs RR traces count no longer interval than this towards their scale; null for no limit
  * @param dimWhenLocked the screen is turned down while the monitor is locked
  */
 data class DisplaySettings(
-    val sweep: SweepSpeed = SweepSpeed.MM_25,
-    val ecgAuto: Boolean = true,
-    val ecgGainIndex: Int = ScaleLadder.ECG.standardIndex,
-    val accAuto: Boolean = true,
-    val accScaleIndex: Int = ScaleLadder.ACC.standardIndex,
+    val traces: List<ChartTrace> = DEFAULT_CHART_TRACES,
     val calibrationPulse: Boolean = true,
     val beep: Boolean = false,
     val beepInBackground: Boolean = false,
     val beepVolume: Float = 1f,
     val timeFromStart: Boolean = false,
-    val rows: List<ChartRow> = DEFAULT_CHART_ROWS,
     val chartUnderCutout: Boolean = false,
     val trendRobustScale: Boolean = true,
     val trendHideNoContact: Boolean = true,
@@ -96,14 +89,14 @@ data class BandScale(val index: Int, val centre: Int)
  */
 val DisplaySettings.beepGain: Float get() = beepVolume * beepVolume
 
-/** The longest RR interval an RR row counts towards its scale, unless set otherwise: 30 a minute. */
+/** The longest RR interval an RR trace counts towards its scale, unless set otherwise: 30 a minute. */
 const val DEFAULT_RR_CEILING_MS = 2_000
 
 /** The longest RR intervals the display settings offer, besides none. */
 val RR_CEILINGS_MS = listOf(1_500, 2_000, 3_000)
 
-/** How the heart-rate rows treat values that would mislead them; heart rate has no ceiling. */
+/** How the heart-rate traces treat values that would mislead them; heart rate has no ceiling. */
 val DisplaySettings.heartRateFilter: TrendFilter get() = TrendFilter(trendRobustScale, trendHideNoContact)
 
-/** How the RR rows treat values that would mislead them. */
+/** How the RR traces treat values that would mislead them. */
 val DisplaySettings.rrFilter: TrendFilter get() = TrendFilter(trendRobustScale, trendHideNoContact, rrCeilingMs)

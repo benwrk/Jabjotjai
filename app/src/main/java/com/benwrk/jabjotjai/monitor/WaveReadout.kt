@@ -2,24 +2,12 @@ package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.Stamp
 
-/** A sample read off a waveform graph: [value] at [tNs] on the sensor's clock. */
+/** A sample read off a waveform trace: [value] at [tNs] on the sensor's clock. */
 data class WavePoint(val tNs: Long, val value: Int)
 
 /**
- * The time a sweep shows [fraction] of the way across graph [cascadeIndex] of a cascade of
- * [cascadeSize] graphs, each [rowNs] wide, when its cursor is at [cursorNs]: the inverse of where
- * [Sweep.cascadeAcross] places a time. Left of the cursor is this sweep; right of it, the one before,
- * so its times are older. Waveforms and sweeping heart-rate and RR graphs fold time the same way.
- */
-fun sweepTimeAt(fraction: Float, cursorNs: Long, rowNs: Long, cascadeIndex: Int, cascadeSize: Int): Long {
-    val stripNs = rowNs * cascadeSize
-    val alongNs = ((cascadeIndex + fraction.coerceIn(0f, 1f)).toDouble() * rowNs).toLong()
-    return cursorNs - Math.floorMod(Math.floorMod(cursorNs, stripNs) - alongNs, stripNs)
-}
-
-/**
  * The sample of [trace] nearest [tNs], no further from it than [withinNs], among those later than
- * [fromNs] up to [toNs], the stretch the graph shows; null if there is none. The samples are oldest
+ * [fromNs] up to [toNs], the stretch the trace shows; null if there is none. The samples are oldest
  * first, so the nearest is found by halving rather than by reading them all at every frame.
  */
 fun nearestSample(trace: TraceSnapshot, tNs: Long, fromNs: Long, toNs: Long, withinNs: Long): WavePoint? {

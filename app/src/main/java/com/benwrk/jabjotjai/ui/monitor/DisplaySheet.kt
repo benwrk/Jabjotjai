@@ -36,19 +36,16 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import java.math.BigDecimal
 
 /**
- * The monitor's display controls. A gain step is shown selected whenever it is the one in use,
- * whether the user chose it or auto scaling did; choosing a step turns auto off, and turning auto
- * off keeps the step auto had chosen, so the trace does not jump.
+ * The monitor's display controls: the chart's traces (see [TracesEditor]), then the settings for the
+ * whole monitor.
  *
- * @param ecgIndex the ECG step in use now
- * @param accIndex the accelerometer step in use now
+ * @param stepInUse the gain step each waveform trace is drawn at now, by its place in the chart
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DisplaySheet(
     settings: DisplaySettings,
-    ecgIndex: Int,
-    accIndex: Int,
+    stepInUse: (Int) -> Int?,
     onChange: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -62,37 +59,7 @@ fun DisplaySheet(
         ) {
             Text(stringResource(R.string.display_title), style = MaterialTheme.typography.titleMedium)
 
-            RowsEditor(settings.rows) { rows -> onChange { it.copy(rows = rows) } }
-
-            Choices(stringResource(R.string.display_ecg_gain)) {
-                FilterChip(
-                    selected = settings.ecgAuto,
-                    onClick = { onChange { if (it.ecgAuto) it.copy(ecgAuto = false, ecgGainIndex = ecgIndex) else it.copy(ecgAuto = true) } },
-                    label = { Text(stringResource(R.string.display_auto)) },
-                )
-                for (i in 0 until ScaleLadder.ECG.size) {
-                    FilterChip(
-                        selected = i == ecgIndex,
-                        onClick = { onChange { it.copy(ecgAuto = false, ecgGainIndex = i) } },
-                        label = { Text(stringResource(R.string.display_gain_step, plainNumber(ecgMultiple(i)))) },
-                    )
-                }
-            }
-
-            Choices(stringResource(R.string.display_acc_scale)) {
-                FilterChip(
-                    selected = settings.accAuto,
-                    onClick = { onChange { if (it.accAuto) it.copy(accAuto = false, accScaleIndex = accIndex) else it.copy(accAuto = true) } },
-                    label = { Text(stringResource(R.string.display_auto)) },
-                )
-                for (i in 0 until ScaleLadder.ACC.size) {
-                    FilterChip(
-                        selected = i == accIndex,
-                        onClick = { onChange { it.copy(accAuto = false, accScaleIndex = i) } },
-                        label = { Text(plainNumber(ScaleLadder.ACC.mmPerUnit(i))) },
-                    )
-                }
-            }
+            TracesEditor(settings.traces, stepInUse) { traces -> onChange { it.copy(traces = traces) } }
 
             Toggle(
                 title = stringResource(R.string.display_pulse),
@@ -108,7 +75,7 @@ fun DisplaySheet(
                 onCheckedChange = { under -> onChange { it.copy(chartUnderCutout = under) } },
             )
 
-            // How the heart-rate and RR rows treat values that would mislead them; the raw file keeps all.
+            // How the heart-rate and RR traces treat values that would mislead them; the raw file keeps all.
             Toggle(
                 title = stringResource(R.string.display_trend_robust),
                 hint = stringResource(R.string.display_trend_robust_hint),
@@ -153,7 +120,7 @@ fun DisplaySheet(
                 onCheckedChange = { dim -> onChange { it.copy(dimWhenLocked = dim) } },
             )
 
-            // Asks first: one tap would otherwise lose a layout of rows built up over time.
+            // Asks first: one tap would otherwise lose a layout of traces built up over time.
             var askingToRestore by rememberSaveable { mutableStateOf(false) }
             TextButton(onClick = { askingToRestore = true }) { Text(stringResource(R.string.display_restore)) }
             if (askingToRestore) {

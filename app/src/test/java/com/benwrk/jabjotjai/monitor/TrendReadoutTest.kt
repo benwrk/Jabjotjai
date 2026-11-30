@@ -10,41 +10,39 @@ class TrendReadoutTest {
 
     private val s = 1_000_000_000L
 
-    private fun graph(motion: TrendMotion, cascadeIndex: Int = 0, cascadeSize: Int = 1) =
-        ChartGraph(RowSignal.HR, 1, cascadeIndex = cascadeIndex, cascadeSize = cascadeSize, span = TrendSpan.MIN_1, motion = motion)
+    /** The time row [row] of a one-minute heart-rate trace of [rows] rows shows [fraction] of the way across it at [nowNs]. */
+    private fun timeAt(display: TraceDisplay, fraction: Float, nowNs: Long, row: Int = 0, rows: Int = 1): Long =
+        ChartTrace(TraceSignal.HR, rows = rows, display = display, span = TrendSpan.MIN_1).trendStrip(nowNs).timeAt(row, fraction)
 
     @Test
-    fun aScrollingGraphShowsTheNewestTimeAtItsRightEdge() {
-        val scroll = graph(TrendMotion.SCROLL)
-        assertEquals(600 * s, trendTimeAt(1f, 600 * s, scroll))
-        assertEquals(570 * s, trendTimeAt(0.5f, 600 * s, scroll))
-        assertEquals(540 * s, trendTimeAt(0f, 600 * s, scroll))
+    fun aScrollingTraceShowsTheNewestTimeAtItsRightEdge() {
+        assertEquals(600 * s, timeAt(TraceDisplay.SCROLL, 1f, 600 * s))
+        assertEquals(570 * s, timeAt(TraceDisplay.SCROLL, 0.5f, 600 * s))
+        assertEquals(540 * s, timeAt(TraceDisplay.SCROLL, 0f, 600 * s))
     }
 
     @Test
     fun aSweepShowsThisSweepLeftOfItsCursorAndTheOneBeforeRightOfIt() {
         // 90 s into one-minute sweeps, the cursor is halfway across.
-        val sweep = graph(TrendMotion.SWEEP)
-        assertEquals(75 * s, trendTimeAt(0.25f, 90 * s, sweep))
-        assertEquals(45 * s, trendTimeAt(0.75f, 90 * s, sweep))
+        assertEquals(75 * s, timeAt(TraceDisplay.SWEEP, 0.25f, 90 * s))
+        assertEquals(45 * s, timeAt(TraceDisplay.SWEEP, 0.75f, 90 * s))
     }
 
     @Test
-    fun aCascadedSweepReadsAcrossItsRowsAsOneStrip() {
+    fun aSweepOfSeveralRowsReadsAcrossThemAsOneStrip() {
         // Two one-minute rows, 150 s in: the cursor is halfway across the top row.
-        assertEquals(135 * s, trendTimeAt(0.25f, 150 * s, graph(TrendMotion.SWEEP, cascadeIndex = 0, cascadeSize = 2)))
-        assertEquals(90 * s, trendTimeAt(0.5f, 150 * s, graph(TrendMotion.SWEEP, cascadeIndex = 1, cascadeSize = 2)))
+        assertEquals(135 * s, timeAt(TraceDisplay.SWEEP, 0.25f, 150 * s, row = 0, rows = 2))
+        assertEquals(90 * s, timeAt(TraceDisplay.SWEEP, 0.5f, 150 * s, row = 1, rows = 2))
     }
 
     @Test
-    fun aTimeReadOffASweepIsWhereTheGraphDrawsIt() {
-        val sweep = graph(TrendMotion.SWEEP, cascadeIndex = 1, cascadeSize = 3)
+    fun aTimeReadOffASweepIsWhereTheTraceDrawsIt() {
         val now = 1_000 * s + 123_456_789L
         for (t in listOf(now - s, now - 20 * s, now - 40 * s)) {
             val along = Sweep.cascadeAcross(t, TrendSpan.MIN_1.ns, 3)
             assertEquals(1, along.toInt())
-            // Within 50 microseconds: a position across the graph is a float.
-            val read = trendTimeAt(along - 1, now, sweep)
+            // Within 50 microseconds: a position across the row is a float.
+            val read = timeAt(TraceDisplay.SWEEP, along - 1, now, row = 1, rows = 3)
             assertEquals(t.toDouble(), read.toDouble(), 50_000.0)
         }
     }

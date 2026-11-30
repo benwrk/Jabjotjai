@@ -15,17 +15,17 @@ class WaveReadoutTest {
     @Test
     fun aSweepReadsThisSweepLeftOfItsCursorAndTheOneBeforeRightOfIt() {
         // Rows 6 s wide, one row, cursor 9 s in: halfway across.
-        assertEquals(7_500 * ms, sweepTimeAt(0.25f, 9 * s, 6 * s, cascadeIndex = 0, cascadeSize = 1))
-        assertEquals(4_500 * ms, sweepTimeAt(0.75f, 9 * s, 6 * s, cascadeIndex = 0, cascadeSize = 1))
+        assertEquals(7_500 * ms, TraceStrip(9 * s, 6 * s, 1, TraceDisplay.SWEEP).timeAt(0, 0.25f))
+        assertEquals(4_500 * ms, TraceStrip(9 * s, 6 * s, 1, TraceDisplay.SWEEP).timeAt(0, 0.75f))
     }
 
     @Test
     fun aCascadesRowsAreDifferentMomentsAtTheSamePlaceAcross() {
         // Two rows of 6 s, cursor 15 s in: a quarter of the way along the 12 s strip, halfway across
         // the top row. Halfway across the bottom row is a row's width of time earlier.
-        assertEquals(15 * s, sweepTimeAt(0.5f, 15 * s, 6 * s, cascadeIndex = 0, cascadeSize = 2))
-        assertEquals(9 * s, sweepTimeAt(0.5f, 15 * s, 6 * s, cascadeIndex = 1, cascadeSize = 2))
-        assertEquals(13_500 * ms, sweepTimeAt(0.25f, 15 * s, 6 * s, cascadeIndex = 0, cascadeSize = 2))
+        assertEquals(15 * s, TraceStrip(15 * s, 6 * s, 2, TraceDisplay.SWEEP).timeAt(0, 0.5f))
+        assertEquals(9 * s, TraceStrip(15 * s, 6 * s, 2, TraceDisplay.SWEEP).timeAt(1, 0.5f))
+        assertEquals(13_500 * ms, TraceStrip(15 * s, 6 * s, 2, TraceDisplay.SWEEP).timeAt(0, 0.25f))
     }
 
     @Test
@@ -35,8 +35,8 @@ class WaveReadoutTest {
         for (t in listOf(cursor - 100 * ms, cursor - 5 * s, cursor - 11 * s)) {
             val along = Sweep.cascadeAcross(t, rowNs, 2)
             val row = along.toInt()
-            // Within 50 microseconds: a position across the graph is a float.
-            assertEquals(t.toDouble(), sweepTimeAt(along - row, cursor, rowNs, row, 2).toDouble(), 50_000.0)
+            // Within 50 microseconds: a position across the row is a float.
+            assertEquals(t.toDouble(), TraceStrip(cursor, rowNs, 2, TraceDisplay.SWEEP).timeAt(row, along - row).toDouble(), 50_000.0)
         }
     }
 

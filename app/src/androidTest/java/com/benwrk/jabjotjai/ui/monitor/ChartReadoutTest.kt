@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
+import com.benwrk.jabjotjai.monitor.TraceDisplay
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -70,8 +71,9 @@ class ChartReadoutTest {
                 // 100 mm across, so at 25 mm/s the graph shows 4 s, from 4 s to the cursor at 8 s.
                 pxPerMm = widthPx / 100f,
                 mmPerSecond = { 25f },
-                cascadeIndex = 0,
-                cascadeSize = 1,
+                row = 0,
+                rows = 1,
+                display = TraceDisplay.SWEEP,
                 color = Color.Green,
                 modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),
             )

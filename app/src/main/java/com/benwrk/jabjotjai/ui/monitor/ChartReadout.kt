@@ -39,7 +39,8 @@ import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.inGap
 import com.benwrk.jabjotjai.monitor.nearestSample
 import com.benwrk.jabjotjai.monitor.sensorWallMs
-import com.benwrk.jabjotjai.monitor.sweepTimeAt
+import com.benwrk.jabjotjai.monitor.TraceDisplay
+import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import java.text.SimpleDateFormat
@@ -47,9 +48,9 @@ import java.util.Date
 
 /**
  * Keeps in [heldX] where a finger is held on the chart, across it: from a long press until the
- * finger lifts, following it as it moves, and null otherwise. Every graph of the chart reads its own
- * value at that place across the glass (see [WaveReadout] and [TrendReadout]), so graphs at
- * different speeds, and the graphs of a cascade, each read their own moment there.
+ * finger lifts, following it as it moves, and null otherwise. Every row of the chart reads its own
+ * value at that place across the glass (see [WaveReadout] and [TrendReadout]), so traces at
+ * different speeds, and the rows of one trace, each read their own moment there.
  */
 fun Modifier.holdToRead(heldX: MutableState<Float?>): Modifier = pointerInput(heldX) {
     detectDragGesturesAfterLongPress(
@@ -82,8 +83,8 @@ internal fun rememberReadoutTimeFormat(milliseconds: Boolean): SimpleDateFormat 
 }
 
 /**
- * A readout at [x] across a graph: a line down it in [color] and, unless [text] is null, the text in
- * a box at its top, centred on the line and kept inside the graph.
+ * A readout at [x] across a row: a line down it in [color] and, unless [text] is null, the text in
+ * a box at its top, centred on the line and kept inside the row.
  */
 internal fun DrawScope.drawReadout(x: Float, text: String?, color: Color, textMeasurer: TextMeasurer) {
     drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
@@ -96,19 +97,20 @@ internal fun DrawScope.drawReadout(x: Float, text: String?, color: Color, textMe
     drawText(label, topLeft = Offset(left + padding, 2 * padding))
 }
 
-/** One trace a waveform graph reads under the finger, named when the graph draws more than one kind, as the accelerometer's axes. */
+/** One line a waveform row reads under the finger, named when the row draws more than one, as the accelerometer's axes. */
 internal class WaveChannel(val name: String?, val trace: (MonitorSnapshot) -> TraceSnapshot)
 
 /**
- * While a finger is held on the chart, at [heldX] across it, a line there on this waveform graph and
- * the sample of each of [channels] nearest it, exactly as the file holds it, in [unit], with its time
- * to the millisecond in the device's time format. The time under the finger is the one the sweep draws
- * there, as [SweepTrace] places samples: from [timing] and [nowMonoNs], at [mmPerSecond] across a
- * graph [pxPerMm] to the millimetre, folded across a cascade. A sample is shown only within
- * [READOUT_REACH] of the finger, so nothing is read across a gap; where there is none, the graph says
- * gap if one of [gaps] covers that time, and otherwise gives only the time.
+ * While a finger is held on the chart, at [heldX] across it, a line there on row [row] of a waveform
+ * trace and the sample of each of [channels] nearest it, exactly as the file holds it, in [unit],
+ * with its time to the millisecond in the device's time format. The time under the finger is the one
+ * the trace draws there, as [SweepTrace] places samples: from [timing] and [nowMonoNs], at
+ * [mmPerSecond] across a row [pxPerMm] to the millimetre, folded across its [rows] rows, sweeping or
+ * scrolling as [display] says. A sample is shown only within [READOUT_REACH] of the finger, so
+ * nothing is read across a gap; where there is none, the row says gap if one of [gaps] covers that
+ * time, and otherwise gives only the time.
  *
- * The text is also the graph's content description while the finger is held, so a test and a
+ * The text is also the row's content description while the finger is held, so a test and a
  * screen reader can read it (decision `0021`). It is worked out as the readout composes, which,
  * while a finger is held, happens at every frame, because it reads the frame clock; with no finger
  * held it reads neither the clock nor the samples.
@@ -124,8 +126,9 @@ internal fun WaveReadout(
     unit: String,
     pxPerMm: Float,
     mmPerSecond: () -> Float,
-    cascadeIndex: Int,
-    cascadeSize: Int,
+    row: Int,
+    rows: Int,
+    display: TraceDisplay,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -137,17 +140,16 @@ internal fun WaveReadout(
     val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
     var widthPx by remember { mutableIntStateOf(0) }
 
-    /** What the graph reads at [x] across its [width], or null while it has drawn nothing yet. */
+    /** What the row reads at [x] across its [width], or null while it has drawn nothing yet. */
     fun textAt(x: Float, width: Float): String? {
         val current = snapshot.value
         val frameTiming = timing(current) ?: return null
         val start = current.header?.start ?: return null
         val rowWindowNs = Sweep.windowNs(width / pxPerMm, mmPerSecond())
-        val cursorNs = Sweep.cursorNs(frameTiming, nowMonoNs.value)
-        val shownFromNs = cursorNs - rowWindowNs * cascadeSize + rowWindowNs / ERASE_FRACTION
-        val t = sweepTimeAt(x / width, cursorNs, rowWindowNs, cascadeIndex, cascadeSize)
+        val strip = TraceStrip(Sweep.cursorNs(frameTiming, nowMonoNs.value), rowWindowNs, rows, display)
+        val t = strip.timeAt(row, x / width)
         val reachNs = (reachPx / width * rowWindowNs).toLong()
-        val points = channels.mapNotNull { nearestSample(it.trace(current), t, shownFromNs, cursorNs, reachNs) }
+        val points = channels.mapNotNull { nearestSample(it.trace(current), t, strip.fromNs, strip.newestNs, reachNs) }
         return if (points.size == channels.size) {
             val values = channels.zip(points).joinToString("  ") { (channel, point) ->
                 listOfNotNull(channel.name, point.value.toString()).joinToString(" ")

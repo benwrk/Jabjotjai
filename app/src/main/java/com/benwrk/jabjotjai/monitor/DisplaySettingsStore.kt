@@ -17,24 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 object DisplaySettingsStore {
 
     private const val FILE = "display"
-    private const val SWEEP = "sweep"
-    private const val ECG_AUTO = "ecg_auto"
-    private const val ECG_GAIN = "ecg_gain_index"
-    private const val ACC_AUTO = "acc_auto"
-    private const val ACC_SCALE = "acc_scale_index"
-    private const val CALIBRATION_PULSE = "calibration_pulse"
-    private const val BEEP = "beep"
-    private const val BEEP_IN_BACKGROUND = "beep_in_background"
-    private const val BEEP_VOLUME = "beep_volume"
-    private const val TIME_FROM_START = "time_from_start"
-    private const val CHART_ROWS = "chart_rows"
-    private const val CHART_UNDER_CUTOUT = "chart_under_cutout"
-    private const val TREND_ROBUST_SCALE = "trend_robust_scale"
-    private const val TREND_HIDE_NO_CONTACT = "trend_hide_no_contact"
-
-    /** The longest RR an RR row scales to, in ms, with 0 for none. */
-    private const val RR_CEILING_MS = "rr_ceiling_ms"
-    private const val DIM_WHEN_LOCKED = "dim_when_locked"
 
     private val mutableSettings = MutableStateFlow(DisplaySettings())
     val settings: StateFlow<DisplaySettings> = mutableSettings.asStateFlow()
@@ -51,7 +33,7 @@ object DisplaySettingsStore {
         if (prefs != null) return
         val opened = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         prefs = opened
-        mutableSettings.value = load(opened)
+        mutableSettings.value = DisplaySettingsForm.read(opened.all)
     }
 
     @Synchronized
@@ -61,53 +43,118 @@ object DisplaySettingsStore {
         prefs?.let { save(it, updated) }
     }
 
-    /** The saved settings; anything missing or no longer valid falls back to its default. */
-    private fun load(prefs: SharedPreferences): DisplaySettings {
+    private fun save(prefs: SharedPreferences, settings: DisplaySettings) {
+        prefs.edit {
+            // Once traces are kept, what an earlier version kept in their place is not read again.
+            for (key in DisplaySettingsForm.KEPT_BEFORE_TRACES) remove(key)
+            for ((key, value) in DisplaySettingsForm.write(settings)) {
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    else -> error("no way to keep $key, a ${value::class}")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The form [DisplaySettings] are kept in: one preference each, by name, apart from the chart's
+ * traces, which are kept together as JSON (see [encodeChartTraces]). Pure, so the forms kept by
+ * earlier versions can be tested as they were written.
+ */
+object DisplaySettingsForm {
+
+    private const val CALIBRATION_PULSE = "calibration_pulse"
+    private const val BEEP = "beep"
+    private const val BEEP_IN_BACKGROUND = "beep_in_background"
+    private const val BEEP_VOLUME = "beep_volume"
+    private const val TIME_FROM_START = "time_from_start"
+    private const val CHART_TRACES = "chart_traces"
+    private const val CHART_UNDER_CUTOUT = "chart_under_cutout"
+    private const val TREND_ROBUST_SCALE = "trend_robust_scale"
+    private const val TREND_HIDE_NO_CONTACT = "trend_hide_no_contact"
+
+    /** The longest RR an RR trace scales to, in ms, with 0 for none. */
+    private const val RR_CEILING_MS = "rr_ceiling_ms"
+    private const val DIM_WHEN_LOCKED = "dim_when_locked"
+
+    // Kept by 0.8 and earlier in place of the traces, and read only to make traces of them.
+
+    /** The one sweep speed of 0.4, which its rows were drawn at. */
+    private const val SWEEP = "sweep"
+    private const val ECG_AUTO = "ecg_auto"
+    private const val ECG_GAIN = "ecg_gain_index"
+    private const val ACC_AUTO = "acc_auto"
+    private const val ACC_SCALE = "acc_scale_index"
+    private const val CHART_ROWS = "chart_rows"
+
+    /** What 0.8 and earlier kept in place of the traces. */
+    val KEPT_BEFORE_TRACES = listOf(SWEEP, ECG_AUTO, ECG_GAIN, ACC_AUTO, ACC_SCALE, CHART_ROWS)
+
+    /**
+     * The settings [kept] holds, as shared preferences give them all at once, each value as the type
+     * it was put as. Anything missing or no longer valid falls back to its default. Where no traces
+     * are kept, they are made from what 0.8 and earlier kept in their place (see [RowsKeptBy08]).
+     */
+    fun read(kept: Map<String, *>): DisplaySettings {
         val defaults = DisplaySettings()
-        val sweep = SweepSpeed.entries.firstOrNull { it.name == prefs.getString(SWEEP, null) } ?: defaults.sweep
+        fun boolean(key: String, default: Boolean) = kept[key] as? Boolean ?: default
         return DisplaySettings(
-            sweep = sweep,
-            ecgAuto = prefs.getBoolean(ECG_AUTO, defaults.ecgAuto),
-            ecgGainIndex = prefs.getInt(ECG_GAIN, defaults.ecgGainIndex).takeIf { it in 0 until ScaleLadder.ECG.size } ?: defaults.ecgGainIndex,
-            accAuto = prefs.getBoolean(ACC_AUTO, defaults.accAuto),
-            accScaleIndex = prefs.getInt(ACC_SCALE, defaults.accScaleIndex).takeIf { it in 0 until ScaleLadder.ACC.size } ?: defaults.accScaleIndex,
-            calibrationPulse = prefs.getBoolean(CALIBRATION_PULSE, defaults.calibrationPulse),
-            beep = prefs.getBoolean(BEEP, defaults.beep),
-            beepInBackground = prefs.getBoolean(BEEP_IN_BACKGROUND, defaults.beepInBackground),
-            beepVolume = prefs.getFloat(BEEP_VOLUME, defaults.beepVolume).coerceIn(0f, 1f),
-            timeFromStart = prefs.getBoolean(TIME_FROM_START, defaults.timeFromStart),
-            // Rows kept by 0.4 had the one sweep speed of their day.
-            rows = prefs.getString(CHART_ROWS, null)?.let { decodeChartRows(it, legacySpeed = sweep) } ?: defaults.rows,
-            chartUnderCutout = prefs.getBoolean(CHART_UNDER_CUTOUT, defaults.chartUnderCutout),
-            trendRobustScale = prefs.getBoolean(TREND_ROBUST_SCALE, defaults.trendRobustScale),
-            trendHideNoContact = prefs.getBoolean(TREND_HIDE_NO_CONTACT, defaults.trendHideNoContact),
-            rrCeilingMs = when (val kept = prefs.getInt(RR_CEILING_MS, defaults.rrCeilingMs ?: 0)) {
+            traces = when (val traces = kept[CHART_TRACES]) {
+                null -> tracesKeptBefore(kept)
+                else -> (traces as? String)?.let(::decodeChartTraces) ?: defaults.traces
+            },
+            calibrationPulse = boolean(CALIBRATION_PULSE, defaults.calibrationPulse),
+            beep = boolean(BEEP, defaults.beep),
+            beepInBackground = boolean(BEEP_IN_BACKGROUND, defaults.beepInBackground),
+            beepVolume = (kept[BEEP_VOLUME] as? Float ?: defaults.beepVolume).coerceIn(0f, 1f),
+            timeFromStart = boolean(TIME_FROM_START, defaults.timeFromStart),
+            chartUnderCutout = boolean(CHART_UNDER_CUTOUT, defaults.chartUnderCutout),
+            trendRobustScale = boolean(TREND_ROBUST_SCALE, defaults.trendRobustScale),
+            trendHideNoContact = boolean(TREND_HIDE_NO_CONTACT, defaults.trendHideNoContact),
+            rrCeilingMs = when (val ceiling = kept[RR_CEILING_MS] as? Int ?: defaults.rrCeilingMs ?: 0) {
                 0 -> null
-                in RR_CEILINGS_MS -> kept
+                in RR_CEILINGS_MS -> ceiling
                 else -> defaults.rrCeilingMs
             },
-            dimWhenLocked = prefs.getBoolean(DIM_WHEN_LOCKED, defaults.dimWhenLocked),
+            dimWhenLocked = boolean(DIM_WHEN_LOCKED, defaults.dimWhenLocked),
         )
     }
 
-    private fun save(prefs: SharedPreferences, settings: DisplaySettings) {
-        prefs.edit {
-            putString(SWEEP, settings.sweep.name)
-                .putBoolean(ECG_AUTO, settings.ecgAuto)
-                .putInt(ECG_GAIN, settings.ecgGainIndex)
-                .putBoolean(ACC_AUTO, settings.accAuto)
-                .putInt(ACC_SCALE, settings.accScaleIndex)
-                .putBoolean(CALIBRATION_PULSE, settings.calibrationPulse)
-                .putBoolean(BEEP, settings.beep)
-                .putBoolean(BEEP_IN_BACKGROUND, settings.beepInBackground)
-                .putFloat(BEEP_VOLUME, settings.beepVolume)
-                .putBoolean(TIME_FROM_START, settings.timeFromStart)
-                .putString(CHART_ROWS, encodeChartRows(settings.rows))
-                .putBoolean(CHART_UNDER_CUTOUT, settings.chartUnderCutout)
-                .putBoolean(TREND_ROBUST_SCALE, settings.trendRobustScale)
-                .putBoolean(TREND_HIDE_NO_CONTACT, settings.trendHideNoContact)
-                .putInt(RR_CEILING_MS, settings.rrCeilingMs ?: 0)
-                .putBoolean(DIM_WHEN_LOCKED, settings.dimWhenLocked)
-        }
+    /** What [read] reads [settings] back from: each preference by name, as the type it is put as. */
+    fun write(settings: DisplaySettings): Map<String, Any> = mapOf(
+        CALIBRATION_PULSE to settings.calibrationPulse,
+        BEEP to settings.beep,
+        BEEP_IN_BACKGROUND to settings.beepInBackground,
+        BEEP_VOLUME to settings.beepVolume,
+        TIME_FROM_START to settings.timeFromStart,
+        CHART_TRACES to encodeChartTraces(settings.traces),
+        CHART_UNDER_CUTOUT to settings.chartUnderCutout,
+        TREND_ROBUST_SCALE to settings.trendRobustScale,
+        TREND_HIDE_NO_CONTACT to settings.trendHideNoContact,
+        RR_CEILING_MS to (settings.rrCeilingMs ?: 0),
+        DIM_WHEN_LOCKED to settings.dimWhenLocked,
+    )
+
+    /**
+     * The traces that draw the chart as 0.8 and earlier drew it from what [kept] holds: its rows, or
+     * where none were kept or they could not be read, the rows it then showed, with the one ECG gain
+     * and one accelerometer scale each of their traces was drawn at.
+     */
+    private fun tracesKeptBefore(kept: Map<String, *>): List<ChartTrace> {
+        val sweep = SweepSpeed.entries.firstOrNull { it.name == kept[SWEEP] } ?: SweepSpeed.MM_25
+        val ecg = scaleKeptBefore(kept[ECG_AUTO], kept[ECG_GAIN], ScaleLadder.ECG)
+        val acc = scaleKeptBefore(kept[ACC_AUTO], kept[ACC_SCALE], ScaleLadder.ACC)
+        return (kept[CHART_ROWS] as? String)?.let { RowsKeptBy08.traces(it, sweep, ecg, acc) }
+            ?: checkNotNull(RowsKeptBy08.traces(RowsKeptBy08.DEFAULT, sweep, ecg, acc)) { "the rows 0.8 showed by default cannot be read" }
+    }
+
+    /** One signal's scale as 0.8 and earlier kept it: automatic unless [auto] is false, and then the step at [index] of [ladder]. */
+    private fun scaleKeptBefore(auto: Any?, index: Any?, ladder: ScaleLadder): TraceScale {
+        if (auto as? Boolean != false) return TraceScale.Auto
+        return TraceScale.Step((index as? Int)?.takeIf { it in 0 until ladder.size } ?: ladder.standardIndex)
     }
 }

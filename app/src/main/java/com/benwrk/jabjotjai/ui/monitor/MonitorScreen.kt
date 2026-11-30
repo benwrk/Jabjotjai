@@ -29,12 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,21 +75,22 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.monitor.AutoScale
 import com.benwrk.jabjotjai.monitor.BandScale
-import com.benwrk.jabjotjai.monitor.ChartGraph
+import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
-import com.benwrk.jabjotjai.monitor.RowSignal
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
+import com.benwrk.jabjotjai.monitor.TraceScale
+import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
-import com.benwrk.jabjotjai.monitor.chartGraphs
 import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.positionNs
+import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -179,18 +179,16 @@ private fun Monitor(
     val waves = remember { derivedStateOf { if (showLive.value) liveWaves.value else replay.value } }
     val vitals = remember { derivedStateOf { if (showLive.value) live.value.snapshot else replay.value } }
 
-    // The height of each signal's shortest graph, which its automatic scale fits the trace to.
-    val bandMm = remember { RowSignal.entries.associateWith { mutableFloatStateOf(0f) } }
-    val ecgScale = rememberBandScale(waves, ScaleLadder.ECG, settings.value.ecgAuto, settings.value.ecgGainIndex, bandMm.getValue(RowSignal.ECG)) {
-        listOf(it.ecg)
-    }
-    val accScale = rememberBandScale(waves, ScaleLadder.ACC, settings.value.accAuto, settings.value.accScaleIndex, bandMm.getValue(RowSignal.ACC)) {
-        listOf(it.accX, it.accY, it.accZ)
-    }
-    // A single axis has a scale of its own, so it is centred on its own level rather than all three's.
-    val axisScales = ACC_AXES.associate { axis ->
-        axis.signal to rememberBandScale(waves, ScaleLadder.ACC, settings.value.accAuto, settings.value.accScaleIndex, bandMm.getValue(axis.signal)) {
-            listOf(axis.trace(it))
+    val traces = settings.value.traces
+    // The height of each trace's rows, by the trace's place in the chart, which its automatic scale
+    // fits the trace to.
+    val bandMm = remember { mutableStateMapOf<Int, Float>() }
+    // Each waveform trace's scale, its own and never another's (decision 0023); none for heart rate
+    // and RR, which scale as they draw. Keyed by the trace's place and signal, so a scale is never
+    // carried over to another signal's ladder; a single accelerometer axis is centred on its own level.
+    val scales = traces.mapIndexed { index, trace ->
+        key(index, trace.signal) {
+            trace.signal.ladder?.let { ladder -> rememberBandScale(waves, ladder, trace.scale, { bandMm[index] ?: 0f }, waveLines(trace.signal)) }
         }
     }
     var showDisplaySheet by rememberSaveable { mutableStateOf(false) }
@@ -200,8 +198,6 @@ private fun Monitor(
     DimWhile(locked && settings.value.dimWhenLocked)
     HideNavigationWhile(locked)
 
-    // Every argument is a remembered state object, so one holder serves for as long as the scale holds.
-    val scales = mapOf(RowSignal.ECG to ecgScale, RowSignal.ACC to accScale) + axisScales
     // Heart-rate and RR rows draw on the capture service's reading, which holds their whole history.
     // A finished recording's whole history is in its earlier trends.
     val trends = remember { derivedStateOf { live.value.snapshot } }
@@ -219,7 +215,9 @@ private fun Monitor(
     }
     // Where the timeline ends: now, or a finished recording's last line.
     val timelineEndNs = viewing?.endNs ?: secondsClock.value
-    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, scales, bandMm, finished) }
+    // Every argument is a remembered state object, so one holder serves for as long as the density
+    // and the segment shown hold.
+    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished) }
     val playheadAtSecond = playback.value.positionNs(secondsClock.value)
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
     // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the
@@ -279,7 +277,7 @@ private fun Monitor(
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {
-                    Waveforms(bands, Modifier.fillMaxSize())
+                    Waveforms(bands, traces, scales, Modifier.fillMaxSize())
                     val reading = earlier.value as? EarlierTrends.Reading
                     if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
                 }
@@ -311,15 +309,14 @@ private fun Monitor(
     if (showDisplaySheet) {
         DisplaySheet(
             settings = settings.value,
-            ecgIndex = ecgScale.value.index,
-            accIndex = accScale.value.index,
+            stepInUse = { index -> scales.getOrNull(index)?.value?.index },
             onChange = viewModel::updateDisplaySettings,
             onDismiss = { showDisplaySheet = false },
         )
     }
 }
 
-/** What the waveform bands draw from, gathered so the two layouts pass one value. */
+/** What the chart's rows draw from, gathered so they pass one value. */
 private class Bands(
     val snapshot: State<MonitorSnapshot>,
     val trends: State<MonitorSnapshot>,
@@ -327,65 +324,62 @@ private class Bands(
     val frameClock: State<Long>,
     val pxPerMm: Float,
     val settings: State<DisplaySettings>,
-    val scales: Map<RowSignal, State<BandScale>>,
-    val bandMm: Map<RowSignal, MutableFloatState>,
+    /** The height of each trace's rows, in millimetres, by the trace's place in the chart. */
+    val bandMm: MutableMap<Int, Float>,
     /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
     val finished: Boolean,
-) {
-    val ecgScale: State<BandScale> get() = scales.getValue(RowSignal.ECG)
-
-}
+)
 
 /**
- * The chart: its graphs top to bottom (see [chartGraphs]), each as tall as its rows. Each signal's
- * automatic scale fits its shortest graph, so the trace fits in every graph of it. A cascade's
- * label and calibration pulse are drawn once, on its top graph, where its strip starts. A finger
- * held anywhere on it is read by every graph at once, each at that place across it (see [holdToRead]).
+ * The chart: its [traces] top to bottom, each folded across its rows, each row as tall as its
+ * trace's height against every other row's. Each waveform trace is drawn at its own scale, from
+ * [scales] by its place, which its automatic scale fits to its rows. A trace's label and
+ * calibration pulse are drawn once, on its first row, where its strip starts. A finger held
+ * anywhere on the chart is read by every row at once, each at that place across it (see [holdToRead]).
  */
 @Composable
-private fun Waveforms(bands: Bands, modifier: Modifier) {
-    val graphs = chartGraphs(bands.settings.value.rows)
-    val heightsMm = remember(graphs) { mutableStateMapOf<Int, Float>() }
+private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State<BandScale>?>, modifier: Modifier) {
     val heldX = remember { mutableStateOf<Float?>(null) }
     Column(modifier.holdToRead(heldX)) {
-        graphs.forEachIndexed { index, graph ->
-            val graphModifier = Modifier.weight(graph.rows.toFloat()).onSizeChanged { size ->
-                heightsMm[index] = size.height / bands.pxPerMm
-                bands.bandMm.getValue(graph.signal).floatValue =
-                    graphs.indices.filter { graphs[it].signal == graph.signal }.minOf { heightsMm[it] ?: Float.MAX_VALUE }
-            }
-            when (graph.signal) {
-                RowSignal.ECG -> EcgBand(bands, graph, heldX, graphModifier)
-                RowSignal.HR -> TrendBand(
-                    stringResource(R.string.monitor_hr_trend, graph.span.minutes), stringResource(R.string.monitor_bpm), bands.settings.value.heartRateFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.heartRate, bands.trends.value.heartRateTrend) }, bands, graph,
-                    MonitorColors.Ecg, step = 10, minRange = 40, dots = false, heldX, graphModifier,
-                )
-                RowSignal.RR -> TrendBand(
-                    stringResource(R.string.monitor_rr_trend, graph.span.minutes), stringResource(R.string.monitor_ms), bands.settings.value.rrFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.rr, bands.trends.value.rrTrend) }, bands, graph,
-                    MonitorColors.Text, step = 100, minRange = 400, dots = true, heldX, graphModifier,
-                )
-                RowSignal.ACC -> AccBand(bands, ACC_AXES, bands.scales.getValue(RowSignal.ACC), graph, heldX, graphModifier)
-                else -> {
-                    val axis = ACC_AXES.first { it.signal == graph.signal }
-                    AccBand(bands, listOf(axis), bands.scales.getValue(axis.signal), graph, heldX, graphModifier)
+        traces.forEachIndexed { index, trace ->
+            // The scale belongs to the trace in this place with this signal; see Monitor.
+            key(index, trace.signal) {
+                val scale = scales.getOrNull(index)
+                for (row in 0 until trace.rows) {
+                    val rowModifier = Modifier.weight(trace.rowShare(traces)).onSizeChanged { size ->
+                        bands.bandMm[index] = size.height / bands.pxPerMm
+                    }
+                    when (trace.signal) {
+                        TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
+                        TraceSignal.HR -> TrendBand(
+                            stringResource(R.string.monitor_hr_trend, trace.span.minutes), stringResource(R.string.monitor_bpm), bands.settings.value.heartRateFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.heartRate, bands.trends.value.heartRateTrend) }, bands, trace, row,
+                            MonitorColors.Ecg, step = 10, minRange = 40, dots = false, heldX, rowModifier,
+                        )
+                        TraceSignal.RR -> TrendBand(
+                            stringResource(R.string.monitor_rr_trend, trace.span.minutes), stringResource(R.string.monitor_ms), bands.settings.value.rrFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.rr, bands.trends.value.rrTrend) }, bands, trace, row,
+                            MonitorColors.Text, step = 100, minRange = 400, dots = true, heldX, rowModifier,
+                        )
+                        TraceSignal.ACC, TraceSignal.ACC_X, TraceSignal.ACC_Y, TraceSignal.ACC_Z ->
+                            if (scale != null) AccBand(bands, accAxes(trace.signal), scale, trace, row, heldX, rowModifier)
+                    }
                 }
             }
         }
     }
 }
 
+/** Row [row] of an ECG [trace], drawn at [scale]. */
 @Composable
-private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modifier: Modifier) {
-    val scale = bands.ecgScale.value
-    val gain = ScaleLadder.ECG.mmPerUnit(scale.index)
+private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<BandScale>, heldX: State<Float?>, modifier: Modifier) {
+    val index = scale.value.index
     val label = stringResource(
         R.string.monitor_ecg_label,
-        plainNumber(ecgMultiple(scale.index)),
-        plainNumber(gain),
-        plainNumber(graph.speed.mmPerSecond),
-    ) + if (bands.settings.value.ecgAuto) " " + stringResource(R.string.monitor_auto) else ""
+        plainNumber(ecgMultiple(index)),
+        plainNumber(ScaleLadder.ECG.mmPerUnit(index)),
+        plainNumber(trace.speed.mmPerSecond),
+    ) + if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
     Band(
-        label = { if (graph.cascadeIndex == 0) Text(label, color = MonitorColors.Ecg, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) Text(label, color = MonitorColors.Ecg, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
         modifier,
         overlay = {
             WaveReadout(
@@ -397,9 +391,10 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modif
                 gaps = { it.ecgGaps },
                 unit = stringResource(R.string.monitor_uv),
                 pxPerMm = bands.pxPerMm,
-                mmPerSecond = { graph.speed.mmPerSecond },
-                cascadeIndex = graph.cascadeIndex,
-                cascadeSize = graph.cascadeSize,
+                mmPerSecond = { trace.speed.mmPerSecond },
+                row = row,
+                rows = trace.rows,
+                display = trace.display,
                 color = MonitorColors.Ecg,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -412,27 +407,28 @@ private fun EcgBand(bands: Bands, graph: ChartGraph, heldX: State<Float?>, modif
             timing = { it.ecgTiming },
             color = MonitorColors.Ecg,
             pxPerMm = bands.pxPerMm,
-            mmPerSecond = { graph.speed.mmPerSecond },
-            offsetPx = bandOffset(ScaleLadder.ECG, bands.ecgScale, bands.pxPerMm),
-            cascadeIndex = graph.cascadeIndex,
-            cascadeSize = graph.cascadeSize,
+            mmPerSecond = { trace.speed.mmPerSecond },
+            offsetPx = bandOffset(ScaleLadder.ECG, scale, bands.pxPerMm),
+            row = row,
+            rows = trace.rows,
+            display = trace.display,
             modifier = Modifier.fillMaxSize(),
         )
-        if (bands.settings.value.calibrationPulse && graph.cascadeIndex == 0) CalibrationPulse(bands, graph.speed, Modifier.fillMaxSize())
+        if (bands.settings.value.calibrationPulse && row == 0) CalibrationPulse(bands, scale, trace.speed, Modifier.fillMaxSize())
     }
 }
 
 /**
- * The accelerometer: [axes] on one scale and around one centre, so with all three each axis keeps
- * its true level (gravity included) relative to the others, and one axis alone is centred on its own.
+ * Row [row] of an accelerometer [trace]: [axes] on one scale and around one centre, so with all
+ * three each axis keeps its true level (gravity included) relative to the others, and one axis alone
+ * is centred on its own.
  */
 @Composable
-private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScale>, graph: ChartGraph, heldX: State<Float?>, modifier: Modifier) {
-    val scale = bandScale.value
+private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, trace: ChartTrace, row: Int, heldX: State<Float?>, modifier: Modifier) {
     val title = stringResource(R.string.monitor_acc_label)
-    val scaleText = stringResource(R.string.monitor_acc_scale, plainNumber(ScaleLadder.ACC.mmPerUnit(scale.index))) +
-        " " + stringResource(R.string.monitor_speed, plainNumber(graph.speed.mmPerSecond)) +
-        if (bands.settings.value.accAuto) " " + stringResource(R.string.monitor_auto) else ""
+    val scaleText = stringResource(R.string.monitor_acc_scale, plainNumber(ScaleLadder.ACC.mmPerUnit(scale.value.index))) +
+        " " + stringResource(R.string.monitor_speed, plainNumber(trace.speed.mmPerSecond)) +
+        if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
     val label = buildAnnotatedString {
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(title) }
         for (axis in axes) {
@@ -442,7 +438,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $scaleText") }
     }
     Band(
-        label = { if (graph.cascadeIndex == 0) Text(label, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) Text(label, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
         modifier,
         overlay = {
             WaveReadout(
@@ -454,15 +450,16 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
                 gaps = { it.accGaps },
                 unit = stringResource(R.string.monitor_mg),
                 pxPerMm = bands.pxPerMm,
-                mmPerSecond = { graph.speed.mmPerSecond },
-                cascadeIndex = graph.cascadeIndex,
-                cascadeSize = graph.cascadeSize,
+                mmPerSecond = { trace.speed.mmPerSecond },
+                row = row,
+                rows = trace.rows,
+                display = trace.display,
                 color = MonitorColors.Text,
                 modifier = Modifier.fillMaxSize(),
             )
         },
     ) {
-        val offset = bandOffset(ScaleLadder.ACC, bandScale, bands.pxPerMm)
+        val offset = bandOffset(ScaleLadder.ACC, scale, bands.pxPerMm)
         for (axis in axes) {
             SweepTrace(
                 snapshot = bands.snapshot,
@@ -471,23 +468,31 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, bandScale: State<BandScal
                 timing = { it.accTiming },
                 color = axis.color,
                 pxPerMm = bands.pxPerMm,
-                mmPerSecond = { graph.speed.mmPerSecond },
+                mmPerSecond = { trace.speed.mmPerSecond },
                 offsetPx = offset,
-                cascadeIndex = graph.cascadeIndex,
-                cascadeSize = graph.cascadeSize,
+                row = row,
+                rows = trace.rows,
+                display = trace.display,
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
 
-private class AccAxis(val signal: RowSignal, val name: String, val color: Color, val trace: (MonitorSnapshot) -> TraceSnapshot)
+private class AccAxis(val signal: TraceSignal, val name: String, val color: Color, val trace: (MonitorSnapshot) -> TraceSnapshot)
 
 private val ACC_AXES = listOf(
-    AccAxis(RowSignal.ACC_X, "X", MonitorColors.AccX) { it.accX },
-    AccAxis(RowSignal.ACC_Y, "Y", MonitorColors.AccY) { it.accY },
-    AccAxis(RowSignal.ACC_Z, "Z", MonitorColors.AccZ) { it.accZ },
+    AccAxis(TraceSignal.ACC_X, "X", MonitorColors.AccX) { it.accX },
+    AccAxis(TraceSignal.ACC_Y, "Y", MonitorColors.AccY) { it.accY },
+    AccAxis(TraceSignal.ACC_Z, "Z", MonitorColors.AccZ) { it.accZ },
 )
+
+/** The axes an accelerometer trace of [signal] draws: all three, or the one it shows. */
+private fun accAxes(signal: TraceSignal): List<AccAxis> = if (signal == TraceSignal.ACC) ACC_AXES else ACC_AXES.filter { it.signal == signal }
+
+/** The lines a waveform trace of [signal] draws, which its automatic scale fits: the ECG, or the accelerometer's axes it shows. */
+private fun waveLines(signal: TraceSignal): (MonitorSnapshot) -> List<TraceSnapshot> =
+    if (signal == TraceSignal.ECG) { snapshot -> listOf(snapshot.ecg) } else { snapshot -> accAxes(signal).map { it.trace(snapshot) } }
 
 /** How far above a band's middle line a sample is drawn, at the band's current scale. */
 private fun bandOffset(ladder: ScaleLadder, scale: State<BandScale>, pxPerMm: Float): (Int) -> Float = { value ->
@@ -540,22 +545,22 @@ private const val PULSE_FOOT_MM = 1.5f
 private const val PULSE_SECONDS = 0.2f
 
 /**
- * The 1 mV calibration pulse, 0.2 s wide, at the band's current gain and sweep speed, drawn over
+ * The 1 mV calibration pulse, 0.2 s wide, at the trace's current [scale] and [speed], drawn over
  * the left of the trace. It rises from the line where the trace draws 0 mV, so a wave can be held
  * up against it: the band's middle at a fixed gain, and wherever automatic scaling has moved the
  * trace otherwise. If 0 mV is off the band it stands on the edge instead, and where 1 mV is taller
  * than the room under the label its top is cut there and marked as clipped, like the trace.
  */
 @Composable
-private fun CalibrationPulse(bands: Bands, speed: SweepSpeed, modifier: Modifier) {
+private fun CalibrationPulse(bands: Bands, scale: State<BandScale>, speed: SweepSpeed, modifier: Modifier) {
     val cutout = LocalCutout.current
     Canvas(modifier) {
-        val scale = bands.ecgScale.value
-        val pxPerMicrovolt = ScaleLadder.ECG.mmPerSample(scale.index) * bands.pxPerMm
+        val current = scale.value
+        val pxPerMicrovolt = ScaleLadder.ECG.mmPerSample(current.index) * bands.pxPerMm
         val ceiling = LABEL_SPACE.toPx()
         val floor = size.height - 2.dp.toPx()
         // Where 0 µV is drawn: the inverse of bandOffset for a value of zero.
-        val zero = (size.height / 2f + scale.centre * pxPerMicrovolt).coerceIn(ceiling, floor)
+        val zero = (size.height / 2f + current.centre * pxPerMicrovolt).coerceIn(ceiling, floor)
         val height = 1_000 * pxPerMicrovolt
         val top = maxOf(zero - height, ceiling)
         val foot = PULSE_FOOT_MM * bands.pxPerMm
@@ -580,23 +585,21 @@ private fun CalibrationPulse(bands: Bands, speed: SweepSpeed, modifier: Modifier
 }
 
 /**
- * Heart rate, contact, battery and gaps at the playhead: from [Capture.live] at live, read from the
- * file's first line, and from the past reader otherwise. [nowMonoNs] is the playhead, for staleness.
- */
-/**
- * A band's scale: fixed at [fixedIndex] around zero, or chosen by [AutoScale] from the band's
- * recent [traces]. Saved across the activity being recreated, such as on rotation, so an automatic
- * scale does not start over. Auto scaling runs only while the screen is showing.
+ * A waveform trace's scale on [ladder]: fixed at a [TraceScale.Step] around zero, or chosen by
+ * [AutoScale] from the trace's recent [traces] to fit a row [bandMm] tall. Saved across the activity
+ * being recreated, such as on rotation, so an automatic scale does not start over. Auto scaling runs
+ * only while the screen is showing.
  */
 @Composable
 private fun rememberBandScale(
     snapshot: State<MonitorSnapshot>,
     ladder: ScaleLadder,
-    auto: Boolean,
-    fixedIndex: Int,
-    bandMm: State<Float>,
+    traceScale: TraceScale,
+    bandMm: () -> Float,
     traces: (MonitorSnapshot) -> List<TraceSnapshot>,
 ): State<BandScale> {
+    val fixedIndex = (traceScale as? TraceScale.Step)?.index ?: ladder.standardIndex
+    val auto = traceScale == TraceScale.Auto
     val scale = rememberSaveable(stateSaver = BandScaleSaver) { mutableStateOf(BandScale(fixedIndex, centre = 0)) }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(auto, fixedIndex, lifecycleOwner) {
@@ -607,7 +610,7 @@ private fun rememberBandScale(
         val autoScale = AutoScale(ladder, initial = scale.value)
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                scale.value = autoScale.update(traces(snapshot.value), bandMm.value, SystemClock.elapsedRealtimeNanos())
+                scale.value = autoScale.update(traces(snapshot.value), bandMm(), SystemClock.elapsedRealtimeNanos())
                 delay(AUTO_SCALE_TICK_MS.milliseconds)
             }
         }
@@ -687,9 +690,9 @@ private fun rememberPxPerMm(): Float {
 }
 
 /**
- * A heart-rate or RR graph with its label, given once on a cascade's top graph. A line breaks after
- * [TREND_JOIN_NS] without a value, as heart rate comes about once a second. A finger held on the
- * chart, at [heldX] across it, reads the value there, in [unit] (see [TrendReadout]).
+ * Row [row] of a heart-rate or RR [trace], with its label given once, on its first row. A line
+ * breaks after [TREND_JOIN_NS] without a value, as heart rate comes about once a second. A finger
+ * held on the chart, at [heldX] across it, reads the value there, in [unit] (see [TrendReadout]).
  */
 @Composable
 private fun TrendBand(
@@ -698,7 +701,8 @@ private fun TrendBand(
     filter: TrendFilter,
     trends: () -> List<TrendSnapshot>,
     bands: Bands,
-    graph: ChartGraph,
+    trace: ChartTrace,
+    row: Int,
     color: Color,
     step: Int,
     minRange: Int,
@@ -707,14 +711,15 @@ private fun TrendBand(
     modifier: Modifier,
 ) {
     Band(
-        label = { if (graph.cascadeIndex == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
+        label = { if (row == 0) Text(label, color = color, fontFamily = MonitorMono, style = MaterialTheme.typography.labelSmall) },
         modifier,
         overlay = {
             TrendReadout(
                 trends,
                 bands.frameClock,
                 heldX,
-                graph,
+                trace,
+                row,
                 unit,
                 filter,
                 wallMsAt = { monoNs -> bands.trends.value.header?.start?.let { it.wallMs + (monoNs - it.monoNs) / 1_000_000 } },
@@ -724,8 +729,8 @@ private fun TrendBand(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            TrendTrace(trends, bands.frameClock, graph, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
-            if (graph.cascadeIndex == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
+            TrendTrace(trends, bands.frameClock, trace, row, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
+            if (row == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
         }
     }
 }

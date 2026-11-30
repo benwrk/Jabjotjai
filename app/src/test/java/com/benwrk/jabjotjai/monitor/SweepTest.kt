@@ -76,4 +76,50 @@ class SweepTest {
         // One row is the ordinary sweep.
         assertEquals(0.5f, Sweep.cascadeAcross(15, rowNs, rows = 1), 1e-4f)
     }
+
+    private val s = 1_000_000_000L
+
+    @Test
+    fun aScrollDrawsItsNewestMomentAtTheRightEdgeOfItsLastRowAndTheRestBehindIt() {
+        // Two rows of 6 s, the newest moment at 100 s: the strip runs from 88 s, at the top left.
+        val strip = TraceStrip(newestNs = 100 * s, rowNs = 6 * s, rows = 2, TraceDisplay.SCROLL)
+        assertEquals(2f, strip.along(100 * s), 1e-6f)
+        assertEquals(1f, strip.along(94 * s), 1e-6f)
+        assertEquals(0.5f, strip.along(91 * s), 1e-6f)
+        // A scroll has no blank stretch: the whole strip is shown.
+        assertEquals(88 * s, strip.fromNs)
+        // Three seconds later the same sample has moved half a row left, as a sweep's never does.
+        assertEquals(0.5f, TraceStrip(newestNs = 103 * s, rowNs = 6 * s, rows = 2, TraceDisplay.SCROLL).along(94 * s), 1e-6f)
+        assertEquals(
+            TraceStrip(100 * s, 6 * s, 2, TraceDisplay.SWEEP).along(94 * s),
+            TraceStrip(103 * s, 6 * s, 2, TraceDisplay.SWEEP).along(94 * s),
+            0f,
+        )
+    }
+
+    @Test
+    fun aSweepLeavesABlankStretchAheadOfItsCursor() {
+        val strip = TraceStrip(newestNs = 100 * s, rowNs = 4 * s, rows = 2, TraceDisplay.SWEEP)
+        // A fortieth of a row, 0.1 s, ahead of the cursor erases the sweep before.
+        assertEquals(92 * s + 100_000_000L, strip.fromNs)
+    }
+
+    @Test
+    fun aTimeReadOffAScrollIsWhereItDrawsIt() {
+        val strip = TraceStrip(newestNs = 1_000 * s + 123_456_789L, rowNs = 6 * s, rows = 3, TraceDisplay.SCROLL)
+        assertEquals(strip.newestNs, strip.timeAt(row = 2, fraction = 1f))
+        for (t in listOf(strip.newestNs - 100_000_000L, strip.newestNs - 7 * s, strip.newestNs - 17 * s)) {
+            val along = strip.along(t)
+            val row = along.toInt()
+            // Within 50 microseconds: a position across the row is a float.
+            assertEquals(t.toDouble(), strip.timeAt(row, along - row).toDouble(), 50_000.0)
+        }
+    }
+
+    @Test
+    fun aScrollIsNotBrokenWhereASweepWouldWrapToTheLeftEdge() {
+        val t = longArrayOf(980, 990, 1_000, 1_010)
+        assertEquals(listOf(0..3), TraceStrip(newestNs = 1_010, rowNs = 1_000, rows = 1, TraceDisplay.SCROLL).runs(t, maxJoinNs = 50))
+        assertEquals(listOf(0..1, 2..3), TraceStrip(newestNs = 1_010, rowNs = 1_000, rows = 1, TraceDisplay.SWEEP).runs(t, maxJoinNs = 50))
+    }
 }

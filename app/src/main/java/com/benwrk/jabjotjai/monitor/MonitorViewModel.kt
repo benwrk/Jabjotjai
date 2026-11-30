@@ -151,11 +151,11 @@ class MonitorViewModel private constructor(application: Application, private val
     val displaySettings: StateFlow<DisplaySettings> = DisplaySettingsStore.settings
 
     /**
-     * How many sweeps of history the chart needs: as many as its longest cascade spans; one without
-     * a cascade. The model keeps, and the readers read, [MonitorModel.DEFAULT_KEEP_NS] for
-     * each, which holds a whole sweep even at the slowest speed.
+     * How many sweeps of history the chart needs: as many as its waveform trace of the most rows is
+     * folded across. The model keeps, and the readers read, [MonitorModel.DEFAULT_KEEP_NS] for each,
+     * which holds a whole sweep even at the slowest speed.
      */
-    private val sweepsKept = DisplaySettingsStore.settings.map { longestCascade(chartGraphs(it.rows)) }.distinctUntilChanged()
+    private val sweepsKept = DisplaySettingsStore.settings.map { mostWaveformRows(it.traces) }.distinctUntilChanged()
 
     /** The playback before the current drag began, or null when not dragging. */
     private var beforeScrub: Playback? = null
@@ -180,7 +180,7 @@ class MonitorViewModel private constructor(application: Application, private val
             }
         }
         viewModelScope.launch {
-            // Read again from further back when a cascade needs more sweeps kept.
+            // Read again from further back when a trace of more rows needs more sweeps kept.
             combine(source, sweepsKept, ::Pair).collectLatest { (source, sweeps) ->
                 if (source is Source.Running) follow(source.file, sweeps)
             }

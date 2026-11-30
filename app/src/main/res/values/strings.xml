@@ -109,8 +109,6 @@
 
     <string name="display_open">Display settings</string>
     <string name="display_title">Display</string>
-    <string name="display_ecg_gain">ECG gain</string>
-    <string name="display_acc_scale">Accelerometer scale, mm/g</string>
     <string name="display_auto">Auto</string>
     <string name="display_gain_step">×%1$s</string>
     <string name="display_pulse">Calibration pulse</string>
@@ -126,7 +124,7 @@
     <string name="display_rr_ceiling_ms">%1$d ms</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>
-    <string name="display_restore_body">Every display setting goes back to how a new install has it: the rows and their speeds and spans, the scales, the beep and the rest. The recording is not affected.</string>
+    <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>
     <string name="display_restore_confirm">Restore</string>
     <string name="display_restore_keep">Keep my settings</string>
     <!-- The credit on the playback bar, the same in every language (decision 0018), with the
@@ -134,15 +132,34 @@
          followed by the text presentation selector, U+FE0E, so it is drawn as a glyph in the text's
          colour rather than as a red emoji, which is how the test phone drew it without one. -->
     <string name="credit" translatable="false">%1$s %2$s by benwrk · Made with ♥&#xFE0E; in Bangkok</string>
-    <string name="display_rows">Rows</string>
-    <string name="display_rows_hint">Below a row of the same signal, a row can be separate, at its own speed; cascaded, carrying the trace on from the row above; or joined to it as one taller graph.</string>
-    <string name="display_row">Row %1$d</string>
-    <string name="display_row_joined">Joined</string>
-    <string name="display_row_separate">Separate</string>
-    <string name="display_row_speed">%1$s mm/s</string>
-    <string name="display_row_cascaded">Cascaded</string>
-    <string name="display_row_add">Add a row</string>
-    <string name="display_row_remove">Remove the last row</string>
+    <string name="display_traces">Traces</string>
+    <plurals name="display_traces_hint">
+        <item quantity="one">Top to bottom; tap one to set it. A trace of two or more rows runs on from one row into the next, with one cursor. Each row\'s height is its share of the chart. At most %1$d row in all.</item>
+        <item quantity="other">Top to bottom; tap one to set it. A trace of two or more rows runs on from one row into the next, with one cursor. Each row\'s height is its share of the chart. At most %1$d rows in all.</item>
+    </plurals>
+    <string name="display_trace_title">%1$d · %2$s</string>
+    <plurals name="display_trace_rows_count">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <string name="display_trace_height_value">height %1$d</string>
+    <string name="display_trace_scrolling">scrolling</string>
+    <string name="display_trace_signal">Signal</string>
+    <string name="display_trace_rows">Rows</string>
+    <string name="display_trace_height">Height</string>
+    <string name="display_trace_display">Display</string>
+    <string name="display_trace_sweep">Sweep</string>
+    <string name="display_trace_scroll">Scroll</string>
+    <string name="display_trace_speed">Speed</string>
+    <string name="display_trace_span">Across</string>
+    <string name="display_trace_gain">Gain</string>
+    <string name="display_trace_mm_per_second">%1$s mm/s</string>
+    <string name="display_trace_minutes">%1$d min</string>
+    <string name="display_trace_mm_per_g">%1$s mm/g</string>
+    <string name="display_trace_up">Move up</string>
+    <string name="display_trace_down">Move down</string>
+    <string name="display_trace_remove">Remove</string>
+    <string name="display_trace_add">Add a trace</string>
     <string name="signal_ecg">ECG</string>
     <string name="signal_acc">ACC XYZ</string>
     <string name="signal_acc_x">ACC X</string>
@@ -150,9 +167,6 @@
     <string name="signal_acc_z">ACC Z</string>
     <string name="signal_hr">HR</string>
     <string name="signal_rr">RR</string>
-    <string name="display_row_span">%1$d min</string>
-    <string name="display_row_sweep">Sweep</string>
-    <string name="display_row_scroll">Scroll</string>
     <string name="display_beep_background">Keep beeping in the background</string>
     <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery.</string>
     <string name="display_lock_dim">Dim the screen while locked</string>

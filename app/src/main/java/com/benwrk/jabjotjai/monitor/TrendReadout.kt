@@ -1,20 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
-/** A value read off a heart-rate or RR graph: [value] at [tNs] on the device's monotonic clock. */
+/** A value read off a heart-rate or RR trace: [value] at [tNs] on the device's monotonic clock. */
 data class TrendPoint(val tNs: Long, val value: Int)
-
-/**
- * The time a heart-rate or RR [graph] shows [fraction] of the way across it, when its newest time is
- * [nowNs]: the inverse of where it draws a value, sweeping or scrolling, and folded across a
- * cascade the same way (see `TrendTrace`). In a sweep, the part right of the cursor shows the
- * sweep before, so its times are older (see [sweepTimeAt]).
- */
-fun trendTimeAt(fraction: Float, nowNs: Long, graph: ChartGraph): Long {
-    val rowNs = graph.span.ns
-    if (graph.motion == TrendMotion.SWEEP) return sweepTimeAt(fraction, nowNs, rowNs, graph.cascadeIndex, graph.cascadeSize)
-    val alongNs = ((graph.cascadeIndex + fraction.coerceIn(0f, 1f)).toDouble() * rowNs).toLong()
-    return nowNs - rowNs * graph.cascadeSize + alongNs
-}
 
 /**
  * Whether [tNs] falls in a break of [trends]: the latest of their points at or before it is a
@@ -40,7 +27,7 @@ fun inTrendBreak(trends: List<TrendSnapshot>, tNs: Long): Boolean {
 
 /**
  * The value of [trends] nearest [tNs], no further from it than [withinNs] and later than [fromNs] up
- * to [toNs], the stretch the graph shows; null if there is none. Breaks are not values, and nor are
+ * to [toNs], the stretch the trace shows; null if there is none. Breaks are not values, and nor are
  * values [filter] does not draw.
  */
 fun nearestTrendPoint(
