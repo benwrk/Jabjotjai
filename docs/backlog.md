@@ -844,22 +844,12 @@ owner has chosen.
 Done when verification metadata covers every artifact, and each advisory is either resolved by a
 newer version or recorded as not reachable.
 
-## Close smaller gaps in CI and the repository
+## Give the app a launcher icon of its own
 
-- `THIRD_PARTY_NOTICES.md` does not list the Material Icons that several drawables come from
-  (`ic_settings`, `ic_pause`, `ic_heart`, `ic_volume_on`, `ic_battery_alert`,
-  `ic_link_connected`, matched against google/material-design-icons, Apache 2.0); the others and
-  the launcher icon, still Android Studio's, are not checked.
-- setup-gradle saves a cache after a failed build too, and every later run with the same build
-  files restores it until it is deleted by hand
-  (`docs/memories/ci-plugin-not-found-can-be-a-network-failure.md`).
-- `AGENTS.md` says the hook and CI reject a commit message with a body; both check only the
-  subject. The hook also lets any subject starting "Merge " through, and its attribution pattern
-  is not anchored, so a subject containing it is deleted.
-- R8's `packageScope` and the foojay plugin are kept from the template without a reason given;
-  `signers_of` in `ci.yml` checks output, not exit status.
-
-Done when each is fixed or recorded as intended.
+The launcher icon is still the one Android Studio's new-project template made, and its licence is
+not checked. Every other drawable is either the app's own drawing or credited in
+`THIRD_PARTY_NOTICES.md` as Material Icons. Done when the app has its own launcher icon, or the
+template's is credited under its licence.
 
 ## Read raw files through one reader
 
