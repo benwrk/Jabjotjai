@@ -158,9 +158,7 @@ private fun readSegments(
         val shift = clockShiftNs(header, clock)
         var last = header.start.monoNs
         val timeline = CaptureTimeline()
-        var connection: String? = null
-        var battery: Int? = null
-        var gaps = 0
+        val captureState = CaptureStateTracker()
         var decode: ((String) -> RawLine)? = null
         try {
             RawFileLines(file).use { lines ->
@@ -183,18 +181,8 @@ private fun readSegments(
                     val decoded = use(line)
                     model.acceptEarlier(decoded, shift)
                     val record = (decoded as? RawLine.Record)?.record ?: continue
-                    // Where the state changes, noted as the capture service's reader notes it.
-                    val changed = when (record) {
-                        is EventRecord -> when (record.event) {
-                            RawEvents.CONNECTING, RawEvents.CONNECTED, RawEvents.DISCONNECTED -> true.also { connection = record.event }
-                            RawEvents.BATTERY -> true.also { battery = record.levelPct }
-                            else -> false
-                        }
-
-                        is GapRecord -> true.also { gaps++ }
-                        else -> false
-                    }
-                    if (changed) timeline.addState(record.timeMonoNs() + shift, CaptureStateAt(connection, battery, gaps))
+                    // Where the state changes, by the same rules as the running segment's model.
+                    if (captureState.accept(record)) timeline.addState(record.timeMonoNs() + shift, captureState.state)
                     if (record.timeMonoNs() > last) last = record.timeMonoNs()
                 }
             }

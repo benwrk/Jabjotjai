@@ -104,9 +104,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private var ecgTiming: FrameTiming? = null
     private var accTiming: FrameTiming? = null
     private var heartRate: HeartRate? = null
-    private var batteryPercentage: Int? = null
-    private var connection: String? = null
-    private var gaps = 0
+    private val captureState = CaptureStateTracker()
     private var unknownLines = 0
     private var malformedLines = 0
     private var ended = false
@@ -121,16 +119,14 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      * as they stood there, from what was read before it (see [CaptureTimeline]).
      */
     fun startFrom(state: CaptureStateAt) {
-        connection = state.connection
-        batteryPercentage = state.batteryPercentage
-        gaps = state.gaps
+        captureState.startFrom(state)
     }
 
     fun accept(line: RawLine) {
         when (line) {
             is RawLine.Unknown -> unknownLines++
             is RawLine.Malformed -> malformedLines++
-            is RawLine.Record -> when (val record = line.record) {
+            is RawLine.Record -> when (val record = line.record.also(captureState::accept)) {
                 is HeaderRecord -> header = record
                 is EcgRecord -> {
                     ecg.append(record.tNs, record.uV, keepNs)
@@ -163,18 +159,15 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is EventRecord -> when (record.event) {
-                    RawEvents.CONNECTING, RawEvents.CONNECTED -> connection = record.event
                     RawEvents.DISCONNECTED -> {
-                        connection = record.event
                         beats.restart()
                         breakTrends(record.monoNs)
                     }
 
-                    RawEvents.BATTERY -> batteryPercentage = record.levelPct
+                    else -> Unit
                 }
 
                 is GapRecord -> {
-                    gaps++
                     when (record.stream) {
                         RawStreams.HR -> {
                             beats.restart()
@@ -234,9 +227,9 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         ecgGaps = ecgGaps.snapshot(),
         accGaps = accGaps.snapshot(),
         heartRate = heartRate,
-        batteryPercentage = batteryPercentage,
-        connection = connection,
-        gaps = gaps,
+        batteryPercentage = captureState.state.batteryPercentage,
+        connection = captureState.state.connection,
+        gaps = captureState.state.gaps,
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
         rrTrend = rrTrend.snapshot(),

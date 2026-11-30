@@ -7,6 +7,7 @@ import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
 
 /** When a record happened on the device's monotonic clock: its receive time, or a gap's end, else its start. */
@@ -24,6 +25,43 @@ fun RawRecord.timeMonoNs(): Long = when (this) {
 data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, val gaps: Int) {
     companion object {
         val INITIAL = CaptureStateAt(connection = null, batteryPercentage = null, gaps = 0)
+    }
+}
+
+/**
+ * The recording's connection, sensor battery and gap count, as its records change them. The one
+ * place these rules are kept, so the running segment's model and the reader of earlier segments
+ * agree on the state at every moment.
+ */
+class CaptureStateTracker {
+
+    var state: CaptureStateAt = CaptureStateAt.INITIAL
+        private set
+
+    /** For a reader that starts part-way through a file: the state as it stood just before. */
+    fun startFrom(state: CaptureStateAt) {
+        this.state = state
+    }
+
+    /**
+     * Takes [record]'s effect: a connection event sets the connection, a battery event the
+     * battery, and each gap counts one. Returns whether the state changed.
+     */
+    fun accept(record: RawRecord): Boolean {
+        val next = when (record) {
+            is EventRecord -> when (record.event) {
+                RawEvents.CONNECTING, RawEvents.CONNECTED, RawEvents.DISCONNECTED -> state.copy(connection = record.event)
+                RawEvents.BATTERY -> state.copy(batteryPercentage = record.levelPct)
+                else -> state
+            }
+
+            is GapRecord -> state.copy(gaps = state.gaps + 1)
+
+            else -> state
+        }
+        val changed = next != state
+        state = next
+        return changed
     }
 }
 
