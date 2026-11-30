@@ -72,9 +72,10 @@ private const val MAX_EARLIER_SEGMENTS = 200
 /**
  * A segment as [readSegments] found it in [file]: [shiftNs] places its times on the clock it was
  * read on (see [clockShiftNs]), on which it runs from [startNs] to [endNs], its last line;
- * [timeline] maps those times to places in the file, as the capture service's reader maps the
- * running segment's, so the past reader can start part-way through it. For the running recording
- * it is one of the segments the running one continues; for a finished one, any of its segments.
+ * [timeline] maps those times to places in the file, by the [SegmentIndex] the capture service's
+ * reader maps the running segment with, so the past reader can start part-way through it. For the
+ * running recording it is one of the segments the running one continues; for a finished one, any
+ * of its segments.
  */
 class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
 
@@ -125,9 +126,10 @@ fun readRecordingTrends(
  * Reads the heart-rate and RR history of [chain]'s segments into [model], oldest first, each placed
  * on [clock]'s clock and ended with a break, so the interruption between two segments is never
  * joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past reader (see
- * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type and time are
- * told from its text ([RawReader.Line.type], [RawReader.Line.monoNs]), so the waveform lines that
- * make up most of a file cost little more than their reading.
+ * [EarlierSegment]) with a [SegmentIndex], as the capture service's reader maps the running one.
+ * Every line but the waveform frames is decoded; a frame's type and time are told from its text
+ * ([RawReader.Line.type], [RawReader.Line.monoNs]), so the frames that make up most of a file cost
+ * little more than their reading.
  *
  * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
  * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
@@ -154,9 +156,8 @@ private fun readSegments(
     for ((file, header) in earlier) {
         if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
         val shift = clockShiftNs(header, clock)
-        var last = header.start.monoNs
-        val timeline = CaptureTimeline()
-        val captureState = CaptureStateTracker()
+        // Mapped by the same indexer as the running segment, so rewinding finds the same places.
+        val index = SegmentIndex(shift)
         // Whether the file's header was read, so its lines could be decoded.
         var headerRead = false
         try {
@@ -173,17 +174,9 @@ private fun readSegments(
                             onProgress(percent / 100f)
                         }
                     }
-                    line.monoNs?.let { time ->
-                        timeline.addLine(line.offset, time + shift)
-                        if (time > last) last = time
-                    }
-                    if (line.type !in TRENDS_AND_STATE) continue
-                    val decoded = line.decoded
-                    model.acceptEarlier(decoded, shift)
-                    val record = (decoded as? RawLine.Record)?.record ?: continue
-                    // Where the state changes, by the same rules as the running segment's model.
-                    if (captureState.accept(record)) timeline.addState(record.timeMonoNs() + shift, captureState.state)
-                    if (record.timeMonoNs() > last) last = record.timeMonoNs()
+                    val decoded = if (line.type in WAVEFORMS) null else line.decoded
+                    index.accept(line, decoded)
+                    if (decoded != null) model.acceptEarlier(decoded, shift)
                 }
             }
         } catch (e: Exception) {
@@ -192,9 +185,11 @@ private fun readSegments(
             unreadable++
         }
         before += file.length()
-        model.endEarlier(last + shift)
+        val startNs = header.start.monoNs + shift
+        val endNs = maxOf(startNs, index.endNs ?: startNs)
+        model.endEarlier(endNs)
         // A segment whose header could not be read has nothing the past reader could read either.
-        if (headerRead) read += EarlierSegment(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
+        if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline)
     }
     onProgress(1f)
     return EarlierTrendsRead(segments, total, unreadable, finished = true, read)
@@ -203,8 +198,8 @@ private fun readSegments(
 /** How many lines pass between looks at whether to stop and how far reading has got. */
 private const val CHECK_EVERY_LINES = 256
 
-/** The types [readSegments] decodes: those that carry the trends or change the state. */
-private val TRENDS_AND_STATE = setOf(RecordType.HR, RecordType.GAP, RecordType.EVENT)
+/** The types [readSegments] passes over undecoded: most of a file, and neither trends nor state. */
+private val WAVEFORMS = setOf(RecordType.ECG, RecordType.ACC)
 
 /**
  * Where the history of the segments a recording continues stands, for the running [segment]; or,

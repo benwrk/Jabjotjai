@@ -5,7 +5,10 @@ import com.benwrk.jabjotjai.monitor.EarlierChain
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
+import com.benwrk.jabjotjai.monitor.assertSameTimeline
 import com.benwrk.jabjotjai.monitor.earlierSegments
+import com.benwrk.jabjotjai.monitor.lineTimes
+import com.benwrk.jabjotjai.monitor.mappedAsRunning
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.monitor.readRecordingTrends
 import com.benwrk.jabjotjai.recordings.RecordingIndex
@@ -164,9 +167,10 @@ class ReferenceRecordingsTest {
     }
 
     /**
-     * A finished recording, and a running one's earlier segments, are read by separate code that
-     * repeats the live reader's rules for connection, battery and gaps (`readSegments`), so on the
-     * same file the two must agree.
+     * A finished recording, and a running one's earlier segments, are read by other code than the
+     * running segment (`readSegments`), which passes over waveform frames undecoded, though with the
+     * same rules for connection, battery and gaps and the same indexer; on the same file the two
+     * must agree.
      */
     @Test
     fun aFinishedRecordingReadsARealDropoutAsTheLiveReaderDoes() {
@@ -181,6 +185,9 @@ class ReferenceRecordingsTest {
         assertEquals(0, read.unreadable)
         val segment = read.read.single()
         assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3), segment.timeline.stateAt(segment.endNs))
+        val running = mappedAsRunning(bluetoothOff)
+        assertSameTimeline(lineTimes(bluetoothOff), running.timeline, segment.timeline)
+        assertEquals(running.endNs, segment.endNs)
         assertEquals(live.heartRateTrend.breaks(), earlier.heartRateTrend.breaks())
         for ((name, ofLive, ofEarlier) in listOf(
             Triple("heart rate", live.heartRateTrend, earlier.heartRateTrend),

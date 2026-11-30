@@ -1,0 +1,197 @@
+package com.benwrk.jabjotjai.monitor
+
+import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.GapRecord
+import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.RAW_SCHEMA
+import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RecordingIndex
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Maps [file] as the capture service's reader maps the running segment: following it as it grows,
+ * every line decoded.
+ */
+internal fun mappedAsRunning(file: File): SegmentIndex = runBlocking {
+    val index = SegmentIndex()
+    withTimeout(5.seconds) { RawReader(file).follow(pollIntervalMs = 5).collect { index.accept(it, it.decoded) } }
+    index
+}
+
+/**
+ * Asserts that [actual] finds the same places and states as [expected] at every one of [times] and
+ * just before each. Both change only at a line's time, so that is everywhere they could differ.
+ */
+internal fun assertSameTimeline(times: List<Long>, expected: CaptureTimeline, actual: CaptureTimeline) {
+    for (time in times.flatMap { listOf(it - 1, it) }) {
+        assertEquals("place at $time", expected.markAtOrBefore(time), actual.markAtOrBefore(time))
+        assertEquals("state at $time", expected.stateAt(time), actual.stateAt(time))
+    }
+}
+
+/** The time of each line of [file], decoded where it decodes and read from its text where not. */
+internal fun lineTimes(file: File): List<Long> = RawReader(file).lines().use { lines ->
+    lines.asSequence().mapNotNull { line -> (line.decoded as? RawLine.Record)?.record?.timeMonoNs() ?: line.monoNs }.toList()
+}
+
+class SegmentIndexTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val s = 1_000_000_000L
+
+    private val header = HeaderRecord(
+        schema = RAW_SCHEMA,
+        segment = "a",
+        app = "0.6.0 (6000)",
+        sdk = "9.0.0",
+        device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+        start = Stamp(wallMs = 1_000_000, monoNs = 100 * s),
+        sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
+        sensorEpoch = "2000-01-01",
+    )
+
+    private fun hr(monoNs: Long, bpm: Int = 60) =
+        HrRecord(0, monoNs, bpm, listOf(1024), listOf(1000), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0)
+
+    private fun event(monoNs: Long, name: String, levelPct: Int? = null) = EventRecord(0, monoNs, name, levelPct = levelPct)
+
+    private fun write(lines: List<String>): File = File(folder.root, "${header.segment}.jsonl").apply { writeText(lines.joinToString("") { it + "\n" }) }
+
+    private fun encode(vararg records: RawRecord): List<String> = records.map(RawCodec::encode)
+
+    /** [file]'s one segment, mapped as a finished recording's are, by [readRecordingTrends]. */
+    private fun mappedAsFinished(): EarlierSegment = readRecordingTrends(MonitorModel(), RecordingIndex.read(folder.root).recordings.single()).read.single()
+
+    /**
+     * The running segment and the others are mapped by the same code, but read differently: the
+     * running one has every line decoded, the others pass over waveform frames undecoded. Lines that
+     * do not decode, and lines of a type this build does not know, are mapped by their text either way.
+     */
+    @Test
+    fun theSameLinesGiveTheSameTimelineWhicheverPathReadsThem() {
+        val lines = mutableListOf<String>()
+        lines +=
+            encode(
+                header,
+                event(100 * s + 1, RawEvents.CONNECTING),
+                event(100 * s + 2, RawEvents.CONNECTED),
+                event(100 * s + 3, RawEvents.BATTERY, levelPct = 80),
+            )
+        for (i in 0 until 40) {
+            val at = 101 * s + i * 250_000_000L
+            // A dropout from 104 s to 106 s: nothing arrives, then the gaps and the reconnection.
+            if (at in 104 * s until 106 * s) continue
+            if (at == 106 * s) {
+                lines += encode(
+                    event(at - 2, RawEvents.CONNECTED),
+                    GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 104 * s - 250_000_000L, toMonoNs = at, fromTNs = 1, toTNs = 2),
+                    GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 103 * s, toMonoNs = at),
+                )
+            }
+            lines += encode(EcgRecord(0, at, listOf(at), listOf(i)), AccRecord(0, at + 1, listOf(at), listOf(1), listOf(2), listOf(3)))
+            if (i % 4 == 0) lines += encode(hr(at + 2))
+            if (at == 103 * s + 750_000_000L) lines += encode(event(at + 3, RawEvents.DISCONNECTED))
+        }
+        // A frame whose lists differ in length, which only the running segment's reader decodes; a
+        // heart rate that does not decode; and a record of a newer minor: all three placed by their text.
+        lines += "{\"type\":\"ecg\",\"wall_ms\":0,\"mono_ns\":${111 * s},\"t_ns\":[1,2],\"uV\":[3]}"
+        lines += "{\"type\":\"hr\",\"wall_ms\":0,\"mono_ns\":${112 * s},\"bpm\":\"fast\"}"
+        lines += "{\"type\":\"annotation\",\"wall_ms\":0,\"mono_ns\":${113 * s},\"text\":\"x\"}"
+        lines += encode(event(114 * s, RawEvents.BATTERY, levelPct = 75), EndRecord(0, 115 * s, "user_stop"))
+        val file = write(lines)
+
+        val running = mappedAsRunning(file)
+        val finished = mappedAsFinished()
+
+        val times = lineTimes(file)
+        assertEquals(lines.size, times.size)
+        assertSameTimeline(times, running.timeline, finished.timeline)
+        assertEquals(115 * s, running.endNs)
+        assertEquals(running.endNs, finished.endNs)
+        // Not two empty maps: a place for most seconds, and the dropout's state.
+        assertTrue(times.map { finished.timeline.markAtOrBefore(it) }.distinct().size >= 10)
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 80, gaps = 0), finished.timeline.stateAt(105 * s))
+        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, gaps = 2), finished.timeline.stateAt(115 * s))
+    }
+
+    /**
+     * A gap's line holds no `mono_ns`, and the frame after it was received when the gap ended. Were
+     * the gap's line not a place of its own, the frame's would be the place for that moment, and a
+     * reader starting there, from the state just before it, would never read the gap and count one
+     * gap too few.
+     */
+    @Test
+    fun aGapIsAPlaceToStartFromSoAReaderStartingThereCountsIt() {
+        val lines =
+            encode(
+                header,
+                hr(101 * s),
+                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+                hr(105 * s),
+                EndRecord(
+                    0,
+                    106 * s,
+                    "user_stop",
+                ),
+            )
+        val file = write(lines)
+        val gapOffset = lines.take(2).sumOf { it.length + 1 }.toLong()
+
+        for ((path, timeline) in listOf("running" to mappedAsRunning(file).timeline, "finished" to mappedAsFinished().timeline)) {
+            val mark = requireNotNull(timeline.markAtOrBefore(105 * s)) { path }
+            assertEquals(path, CaptureTimeline.Mark(105 * s, gapOffset), mark)
+            val model = MonitorModel().apply { startFrom(timeline.stateAt(mark.monoNs - 1)) }
+            runBlocking { earlierLines(file, mark.offset, shiftNs = 0).toList() }.forEach(model::accept)
+            assertEquals(path, 1, model.snapshot().gaps)
+        }
+    }
+
+    @Test
+    fun anEarlierSegmentsPlacesStatesAndEndAreMovedOntoTheClockItIsReadOn() {
+        val lines = encode(header, event(100 * s + 1, RawEvents.CONNECTED), hr(101 * s), hr(103 * s))
+        val file = write(lines)
+        val shift = -1_095 * s
+        val index = SegmentIndex(shiftNs = shift)
+        RawReader(file).lines().use { read -> read.forEach { index.accept(it, it.decoded) } }
+
+        assertEquals(103 * s + shift, index.endNs)
+        val offsetOf103 = lines.take(3).sumOf { it.length + 1 }.toLong()
+        assertEquals(CaptureTimeline.Mark(103 * s + shift, offsetOf103), index.timeline.markAtOrBefore(103 * s + shift))
+        assertEquals(RawEvents.CONNECTED, index.timeline.stateAt(100 * s + 1 + shift).connection)
+        assertNull(index.timeline.stateAt(100 * s + shift).connection)
+    }
+
+    @Test
+    fun aLineWithNoTimeIsNotAPlace() {
+        val file = write(encode(header) + "not json" + encode(hr(102 * s)))
+        val index = SegmentIndex()
+        val lines = RawReader(file).lines().use { it.asSequence().toList() }
+        lines.forEach { index.accept(it, it.decoded) }
+        assertEquals(CaptureTimeline.Mark(100 * s, 0), index.timeline.markAtOrBefore(102 * s - 1))
+        assertEquals(CaptureTimeline.Mark(102 * s, lines[2].offset), index.timeline.markAtOrBefore(102 * s))
+    }
+}

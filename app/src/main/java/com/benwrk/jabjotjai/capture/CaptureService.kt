@@ -17,16 +17,14 @@ import android.os.SystemClock
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.monitor.CaptureStateAt
-import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorModel
+import com.benwrk.jabjotjai.monitor.SegmentIndex
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.beepAtBeats
 import com.benwrk.jabjotjai.monitor.beepGain
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
-import com.benwrk.jabjotjai.monitor.timeMonoNs
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -424,26 +422,24 @@ class CaptureService : Service() {
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
         val model = MonitorModel(keepNs = 0)
-        // Mapped as it is read, so the monitor can jump back to any moment (see CaptureTimeline).
-        val timeline = CaptureTimeline()
-        Capture.publishLive(LiveReading.EMPTY.copy(timeline = timeline))
+        // Mapped as it is read, so the monitor can jump back to any moment, by the indexer that maps
+        // every earlier segment and every segment of a finished recording (see SegmentIndex).
+        val index = SegmentIndex()
+        Capture.publishLive(LiveReading.EMPTY.copy(timeline = index.timeline))
         try {
             RawReader(file).follow(pollIntervalMs = LIVE_TAIL_POLL_MS).collect { line ->
                 model.accept(line.decoded)
+                index.accept(line, line.decoded)
                 val record = (line.decoded as? RawLine.Record)?.record ?: return@collect
-                val time = record.timeMonoNs()
-                timeline.addLine(line.offset, time)
                 if (record !is EcgRecord && record !is AccRecord) {
-                    val snapshot = model.snapshot()
-                    timeline.addState(time, CaptureStateAt(snapshot.connection, snapshot.batteryPercentage, snapshot.gaps))
-                    Capture.publishLive(LiveReading(snapshot, readError = null, timeline = timeline))
+                    Capture.publishLive(LiveReading(model.snapshot(), readError = null, timeline = index.timeline))
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "cannot read the raw file", e)
-            Capture.publishLive(LiveReading(model.snapshot(), readError = e.message ?: e.toString(), timeline = timeline))
+            Capture.publishLive(LiveReading(model.snapshot(), readError = e.message ?: e.toString(), timeline = index.timeline))
         }
     }
 
