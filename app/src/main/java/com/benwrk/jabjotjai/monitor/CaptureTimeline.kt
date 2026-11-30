@@ -96,13 +96,25 @@ class CaptureTimeline(private val stepNs: Long = STEP_NS) {
         count++
     }
 
-    /** Notes the state as of [monoNs], if it differs from the last one noted. */
+    /**
+     * Notes the state as of [monoNs], the time of the line that changed it, if it differs from the
+     * last one noted; lines and states are noted in the order of the file. Each stream's frames are
+     * stamped on arrival and wait in a buffer of their own before they are written
+     * ([com.benwrk.jabjotjai.capture.PolarH10Link]), so a line can follow a mark stamped later than
+     * itself. Its state is then noted at the mark rather than before it: a reader starting at the
+     * mark, from the state just before it, would otherwise count the line twice, once in that state
+     * and again when it reads the line.
+     */
     @Synchronized
     fun addState(monoNs: Long, state: CaptureStateAt) {
         if (states.lastOrNull() == state) return
         if (states.size == stateTimes.size) stateTimes = stateTimes.copyOf(states.size * 2)
+        var at = monoNs
+        // Never before a mark the line comes after in the file.
+        if (count > 0) at = maxOf(at, times[count - 1])
         // Kept in order for the search, even if a line's receive time is a little before the last.
-        stateTimes[states.size] = if (states.isEmpty()) monoNs else maxOf(monoNs, stateTimes[states.size - 1])
+        if (states.isNotEmpty()) at = maxOf(at, stateTimes[states.size - 1])
+        stateTimes[states.size] = at
         states.add(state)
     }
 

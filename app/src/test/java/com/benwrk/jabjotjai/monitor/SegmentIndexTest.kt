@@ -146,27 +146,51 @@ class SegmentIndexTest {
      */
     @Test
     fun aGapIsAPlaceToStartFromSoAReaderStartingThereCountsIt() {
-        val lines =
-            encode(
-                header,
-                hr(101 * s),
-                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
-                hr(105 * s),
-                EndRecord(
-                    0,
-                    106 * s,
-                    "user_stop",
-                ),
-            )
+        val lines = encode(
+            header,
+            hr(101 * s),
+            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+            hr(105 * s),
+            EndRecord(0, 106 * s, "user_stop"),
+        )
         val file = write(lines)
         val gapOffset = lines.take(2).sumOf { it.length + 1 }.toLong()
+        assertGapsAfterRewind(file, toNs = 105 * s, expectedMark = CaptureTimeline.Mark(105 * s, gapOffset), expectedGaps = 1)
+    }
 
+    /**
+     * Each stream's frames wait in a buffer of their own before they are written, so an
+     * accelerometer gap that ended at 100.990 s can be written after an ECG frame received at
+     * 101.000 s, which is a place to start. A reader starting there counts the gap once: it is not
+     * in the state just before the place, and the reader then reads its line.
+     */
+    @Test
+    fun aGapWrittenAfterALaterPlaceIsCountedOnceByAReaderStartingThere() {
+        val lines = encode(
+            header,
+            EcgRecord(0, 100 * s + 500_000_000L, listOf(1), listOf(10)),
+            EcgRecord(0, 101 * s, listOf(2), listOf(20)),
+            GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 100 * s + 200_000_000L, toMonoNs = 100 * s + 990_000_000L, fromTNs = 1, toTNs = 2),
+            AccRecord(0, 100 * s + 990_000_000L, listOf(3), listOf(1), listOf(2), listOf(3)),
+            EcgRecord(0, 101 * s + 500_000_000L, listOf(4), listOf(40)),
+            EndRecord(0, 102 * s, "user_stop"),
+        )
+        val file = write(lines)
+        val ecgAt101 = lines.take(2).sumOf { it.length + 1 }.toLong()
+        assertGapsAfterRewind(file, toNs = 101 * s, expectedMark = CaptureTimeline.Mark(101 * s, ecgAt101), expectedGaps = 1)
+    }
+
+    /**
+     * Rewinds [file], mapped as the running segment and as a finished one, to [toNs] as the past
+     * reader does: from the place at or before it, starting from the state just before that place.
+     */
+    private fun assertGapsAfterRewind(file: File, toNs: Long, expectedMark: CaptureTimeline.Mark, expectedGaps: Int) {
         for ((path, timeline) in listOf("running" to mappedAsRunning(file).timeline, "finished" to mappedAsFinished().timeline)) {
-            val mark = requireNotNull(timeline.markAtOrBefore(105 * s)) { path }
-            assertEquals(path, CaptureTimeline.Mark(105 * s, gapOffset), mark)
+            val mark = requireNotNull(timeline.markAtOrBefore(toNs)) { path }
+            assertEquals(path, expectedMark, mark)
             val model = MonitorModel().apply { startFrom(timeline.stateAt(mark.monoNs - 1)) }
             runBlocking { earlierLines(file, mark.offset, shiftNs = 0).toList() }.forEach(model::accept)
-            assertEquals(path, 1, model.snapshot().gaps)
+            assertEquals(path, expectedGaps, model.snapshot().gaps)
         }
     }
 

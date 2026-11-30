@@ -54,6 +54,24 @@ class CaptureTimelineTest {
         assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, 100, 1), timeline.stateAt(10 * s))
     }
 
+    /**
+     * A line written after a mark stamped later than itself, as a gap of one stream can follow a
+     * frame of another: its state is noted at the mark, so the state just before the mark, which a
+     * reader starting there begins from, does not already hold what that reader is about to read.
+     */
+    @Test
+    fun aStateWhoseLineFollowsALaterMarkIsNotedAtTheMark() {
+        val timeline = CaptureTimeline(stepNs = s)
+        timeline.addLine(offset = 0, monoNs = 9 * s)
+        timeline.addLine(offset = 100, monoNs = 10 * s)
+        timeline.addLine(offset = 200, monoNs = 9_990_000_000L)
+        timeline.addState(9_990_000_000L, CaptureStateAt(connection = null, batteryPercentage = null, gaps = 1))
+
+        assertEquals(CaptureTimeline.Mark(10 * s, 100), timeline.markAtOrBefore(10 * s))
+        assertEquals(CaptureStateAt.INITIAL, timeline.stateAt(10 * s - 1))
+        assertEquals(1, timeline.stateAt(10 * s).gaps)
+    }
+
     @Test
     fun aGapIsPlacedAtItsEndOnceClosedAndAtItsStartWhileOpen() {
         val open = GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 3 * s)
