@@ -17,7 +17,10 @@
     <string name="main_live_percentage">%1$d%%</string>
     <!-- What a screen reader hears where the panel shows a dash for the heart rate. -->
     <string name="main_live_hr_unknown">Heart rate unknown</string>
-    <string name="main_empty">No recordings yet. New recording finds your Polar H10 and records until you stop it.</string>
+    <!-- In the middle of Main under the card to start, while nothing is listed: none ever, or every one
+         in the bin. -->
+    <string name="main_empty">No recordings yet</string>
+    <string name="main_empty_binned">No recordings</string>
     <string name="main_bin">Bin</string>
     <!-- The bin's icon on Main's top bar, as a screen reader hears it while the bin holds recordings. -->
     <plurals name="main_bin_holding">

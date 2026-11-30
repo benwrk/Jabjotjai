@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -188,76 +189,94 @@ fun MainScreen(
                 }
             }
         }
-        Box(Modifier.weight(1f)) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                state = listState,
-                contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = SNACKBAR_CLEARANCE),
-                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
-            ) {
-                item(key = "top") {
-                    Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
-                        failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
-                        if (running != null) {
-                            RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
-                        } else {
-                            // The offer to resume comes first, as the main action while it shows.
-                            val offer = recovery
-                            when (offer) {
-                                is Recovery.Found -> ResumeOffer(offer.unclean, onResume = {
-                                    onResume(offer.unclean.running)
-                                }, onDismiss = viewModel::dismissRecovery)
+        // What goes above the list: a failure to start, then the running recording's card, or the
+        // offer to resume and the card to start one.
+        val top: @Composable () -> Unit = {
+            Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
+                if (running != null) {
+                    RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
+                } else {
+                    // The offer to resume comes first, as the main action while it shows.
+                    val offer = recovery
+                    when (offer) {
+                        is Recovery.Found -> ResumeOffer(offer.unclean, onResume = {
+                            onResume(offer.unclean.running)
+                        }, onDismiss = viewModel::dismissRecovery)
 
-                                is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
-                                Recovery.None -> Unit
-                            }
-                            // Only once the list is read: until then the sensor to start with is not known.
-                            if (loaded) StartPanel(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
-                        }
-                        if (loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null) {
-                            Text(stringResource(R.string.main_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
+                        Recovery.None -> Unit
                     }
+                    // Only once the list is read: until then the sensor to start with is not known.
+                    if (loaded) StartPanel(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
                 }
-                if (days.isNotEmpty()) {
-                    item(key = "past") {
+            }
+        }
+        val empty = loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null
+        Box(Modifier.weight(1f)) {
+            if (empty) {
+                // Nothing to list: the card in the middle of the screen, and under it, in the middle
+                // of the space left, that there are no recordings, "yet" unless the bin holds some.
+                Column(Modifier.fillMaxSize().padding(horizontal = spacing.large)) {
+                    Spacer(Modifier.weight(1f))
+                    top()
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
-                            stringResource(R.string.main_past),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(top = spacing.large).semantics { heading() },
-                        )
-                    }
-                }
-                val firstDay = days.keys.firstOrNull()
-                for ((day, ofDay) in days) {
-                    item(key = "day-$day") {
-                        Text(
-                            RecordingText.dayHeading(context, day, today),
-                            style = MaterialTheme.typography.titleSmall,
+                            stringResource(if (inBin.isEmpty()) R.string.main_empty else R.string.main_empty_binned),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // Close under Past recordings for the first day, apart for each after it.
-                            modifier = Modifier.padding(top = if (day == firstDay) spacing.small else spacing.large, bottom = spacing.extraSmall),
-                        )
-                    }
-                    // Every recording its own row, however short, in place of 0.8's one row of short
-                    // recordings per day (docs/spec.md 0.9 item 5).
-                    items(ofDay, key = { it.id }) { recording ->
-                        val nothingRecorded = recording.id in nothingRecordedIds
-                        MainEntry(
-                            recording,
-                            nothingRecorded = nothingRecorded,
-                            selecting = selection.selecting,
-                            selected = recording.id in selection,
-                            onToggle = { picked = selection.toggled(recording.id) },
-                            // Nothing to watch in a recording with nothing recorded, so its page opens.
-                            onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
-                            onDetails = { onOpenRecording(recording.id) },
-                            onMoveToBin = { viewModel.delete(listOf(recording)) },
                         )
                     }
                 }
-                if (list.unreadable.isNotEmpty()) {
-                    item(key = "unreadable") { UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large)) }
+            }
+            if (!empty) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = SNACKBAR_CLEARANCE),
+                    verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                ) {
+                    item(key = "top") { top() }
+                    if (days.isNotEmpty()) {
+                        item(key = "past") {
+                            Text(
+                                stringResource(R.string.main_past),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(top = spacing.large).semantics { heading() },
+                            )
+                        }
+                    }
+                    val firstDay = days.keys.firstOrNull()
+                    for ((day, ofDay) in days) {
+                        item(key = "day-$day") {
+                            Text(
+                                RecordingText.dayHeading(context, day, today),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                // Close under Past recordings for the first day, apart for each after it.
+                                modifier = Modifier.padding(top = if (day == firstDay) spacing.small else spacing.large, bottom = spacing.extraSmall),
+                            )
+                        }
+                        // Every recording its own row, however short, in place of 0.8's one row of short
+                        // recordings per day (docs/spec.md 0.9 item 5).
+                        items(ofDay, key = { it.id }) { recording ->
+                            val nothingRecorded = recording.id in nothingRecordedIds
+                            MainEntry(
+                                recording,
+                                nothingRecorded = nothingRecorded,
+                                selecting = selection.selecting,
+                                selected = recording.id in selection,
+                                onToggle = { picked = selection.toggled(recording.id) },
+                                // Nothing to watch in a recording with nothing recorded, so its page opens.
+                                onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
+                                onDetails = { onOpenRecording(recording.id) },
+                                onMoveToBin = { viewModel.delete(listOf(recording)) },
+                            )
+                        }
+                    }
+                    if (list.unreadable.isNotEmpty()) {
+                        item(key = "unreadable") { UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large)) }
+                    }
                 }
             }
             FastScroller(

@@ -523,6 +523,9 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
     and Another sensor buttons. "New recording with ⦿ 600D732D" fills the strip's place, as tall as
     the strip, so pressing it turns that place into the live ECG; with no recording yet it reads "New
     recording" and finds a sensor. Under it, centred, is "Use another sensor".
+16. **With nothing to list, Main's card stands in the middle of the screen**, and in the middle of
+    the space under it a subtle "No recordings yet", or "No recordings" when every one is in the bin,
+    in place of a sentence on how to start under the card.
 
 ## Later
 
