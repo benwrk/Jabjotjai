@@ -228,6 +228,23 @@ and every line decoding, with the app by then let off battery optimisation. Whet
 unplugged and its screen off was not noted, and the raw file holds neither, so it does not settle
 this entry; nor does it test the default, with optimisation on.
 
+A run was set up on the test phone on 2026-12-01, for that night: battery optimisation back at its
+default (One UI's Battery page for the app showing Optimised), the beat beep muted so nothing plays,
+and the phone to be left unplugged, still and with its screen off. A logger on the phone,
+`/data/local/tmp/doze-log.sh`, writes a line every 30 s to `/data/local/tmp/doze-20261201-0018.tsv`:
+the time, Doze's deep and light state, screen, charging, network, battery level, the app's process
+id (empty while it is not running, a new one after a restart), its standby bucket, and whether
+wireless debugging is on. It holds no wake lock, so a longer interval between lines means the phone
+slept, and it stops if the phone restarts. Whether wireless debugging being on changes how the phone
+idles is not known; the last column records it.
+
+To read it: `adb pull` the log; check that night's raw file for gaps, `stream_silent`, holes in
+`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed or went empty,
+read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop the logger (it ignored
+a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with the speaker on the
+playback bar, and write the result here with the date. With the phone connected, the two claims
+only the test phone can settle, in "Tidy the comments, docs and leftovers", can be checked too.
+
 Done when a recording has run for at least 30 minutes with the phone unplugged, still, and its
 screen off, with battery optimisation left at its default, and the raw file shows no gaps and
 the usual ECG and accelerometer rates; record the deepest state `dumpsys deviceidle` reached and
