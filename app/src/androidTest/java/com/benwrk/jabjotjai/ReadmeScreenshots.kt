@@ -24,6 +24,7 @@ import com.benwrk.jabjotjai.capture.RunningCaptureStore
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.TraceDisplay
+import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.SweepSpeed
 import com.benwrk.jabjotjai.monitor.TrendSpan
@@ -32,6 +33,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Takes the README's screenshots, driven by `scripts/readme-screenshots.sh`, which seeds the
@@ -80,30 +84,27 @@ class ReadmeScreenshots {
         portrait()
         ActivityScenario.launch(MainActivity::class.java).use {
             await("the offer to resume") { find("Resume") }
-            click("Another sensor")
-            await("the sensor in the scan") { find(sensor.name) }
-            shot("strap-picker")
-            back()
+            shot("resume-offer")
 
             click(await("the offer to resume") { find("Resume") })
             await("a recording running") { Capture.state.value as? CaptureState.Running }
             // Long enough for the heart-rate and RR rows to show the live side of the break, short
-            // enough that they still show minutes of the night before it.
+            // enough that they still show the night before it.
             SystemClock.sleep(LIVE_BEFORE_SHOTS_MS)
 
             showTraces(PORTRAIT_TRACES)
             shotClearOfLoopPause("monitor-portrait", sweepSeconds = 12.0, toEdges = false)
+            click(await("the cog") { find("Display settings") })
+            // The first trace opened, to show the settings each trace has of its own.
+            click(await("the first trace") { find("1 · ECG") })
+            shot("traces")
+            back()
             landscape()
             showTraces(HERO_TRACES)
             clipClearOfLoopPause("monitor-landscape", seconds = 8)
             readoutShot("chart-readout")
-            showTraces(FAST_SLOW_TRACES)
-            shotClearOfLoopPause("monitor-fast-slow", sweepSeconds = 24.0, toEdges = true)
-
-            showTraces(HERO_TRACES)
-            click(await("the cog") { find("Display settings") })
-            shot("chart-rows", toEdges = true)
-            back()
+            showTraces(TWO_WAYS_TRACES)
+            shotClearOfLoopPause("ecg-two-ways", sweepSeconds = 24.0, toEdges = true)
             showTraces(CASCADED_TRACES)
             shotClearOfLoopPause("cascaded-ecg", sweepSeconds = 30.0, toEdges = true)
             showTraces(HERO_TRACES)
@@ -113,13 +114,17 @@ class ReadmeScreenshots {
             back()
             await("Main with the running recording") { find("Open the monitor") }
             shot("main")
+            fastScrollerClip()
 
-            click(await("the viewed recording") { find(viewed) })
-            await("its page") { find("View") }
+            // Back at the top of the list, where the viewed recording's row shows whole, as in the
+            // picture of Main, its own details button opens its page, as its row does.
+            scrollToTop()
+            tapWhole("Details of the recording from $viewed")
+            await("the page of the recording from $viewed") { find("Last moment")?.takeIf { find(viewed) != null } }
             shot("recording-page")
             click("View")
             landscape()
-            showTraces(FAST_SLOW_TRACES)
+            showTraces(VIEWING_TRACES)
             await("its segments read") { find("Play") ?: find("Pause") }
             SystemClock.sleep(VIEWER_SETTLE_MS)
             seek(VIEWED_AT)
@@ -140,6 +145,13 @@ class ReadmeScreenshots {
             tap(screenCentre())
             SystemClock.sleep(SETTLE_MS)
             shot("monitor-lock", toEdges = true)
+            // Back on Main before the app is closed: closing waits for the app to be idle, which the
+            // monitor, drawing every frame, never is (a thread dump on the API 37 emulator on
+            // 2026-11-30 showed it waiting in Instrumentation.waitForIdleSync). Unlocked first,
+            // through the action a screen reader is offered, since the locked monitor takes no Back.
+            click(await("the locked monitor") { find(context.getString(R.string.monitor_locked)) })
+            back()
+            await("Main") { find("Open the monitor") }
         }
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
@@ -176,6 +188,72 @@ class ReadmeScreenshots {
             tap(Pair(button.exactCenterX(), button.exactCenterY()))
         }
     }
+
+    /**
+     * Main's fast scroller, as a clip: a short scroll brings the thumb up at the top of the list's
+     * edge, and a finger drags it slowly to the bottom while its bubble names each day it passes.
+     * The drag goes through the shell's `input motionevent`, one step at a time, as the timeline's
+     * drags go through `input`.
+     */
+    private fun fastScrollerClip() {
+        val list = bounds(await("Main's list") { all().firstOrNull { it.isScrollable } })
+        val thumbHalf = dp(THUMB_HALF_DP)
+        val x = list.right - thumbHalf
+        val from = list.top + thumbHalf
+        val to = list.bottom - thumbHalf
+        record("fast-scroller", seconds = 11) {
+            SystemClock.sleep(1_000)
+            shell("input swipe ${list.centerX()} ${list.centerY()} ${list.centerX()} ${list.centerY() - dp(48)} 400")
+            SystemClock.sleep(400)
+            shell("input motionevent DOWN $x $from")
+            for (step in 1..DRAG_STEPS) {
+                shell("input motionevent MOVE $x ${from + (to - from) * step / DRAG_STEPS}")
+                SystemClock.sleep(DRAG_STEP_MS)
+            }
+            SystemClock.sleep(800)
+            shell("input motionevent UP $x $to")
+        }
+    }
+
+    /**
+     * Taps the middle of what says [text] through the shell, failing unless it shows whole within
+     * Main's list. On the API 37 emulator on 2026-11-30, clicking Main's details button through the
+     * accessibility tree was refused (why is unconfirmed), and a tap just after scrolling it into
+     * view opened another recording's page.
+     */
+    private fun tapWhole(text: String) {
+        SystemClock.sleep(SETTLE_MS)
+        val list = bounds(await("Main's list") { all().firstOrNull { it.isScrollable } })
+        val at = bounds(await(text) { find(text) })
+        check(list.contains(at)) { "$text is not whole on screen: at $at, the list at $list" }
+        tap(Pair(at.exactCenterX(), at.exactCenterY()))
+        SystemClock.sleep(SETTLE_MS)
+    }
+
+    /**
+     * Sets the status bar's clock to the emulator's time. In SystemUI's demo mode, which the script
+     * turns on for a full battery and signal, the clock otherwise stays at 10:30.
+     */
+    private fun showClock() {
+        val hhmm = SimpleDateFormat("HHmm", Locale.ROOT).format(Date())
+        shell("am broadcast -a com.android.systemui.demo -e command clock -e hhmm $hhmm")
+    }
+
+    /**
+     * Scrolls Main's list up until it says it can go no further. Scrolling until the top's button
+     * was found stopped at once on the API 37 emulator on 2026-11-30, with the list at its bottom,
+     * so the tree still held that button from before the list moved.
+     */
+    private fun scrollToTop() {
+        repeat(LIST_SCROLLS) {
+            val list = await("Main's list") { all().firstOrNull { it.isScrollable } }
+            if (!list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return
+            SystemClock.sleep(SCROLL_SETTLE_MS)
+        }
+        throw AssertionError("Main's list still scrolled up after $LIST_SCROLLS screens")
+    }
+
+    private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
     /**
      * Shows [traces], reaching under the camera cut-out: the emulator has one, at the left in
@@ -231,6 +309,7 @@ class ReadmeScreenshots {
 
     /** Saves the screen as [name]; [toEdges] for a landscape picture of the monitor, whose chart must fill the width. */
     private fun shot(name: String, toEdges: Boolean = false) {
+        showClock()
         SystemClock.sleep(SETTLE_MS)
         val bitmap = checkNotNull(automation.takeScreenshot()) { "no screenshot for $name" }
         if (toEdges) requireChartToBothEdges(name, bitmap)
@@ -369,14 +448,21 @@ class ReadmeScreenshots {
         /** Where the rewinding clip drags the timeline back to: before the break, in the night. */
         const val REWIND_TO = 0.85f
 
-        /** Where the viewed recording is shown: past its interruption, with it in the trend rows. */
-        const val VIEWED_AT = 0.4f
+        /** Where the viewed recording, a treadmill run, is shown: an hour in, mid-run. */
+        const val VIEWED_AT = 0.6f
 
+        /** Half the fast scroller's thumb, which is Material's 48 dp touch target, from the list's end edge. */
+        const val THUMB_HALF_DP = 24
+        const val DRAG_STEPS = 48
+        const val DRAG_STEP_MS = 90L
+        const val LIST_SCROLLS = 40
+        const val SCROLL_SETTLE_MS = 400L
+
+        /** ECG folded across two rows, and an hour of heart rate and RR: the night before the break, and live. */
         val PORTRAIT_TRACES = listOf(
-            ChartTrace(TraceSignal.ECG, speed = SweepSpeed.MM_25),
-            ChartTrace(TraceSignal.ECG, speed = SweepSpeed.MM_6_25),
-            ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_15),
-            ChartTrace(TraceSignal.RR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_15),
+            ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25),
+            ChartTrace(TraceSignal.HR, height = 2, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_60),
+            ChartTrace(TraceSignal.RR, height = 2, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_60),
         )
         val HERO_TRACES = listOf(
             ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25),
@@ -384,7 +470,24 @@ class ReadmeScreenshots {
             ChartTrace(TraceSignal.RR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_15),
             ChartTrace(TraceSignal.ACC_Z, speed = SweepSpeed.MM_25),
         )
-        val FAST_SLOW_TRACES = PORTRAIT_TRACES
+
+        /**
+         * One ECG two ways, each trace at its own speed and gain: at 25 mm/s and ×0.5 on a tall row,
+         * and at 12.5 mm/s and ×0.25 folded across two rows. Steps index the ECG ladder, ×0.25 to
+         * ×4; at ×1 the tall row's R waves, about 2 mV, ran off its top.
+         */
+        val TWO_WAYS_TRACES = listOf(
+            ChartTrace(TraceSignal.ECG, height = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(1)),
+            ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_12_5, scale = TraceScale.Step(0)),
+        )
         val CASCADED_TRACES = listOf(ChartTrace(TraceSignal.ECG, rows = 5, speed = SweepSpeed.MM_25))
+
+        /** A run viewed: ECG, the accelerometer's strides, and an hour of heart rate climbing. */
+        val VIEWING_TRACES = listOf(
+            ChartTrace(TraceSignal.ECG, height = 2, speed = SweepSpeed.MM_25),
+            ChartTrace(TraceSignal.ACC, speed = SweepSpeed.MM_25),
+            ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_60),
+            ChartTrace(TraceSignal.RR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_15),
+        )
     }
 }
