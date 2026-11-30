@@ -7,13 +7,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -30,8 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -127,10 +134,29 @@ fun MainScreen(
 
     Column(modifier.fillMaxSize()) {
         ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
-            TextActionButton(
-                if (inBin.isEmpty()) stringResource(R.string.main_bin) else stringResource(R.string.main_bin_count, inBin.size),
-                onClick = onOpenBin,
-            )
+            // The bin as its icon, with how many recordings it holds as a badge. Material's badge is
+            // red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
+            val binDescription = if (inBin.isEmpty()) {
+                stringResource(
+                    R.string.main_bin,
+                )
+            } else {
+                pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
+            }
+            IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
+                BadgedBox(
+                    badge = {
+                        if (inBin.isNotEmpty()) {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ) {
+                                Text("${inBin.size}", modifier = Modifier.clearAndSetSemantics {})
+                            }
+                        }
+                    },
+                ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         }
         Box(Modifier.weight(1f)) {
             LazyColumn(
@@ -256,7 +282,9 @@ private fun RunningPanel(running: CaptureState.Running, recording: Recording?, o
  * [nothingRecorded]. Never its files (decision `0022`). Tapped, it opens its page; held, it offers
  * Delete. With [onView], its details, View and Delete are also buttons on the row (0.9 item 5).
  * View is greyed out where [nothingRecorded], but still answers a tap, with [onNothingToView], so
- * the greying is explained rather than dead. It draws no panel of its own: Main and the bin each
+ * the greying is explained rather than dead. [onLongClick], where given, is what holding it does in
+ * place of offering Delete; [leading] goes before it and [trailing] after its buttons, as the bin
+ * puts a checkbox and its own buttons there. It draws no panel of its own: Main and the bin each
  * put it on theirs.
  */
 @Composable
@@ -269,6 +297,9 @@ internal fun RecordingRow(
     onView: (() -> Unit)? = null,
     nothingRecorded: Boolean = false,
     onNothingToView: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
@@ -276,9 +307,10 @@ internal fun RecordingRow(
     val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
     Box(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            leading?.invoke()
             Column(
                 Modifier.weight(1f)
-                    .combinedClickable(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
+                    .combinedClickable(onLongClick = onLongClick ?: if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
                     .padding(horizontal = spacing.medium, vertical = spacing.small),
             ) {
                 // The length goes under the time whole when both do not fit on one line, as at a large
@@ -316,6 +348,7 @@ internal fun RecordingRow(
                     IconActionButton(R.drawable.ic_delete, stringResource(R.string.main_row_delete, started), onClick = onDelete, destructive = true)
                 }
             }
+            trailing?.invoke(this)
         }
         if (onDelete != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

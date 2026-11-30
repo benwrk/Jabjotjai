@@ -87,7 +87,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
             // When the app is opened (decision 0020).
             try {
                 val purged = bin.purge()
-                if (purged > 0) Log.i(TAG, "deleted for good $purged recordings kept 30 days in the bin")
+                if (purged > 0) Log.i(TAG, "deleted permanently $purged recordings kept 30 days in the bin")
             } catch (e: IOException) {
                 Log.w(TAG, "could not empty the bin of old recordings", e)
             }
@@ -140,17 +140,17 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         if (restored && say) mutableNotice.value = Notice.Restored(deleted.size)
     }
 
-    fun deleteForGood(deleted: List<DeletedRecording>) = launchIo {
+    fun deletePermanently(deleted: List<DeletedRecording>) = launchIo {
         try {
-            deleted.forEach(bin::deleteForGood)
+            deleted.forEach(bin::deletePermanently)
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
         }
         readAll()
     }
 
-    /** When [deleted] is deleted for good, on the device's wall clock. */
-    fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = bin.goesForGoodAtWallMs(deleted)
+    /** When [deleted] is deleted permanently, on the device's wall clock. */
+    fun keptUntilWallMs(deleted: DeletedRecording): Long = bin.keptUntilWallMs(deleted)
 
     /** Forgets [shown], once it has been shown; a newer notice that has taken its place stays. */
     fun dismissNotice(shown: Notice) {

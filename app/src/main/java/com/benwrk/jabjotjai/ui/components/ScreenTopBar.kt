@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -15,16 +16,24 @@ import com.benwrk.jabjotjai.R
 /**
  * A screen's top app bar: its [title], one line, with Back as the navigation icon where [onBack]
  * is given (`docs/rules/ui.md`), and [actions] at the end. Material's small top app bar, on the
- * black of the screen.
+ * black of the screen. While a screen is in a mode that Back leaves, such as selecting, the
+ * navigation icon is [backIcon], named [backDescription], in place of the arrow.
  */
 @Composable
-fun ScreenTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+fun ScreenTopBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    @DrawableRes backIcon: Int = R.drawable.ic_arrow_back,
+    backDescription: String = stringResource(R.string.back),
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier,
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back)) }
+                IconButton(onClick = onBack) { Icon(painterResource(backIcon), contentDescription = backDescription) }
             }
         },
         actions = actions,

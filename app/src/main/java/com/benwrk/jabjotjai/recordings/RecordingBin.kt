@@ -73,8 +73,8 @@ class RecordingBin(
     fun list(): List<DeletedRecording> =
         binDirectory.listFiles { file -> file.isDirectory }.orEmpty().map(::read).sortedByDescending { it.deletedWallMs }
 
-    /** When [deleted] is deleted for good: [keepMs] after it went to the bin. */
-    fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = deleted.deletedWallMs + keepMs
+    /** When [deleted] is deleted permanently: [keepMs] after it went to the bin. */
+    fun keptUntilWallMs(deleted: DeletedRecording): Long = deleted.deletedWallMs + keepMs
 
     /**
      * Moves [deleted]'s files back where they were. Nothing is written over: if any of them is
@@ -90,14 +90,14 @@ class RecordingBin(
         deleteDirectory(deleted.directory)
     }
 
-    /** Deletes [deleted] for good. @throws IOException if a file cannot be deleted */
-    fun deleteForGood(deleted: DeletedRecording) = deleteDirectory(deleted.directory)
+    /** Deletes [deleted] permanently. @throws IOException if a file cannot be deleted */
+    fun deletePermanently(deleted: DeletedRecording) = deleteDirectory(deleted.directory)
 
-    /** Deletes for good every recording that went to the bin [keepMs] or more ago; returns how many. */
+    /** Deletes permanently every recording that went to the bin [keepMs] or more ago; returns how many. */
     fun purge(): Int {
         val now = nowWallMs()
-        val expired = list().filter { goesForGoodAtWallMs(it) <= now }
-        expired.forEach(::deleteForGood)
+        val expired = list().filter { keptUntilWallMs(it) <= now }
+        expired.forEach(::deletePermanently)
         return expired.size
     }
 

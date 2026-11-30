@@ -148,8 +148,10 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_arrow_back`: arrow_back
 - `ic_battery_alert`: battery_alert
 - `ic_check`: check
+- `ic_close`: close, outlined
 - `ic_clock`: schedule
 - `ic_delete`: delete, outlined
+- `ic_delete_permanently`: delete_forever, outlined
 - `ic_gap`: link_off
 - `ic_heart`: favorite
 - `ic_info`: info, outlined
@@ -161,7 +163,9 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_pause`: pause
 - `ic_play`: play_arrow
 - `ic_remove`: remove
+- `ic_restore`: restore_from_trash, outlined
 - `ic_rr`: favorite, redrawn with an ECG trace across it
+- `ic_select_all`: select_all, outlined
 - `ic_settings`: settings
 - `ic_volume_off`: volume_off
 - `ic_volume_on`: volume_up

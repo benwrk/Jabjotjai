@@ -11,7 +11,11 @@
     <string name="main_recording_open">Open the monitor</string>
     <string name="main_empty">No recordings yet. Start finds your Polar H10 and records until you stop it.</string>
     <string name="main_bin">Bin</string>
-    <string name="main_bin_count">Bin · %1$d</string>
+    <!-- The bin's icon on Main's top bar, as a screen reader hears it while the bin holds recordings. -->
+    <plurals name="main_bin_holding">
+        <item quantity="one">Bin, %1$d recording</item>
+        <item quantity="other">Bin, %1$d recordings</item>
+    </plurals>
     <string name="main_today">Today</string>
     <string name="main_yesterday">Yesterday</string>
     <!-- How often the app was stopped during a recording and resumed it, and the time not recorded meanwhile. -->
@@ -104,17 +108,47 @@
 
     <!-- The bin. -->
     <string name="bin_title">Bin</string>
-    <string name="bin_hint">Deleted recordings are kept here for 30 days, then deleted for good. They still take the device\'s space until then.</string>
+    <string name="bin_hint">Deleted recordings are kept here for 30 days, then deleted permanently. They still take the device\'s space until then. Hold a recording to select several.</string>
     <string name="bin_empty">The bin is empty.</string>
-    <!-- A recording in the bin: when it was deleted, and when it goes for good. -->
-    <string name="bin_entry">Deleted %1$s · goes for good %2$s</string>
+    <!-- A recording in the bin: when it was deleted, and until when it is kept before it is deleted permanently. -->
+    <string name="bin_entry">Deleted %1$s · kept until %2$s</string>
     <string name="bin_unreadable">Nothing in it can be read</string>
     <string name="bin_restore">Restore</string>
-    <string name="bin_delete_for_good">Delete for good</string>
+    <string name="bin_delete_permanently">Delete permanently</string>
     <string name="bin_empty_all">Empty the bin</string>
-    <string name="bin_confirm_title">Delete for good?</string>
-    <plurals name="bin_confirm_body">
-        <item quantity="one">The recording will be gone from this device and cannot be restored.</item>
-        <item quantity="other">%1$d recordings will be gone from this device and cannot be restored.</item>
+    <!-- A row's icons, as a screen reader hears them; the argument is when the recording started. -->
+    <string name="bin_row_restore">Restore the recording from %1$s</string>
+    <string name="bin_row_delete">Delete the recording from %1$s permanently</string>
+    <string name="bin_row_restore_unreadable">Restore the unreadable recording</string>
+    <string name="bin_row_delete_unreadable">Delete the unreadable recording permanently</string>
+    <!-- The top bar while recordings are selected. -->
+    <plurals name="bin_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="bin_stop_selecting">Stop selecting</string>
+    <string name="bin_select_all">Select all</string>
+    <string name="bin_selected_restore">Restore the selected recordings</string>
+    <string name="bin_selected_delete">Delete the selected recordings permanently</string>
+    <!-- Asked before deleting one or more recordings permanently. -->
+    <string name="bin_confirm_delete_title">Delete permanently?</string>
+    <plurals name="bin_confirm_delete_body">
+        <item quantity="one">The recording will be removed from this device and cannot be restored.</item>
+        <item quantity="other">%1$d recordings will be removed from this device and cannot be restored.</item>
+    </plurals>
+    <!-- Asked before emptying the bin. -->
+    <string name="bin_confirm_empty_title">Empty the bin?</string>
+    <plurals name="bin_confirm_empty_body">
+        <item quantity="one">The recording in the bin will be removed from this device and cannot be restored.</item>
+        <item quantity="other">All %1$d recordings in the bin will be removed from this device and cannot be restored.</item>
+    </plurals>
+    <!-- Asked before restoring several recordings at once. -->
+    <plurals name="bin_confirm_restore_title">
+        <item quantity="one">Restore the recording?</item>
+        <item quantity="other">Restore %1$d recordings?</item>
+    </plurals>
+    <plurals name="bin_confirm_restore_body">
+        <item quantity="one">It goes back to the list of recordings.</item>
+        <item quantity="other">They go back to the list of recordings.</item>
     </plurals>
 </resources>

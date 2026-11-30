@@ -97,7 +97,7 @@ class RecordingBinTest {
     }
 
     @Test
-    fun aRecordingIsDeletedForGoodOnlyOnceItHasBeenInTheBinForTheWholeTime() {
+    fun aRecordingIsDeletedPermanentlyOnlyOnceItHasBeenInTheBinForTheWholeTime() {
         bin.delete(recording(first))
         now += 10
         bin.delete(recording(other))
@@ -113,9 +113,9 @@ class RecordingBinTest {
     }
 
     @Test
-    fun deletingForGoodRemovesTheRecordingAndItsNote() {
+    fun deletingPermanentlyRemovesTheRecordingAndItsNote() {
         val deleted = bin.delete(recording(other))
-        bin.deleteForGood(deleted)
+        bin.deletePermanently(deleted)
         assertFalse(deleted.directory.exists())
         assertEquals(listOf(first), RecordingIndex.read(raw).recordings.map { it.id })
     }
