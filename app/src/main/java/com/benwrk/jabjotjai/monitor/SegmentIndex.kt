@@ -20,11 +20,12 @@ import com.benwrk.jabjotjai.raw.RawReader
  *
  * @param shiftNs added to every time, placing an earlier segment on the clock it is read on (see
  *   [clockShiftNs])
+ * @param stepNs how far apart places are kept (see [CaptureTimeline])
  */
-class SegmentIndex(private val shiftNs: Long = 0L) {
+class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimeline.STEP_NS) {
 
     /** The map, which a past reader may look things up in while lines are still being added. */
-    val timeline = CaptureTimeline()
+    val timeline = CaptureTimeline(stepNs)
 
     private val captureState = CaptureStateTracker()
 

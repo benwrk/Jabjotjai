@@ -209,13 +209,21 @@ class SegmentIndexTest {
         assertNull(index.timeline.stateAt(100 * s + shift).connection)
     }
 
+    /**
+     * With no step between places, every line with a time is one, so a line with none would show as
+     * a place of its own wherever it were put: at the time of the line before it, at the next, or
+     * at any other. Neither does it move the segment's end, even as its last line.
+     */
     @Test
-    fun aLineWithNoTimeIsNotAPlace() {
-        val file = write(encode(header) + "not json" + encode(hr(102 * s)))
-        val index = SegmentIndex()
+    fun aLineWithNoTimeIsNotAPlaceAndDoesNotMoveTheEnd() {
+        val file = write(encode(header, hr(101 * s)) + "not json" + encode(hr(102 * s)) + "{\"type\":\"hr\",\"bpm\":\"fast\"}")
+        val index = SegmentIndex(stepNs = 0)
         val lines = RawReader(file).lines().use { it.asSequence().toList() }
         lines.forEach { index.accept(it, it.decoded) }
-        assertEquals(CaptureTimeline.Mark(100 * s, 0), index.timeline.markAtOrBefore(102 * s - 1))
-        assertEquals(CaptureTimeline.Mark(102 * s, lines[2].offset), index.timeline.markAtOrBefore(102 * s))
+
+        assertEquals(CaptureTimeline.Mark(100 * s, 0), index.timeline.markAtOrBefore(101 * s - 1))
+        assertEquals(CaptureTimeline.Mark(101 * s, lines[1].offset), index.timeline.markAtOrBefore(102 * s - 1))
+        assertEquals(CaptureTimeline.Mark(102 * s, lines[3].offset), index.timeline.markAtOrBefore(Long.MAX_VALUE))
+        assertEquals(102 * s, index.endNs)
     }
 }
