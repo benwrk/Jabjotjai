@@ -10,6 +10,7 @@ date: 2026-12-01
 # 0030 — CI restores Gradle's downloads from the nearest cache entry, and saves only after a master run succeeds
 
 Amends: `0011`
+Corrected by: `0031`
 
 ## Context
 
