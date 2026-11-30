@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,10 +44,15 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -72,9 +76,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
  * hides: the sensor's id and connection, the device's time and battery, warnings, the sensor's
  * contact, battery, gaps and last RR interval, heart rate with the beat heart, Stop, which asks
- * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held. On a narrow
- * screen it takes two rows. Numbers are in a monospaced face, as on a bedside monitor, so they do
- * not shift as they change.
+ * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held. Where it does
+ * not fit on one row it takes two (see [planTopBar]). Numbers are in a monospaced face, as on a
+ * bedside monitor, so they do not shift as they change.
  *
  * For the running recording the connection is always as it is now; the vitals are at the playhead.
  * A finished recording being played back has no now: its connection is at the playhead too, and
@@ -95,7 +99,6 @@ fun MonitorTopBar(
     frameClock: State<Long>,
     playheadNs: Long,
     beepError: String?,
-    wide: Boolean,
     onStop: (() -> Unit)?,
     locked: Boolean,
     onLock: () -> Unit,
@@ -123,35 +126,122 @@ fun MonitorTopBar(
             }
         }
     }
-    val rowModifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp)
-    val spacing = Arrangement.spacedBy(16.dp)
-    if (wide) {
-        Row(modifier.then(rowModifier), horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
-            start()
-            Spacer(Modifier.weight(1f))
-            warnings()
-            vitalsGrid()
-            heart()
-            onStop?.let { StopButton(it) }
-            LockButton(locked, onLock, onLockPlaced)
+    val spacing = Arrangement.spacedBy(TOP_BAR_GAP)
+    val controls: @Composable () -> Unit = {
+        onStop?.let { StopButton(it) }
+        LockButton(locked, onLock, onLockPlaced)
+    }
+    // Each part is one node, however many it holds or none, so the layout finds them in this order.
+    Layout(
+        content = {
+            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { start() }
+            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { warnings() }
+            Box { vitalsGrid() }
+            Box { heart() }
+            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { controls() }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val (startPart, warningsPart, vitalsPart, heartPart, controlsPart) = measurables
+        val side = TOP_BAR_SIDE.roundToPx()
+        val edge = TOP_BAR_EDGE.roundToPx()
+        val gap = TOP_BAR_GAP.roundToPx()
+        // A width each part needs to stay on one line, asked without measuring it, since a part can
+        // be measured only once.
+        fun Measurable.natural() = maxIntrinsicWidth(Constraints.Infinity)
+        // Unbounded only when the bar's own intrinsic width is asked for, which is its one row.
+        val plan = planTopBar(
+            width = if (constraints.hasBoundedWidth) (constraints.maxWidth - 2 * side).coerceAtLeast(0) else Constraints.Infinity,
+            gap = gap,
+            start = startPart.natural(),
+            warnings = warningsPart.natural(),
+            vitals = vitalsPart.natural(),
+            heart = heartPart.natural(),
+            controls = controlsPart.natural(),
+        )
+        fun Measurable.within(width: Int) = measure(Constraints(maxWidth = width))
+        val all = plan.width
+        val start = startPart.within(plan.startRoom)
+        val warnings = warningsPart.within(all)
+        val vitals = vitalsPart.within(plan.vitalsRoom)
+        val heart = heartPart.within(all)
+        val controls = controlsPart.within(all)
+        val outer = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            2 * side + listOf(start, warnings, vitals, heart, controls).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) }
         }
-    } else {
-        Column(modifier) {
-            Row(rowModifier, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
-                start()
-                Spacer(Modifier.weight(1f))
-                warnings()
-                onStop?.let { StopButton(it) }
-                LockButton(locked, onLock, onLockPlaced)
+        // From the right edge leftwards, each after a gap from the last, skipping a part with nothing in it.
+        fun Placeable.PlacementScope.fromRight(parts: List<Placeable>, top: Int, height: Int) {
+            var right = outer - side
+            for (part in parts.filter { it.width > 0 }) {
+                right -= part.width
+                part.placeRelative(right, top + (height - part.height) / 2)
+                right -= gap
             }
-            Row(rowModifier, horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) {
-                vitalsGrid()
-                Spacer(Modifier.weight(1f))
-                heart()
+        }
+        if (plan.oneRow) {
+            val height = maxOf(start.height, warnings.height, vitals.height, heart.height, controls.height)
+            layout(outer, constraints.constrainHeight(height + 2 * edge)) {
+                start.placeRelative(side, edge + (height - start.height) / 2)
+                fromRight(listOf(controls, heart, vitals, warnings), edge, height)
+            }
+        } else {
+            val first = maxOf(start.height, warnings.height, controls.height)
+            val second = maxOf(vitals.height, heart.height)
+            val secondTop = first + 3 * edge
+            layout(outer, constraints.constrainHeight(first + second + 4 * edge)) {
+                start.placeRelative(side, edge + (first - start.height) / 2)
+                fromRight(listOf(controls, warnings), edge, first)
+                vitals.placeRelative(side, secondTop + (second - vitals.height) / 2)
+                fromRight(listOf(heart), secondTop, second)
             }
         }
     }
 }
+
+/**
+ * Where the top bar's parts go, from the widths they need on one line, in px: on one row if all of
+ * them fit in [width] with a [gap] between each, and otherwise on two, the start, the warnings and
+ * the controls above, the vitals and heart rate below.
+ *
+ * The parts are given their room in order of what must stay whole. On two rows the warnings and
+ * Stop and the lock are given theirs before the start, and heart rate before the vitals, so only
+ * the start's text and the vitals can be short of room: they then wrap onto more lines rather than
+ * being cut off or running under the controls. A fixed screen width could not choose the rows,
+ * since what one row needs changes with the text size, the date and time the device's language
+ * writes, and which warnings show. With one row from a fixed 600 dp, a US English date and time at
+ * the default text size left Stop no width at all at 650 dp (`MonitorTopBarTest`).
+ *
+ * @param warnings 0 while no warning shows, when it takes no gap either
+ * @return [TopBarPlan.startRoom] and [TopBarPlan.vitalsRoom], the widths those may take
+ */
+internal fun planTopBar(width: Int, gap: Int, start: Int, warnings: Int, vitals: Int, heart: Int, controls: Int): TopBarPlan {
+    fun row(vararg parts: Int): Int {
+        val shown = parts.filter { it > 0 }
+        return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
+    }
+    if (row(start, warnings, vitals, heart, controls) <= width) return TopBarPlan(oneRow = true, width = width, startRoom = width, vitalsRoom = width)
+    val beside = row(warnings, controls)
+    return TopBarPlan(
+        oneRow = false,
+        width = width,
+        startRoom = (width - beside - if (beside > 0) gap else 0).coerceAtLeast(0),
+        vitalsRoom = (width - heart - if (heart > 0) gap else 0).coerceAtLeast(0),
+    )
+}
+
+/** How [planTopBar] lays out the top bar; every width is in px, within the bar's side padding. */
+internal data class TopBarPlan(val oneRow: Boolean, val width: Int, val startRoom: Int, val vitalsRoom: Int)
+
+/** Between the screen's sides and the bar's parts. */
+private val TOP_BAR_SIDE = 12.dp
+
+/** Above and below each of the bar's rows. */
+private val TOP_BAR_EDGE = 2.dp
+
+/** Between two of the bar's parts, and between the items within one. */
+private val TOP_BAR_GAP = 16.dp
 
 /** The sensor's id, without the model name every sensor shares, which its tip gives; and its connection as an icon. */
 @Composable

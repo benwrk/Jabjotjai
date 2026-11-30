@@ -234,7 +234,6 @@ private fun Monitor(
     val sides = (if (underCutout) WindowInsets.systemBars else safe).only(WindowInsetsSides.Horizontal)
     val cutout = if (underCutout) rememberCutoutInWindow() else emptyList()
     BoxWithConstraints(modifier.fillMaxSize().background(MonitorColors.Background).windowInsetsPadding(safe.only(WindowInsetsSides.Vertical))) {
-        val wide = maxWidth >= WIDE_TOP_BAR
         // In portrait the playback bar is lifted clear of the gesture handle, which covered the playback
         // time and left the cog in the screen's rounded corner. With gesture navigation the test phone
         // reports no navigation bar, only a gesture area at the bottom, 84 px high, with the handle drawn
@@ -268,7 +267,6 @@ private fun Monitor(
                         frameClock = displayClock,
                         playheadNs = playheadAtSecond,
                         beepError = if (finished) null else beepError,
-                        wide = wide,
                         onStop = onStop,
                         locked = locked,
                         onLock = { locked = true },
@@ -716,9 +714,6 @@ internal fun HideStatusBar() {
         onDispose { if (dialogWindow == null) controller?.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }
-
-/** From this width the top bar fits on one row; below it, it takes two. */
-private val WIDE_TOP_BAR = 600.dp
 
 /** The monotonic clock, updated every display frame, for the sweep cursor. */
 @Composable
