@@ -432,6 +432,18 @@ The current scope.
     - A screen reader hears each in words: "14 hours 4 minutes".
     - The playback bar's position stays a timecode, "0:00:14", as a point on a timeline.
     - An RR interval stays in ms, its clinical unit.
+12. **The sensor is named by its icon and its id**, a dot sending waves out to the right followed by
+    "600D732D", in place of "Polar H10 600D732D" on every line:
+    - on Main's Start ("Start with ⦿ 600D732D"), the running recording and each row's details;
+    - in the offer to resume, and on the monitor's top bar and inside its sensor battery.
+    The picker, where a sensor is chosen, adds its model small after the icon ("⦿ H10 600D732D"),
+    and a recording's page still gives the whole name once. A screen reader hears the whole name
+    wherever the icon stands. On Main, Another sensor sits beside Start, or below it where the line
+    is too narrow for both, as in portrait at the default font size.
+13. **The monitor shows the device's charger whenever it is plugged in**: a bolt in its battery
+    while charging, and a plug while plugged in but not charging, as when full or when battery
+    protection holds the level. Before, it showed the bolt only while the level was going up, so a
+    device just plugged in, or held by protection, looked unplugged.
 
 ## Later
 
