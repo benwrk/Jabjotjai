@@ -219,7 +219,9 @@ the current notification, and the owner has chosen one.
 `docs/spec.md` 0.1 item 4, staying connected in the background, is the one 0.1 requirement not
 yet seen working. Seen so far on the test phone (2026-11-27): 59 minutes with the screen on and
 the phone charging, and about 3 minutes locked on battery, both with no gaps; Doze never went
-past `INACTIVE`, and it does not start while the phone charges.
+past `INACTIVE`. Neither could test it: a device enters Doze only "If a user leaves a device
+unplugged and stationary for a period of time, with the screen off", and "connecting a charger"
+ends it (developer.android.com/training/monitoring-device-state/doze-standby, read 2026-12-01).
 
 On 2026-11-28 a recording ran overnight for 8 h 32 min, 04:51 to 13:23, in one segment with no gap
 and every line decoding, with the app by then let off battery optimisation. Whether the phone was
@@ -992,12 +994,16 @@ derived overlays are stamped in.
 
 - Claims about other systems without a source, version and date: the permission dialog stopping
   after two refusals (`PermissionGate`), how H10s advertise (`ScanViewModel`), the sensor's epoch
-  (`RawRecords.kt`, `docs/raw-format.md`), the sensor's clock going back on reconnecting
-  (`MonitorModel`), network time corrections being far below 60 s (`EarlierTrends`), the status
-  bar's battery warning and its 15 % (`MonitorTopBar`), the H10's highest accelerometer range
-  (`PolarH10Link`), the back-gesture observation in `PlaybackBar` without a date, the sensor
-  sending no time per RR interval (`Trend.kt`), and Doze not starting while charging (this
-  file).
+  (`RawRecords.kt`), the sensor's clock going back on reconnecting (`MonitorModel`), network time
+  corrections being far below 60 s (`EarlierTrends`), the status bar's battery warning and its
+  15 % (`MonitorTopBar`), the H10's highest accelerometer range (`PolarH10Link`), the
+  back-gesture observation in `PlaybackBar` without a date, the sensor sending no time per RR
+  interval (`Trend.kt`), and switching the screen off stopping the monitor, which the beat beep
+  relies on to stop when the screen goes off unless it is set to keep beeping (`BeatSignals.kt`).
+  For the last, Android's activity lifecycle page says the screen turning off takes an activity out
+  of the resumed state, but not whether it is then stopped
+  (developer.android.com/guide/components/activities/activity-lifecycle, read 2026-12-01), so it
+  needs seeing on the test phone.
 - Comments describing what is gone: two orphaned doc comments (`CaptureService` above
   `readEarlierTrendsOf`, `MonitorScreen` above a function that no longer exists), "Landscape puts
   the numerics on the right" and "the two layouts" in `MonitorScreen`, "(0.6)" used as shorthand
