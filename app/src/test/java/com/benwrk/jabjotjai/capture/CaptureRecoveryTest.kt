@@ -79,6 +79,20 @@ class CaptureRecoveryTest {
         assertFalse(note(file).exists())
     }
 
+    /**
+     * `find` forgets a remembered segment whose file was never made before inspecting anything, so a
+     * file missing here is one that cannot be read. Noting it would record an unclean end with no
+     * last line, as if the segment had started and recorded nothing.
+     */
+    @Test
+    fun aMissingFileIsAFailureAndNothingIsNoted() {
+        val file = File(folder.root, "$segment.jsonl")
+        val (found, asked) = inspect(file)
+        assertTrue("found $found", found is Inspection.Failed)
+        assertFalse(note(file).exists())
+        assertEquals(emptyList<Long?>(), asked)
+    }
+
     @Test
     fun aFileWithNothingWrittenYetIsNotedWithNoLastLine() {
         val file = File(folder.root, "$segment.jsonl").apply { writeText("") }
