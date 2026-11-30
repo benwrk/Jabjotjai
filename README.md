@@ -145,6 +145,10 @@ because uninstalling deletes them.
 - **A new look**: every screen but the monitor is dark from launch, with steel-blue controls and
   colour kept for what it means.
 - **Every duration is written one way**, such as "14h 04m" or "1m 05s".
+- **The sensor goes by its icon and id**, a dot sending waves, in place of "Polar H10" on every
+  line, and Another sensor sits beside Start.
+- **The monitor shows the phone's charger** whenever it is plugged in, with a plug while battery
+  protection holds the level.
 - **A stream that falls silent** while the sensor stays connected is now noted in the recording.
 
 Each release's notes, generated from its changes, are on the
