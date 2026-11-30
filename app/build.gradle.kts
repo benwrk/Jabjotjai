@@ -70,7 +70,7 @@ android {
     sourceSets {
         getByName("androidTest") {
             // The reference files the unit tests read, for the fake sensor to replay.
-            assets.srcDir("src/test/resources/raw-reference")
+            assets.directories.add("src/test/resources/raw-reference")
         }
     }
 
