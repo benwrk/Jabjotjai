@@ -32,3 +32,33 @@ a duration never breaks across two lines. Give a screen reader its spoken form
 (`Durations.spoken`), since "4m" can be read as metres. Two kinds of time are not durations and
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.
+
+## Icons, lists, selecting and asking first
+
+These follow Material 3's guidelines, read on 2026-12-01 (decision `0037`, which quotes them).
+
+**Name every icon-only control.** Its accessibility label says what it does, and holding it shows
+that label in Material's plain tooltip, as Material 3 asks for icon-only buttons on a touch screen.
+`IconActionButton` does both, so draw an icon button through it.
+
+**Use Material's filled icons, in one style.** An icon button takes the filled icon; an outlined one
+only marks a toggle that is off. Every icon is credited in the third-party notices, and an icon
+means one thing across the app.
+
+**A list item's tap does what the item is for; the rest goes in a menu at its end.** A recording's
+tap opens it in the monitor, and Details and Delete sit in the ⋮ menu at the end of its row. Every
+target is at least 48dp.
+
+**A top app bar holds at most two icon actions**, each acting on the whole screen, and no ⋮ menu.
+
+**Selecting several** starts by holding an item, or from a Select icon on the top app bar, so the
+gesture is never the only way in. While selecting, the top bar shows a cross in place of Back, a
+checkbox that selects every item and shows a dash when only some are, how many are selected, and
+the actions on them. Each item shows a checkbox, its whole row selects or unselects it, and its own
+actions are hidden. The cross, Back or an action on the selected ends it. Nothing moves on the
+screen when it starts.
+
+**Ask first only before what cannot be undone.** Deleting permanently and emptying a bin ask in a
+dialog whose headline names the action, never "Are you sure?", with two buttons: Cancel, and the
+action named as a verb on the outer edge. What can be undone is done at once and says so in a
+snackbar with Undo.
