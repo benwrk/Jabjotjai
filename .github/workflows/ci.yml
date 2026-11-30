@@ -221,10 +221,11 @@ jobs:
           # Each distinct certificate the APK's signers use. The wording differs between build-tools
           # versions: 36.0.0 prints "Signer #1 certificate SHA-256 digest: ..." and 37.0.0 prints
           # "V2 Signer: certificate SHA-256 digest: ..." (both seen 2026-11-27), so the full output
-          # also goes to the log.
+          # also goes to the log. It fails when apksigner cannot verify the APK, rather than return no
+          # signers.
           signers_of() {
             local certs
-            certs=$("$tools/apksigner" verify --print-certs "$1")
+            certs=$("$tools/apksigner" verify --print-certs "$1") || return 1
             printf 'apksigner verify --print-certs %s:\n%s\n' "$1" "$certs" >&2
             sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' <<< "$certs" | sort -u
           }
@@ -237,7 +238,10 @@ jobs:
             exit 1
           fi
           for apk in "$debug" "$release"; do
-            signers=$(signers_of "$apk")
+            if ! signers=$(signers_of "$apk"); then
+              echo "::error::apksigner could not verify $apk."
+              exit 1
+            fi
             if [[ "$signers" != "$SIGNING_CERT_SHA256" ]]; then
               echo "::error::$apk is signed by [${signers//$'\n'/, }], not by the stable key alone ($SIGNING_CERT_SHA256)."
               exit 1
