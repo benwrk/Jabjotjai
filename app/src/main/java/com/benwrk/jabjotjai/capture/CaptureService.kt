@@ -223,6 +223,9 @@ class CaptureService : Service() {
         }
     }
 
+    // The reason written into the end record is named where each stop is handled, though Stop is
+    // the only caller today, which the IDE's SameParameterValue reports.
+    @Suppress("SameParameterValue")
     private fun stop(reason: String) {
         if (!running) {
             stopSelf()

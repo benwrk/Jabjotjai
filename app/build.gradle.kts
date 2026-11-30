@@ -111,6 +111,9 @@ android {
         // phone runs (`ro.build.version.sdk_full` 37.0, `getconf PAGE_SIZE` 4096, probed
         // 2026-11-28); Google publishes API 37.1 and 37.2 images only with 16 KB pages. The AOSP
         // image keeps SystemUI, which the notification tests need and an ATD image leaves out.
+        // Gradle-managed devices are an incubating API, which the IDE's UnstableApiUsage reports;
+        // there is no stable one to use instead.
+        @Suppress("UnstableApiUsage")
         managedDevices {
             localDevices {
                 create("api37") {

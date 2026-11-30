@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The app is a Bluetooth LE client and does nothing without it. -->
     <uses-feature
@@ -13,8 +14,12 @@
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- Capturing in a foreground service of type connectedDevice, with the CPU kept awake. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Capturing in a foreground service of type connectedDevice, with the CPU kept awake. Lint's
+         ForegroundServicesPolicy asks for the type, which the service below declares, and for the
+         justification Google Play collects; the app is not distributed on Google Play. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 

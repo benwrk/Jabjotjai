@@ -91,6 +91,8 @@ fun WithTip(
 
 /** Centred below the anchor, kept inside the window. */
 private class BelowAnchor(private val gapPx: Int) : PopupPositionProvider {
+    // Centred, so the layout direction does not move it; the parameter is the interface's.
+    @Suppress("unused")
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val x = (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
         val below = anchorBounds.bottom + gapPx

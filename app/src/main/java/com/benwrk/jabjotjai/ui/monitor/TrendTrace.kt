@@ -54,6 +54,7 @@ import java.util.Date
  * it.
  */
 @Composable
+@Suppress("SameParameterValue") // How far a line may join is the caller's to say; the monitor gives one value.
 fun TrendTrace(
     trends: () -> List<TrendSnapshot>,
     nowMonoNs: State<Long>,

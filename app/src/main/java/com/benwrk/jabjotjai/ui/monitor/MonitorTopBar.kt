@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -395,8 +396,10 @@ private fun BatteryOptimisationWarning() {
  * Opens the operating system's request to let this app ignore battery optimisation, a dialog the
  * `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission allows (`Settings` in the SDK 37 source, read
  * 2026-11-28). Where a device does not offer it, the list of apps and their battery optimisation
- * opens instead.
+ * opens instead. Lint's BatteryLife says the request goes against Google Play's policy on acceptable
+ * uses; the app is not distributed on Google Play, and decision `0017` chose this request.
  */
+@SuppressLint("BatteryLife")
 private fun askToRunUnrestricted(context: Context) {
     val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
     try {
@@ -521,6 +524,8 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
                 drawRect(markColor, Offset(centre.x - unit * 0.4f, centre.y - unit * 0.05f), Size(unit * 0.18f, unit * 0.1f))
             }
             BatteryMark.SENSOR -> {
+                // A square as tall as the battery, named so; the IDE's UnnecessaryVariable would inline it.
+                @Suppress("UnnecessaryVariable")
                 val side = height
                 translate(left = centre.x - side / 2, top = centre.y - side / 2) {
                     with(sensor) { draw(Size(side, side), colorFilter = ColorFilter.tint(markColor)) }
