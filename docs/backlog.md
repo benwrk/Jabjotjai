@@ -988,23 +988,6 @@ works on the sensor's clock, while the beep and the heart's flash run on the dev
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in.
 
-## Make the tests able to fail
-
-The gap path is now checked against a file the real SDK wrote:
-`raw-reference/2.1/20261130T160236Z-f075.jsonl` holds `stream_error`s, `disconnected`, a `gap` per
-stream and an `end` with an open gap per stream, and `ReferenceRecordingsTest` checks that the live
-reader and a finished recording's reader agree on it. Every reference line and ending note must
-also write back the fields it was read from, so a field dropped from a record class no longer
-passes hidden by `ignoreUnknownKeys`. Each of those tests failed when the code was broken on
-purpose (2026-11-30). Still untested:
-
-- `CaptureRecovery` given a raw file that is missing.
-- `PolarH10Link`: a stale stream, and a restart after reconnecting.
-- Three or more earlier segments read in order (`EarlierTrendsTest` reads two); `ArrivalDelay`
-  letting go of frames older than its 30 s window; `SampleSeries` growing after a trim.
-
-Done when each listed case has a test that fails when the code is broken on purpose.
-
 ## Tidy the comments, docs and leftovers
 
 - Claims about other systems without a source, version and date: the permission dialog stopping
