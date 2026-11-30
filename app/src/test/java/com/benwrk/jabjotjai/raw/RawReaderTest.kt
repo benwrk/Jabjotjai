@@ -102,6 +102,33 @@ class RawReaderTest {
         job.cancel()
     }
 
+    /**
+     * A buffer far smaller than any line, so each line is put together from many reads, and one
+     * arrives in two parts with a wait between them; a line before it holds characters outside
+     * ASCII, so counting characters rather than bytes would put every later offset wrong.
+     */
+    @Test
+    fun aLineReadInPartsStartsAtTheByteOffsetWhereItBegins() = runBlocking {
+        val file = newFile().apply { writeText(headerLine) }
+        val settings = line(Samples.settings.copy(value = "µV ±"))
+        val ecg = line(Samples.ecg)
+        val received = Channel<Pair<Long, RawLine>>(Channel.UNLIMITED)
+        val job = launch(Dispatchers.IO) { RawReader(file, bufferBytes = 7).follow(pollIntervalMs = 5).collect { received.send(it.offset to it.decoded) } }
+        assertEquals(0L to RawLine.Record(Samples.header), withTimeout(timeoutMs.milliseconds) { received.receive() })
+
+        file.appendText(settings + ecg.substring(0, 25))
+        val settingsAt = headerBytes
+        assertEquals(settingsAt to RawLine.Record(Samples.settings.copy(value = "µV ±")), withTimeout(timeoutMs.milliseconds) { received.receive() })
+        delay(150.milliseconds)
+        assertNull("a torn line must not be emitted", received.tryReceive().getOrNull())
+
+        file.appendText(ecg.substring(25) + line(Samples.hr))
+        val ecgAt = settingsAt + settings.toByteArray(Charsets.UTF_8).size
+        assertEquals(ecgAt to RawLine.Record(Samples.ecg), withTimeout(timeoutMs.milliseconds) { received.receive() })
+        assertEquals(ecgAt + ecg.length to RawLine.Record(Samples.hr), withTimeout(timeoutMs.milliseconds) { received.receive() })
+        job.cancel()
+    }
+
     @Test
     fun startingNearTheEndSkipsToTheNextCompleteLine() = runBlocking {
         val file = newFile().apply { writeText(headerLine + line(Samples.hr) + line(Samples.ecg)) }
