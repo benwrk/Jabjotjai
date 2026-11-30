@@ -762,9 +762,9 @@ full):
   at higher intensities (https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9459793/), so this run's
   alpha1 of 0.22 to 0.35 is approximate.
 
-Done when the detector and the running dynamics are checked against it, from a copy tests can
-read: in the repository only once the owner agrees to publish this recording (decision `0035`),
-otherwise from a folder of the owner's own.
+A part of it, 40 s with 5 of the missed beats, is in `app/src/test/resources/raw-reference/2.0/`
+for tests to read; more parts can be added the same way as tests need them (decision `0035`). Done
+when the detector and the running dynamics are checked against parts of it.
 
 ## Decide how accurate running dynamics and distance must be before the app shows them
 

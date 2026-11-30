@@ -32,7 +32,7 @@ class ReferenceRecordingsTest {
 
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(7, recordings.size)
+        assertEquals(8, recordings.size)
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
