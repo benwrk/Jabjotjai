@@ -1,10 +1,15 @@
 package com.benwrk.jabjotjai.raw
 
+import com.benwrk.jabjotjai.monitor.CaptureStateAt
 import com.benwrk.jabjotjai.monitor.EarlierChain
 import com.benwrk.jabjotjai.monitor.MonitorModel
+import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.earlierSegments
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
+import com.benwrk.jabjotjai.monitor.readRecordingTrends
+import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -104,5 +109,60 @@ class ReferenceRecordingsTest {
         val current = requireNotNull(RawTail.readHeader(File(dir, "20261127T152036Z-31fd.jsonl")))
         // The segment it continues is not among the reference recordings, so the chain breaks there.
         assertEquals(EarlierChain(segments = emptyList(), brokenAt = current.continues), earlierSegments(dir, current))
+    }
+
+    /** The recording made with the device's Bluetooth switched off twice (see the README). */
+    private val bluetoothOff = File(root, "2.1/20261130T160236Z-f075.jsonl")
+
+    /** [bluetoothOff] read line by line, as the capture service's reader reads the running segment. */
+    private fun readLive(): MonitorModel {
+        val lines = bluetoothOff.readLines().filter { it.isNotEmpty() }
+        val decode = RawDecoders.forHeaderLine(lines.first(), bluetoothOff)
+        return MonitorModel().apply { lines.forEach { accept(decode(it)) } }
+    }
+
+    /** The times of a trend's breaks, where no line is drawn across. */
+    private fun TrendSnapshot.breaks(): List<Long> = (0 until size).filter { values[it] == TrendSnapshot.BREAK }.map { tNs[it] }
+
+    @Test
+    fun aRealDropoutIsShownWhereItsGapRecordsPutIt() {
+        val shown = readLive().snapshot()
+
+        assertEquals(3, shown.gaps)
+        assertEquals(RawEvents.DISCONNECTED, shown.connection)
+        assertTrue(shown.ended)
+        // Each waveform's gap, from its last sample before to its first after, on the sensor's clock.
+        assertEquals(listOf(SensorGap(599_618_666_366_266_076, 599_618_679_007_121_408)), shown.ecgGaps)
+        assertEquals(listOf(SensorGap(599_618_666_361_901_980, 599_618_678_997_717_504)), shown.accGaps)
+        // Heart rate breaks at each disconnection, so no line joins the values either side. The first
+        // disconnection is written before heart rate's gap record, which then adds no second break.
+        assertEquals(listOf(301_367_966_930_808, 301_397_817_789_390), shown.heartRateTrend.breaks())
+        assertTrue("heart rates read: ${shown.heartRateTrend.size}", shown.heartRateTrend.size > 40)
+    }
+
+    /**
+     * A finished recording, and a running one's earlier segments, are read by separate code that
+     * repeats the live reader's rules for connection, battery and gaps (`readSegments`), so on the
+     * same file the two must agree.
+     */
+    @Test
+    fun aFinishedRecordingReadsARealDropoutAsTheLiveReaderDoes() {
+        val live = readLive().snapshot()
+        val recording = RecordingIndex.read(bluetoothOff.parentFile!!).recordings.single()
+        assertEquals(SegmentEnding.Ended("user_stop"), recording.ending)
+
+        val model = MonitorModel()
+        val read = readRecordingTrends(model, recording)
+        val earlier = model.snapshot()
+
+        assertEquals(0, read.unreadable)
+        val segment = read.read.single()
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3), segment.timeline.stateAt(segment.endNs))
+        assertEquals(live.heartRateTrend.breaks(), earlier.heartRateTrend.breaks())
+        for ((name, ofLive, ofEarlier) in listOf(Triple("heart rate", live.heartRateTrend, earlier.heartRateTrend), Triple("RR", live.rrTrend, earlier.rrTrend))) {
+            assertEquals(name, ofLive.size, ofEarlier.size)
+            assertEquals(name, ofLive.tNs.take(ofLive.size), ofEarlier.tNs.take(ofEarlier.size))
+            assertEquals(name, ofLive.values.take(ofLive.size), ofEarlier.values.take(ofEarlier.size))
+        }
     }
 }
