@@ -793,21 +793,6 @@ not checked. Every other drawable is either the app's own drawing or credited in
 `THIRD_PARTY_NOTICES.md` as Material Icons. Done when the app has its own launcher icon, or the
 template's is credited under its licence.
 
-## Read raw files through one reader
-
-Four readers handle raw lines differently: `RawTail` (bytes, holds back a torn last line, decodes
-by the header's schema), `readSegments` in `EarlierTrends.kt` (characters, picks lines by their
-opening text), `earlierLines` (seeks without finding the next line's start) and
-`RawFileEnd.lastLineTexts` (reads only a file's last part, for recovery and the list of
-recordings). The running segment's timeline and state are built from `MonitorModel` snapshots in
-`CaptureService`, while an earlier segment's, and every segment of a finished recording being
-viewed, are built by separate code in `readSegments` that repeats the model's rules for
-connection, battery and gaps; a change to one and not the other makes rewinding into an earlier
-segment, or viewing a finished recording, disagree with the running one. An export or a detector
-would each add another reader. Done when there is one reader in `raw`, with a mode for a finished
-file and a filter by type; one indexer of time, state and trends, used for the running segment and
-the others alike; and a test per record type that the quick filter matches `RawCodec.encode`.
-
 ## Take the past reader out of the monitor's view model and test it
 
 The running recording's past and a finished recording being viewed (`docs/spec.md` 0.8 item 11)
