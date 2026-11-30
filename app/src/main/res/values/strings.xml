@@ -109,8 +109,14 @@
     <string name="playback_speed">%1$s×</string>
     <string name="playback_play">Play</string>
     <string name="playback_pause">Pause</string>
-    <string name="playback_jump_back">Back %1$d seconds</string>
-    <string name="playback_jump_forward">Forward %1$d seconds</string>
+    <plurals name="playback_jump_back">
+        <item quantity="one">Back %1$d second</item>
+        <item quantity="other">Back %1$d seconds</item>
+    </plurals>
+    <plurals name="playback_jump_forward">
+        <item quantity="one">Forward %1$d second</item>
+        <item quantity="other">Forward %1$d seconds</item>
+    </plurals>
     <string name="playback_beep_mute">Mute the beat beep</string>
     <string name="playback_beep_unmute">Beep at each beat</string>
     <string name="playback_beep_volume">Beat beep volume</string>

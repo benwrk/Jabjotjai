@@ -29,7 +29,7 @@ class RawFileLines(file: File, from: Long = 0L, bufferBytes: Int = BUFFER_BYTES)
     private var length = 0
     private var index = 0
 
-    /** Where the line being read starts, and whether reading is still passing over a line begun before [from]. */
+    /** Where the line being read starts, and whether reading is still passing over a line begun before `from`. */
     private var lineStart: Long
     private var skipping: Boolean
 

@@ -17,7 +17,6 @@ import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -37,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -128,14 +128,14 @@ fun PlaybackBar(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                JumpButton(R.drawable.ic_jump_back, stringResource(R.string.playback_jump_back, JUMP_SECONDS), enabled = startNs != null) { onJump(-JUMP_NS) }
+                JumpButton(R.drawable.ic_jump_back, pluralStringResource(R.plurals.playback_jump_back, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null) { onJump(-JUMP_NS) }
                 SmallIconButton(
                     icon = if (playback.paused) R.drawable.ic_play else R.drawable.ic_pause,
                     description = stringResource(if (playback.paused) R.string.playback_play else R.string.playback_pause),
                     onClick = onTogglePause,
                     enabled = !finished || (startNs != null && !(playback.paused && atEnd)),
                 )
-                JumpButton(R.drawable.ic_jump_forward, stringResource(R.string.playback_jump_forward, JUMP_SECONDS), enabled = startNs != null && !live && !atEnd) {
+                JumpButton(R.drawable.ic_jump_forward, pluralStringResource(R.plurals.playback_jump_forward, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null && !live && !atEnd) {
                     onJump(JUMP_NS)
                 }
                 val time = if (settings.timeFromStart || finished) {
