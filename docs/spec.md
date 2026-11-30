@@ -329,6 +329,37 @@ it on an emulator (Android 37) too, except:
     returns to the recording's page. A recording can be viewed while another is being recorded;
     the beat beep does not follow a viewed recording.
 
+## 0.9: the next version
+
+The current scope.
+
+1. **The chart is a list of traces**, top to bottom, set in the cog menu, where a trace is added,
+   removed, or moved up or down (decision `0023`). This replaces 0.4's and 0.5's rows that were
+   separate, cascaded or joined with the row above. Each trace has its own:
+   - **signal**: ECG; the accelerometer with X, Y and Z together; one accelerometer axis; heart
+     rate; or RR. A signal may be added more than once, such as ECG at two speeds;
+   - **rows**, 1 to 5: with two or more, the trace folds across them as one sweep with one cursor,
+     as a bedside monitor's cascade does, its label and calibration pulse shown once, on its first
+     row;
+   - **display**, sweep or scroll, for every signal: sweeping draws over the trace with a moving
+     cursor, scrolling keeps the newest moment at the right edge;
+   - **height** of each of its rows, as a share of the chart: 1, 2, 3 or 4. A trace of two rows at
+     height 1 takes as much of the chart as a trace of one row at height 2;
+   - **speed**: 6.25, 12.5, 25 or 50 mm/s for ECG and the accelerometer; the time across a row, 1, 5,
+     15, 30 or 60 minutes, for heart rate and RR;
+   - **gain**, never shared with another trace: ECG ×0.25 to ×4 of 10 mm/mV, the accelerometer 1.25
+     to 40 mm/g, each fixed or automatic as in 0.1 item 2; heart rate and RR automatic as in 0.7
+     item 5, or a fixed range, its low and high set in steps of 10 bpm or 100 ms.
+
+   The chart holds at most 10 rows in all. Nothing the rows did before is lost: the automatic
+   scales, the calibration pulse and its setting, 0.7 item 5's handling of values that are out of
+   scale or sent without skin contact, the readout under a finger (0.8 item 9), the chart under the
+   camera (0.7 item 1), and Restore defaults (0.7 item 6).
+2. **A layout kept by 0.8 converts** into traces that look the same: a cascade becomes one trace
+   of that many rows, a joined block one trace of one row as tall as the rows it joined, and a
+   separate row a trace of its own, each with the gain its signal had. A fresh install shows two ECG
+   rows at 25 mm/s, then heart rate and RR at 15 minutes, as 0.7 item 2 sets.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
