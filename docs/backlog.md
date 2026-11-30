@@ -679,7 +679,8 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
 
 The watch's own numbers are not ground truth either. Its session distance, 21.11 km, is the
 treadmill's display, which the owner enters by hand at the end of every treadmill run; only the
-session's total takes it. How well the treadmill itself is calibrated is not known. The
+session's total takes it. How well the treadmill itself is calibrated is not known, but the owner
+takes its distance as the most reliable available, ahead of the watch's estimate from strides. The
 per-second records keep the watch's own estimate: their running distance ends at 22,481 m, and
 their speed integrated over time gives 22,477 m, 6.5% more than the treadmill's. So the FIT's
 1 km laps are the watch's kilometres, 22 of them and 481 m; its pace in the middle half of the run
