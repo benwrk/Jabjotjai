@@ -412,7 +412,7 @@ The current scope.
    screen shows a silence yet.
 
 9. **Each recording's row on Main shows when it ended as well as when it started**, before its
-   length: "17:44–17:46  1 min 50 s", both times in the device's 12- or 24-hour format, the end
+   length: "17:44–17:46  1m 50s", both times in the device's 12- or 24-hour format, the end
    being its last moment, as on its page. One that ends on a later day than it started, counted
    in the device's time zone as Main's days are, has a small raised "+1", or however many days
    later, after the end, as a flight's arrival does: "23:50–01:10⁺¹". A screen reader hears
@@ -423,6 +423,15 @@ The current scope.
     reached: "Today", "Yesterday", or the date in the device's form, such as "28 Nov 2026". Only the
     thumb takes touches, and only while it shows, so each row's buttons at the same edge stay
     reachable. A list that fits on the screen has none. A screen reader scrolls the list itself.
+11. **Every duration is written the same way**, in d, h, m and s: its two largest units, the second
+    with two digits and left out when zero, and below a second, tenths after a point. This covers a
+    recording's length and the time an interruption lost, on Main, its page and the bin, the heart-rate
+    and RR rows' spans on the monitor, and the cog menu's choices for them. For example, "1d 02h",
+    "14h 04m", "1m 05s", "39s", "1h", "0.4s", and "interrupted 31 times, 2m 46s not recorded" in
+    place of "2 min 46 s".
+    - A screen reader hears each in words: "14 hours 4 minutes".
+    - The playback bar's position stays a timecode, "0:00:14", as a point on a timeline.
+    - An RR interval stays in ms, its clinical unit.
 
 ## Later
 
