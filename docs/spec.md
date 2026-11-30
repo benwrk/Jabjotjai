@@ -329,9 +329,19 @@ it on an emulator (Android 37) too, except:
     returns to the recording's page. A recording can be viewed while another is being recorded;
     the beat beep does not follow a viewed recording.
 
-## 0.9: the next version
+## 0.9: the chart as a list of traces, a row for every recording, and one design around the monitor
 
-The current scope.
+Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) and on an emulator
+(Android 37) on 2026-11-30, except:
+
+- a stream falling silent (item 8), seen only with the fake sensor on an emulator, since no stream
+  has fallen silent on the test phone since it was built;
+- the steadier heart-rate and RR scales (item 7), checked by replaying two of the owner's
+  recordings through them (decision `0027`), not watched on a device;
+- seen only on an emulator: the orientation held while locked (item 4), through an instrumented
+  test; the offer to resume in the design system, with the day it names and the sensor's icon; and,
+  at the default text size, the monitor's top bar keeping Stop and the lock whole;
+- not seen anywhere: the sensor picker's rows with the sensor's icon.
 
 1. **The chart is a list of traces**, top to bottom, set in the cog menu, where a trace is added,
    removed, or moved up or down (decision `0023`). This replaces 0.4's and 0.5's rows that were
