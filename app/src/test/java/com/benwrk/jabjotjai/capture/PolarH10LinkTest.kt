@@ -55,7 +55,9 @@ class PolarH10LinkTest {
 
     private val captureExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-capture") }
     private val captureDispatcher = captureExecutor.asCoroutineDispatcher()
-    private val intakeExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-intake") }
+    @Volatile private var intakeThread: Thread? = null
+    private val intakeExecutor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "test-intake").also { intakeThread = it } }
+    private val clock = TestClock()
     private val failures: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
     private val scope = CoroutineScope(SupervisorJob() + captureDispatcher + CoroutineExceptionHandler { _, e -> failures += e })
 
@@ -74,7 +76,7 @@ class PolarH10LinkTest {
         val holdNextEcg = AtomicBoolean(true)
         val writer = RawWriter.createWithSync(
             file,
-            monoNs = TestClock::monoNs,
+            monoNs = clock::monoNs,
             syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS,
             // The first frame's write waits until released, as a slow write or sync to storage would.
             writeBytes = { out, bytes ->
@@ -87,12 +89,13 @@ class PolarH10LinkTest {
             sync = {},
         )
         val sensor = SdkLikeSensor()
-        val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), TestClock, scope, intakeExecutor.asCoroutineDispatcher())
+        val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), clock, scope, intakeExecutor.asCoroutineDispatcher())
         scope.launch { link.connect() }
         assertTrue("the ECG stream was never collected", sensor.collected.await(5, TimeUnit.SECONDS))
 
         sensor.deliver(ecgFrame(0))
         assertTrue("the first frame's write never started", waiting.await(5, TimeUnit.SECONDS))
+        val sent = (0..BATCHES * BATCH).map { listOf(it.toLong()) }
         var taking = true
         for (batch in 0 until BATCHES) {
             // Fewer than the SDK's 64 at a time, as at the sensor's own pace, so that only a
@@ -100,10 +103,13 @@ class PolarH10LinkTest {
             for (i in 1..BATCH) sensor.deliver(ecgFrame(batch * BATCH + i))
             if (taking) taking = sensor.awaitTaken(timeoutMs = 2_000)
         }
-        val waitEndedNs = TestClock.monoNs()
+        // A frame taken from the SDK's buffer can still wait in the stream's own buffer before the
+        // intake stamps it, longer on a slow machine, so the write is held until the intake has
+        // stamped every frame sent, or 2 s have passed.
+        if (taking) clock.awaitIntakeStamps(sent.size, timeoutMs = 2_000)
+        val waitEndedNs = clock.monoNs()
         release.countDown()
 
-        val sent = (0..BATCHES * BATCH).map { listOf(it.toLong()) }
         awaitEcgLines(file, sent.size)
         runBlocking { withContext(captureDispatcher) { link.stop("test") } }
 
@@ -125,9 +131,33 @@ class PolarH10LinkTest {
         while (file.readLines().count { it.startsWith(ECG_LINE) } < count && System.nanoTime() < deadline) Thread.sleep(10)
     }
 
-    private object TestClock : DeviceClock {
+    /**
+     * The device's clocks, counting each time the intake thread reads them, which it does once for
+     * every frame it stamps. The thread is told apart by identity, not by name: under these tests
+     * kotlinx.coroutines adds the running coroutine to it, as in "test-intake @coroutine#6"
+     * (observed 2026-11-30).
+     */
+    private inner class TestClock : DeviceClock {
+        private val intakeStamps = AtomicInteger()
+
         override fun wallMs(): Long = System.currentTimeMillis()
-        override fun monoNs(): Long = System.nanoTime()
+
+        /** Counted once the time is read, so a stamp counted is one already taken. */
+        override fun monoNs(): Long {
+            val now = System.nanoTime()
+            if (Thread.currentThread() === intakeThread) intakeStamps.incrementAndGet()
+            return now
+        }
+
+        /** Waits until the intake thread has stamped [count] frames; false if [timeoutMs] runs out first. */
+        fun awaitIntakeStamps(count: Int, timeoutMs: Long): Boolean {
+            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            while (intakeStamps.get() < count) {
+                if (System.nanoTime() > deadline) return false
+                Thread.sleep(1)
+            }
+            return true
+        }
     }
 
     /**
