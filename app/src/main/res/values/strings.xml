@@ -121,9 +121,8 @@
     <string name="display_trend_robust_hint">The RR scale fits the middle 98% of intervals, so a stray one, such as a missed beat, cannot flatten the rest; one beyond it is marked at the edge. Heart rate always fits every value.</string>
     <string name="display_trend_no_contact">Leave out values without skin contact</string>
     <string name="display_trend_no_contact_hint">Values the sensor sends while it has no skin contact are often wrong. Shown, they are dimmed; either way they do not set the scale.</string>
-    <string name="display_rr_ceiling">Longest RR on the scale</string>
+    <string name="display_rr_ceiling">Longest RR on the scale (ms)</string>
     <string name="display_rr_ceiling_none">None</string>
-    <string name="display_rr_ceiling_ms">%1$d ms</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>
     <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>
@@ -152,8 +151,8 @@
     <string name="display_trace_display">Display</string>
     <string name="display_trace_sweep">Sweep</string>
     <string name="display_trace_scroll">Scroll</string>
-    <string name="display_trace_speed">Speed</string>
-    <string name="display_trace_span">Across</string>
+    <string name="display_trace_speed">Speed (mm/s)</string>
+    <string name="display_trace_span">Across (min)</string>
     <string name="display_trace_gain">Gain</string>
     <string name="display_trace_mm_per_second">%1$s mm/s</string>
     <string name="display_trace_minutes">%1$d min</string>
@@ -167,6 +166,26 @@
     <string name="display_trace_down">Move down</string>
     <string name="display_trace_remove">Remove</string>
     <string name="display_trace_add">Add a trace</string>
+    <!-- The gain menu's field while the gain is automatic, with the step it is drawn at now. -->
+    <string name="display_gain_auto_at">Auto · %1$s</string>
+    <!-- What the buttons that lower and raise a fixed range's low and high ends say to a screen reader. -->
+    <string name="display_trace_low_down">Lower the low end</string>
+    <string name="display_trace_low_up">Raise the low end</string>
+    <string name="display_trace_high_down">Lower the high end</string>
+    <string name="display_trace_high_up">Raise the high end</string>
+    <!-- Why a greyed-out control in the cog menu cannot be used, shown when it is tapped. -->
+    <plurals name="display_unavailable_rows">
+        <item quantity="one">The chart holds at most %1$d row.</item>
+        <item quantity="other">The chart holds at most %1$d rows.</item>
+    </plurals>
+    <string name="display_unavailable_top">This trace is already at the top.</string>
+    <string name="display_unavailable_bottom">This trace is already at the bottom.</string>
+    <string name="display_unavailable_last_trace">The chart needs at least one trace.</string>
+    <string name="display_unavailable_low_floor">The low end cannot go below 0.</string>
+    <string name="display_unavailable_low_high">The low end must stay below the high end.</string>
+    <string name="display_unavailable_high_low">The high end must stay above the low end.</string>
+    <string name="display_unavailable_high_ceiling">The high end cannot go above %1$d %2$s.</string>
+    <string name="display_unavailable_beep">The beep is off. Turn it on with the speaker on the playback bar.</string>
     <string name="signal_ecg">ECG</string>
     <string name="signal_acc">ACC XYZ</string>
     <string name="signal_acc_x">ACC X</string>

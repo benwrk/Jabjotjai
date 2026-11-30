@@ -1,19 +1,16 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,10 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.MAX_CHART_ROWS
@@ -38,162 +35,187 @@ import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendSpan
 import com.benwrk.jabjotjai.monitor.chartRows
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.components.DestructiveActionButton
+import com.benwrk.jabjotjai.ui.components.MenuChoice
+import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
+import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.SegmentedChoices
+import com.benwrk.jabjotjai.ui.components.Setting
+import com.benwrk.jabjotjai.ui.components.Stepper
+import com.benwrk.jabjotjai.ui.components.Swatch
+import com.benwrk.jabjotjai.ui.components.TonalActionButton
+import com.benwrk.jabjotjai.ui.components.unavailableBecause
+import com.benwrk.jabjotjai.ui.theme.inCells
+import com.benwrk.jabjotjai.ui.theme.signalColors
+import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
- * The chart's traces, top to bottom (decision `0023`), each a line that opens its settings: what it
- * shows, how many rows it is folded across, how tall each row is, whether it sweeps or scrolls, its
- * speed or span, and its gain or range. One trace is open at a time, so the list stays short. A
- * trace can be moved up or down or removed, and one added at the bottom showing what the last one
- * shows, until the chart holds [MAX_CHART_ROWS] rows.
+ * The chart's traces, top to bottom (decision `0023`), each a titled panel whose line, with a swatch
+ * in its signal's colour, opens its settings: what it shows, how many rows it is folded across, how
+ * tall each row is, whether it sweeps or scrolls, its speed or span, and its gain or range. One
+ * trace is open at a time, so the list stays short. A trace can be moved up or down or removed, and
+ * one added at the bottom showing what the last one shows, until the chart holds [MAX_CHART_ROWS]
+ * rows. What cannot be done is greyed, and says why through [explain] when tapped.
  *
- * A gain step is shown selected whenever it is the one in use, whether the user chose it or auto
- * scaling did: [stepInUse] gives it by the trace's place. Choosing a step turns auto off, and turning
- * auto off keeps the step auto had chosen, so the trace does not jump. Heart rate and RR do the
- * same with their range, which [rangeInUse] gives.
+ * Two to five choices are a segmented row and more a menu (`docs/rules/ui.md`): the signal and a
+ * waveform's gain are menus. The gain menu's field shows the step in use whether the user chose it
+ * or auto scaling did: [stepInUse] gives it by the trace's place. Choosing a step turns auto off,
+ * so choosing the step auto shows keeps the trace where it is. Heart rate and RR fix their range at
+ * the range in use, which [rangeInUse] gives, so the trace does not jump.
  */
 @Composable
-fun TracesEditor(traces: List<ChartTrace>, stepInUse: (Int) -> Int?, rangeInUse: (Int) -> Pair<Int, Int>?, onChange: (List<ChartTrace>) -> Unit) {
+fun TracesEditor(
+    traces: List<ChartTrace>,
+    stepInUse: (Int) -> Int?,
+    rangeInUse: (Int) -> Pair<Int, Int>?,
+    explain: (String) -> Unit,
+    onChange: (List<ChartTrace>) -> Unit,
+) {
     // The trace whose settings are open, by its place; it follows the trace when it is moved.
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val freeRows = MAX_CHART_ROWS - chartRows(traces)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.display_traces), style = MaterialTheme.typography.titleSmall)
-        Text(pluralStringResource(R.plurals.display_traces_hint, MAX_CHART_ROWS, MAX_CHART_ROWS), style = MaterialTheme.typography.bodySmall, color = MonitorColors.Secondary)
+    val spacing = MaterialTheme.spacing
+    val chartFull = pluralStringResource(R.plurals.display_unavailable_rows, MAX_CHART_ROWS, MAX_CHART_ROWS)
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+        Text(stringResource(R.string.display_traces), style = MaterialTheme.typography.titleMedium)
+        Text(
+            pluralStringResource(R.plurals.display_traces_hint, MAX_CHART_ROWS, MAX_CHART_ROWS),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         traces.forEachIndexed { index, trace ->
             val opened = open == index
-            Text(
-                (if (opened) "▾ " else "▸ ") + stringResource(R.string.display_trace_title, index + 1, summary(trace)),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { open = if (opened) null else index }
-                    .padding(vertical = 8.dp),
-            )
-            if (opened) {
-                TraceSettings(
-                    trace = trace,
-                    freeRows = freeRows,
-                    stepInUse = { stepInUse(index) },
-                    rangeInUse = { rangeInUse(index) },
-                    onChange = { changed -> onChange(traces.toMutableList().also { it[index] = changed }) },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            onChange(traces.swapped(index, index - 1))
-                            open = index - 1
-                        },
-                        enabled = index > 0,
-                    ) { Text(stringResource(R.string.display_trace_up)) }
-                    TextButton(
-                        onClick = {
-                            onChange(traces.swapped(index, index + 1))
-                            open = index + 1
-                        },
-                        enabled = index < traces.lastIndex,
-                    ) { Text(stringResource(R.string.display_trace_down)) }
-                    TextButton(
-                        onClick = {
-                            onChange(traces.filterIndexed { i, _ -> i != index })
-                            open = null
-                        },
-                        enabled = traces.size > 1,
-                    ) { Text(stringResource(R.string.display_trace_remove)) }
+            Panel(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentPadding = PaddingValues()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { open = if (opened) null else index }
+                        .padding(spacing.medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                ) {
+                    Text(if (opened) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Swatch(trace.signal.colors())
+                    Text(stringResource(R.string.display_trace_title, index + 1, summary(trace)), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (opened) {
+                    HorizontalDivider()
+                    Column(Modifier.padding(spacing.medium), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                        TraceSettings(
+                            trace = trace,
+                            freeRows = freeRows,
+                            stepInUse = { stepInUse(index) },
+                            rangeInUse = { rangeInUse(index) },
+                            explain = explain,
+                            onChange = { changed -> onChange(traces.toMutableList().also { it[index] = changed }) },
+                        )
+                        // A row that wraps, so the three buttons stay whole at a large font size.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+                            OutlinedActionButton(
+                                stringResource(R.string.display_trace_up),
+                                onClick = {
+                                    onChange(traces.swapped(index, index - 1))
+                                    open = index - 1
+                                },
+                                unavailable = if (index == 0) unavailableBecause(stringResource(R.string.display_unavailable_top), explain) else null,
+                            )
+                            OutlinedActionButton(
+                                stringResource(R.string.display_trace_down),
+                                onClick = {
+                                    onChange(traces.swapped(index, index + 1))
+                                    open = index + 1
+                                },
+                                unavailable = if (index == traces.lastIndex) unavailableBecause(stringResource(R.string.display_unavailable_bottom), explain) else null,
+                            )
+                            DestructiveActionButton(
+                                stringResource(R.string.display_trace_remove),
+                                onClick = {
+                                    onChange(traces.filterIndexed { i, _ -> i != index })
+                                    open = null
+                                },
+                                unavailable = if (traces.size == 1) unavailableBecause(stringResource(R.string.display_unavailable_last_trace), explain) else null,
+                            )
+                        }
+                    }
                 }
             }
         }
-        TextButton(
+        TonalActionButton(
+            stringResource(R.string.display_trace_add),
             onClick = {
                 onChange(traces + traces.last().copy(rows = 1))
                 open = traces.size
             },
-            enabled = freeRows > 0,
-        ) { Text(stringResource(R.string.display_trace_add)) }
+            unavailable = if (freeRows <= 0) unavailableBecause(chartFull, explain) else null,
+        )
     }
 }
 
 /**
- * One trace's settings, each a line of chips. A number of rows is offered only while the chart has
- * [freeRows] left for it.
+ * One trace's settings, each titled. A number of rows is offered only while the chart has
+ * [freeRows] left for it; the others are greyed.
  */
 @Composable
-private fun TraceSettings(trace: ChartTrace, freeRows: Int, stepInUse: () -> Int?, rangeInUse: () -> Pair<Int, Int>?, onChange: (ChartTrace) -> Unit) {
-    Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Chips(stringResource(R.string.display_trace_signal)) {
-            for (signal in TraceSignal.entries) {
-                FilterChip(selected = trace.signal == signal, onClick = { onChange(trace.showing(signal)) }, label = { Text(stringResource(signal.label)) })
-            }
-        }
-        Chips(stringResource(R.string.display_trace_rows)) {
-            for (rows in 1..MAX_TRACE_ROWS) {
-                FilterChip(
-                    selected = trace.rows == rows,
-                    onClick = { onChange(trace.copy(rows = rows)) },
-                    enabled = rows <= trace.rows + freeRows,
-                    label = { Text(rows.toString()) },
-                )
-            }
-        }
-        Chips(stringResource(R.string.display_trace_height)) {
-            for (height in 1..MAX_ROW_HEIGHT) {
-                FilterChip(selected = trace.height == height, onClick = { onChange(trace.copy(height = height)) }, label = { Text(height.toString()) })
-            }
-        }
-        Chips(stringResource(R.string.display_trace_display)) {
-            for (display in TraceDisplay.entries) {
-                FilterChip(selected = trace.display == display, onClick = { onChange(trace.copy(display = display)) }, label = { Text(stringResource(display.label)) })
-            }
-        }
-        if (trace.signal.trend) {
-            Chips(stringResource(R.string.display_trace_span)) {
-                for (span in TrendSpan.entries) {
-                    FilterChip(
-                        selected = trace.span == span,
-                        onClick = { onChange(trace.copy(span = span)) },
-                        label = { Text(stringResource(R.string.display_trace_minutes, span.minutes)) },
-                    )
-                }
-            }
-        } else {
-            Chips(stringResource(R.string.display_trace_speed)) {
-                for (speed in SweepSpeed.entries) {
-                    FilterChip(
-                        selected = trace.speed == speed,
-                        onClick = { onChange(trace.copy(speed = speed)) },
-                        label = { Text(stringResource(R.string.display_trace_mm_per_second, plainNumber(speed.mmPerSecond))) },
-                    )
-                }
-            }
-        }
-        trace.signal.ladder?.let { ladder ->
-            val auto = trace.scale == TraceScale.Auto
-            val inUse = stepInUse() ?: (trace.scale as? TraceScale.Step)?.index ?: ladder.standardIndex
-            Chips(stringResource(R.string.display_trace_gain)) {
-                FilterChip(
-                    selected = auto,
-                    onClick = { onChange(trace.copy(scale = if (auto) TraceScale.Step(inUse) else TraceScale.Auto)) },
-                    label = { Text(stringResource(R.string.display_auto)) },
-                )
-                for (step in 0 until ladder.size) {
-                    FilterChip(
-                        selected = step == inUse,
-                        onClick = { onChange(trace.copy(scale = TraceScale.Step(step))) },
-                        label = {
-                            Text(
-                                if (trace.signal == TraceSignal.ECG) {
-                                    stringResource(R.string.display_gain_step, plainNumber(ecgMultiple(step)))
-                                } else {
-                                    stringResource(R.string.display_trace_mm_per_g, plainNumber(ScaleLadder.ACC.mmPerUnit(step)))
-                                },
-                            )
-                        },
-                    )
-                }
-            }
-        }
-        trace.signal.rangeSteps?.let { steps -> RangeSettings(trace, steps, rangeInUse, onChange) }
+private fun TraceSettings(
+    trace: ChartTrace,
+    freeRows: Int,
+    stepInUse: () -> Int?,
+    rangeInUse: () -> Pair<Int, Int>?,
+    explain: (String) -> Unit,
+    onChange: (ChartTrace) -> Unit,
+) {
+    MenuChoice(
+        title = stringResource(R.string.display_trace_signal),
+        options = TraceSignal.entries,
+        selected = trace.signal,
+        label = { stringResource(it.label) },
+        onSelect = { onChange(trace.showing(it)) },
+        leading = { Swatch(it.colors()) },
+    )
+    val chartFull = pluralStringResource(R.plurals.display_unavailable_rows, MAX_CHART_ROWS, MAX_CHART_ROWS)
+    Setting(stringResource(R.string.display_trace_rows)) {
+        SegmentedChoices(
+            options = (1..MAX_TRACE_ROWS).toList(),
+            selected = trace.rows,
+            label = { it.toString() },
+            onSelect = { onChange(trace.copy(rows = it)) },
+            unavailable = { rows -> if (rows > trace.rows + freeRows) unavailableBecause(chartFull, explain) else null },
+        )
     }
+    Setting(stringResource(R.string.display_trace_height)) {
+        SegmentedChoices((1..MAX_ROW_HEIGHT).toList(), trace.height, { it.toString() }, { onChange(trace.copy(height = it)) })
+    }
+    Setting(stringResource(R.string.display_trace_display)) {
+        SegmentedChoices(TraceDisplay.entries, trace.display, { stringResource(it.label) }, { onChange(trace.copy(display = it)) })
+    }
+    if (trace.signal.trend) {
+        Setting(stringResource(R.string.display_trace_span)) {
+            SegmentedChoices(TrendSpan.entries, trace.span, { it.minutes.toString() }, { onChange(trace.copy(span = it)) })
+        }
+    } else {
+        Setting(stringResource(R.string.display_trace_speed)) {
+            SegmentedChoices(SweepSpeed.entries, trace.speed, { plainNumber(it.mmPerSecond) }, { onChange(trace.copy(speed = it)) })
+        }
+    }
+    trace.signal.ladder?.let { ladder ->
+        val inUse = stepInUse() ?: (trace.scale as? TraceScale.Step)?.index ?: ladder.standardIndex
+        val step: @Composable (Int) -> String = { index ->
+            if (trace.signal == TraceSignal.ECG) {
+                stringResource(R.string.display_gain_step, plainNumber(ecgMultiple(index)))
+            } else {
+                stringResource(R.string.display_trace_mm_per_g, plainNumber(ScaleLadder.ACC.mmPerUnit(index)))
+            }
+        }
+        MenuChoice(
+            title = stringResource(R.string.display_trace_gain),
+            options = listOf(TraceScale.Auto) + (0 until ladder.size).map { TraceScale.Step(it) },
+            selected = trace.scale,
+            label = { scale -> if (scale is TraceScale.Step) step(scale.index) else stringResource(R.string.display_auto) },
+            onSelect = { onChange(trace.copy(scale = it)) },
+            shown = if (trace.scale == TraceScale.Auto) stringResource(R.string.display_gain_auto_at, step(inUse)) else step(inUse),
+        )
+    }
+    trace.signal.rangeSteps?.let { steps -> RangeSettings(trace, steps, rangeInUse, explain, onChange) }
 }
 
 /**
@@ -202,43 +224,52 @@ private fun TraceSettings(trace: ChartTrace, freeRows: Int, stepInUse: () -> Int
  * [rangeInUse], so the trace does not jump.
  */
 @Composable
-private fun RangeSettings(trace: ChartTrace, steps: RangeSteps, rangeInUse: () -> Pair<Int, Int>?, onChange: (ChartTrace) -> Unit) {
+private fun RangeSettings(trace: ChartTrace, steps: RangeSteps, rangeInUse: () -> Pair<Int, Int>?, explain: (String) -> Unit, onChange: (ChartTrace) -> Unit) {
     val fixed = trace.scale as? TraceScale.Range
     val unit = stringResource(if (trace.signal == TraceSignal.RR) R.string.monitor_ms else R.string.monitor_bpm)
-    Chips(stringResource(R.string.display_trace_range)) {
-        FilterChip(selected = fixed == null, onClick = { onChange(trace.copy(scale = TraceScale.Auto)) }, label = { Text(stringResource(R.string.display_auto)) })
-        FilterChip(
+    Setting(stringResource(R.string.display_trace_range)) {
+        SegmentedChoices(
+            options = listOf(false, true),
             selected = fixed != null,
-            onClick = {
-                if (fixed == null) onChange(trace.copy(scale = rangeInUse()?.let { (low, high) -> steps.fixed(low, high) } ?: steps.initial))
+            label = { isFixed -> stringResource(if (isFixed) R.string.display_trace_fixed else R.string.display_auto) },
+            onSelect = { isFixed ->
+                if (!isFixed) {
+                    onChange(trace.copy(scale = TraceScale.Auto))
+                } else if (fixed == null) {
+                    onChange(trace.copy(scale = rangeInUse()?.let { (low, high) -> steps.fixed(low, high) } ?: steps.initial))
+                }
             },
-            label = { Text(stringResource(R.string.display_trace_fixed)) },
         )
     }
     if (fixed == null) return
     val set = { low: Int, high: Int -> onChange(trace.copy(scale = TraceScale.Range(low, high))) }
-    Chips(stringResource(R.string.display_trace_low)) {
+    val lowBelowHigh = unavailableBecause(stringResource(R.string.display_unavailable_low_high), explain)
+    Setting(stringResource(R.string.display_trace_low)) {
         Stepper(
-            value = stringResource(R.string.display_trace_range_value, fixed.low, unit),
-            onDown = { set(fixed.low - steps.step, fixed.high) }.takeIf { fixed.low - steps.step >= 0 },
-            onUp = { set(fixed.low + steps.step, fixed.high) }.takeIf { fixed.low + steps.step < fixed.high },
+            value = stringResource(R.string.display_trace_range_value, fixed.low, unit).inCells(RANGE_VALUE_CELLS),
+            lowerDescription = stringResource(R.string.display_trace_low_down),
+            raiseDescription = stringResource(R.string.display_trace_low_up),
+            onLower = { set(fixed.low - steps.step, fixed.high) },
+            onRaise = { set(fixed.low + steps.step, fixed.high) },
+            lowerUnavailable = if (fixed.low - steps.step < 0) unavailableBecause(stringResource(R.string.display_unavailable_low_floor), explain) else null,
+            raiseUnavailable = if (fixed.low + steps.step >= fixed.high) lowBelowHigh else null,
         )
     }
-    Chips(stringResource(R.string.display_trace_high)) {
+    Setting(stringResource(R.string.display_trace_high)) {
         Stepper(
-            value = stringResource(R.string.display_trace_range_value, fixed.high, unit),
-            onDown = { set(fixed.low, fixed.high - steps.step) }.takeIf { fixed.high - steps.step > fixed.low },
-            onUp = { set(fixed.low, fixed.high + steps.step) }.takeIf { fixed.high + steps.step <= steps.highest },
+            value = stringResource(R.string.display_trace_range_value, fixed.high, unit).inCells(RANGE_VALUE_CELLS),
+            lowerDescription = stringResource(R.string.display_trace_high_down),
+            raiseDescription = stringResource(R.string.display_trace_high_up),
+            onLower = { set(fixed.low, fixed.high - steps.step) },
+            onRaise = { set(fixed.low, fixed.high + steps.step) },
+            lowerUnavailable = if (fixed.high - steps.step <= fixed.low) unavailableBecause(stringResource(R.string.display_unavailable_high_low), explain) else null,
+            raiseUnavailable = if (fixed.high + steps.step > steps.highest) {
+                unavailableBecause(stringResource(R.string.display_unavailable_high_ceiling, steps.highest, unit), explain)
+            } else {
+                null
+            },
         )
     }
-}
-
-/** A value between a button that lowers it and one that raises it, each shown off when null. */
-@Composable
-private fun RowScope.Stepper(value: String, onDown: (() -> Unit)?, onUp: (() -> Unit)?) {
-    TextButton(onClick = { onDown?.invoke() }, enabled = onDown != null) { Text("−") }
-    Text(value, modifier = Modifier.align(Alignment.CenterVertically))
-    TextButton(onClick = { onUp?.invoke() }, enabled = onUp != null) { Text("+") }
 }
 
 /**
@@ -258,19 +289,25 @@ private fun summary(trace: ChartTrace): String = listOfNotNull(
     if (trace.display == TraceDisplay.SCROLL) stringResource(R.string.display_trace_scrolling) else null,
 ).joinToString(" · ")
 
-/** A line of chips after a fixed-width title, so the chips of every setting line up. */
-@Composable
-private fun Chips(title: String, chips: @Composable RowScope.() -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, modifier = Modifier.width(72.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = chips)
-    }
-}
-
 /** These traces with the ones at [from] and [to] swapped. */
 private fun List<ChartTrace>.swapped(from: Int, to: Int): List<ChartTrace> = toMutableList().also {
     it[from] = this[to]
     it[to] = this[from]
+}
+
+/** The colours the monitor draws this signal in, for its swatch: the accelerometer's three axes for all three. */
+@Composable
+private fun TraceSignal.colors(): List<Color> {
+    val signals = MaterialTheme.signalColors
+    return when (this) {
+        TraceSignal.ECG -> listOf(signals.ecg)
+        TraceSignal.ACC -> listOf(signals.accX, signals.accY, signals.accZ)
+        TraceSignal.ACC_X -> listOf(signals.accX)
+        TraceSignal.ACC_Y -> listOf(signals.accY)
+        TraceSignal.ACC_Z -> listOf(signals.accZ)
+        TraceSignal.HR -> listOf(signals.heartRate)
+        TraceSignal.RR -> listOf(signals.rr)
+    }
 }
 
 private val TraceSignal.label: Int
@@ -289,3 +326,9 @@ private val TraceDisplay.label: Int
         TraceDisplay.SWEEP -> R.string.display_trace_sweep
         TraceDisplay.SCROLL -> R.string.display_trace_scroll
     }
+
+/**
+ * Room for the longest value of a fixed range, "3000 ms", so the low's and the high's buttons line
+ * up, every character being as wide as any other in the monospaced font.
+ */
+private const val RANGE_VALUE_CELLS = 7
