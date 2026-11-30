@@ -382,6 +382,20 @@ The current scope.
    and its View is greyed out: tapped on Main, it says why, and on its page the reason is under it.
    One that cannot be read to tell is not marked. The running recording keeps its own row, which
    opens the monitor (0.8 item 5).
+6. **Every screen but the monitor follows one design system** (decision `0026`): Main, a
+   recording's page, the bin, the sensor picker, the resume offer, the permission dialogs and the
+   cog menu. The monitor itself is unchanged.
+   - They sit on black, with lists, sheets and dialogs on raised dark grey panels.
+   - Controls are a neutral steel blue. A signal's colour shows only on its data and where a
+     control names it. Red, amber and light blue show only for alarms, warnings and technical
+     faults, and red also for a destructive action such as Delete.
+   - Back is an arrow in a top app bar. Each screen's main action is its one filled button, such
+     as Start on Main or View on a recording's page.
+   - In the cog menu, a setting with two to five choices is a segmented button row and one with
+     more is a menu. An on/off setting is a switch.
+   - Anything unavailable stays in view, greyed, and says why when tapped (as 0.9 item 5's View
+     does).
+   - The app is dark from launch whatever the device is set to.
 
 ## Later
 
