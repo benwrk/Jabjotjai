@@ -126,19 +126,26 @@ offered to resume it as force-stopped; Resume continued it into a new segment. A
 below, opening the app offered to resume it as stopped by the operating system, and Resume
 continued it likewise. Not yet as specified:
 
-- **A kill that the operating system restarts did not restart.** The app's process was killed
-  with `adb shell run-as com.benwrk.jabjotjai kill -9 <pid>` (battery optimisation on). The event
-  log has `am_proc_died` and no `am_schedule_service_restart`; three and a half minutes later the
-  service record was still there with `app=null`, `startRequested=true`, `isForeground=true`, and
-  nothing had restarted it. Opening the app then wrote the ending note with reason `SIGNALED`.
-  Mechanism unconfirmed: whether a kill from the app's own user, rather than the low-memory
-  killer, is why no restart was scheduled, or One UI's battery management. On an API 37 emulator
-  running Google's AOSP image, on 2026-11-29, the same kill, with battery optimisation on, was
-  restarted: the event log has `am_schedule_service_restart` with a 1000 ms delay, and the
-  service's process started again a second later, into a segment that continues the old one. So
-  the kill's source does not stop the restart there.
+- **A kill that the operating system restarts was restarted once and not once.** On 2026-11-27
+  the app's process was killed with `adb shell run-as com.benwrk.jabjotjai kill -9 <pid>`
+  (battery optimisation on). The event log has `am_proc_died` and no
+  `am_schedule_service_restart`; three and a half minutes later the service record was still there
+  with `app=null`, `startRequested=true`, `isForeground=true`, and nothing had restarted it.
+  Opening the app then wrote the ending note with reason `SIGNALED`. On 2026-12-01 at 02:02:01 the
+  same kill, with battery optimisation on and the phone locked, its screen off and on its charger,
+  was restarted: `am_schedule_service_restart` with a 1000 ms delay in the same millisecond as
+  `am_proc_died`, and `am_proc_start` with reason `started-service` 1.03 s later. The old
+  segment's ending note gives `SIGNALED`, and the new segment, `20261130T190202Z-db1c`, `continues`
+  it; its first heart rate came 9.0 s after the old segment's last line, and its first ECG 10.4 s
+  after. Its first connection dropped 0.85 s in, before any frame (`disconnected`, `GATT_ERROR`,
+  `gatt_status` 59), and the next came 2.6 s later; why is unconfirmed. On an API 37 emulator
+  running Google's AOSP image, on 2026-11-29, the same kill was restarted too. Mechanism of the
+  first failure unconfirmed: whether the phone was charging, locked or showing the app then, and
+  the app's standby bucket (10 this time, from the log in "Prove a recording survives 30 minutes
+  on battery with the screen off"), were not recorded, so the next try should note each.
 - **The dead recording's notification stayed up**: the lock screen showed its heart icon with a
-  heart rate three and a half minutes after the kill, while nothing was capturing.
+  heart rate three and a half minutes after the kill, while nothing was capturing. Not tried on
+  2026-12-01, since the restarted recording's notification was live.
 - **An update does not always resume by itself**: see "Find why an update sometimes does not
   resume the recording" below.
 
