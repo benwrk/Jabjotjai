@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "2.0"
+const val RAW_SCHEMA: String = "2.1"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -92,7 +92,18 @@ data class EventRecord(
     /** The value requested per setting, for [RawEvents.SETTINGS]. */
     val selected: Map<String, Int>? = null,
     val message: String? = null,
+    /**
+     * For [RawEvents.STREAM_SILENT]: the receive time of the stream's last frame, or of its
+     * `stream_started` if it has delivered none. Schema 2.1.
+     */
+    @SerialName("since_mono_ns") val sinceMonoNs: Long? = null,
 ) : RawRecord
+
+/**
+ * How long a started stream may deliver nothing while connected before it is recorded as silent:
+ * twice the longest stall that lost nothing, on 2026-11-28 (decision `0028`).
+ */
+const val SILENCE_NS: Long = 10_000_000_000L
 
 /** The values of [EventRecord.event]. */
 object RawEvents {
@@ -106,6 +117,15 @@ object RawEvents {
     const val SETTINGS = "settings"
     const val STREAM_STARTED = "stream_started"
     const val STREAM_ERROR = "stream_error"
+
+    /**
+     * A started stream has delivered nothing for [SILENCE_NS] while connected (decision `0028`).
+     * Not a gap: it may end with every sample arriving late. Schema 2.1.
+     */
+    const val STREAM_SILENT = "stream_silent"
+
+    /** A stream written as [STREAM_SILENT] delivered again; its frame follows. Schema 2.1. */
+    const val STREAM_HEARD = "stream_heard"
 
     /** The device's Bluetooth was switched on or off. */
     const val BLE_POWER = "ble_power"

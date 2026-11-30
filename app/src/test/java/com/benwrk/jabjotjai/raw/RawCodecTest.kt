@@ -13,9 +13,10 @@ class RawCodecTest {
     @Test
     fun headerIsWrittenWithTypeFirstAndTheDocumentedFieldNames() {
         // Schema 2.0 renamed 1.x's `session` to `segment` and `phone` to `device` (decision 0022,
-        // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`.
+        // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`. Written as 2.1
+        // since that added the silence events (decision 0028), which change no field here.
         assertEquals(
-            """{"type":"header","schema":"2.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
+            """{"type":"header","schema":"2.1","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
                 """"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
                 """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},""" +
                 """"sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4","address":"00:11:22:33:44:55"},""" +
@@ -42,7 +43,7 @@ class RawCodecTest {
         )
         val text = RawCodec.encode(note)
         assertEquals(
-            """{"type":"ending","schema":"2.0","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
+            """{"type":"ending","schema":"2.1","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
                 """"last_line":{"wall_ms":1795769000000,"mono_ns":81300000000000},""" +
                 """"exit":{"reason":"LOW_MEMORY","reason_code":3,"wall_ms":1795769000500}}""",
             text,
@@ -149,6 +150,19 @@ class RawCodecTest {
             """{"type":"event","wall_ms":1,"mono_ns":2,"event":"settings","stream":"acc",""" +
                 """"available":{"rate_hz":[25,50,100,200],"range_g":[2,4,8]},"selected":{"rate_hz":200,"range_g":8}}""",
             RawCodec.encode(Samples.settings),
+        )
+    }
+
+    /** Schema 2.1 (decision `0028`, docs/raw-format.md "Schema 2.1"). */
+    @Test
+    fun aSilentStreamAndItsReturnAreWrittenAsEvents() {
+        assertEquals(
+            """{"type":"event","wall_ms":1,"mono_ns":2,"event":"stream_silent","stream":"hr","since_mono_ns":3}""",
+            RawCodec.encode(EventRecord(wallMs = 1, monoNs = 2, event = RawEvents.STREAM_SILENT, stream = RawStreams.HR, sinceMonoNs = 3)),
+        )
+        assertEquals(
+            """{"type":"event","wall_ms":1,"mono_ns":2,"event":"stream_heard","stream":"hr"}""",
+            RawCodec.encode(EventRecord(wallMs = 1, monoNs = 2, event = RawEvents.STREAM_HEARD, stream = RawStreams.HR)),
         )
     }
 

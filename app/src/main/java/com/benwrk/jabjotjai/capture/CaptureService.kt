@@ -202,6 +202,8 @@ class CaptureService : Service() {
             while (isActive && !newSegment.ended) {
                 delay(SYNC_TICK_MS.milliseconds)
                 newSegment.syncIfDue()
+                // On the capture thread, as every write to the segment is.
+                newSegment.checkSilence(clock.stamp())
                 sinceRenewalMs += SYNC_TICK_MS
                 // Renewed only until the segment starts ending, so it cannot be taken again after
                 // the ending has released it.

@@ -156,4 +156,115 @@ class SegmentCaptureTest {
         assertThrows(IllegalStateException::class.java) { segment.frame(ecg(2, 2)) }
         assertEquals(2, file.readLines().size)
     }
+
+    // A stream silent for 10 s while connected (decision 0028).
+
+    private val second = 1_000_000_000L
+    private fun started(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_STARTED, stream = stream)
+    private fun silentSince(monoNs: Long, stream: String, sinceMonoNs: Long) =
+        EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_SILENT, stream = stream, sinceMonoNs = sinceMonoNs)
+    private fun heard(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_HEARD, stream = stream)
+    private fun checkSilenceAt(monoNs: Long) = segment.checkSilence(Stamp(monoNs / 1_000_000, monoNs))
+    private fun end(monoNs: Long) = segment.end(Stamp(monoNs / 1_000_000, monoNs), "user_stop")
+
+    @Test
+    fun aStreamThatNeverDeliversIsWrittenSilentOnceWhenTenSecondsRunOut() {
+        segment.start(header)
+        segment.event(started(1 * second, RawStreams.HR))
+        checkSilenceAt(11 * second - 1)
+        checkSilenceAt(11 * second)
+        checkSilenceAt(12 * second)
+        end(13 * second)
+
+        assertEquals(
+            listOf(
+                header,
+                started(1 * second, RawStreams.HR),
+                silentSince(11 * second, RawStreams.HR, sinceMonoNs = 1 * second),
+                EndRecord(13_000, 13 * second, "user_stop", emptyList()),
+            ),
+            written(),
+        )
+    }
+
+    @Test
+    fun aStreamThatStopsDeliveringIsWrittenSilentThenHeardAgainJustBeforeItsNextFrame() {
+        segment.start(header)
+        segment.event(started(0, RawStreams.HR))
+        segment.frame(hr(1 * second))
+        checkSilenceAt(11 * second)
+        segment.frame(hr(20 * second))
+        checkSilenceAt(29 * second)
+        end(30 * second)
+
+        assertEquals(
+            listOf(
+                header,
+                started(0, RawStreams.HR),
+                hr(1 * second),
+                silentSince(11 * second, RawStreams.HR, sinceMonoNs = 1 * second),
+                heard(20 * second, RawStreams.HR),
+                hr(20 * second),
+                EndRecord(30_000, 30 * second, "user_stop", emptyList()),
+            ),
+            written(),
+        )
+    }
+
+    /** As every stream paused for 5.1 to 5.5 s on 2026-11-28, losing nothing. */
+    @Test
+    fun aPauseShorterThanTenSecondsWritesNothing() {
+        segment.start(header)
+        segment.event(started(0, RawStreams.HR))
+        segment.frame(hr(1 * second))
+        checkSilenceAt(6_600_000_000L)
+        segment.frame(hr(6_600_000_000L))
+        checkSilenceAt(16 * second)
+        end(16 * second)
+
+        assertEquals(
+            listOf(header, started(0, RawStreams.HR), hr(1 * second), hr(6_600_000_000L), EndRecord(16_000, 16 * second, "user_stop", emptyList())),
+            written(),
+        )
+    }
+
+    @Test
+    fun aDisconnectionLeavesItsGapToSayWhatHappenedUntilTheStreamStartsAgain() {
+        segment.start(header)
+        segment.event(started(0, RawStreams.HR))
+        segment.frame(hr(1 * second))
+        segment.disconnected(disconnect(2 * second))
+        checkSilenceAt(30 * second)
+        segment.event(started(31 * second, RawStreams.HR))
+        checkSilenceAt(41 * second)
+        end(42 * second)
+
+        assertEquals(
+            listOf(
+                header,
+                started(0, RawStreams.HR),
+                hr(1 * second),
+                disconnect(2 * second),
+                started(31 * second, RawStreams.HR),
+                silentSince(41 * second, RawStreams.HR, sinceMonoNs = 31 * second),
+                EndRecord(42_000, 42 * second, "user_stop", listOf(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1 * second))),
+            ),
+            written(),
+        )
+    }
+
+    @Test
+    fun aStreamErrorEndsTheWatchOnThatStreamOnly() {
+        segment.start(header)
+        segment.event(started(0, RawStreams.HR))
+        segment.event(started(0, RawStreams.ECG))
+        segment.frame(hr(1 * second))
+        segment.frame(ecg(1 * second, 10, 20))
+        segment.streamError(streamError(2 * second, RawStreams.HR))
+        checkSilenceAt(11 * second)
+        end(12 * second)
+
+        val silences = written().filterIsInstance<EventRecord>().filter { it.event == RawEvents.STREAM_SILENT }
+        assertEquals(listOf(silentSince(11 * second, RawStreams.ECG, sinceMonoNs = 1 * second)), silences)
+    }
 }

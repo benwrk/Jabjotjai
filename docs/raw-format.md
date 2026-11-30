@@ -225,3 +225,21 @@ is the same id.
 A 1.x file keeps its schema: it is never rewritten, and a 2.0 reader renames its fields as it
 reads it (decision `0006`). Its ending note, if it has one, keeps the schema of the app that wrote
 the note, which may be 1.2 beside a 1.x file or 2.0 beside either.
+
+## Schema 2.1
+
+First written by app 0.9.0. Everything in 2.0, plus two events, for a stream that falls silent
+while the sensor stays connected (decision `0028`):
+
+| `event`         | Fields                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `stream_silent` | `stream`; `since_mono_ns`, the receive time of its last frame, or of its `stream_started` if none |
+| `stream_heard`  | `stream`                                                                                          |
+
+`stream_silent` is written when a started stream has delivered nothing for 10 s while connected,
+at the moment that runs out, so a silence that never ends is still in the file. `stream_heard` is
+written just before the stream's next frame. Between them the stream delivered nothing; whether
+any samples were lost is read from the sensor timestamps either side, as for any jump in them.
+Neither is a gap: a silence can end with every sample arriving late. A disconnection or a
+`stream_error` ends the watch on the streams it affects, whose gaps then say what happened, and a
+stream is watched again from its next `stream_started`.

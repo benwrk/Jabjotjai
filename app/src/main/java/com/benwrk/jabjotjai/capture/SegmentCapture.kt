@@ -11,12 +11,15 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
+import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.benwrk.jabjotjai.raw.Stamp
 
 /**
  * Turns what happens during one run into raw records, including the gap bookkeeping: when the
  * connection drops or a stream fails, each stream that had been delivering gets an open gap, and
- * the gap record is written, with both ends, just before that stream's next frame.
+ * the gap record is written, with both ends, just before that stream's next frame. And a started
+ * stream that delivers nothing for [SILENCE_NS] while connected is written as silent when that runs
+ * out, and as heard again just before its next frame (decision `0028`).
  *
  * Not thread-safe: the owner calls it from one thread.
  */
@@ -27,32 +30,55 @@ class SegmentCapture(private val writer: RawWriter) {
     private val lastFrames = LinkedHashMap<String, LastFrame>()
     private val openGaps = LinkedHashMap<String, GapRecord>()
 
+    /**
+     * The streams being watched for silence, each started since the last disconnection and its own
+     * last error, with the receive time of its last frame, or of its `stream_started` until it
+     * delivers one.
+     */
+    private val heardSince = LinkedHashMap<String, Long>()
+
+    /** The streams written as silent and not heard from since. */
+    private val silent = HashSet<String>()
+
     var ended: Boolean = false
         private set
 
     fun start(header: HeaderRecord) = write(header)
 
-    fun event(event: EventRecord) = write(event)
+    fun event(event: EventRecord) {
+        write(event)
+        if (event.event == RawEvents.STREAM_STARTED) event.stream?.let { stream ->
+            heardSince[stream] = event.monoNs
+            silent -= stream
+        }
+    }
 
     /** Records the disconnect and opens a gap for every stream that has delivered a frame. */
     fun disconnected(event: EventRecord) {
         write(event)
         for (stream in lastFrames.keys) openGap(stream, RawEvents.DISCONNECTED)
+        // Its gaps say what happened; each stream is watched again from its next start.
+        heardSince.clear()
+        silent.clear()
     }
 
     /** Records the error and opens a gap for its stream, unless that stream is already in one. */
     fun streamError(event: EventRecord) {
         write(event)
-        event.stream?.let { openGap(it, RawEvents.STREAM_ERROR) }
+        event.stream?.let { stream ->
+            openGap(stream, RawEvents.STREAM_ERROR)
+            heardSince -= stream
+            silent -= stream
+        }
     }
 
     fun frame(record: EcgRecord) =
-        frame(RawStreams.ECG, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
+        frame(RawStreams.ECG, record.wallMs, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
 
     fun frame(record: AccRecord) =
-        frame(RawStreams.ACC, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
+        frame(RawStreams.ACC, record.wallMs, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
 
-    fun frame(record: HrRecord) = frame(RawStreams.HR, record.monoNs, null, null, record)
+    fun frame(record: HrRecord) = frame(RawStreams.HR, record.wallMs, record.monoNs, null, null, record)
 
     /** Writes the `end` record, listing the gaps that never closed, and closes the file. */
     fun end(stamp: Stamp, reason: String) {
@@ -65,10 +91,25 @@ class SegmentCapture(private val writer: RawWriter) {
         if (!ended) writer.syncIfDue()
     }
 
-    private fun frame(stream: String, monoNs: Long, firstTNs: Long?, lastTNs: Long?, record: RawRecord) {
+    /**
+     * Writes `stream_silent` for each watched stream that has delivered nothing for [SILENCE_NS] by
+     * [now], once, as soon as that runs out (decision `0028`). The owner calls it every second or so.
+     */
+    fun checkSilence(now: Stamp) {
+        if (ended) return
+        for ((stream, sinceNs) in heardSince) {
+            if (stream in silent || now.monoNs - sinceNs < SILENCE_NS) continue
+            write(EventRecord(wallMs = now.wallMs, monoNs = now.monoNs, event = RawEvents.STREAM_SILENT, stream = stream, sinceMonoNs = sinceNs))
+            silent += stream
+        }
+    }
+
+    private fun frame(stream: String, wallMs: Long, monoNs: Long, firstTNs: Long?, lastTNs: Long?, record: RawRecord) {
         openGaps.remove(stream)?.let { write(it.copy(toMonoNs = monoNs, toTNs = firstTNs)) }
+        if (silent.remove(stream)) write(EventRecord(wallMs = wallMs, monoNs = monoNs, event = RawEvents.STREAM_HEARD, stream = stream))
         write(record)
         lastFrames[stream] = LastFrame(monoNs, lastTNs)
+        if (stream in heardSince) heardSince[stream] = monoNs
     }
 
     /** A stream that never delivered has nothing to resume, so it gets no gap. */
