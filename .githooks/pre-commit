@@ -17,5 +17,6 @@ fi
 
 if ! ./gradlew --quiet spotlessCheck; then
     echo "pre-commit: some Kotlin is not formatted. Run ./gradlew spotlessApply, stage the result and commit again." >&2
+    echo "If Android Studio's Reformat Code later changes a line back, write that line another way, such as on one line (decision 0032)." >&2
     exit 1
 fi
