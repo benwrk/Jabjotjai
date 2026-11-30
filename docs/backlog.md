@@ -266,28 +266,27 @@ test phone (Galaxy S25, Android 17, One UI 9.0), with the date.
 ## Fit the monitor at the default text size and larger
 
 The test phone runs at a font scale of 0.8 and a display density of 420, so 411 dp across in
-portrait (`adb shell settings get system font_scale` and `wm density`, 2026-11-28). On the README
-portrait screenshot the top bar's first row takes about 394 dp of the 411, measured from the
-image. At a font scale of 1.0 its text alone would need about 60 dp more. Two more things take
-room: the beep-failure icon, which adds 40 dp, and the battery-optimisation icon, which shows by
-default. In a `Row` the last child measures last, so the Stop button would be squeezed first,
-possibly to nothing (not seen on the phone). The one-row layout is used from `WIDE_TOP_BAR =
-600.dp`, but by the same estimate it needs about 640 dp at 0.8 and 740 dp at 1.0. The
-calibration pulse keeps below the label by `LABEL_SPACE = 20.dp`, but the label is 11 sp text on
-a 16 sp line with 2 dp of padding, so from a font scale of about 1.15 the pulse's top passes the
-label's bottom.
+portrait (`adb shell settings get system font_scale` and `wm density`, 2026-11-28).
 
-The squeeze has now been seen, on an emulator (Medium Phone, Android 37, US English, portrait,
-2026-11-30). In the viewer, the top bar ran past the right edge and left the lock button 16 px
-wide (bounds `[1032,258][1048,363]` on a 1,080 px screen). The US date and time
-("11/30/26 5:57:37 PM") is longer than the test phone's, and the device battery's percentage
-takes room too. What the viewer's top bar shows is still open (see "Make it plain what on the
-monitor is live and what is past"), so fit it when that is settled.
+The top bar's squeeze is fixed. A fixed 600 dp used to choose one row, and the last parts of a row
+were measured last, so on an emulator in US English at the default text size (Medium Phone,
+Android 37, portrait, 2026-11-30) the viewer's lock was left 16 px wide, and in
+`MonitorTopBarTest` the same layout left Stop 0 dp wide at 411 and 650 dp. Now the bar takes one
+row only where its parts fit, measured, and gives the warnings, Stop and the lock their room
+before the sensor and the clock, whose text wraps when short of it (`planTopBar`). How a wrapped
+clock looks has not been seen on the phone.
+
+Still open:
+
+- The calibration pulse keeps below the label by `LABEL_SPACE = 20.dp`, but the label is 11 sp text
+  on a 16 sp line with 2 dp of padding, so from a font scale of about 1.15 the pulse's top passes
+  the label's bottom.
+- What the viewer's top bar shows (see "Make it plain what on the monitor is live and what is
+  past").
 
 Done when the monitor and the viewer have been seen in portrait and landscape on the test phone at
 the default and the largest font scale, and in US English, with the beep failing and battery
-optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole. The first row's layout should come from the measured
-widths, not a fixed threshold.
+optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole.
 
 ## Find why every stream paused for 5 s on 2026-11-28
 
@@ -549,8 +548,6 @@ large text and icons).
 - `BluetoothPermissionGate` checks again only after Allow is tapped, so permission granted in
   Settings still shows the gate on return.
 - The picker restarts scanning, and empties its list, every time the device rotates.
-- The offer to resume shows a time without a date, formatted with `java.text`, which ignores the
-  12- or 24-hour setting, so a recording that stopped yesterday is ambiguous.
 - Times and the elapsed time are formatted for the default locale, so a locale with other digits
   leaves the monospaced font; with `supportsRtl` on, a right-to-left locale mirrors the playback
   bar while the waveforms still run left to right.
