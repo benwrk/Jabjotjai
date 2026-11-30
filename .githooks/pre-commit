@@ -1,0 +1,21 @@
+#!/bin/sh
+# Checks the formatting of the Kotlin in a commit before it is made, so a commit that CI would fail
+# for its formatting fails here first (decision 0032). `./gradlew spotlessApply` formats.
+#
+# It runs only when the commit holds a .kt or .kts file. It checks the files as they are in the
+# working tree, which for a file staged only in part is not exactly what is committed; CI checks
+# what was. Without Java to run Gradle with, it says so and lets the commit through, as CI still
+# checks it.
+#
+# Installed through git's core.hooksPath, which points at this directory.
+git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts' | grep -q . || exit 0
+
+if [ -z "$JAVA_HOME" ] && ! command -v java >/dev/null 2>&1; then
+    echo "pre-commit: no Java to run Gradle with, so the Kotlin's formatting is not checked here; CI checks it." >&2
+    exit 0
+fi
+
+if ! ./gradlew --quiet spotlessCheck; then
+    echo "pre-commit: some Kotlin is not formatted. Run ./gradlew spotlessApply, stage the result and commit again." >&2
+    exit 1
+fi

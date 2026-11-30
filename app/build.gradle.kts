@@ -40,7 +40,7 @@ if (missingSigningProperties.isNotEmpty()) {
         "Signing is not configured: set ${missingSigningProperties.joinToString()} in " +
             "gradle.properties in the Gradle user home (~/.gradle unless GRADLE_USER_HOME is set), " +
             "naming the project's keystore (decision 0010). An APK signed with any other key " +
-            "cannot be installed over the app without uninstalling it, which deletes its recordings."
+            "cannot be installed over the app without uninstalling it, which deletes its recordings.",
     )
 }
 val signingStoreFile = file(signingProperties.getValue("jabjotjaiSigningStoreFile"))
@@ -104,6 +104,15 @@ android {
     buildFeatures {
         compose = true
     }
+    // Every warning fails the build, so the zero that lint reached on 2026-12-01 stays zero
+    // (decision 0032). The checks that a newer AGP, library or target SDK exists are only
+    // informational, which warningsAsErrors leaves alone: their answer changes when someone else
+    // publishes a release, not when this code changes, so as warnings they would fail an unchanged
+    // build. They still show in lint's report and in Android Studio.
+    lint {
+        warningsAsErrors = true
+        informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable", "OldTargetApi")
+    }
     testOptions {
         // Tests that need a device run on an emulator Gradle starts itself, never on a phone that
         // is plugged in, so a test run cannot touch the test phone's recordings (decision 0021).
@@ -126,6 +135,24 @@ android {
         }
     }
 }
+
+// Every compiler warning fails the build too, in every source set, so a newly deprecated API is
+// dealt with when it appears rather than found later among others (decision 0032).
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
+// The app is written in Kotlin only. The format check and the compiler's warnings cover Kotlin
+// alone, so a Java file fails the build until decision 0032 is revisited.
+val kotlinOnly = tasks.register("kotlinOnly") {
+    val javaFiles = fileTree("src") { include("**/*.java") }
+    doLast {
+        if (!javaFiles.isEmpty) throw GradleException("The app is written in Kotlin only (decision 0032); found ${javaFiles.files.joinToString()}")
+    }
+}
+tasks.named("preBuild") { dependsOn(kotlinOnly) }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))

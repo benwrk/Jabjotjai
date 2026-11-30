@@ -17,6 +17,8 @@ kotlinxSerialization = "1.13.0"
 # coroutines module to this version through the coroutines BOM, so the app and the SDK share one
 # copy of each (`gradlew :app:dependencies`, 2026-11-28).
 kotlinxCoroutines = "1.11.0"
+spotless = "8.12.0"
+ktlint = "1.8.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -42,4 +44,5 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 
