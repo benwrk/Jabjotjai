@@ -7,6 +7,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -63,17 +64,23 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
+import com.benwrk.jabjotjai.ui.components.FilledActionButton
 import com.benwrk.jabjotjai.ui.components.LOW_BATTERY_PERCENTAGE
 import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
+import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.monitor.BeatHeart
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
@@ -156,6 +163,45 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             modifier = inset.semantics { contentDescription = spoken },
         )
         Readings(content, inset.padding(top = spacing.small))
+    }
+}
+
+/**
+ * Main's card while nothing records (`docs/spec.md` 0.10), laid out as the running recording's so
+ * the two read as one card in two states. Start fills the strip's place, as tall as the strip:
+ * pressed, that place becomes the live ECG. It names the newest recording's sensor by its icon and
+ * id ("Start with ⦿ 600D732D"), or with no recording yet finds a sensor; it is filled as the
+ * [main] action, and tonal while the offer to resume is. Under it, in the running card's title row,
+ * a ring, the live mark's idle form, with "Not recording", and Another sensor at the row's end,
+ * where the running card has the heart rate.
+ */
+@Composable
+internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
+    val spacing = MaterialTheme.spacing
+    val style = MaterialTheme.liveStyle
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Panel(Modifier.fillMaxWidth()) {
+        val icons = sensorInlineContent()
+        val start = if (lastSensor != null) {
+            val name = SensorName.of(lastSensor.name)
+            withSensor(stringResource(R.string.main_start_with, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))
+        } else {
+            AnnotatedString(stringResource(R.string.main_start))
+        }
+        val onStart = { if (lastSensor != null) onStartWith(lastSensor) else onScan() }
+        val inStripsPlace = Modifier.fillMaxWidth().height(style.stripHeight)
+        if (main) {
+            FilledActionButton(start, onStart, inStripsPlace, inlineContent = icons)
+        } else {
+            TonalActionButton(start, onStart, inStripsPlace, inlineContent = icons)
+        }
+        Row(Modifier.padding(top = spacing.small), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
+                Box(Modifier.size(style.markSize).border(style.idleMarkStroke, secondary, CircleShape))
+                Text(stringResource(R.string.main_not_recording), color = secondary)
+            }
+            if (lastSensor != null) TextActionButton(stringResource(R.string.main_another_sensor), onClick = onScan)
+        }
     }
 }
 

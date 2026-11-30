@@ -65,6 +65,8 @@ class LiveStyle(
      */
     val connectedColour: Color,
     val markSize: Dp,
+    /** The ring the live mark is while nothing records, on Main's card for Start. */
+    val idleMarkStroke: Dp,
     /** The mark's opacity at the low point of its pulse. */
     val markDimAlpha: Float,
     /** One pulse of the mark, from full to dim and back, in ms. */
@@ -105,6 +107,7 @@ internal val AppLiveStyle = LiveStyle(
     markColour = Palette.AlarmRed,
     connectedColour = Palette.SignalGreen,
     markSize = 10.dp,
+    idleMarkStroke = 1.5.dp,
     markDimAlpha = 0.2f,
     markPeriodMs = 1_000,
     stripHeight = 64.dp,

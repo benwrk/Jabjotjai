@@ -66,19 +66,14 @@ import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FastScroller
-import com.benwrk.jabjotjai.ui.components.FilledActionButton
 import com.benwrk.jabjotjai.ui.components.IconActionButton
-import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
-import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
-import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
-import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -217,7 +212,7 @@ fun MainScreen(
                                 Recovery.None -> Unit
                             }
                             // Only once the list is read: until then the sensor to start with is not known.
-                            if (loaded) StartButtons(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
+                            if (loaded) StartPanel(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
                         }
                         if (loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null) {
                             Text(stringResource(R.string.main_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -336,31 +331,6 @@ private fun MainEntry(
             leading = checkbox,
             trailing = more,
         )
-    }
-}
-
-/**
- * Start, naming the newest recording's sensor by its icon and id ("Start with ⦿ 600D732D"), and
- * Another sensor beside it, or below it where the line is too narrow for both, as in portrait at a
- * large font size. Start is the [main] action, filled, unless the offer to resume is, when it is tonal.
- */
-@Composable
-private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
-    val icons = sensorInlineContent()
-    val start: @Composable (AnnotatedString, () -> Unit) -> Unit = { text, onClick ->
-        if (main) FilledActionButton(text, onClick, inlineContent = icons) else TonalActionButton(text, onClick, inlineContent = icons)
-    }
-    val spacing = MaterialTheme.spacing
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-        if (lastSensor != null) {
-            val name = SensorName.of(lastSensor.name)
-            start(withSensor(stringResource(R.string.main_start_with, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))) {
-                onStartWith(lastSensor)
-            }
-            OutlinedActionButton(stringResource(R.string.main_another_sensor), onClick = onScan)
-        } else {
-            start(AnnotatedString(stringResource(R.string.main_start)), onScan)
-        }
     }
 }
 

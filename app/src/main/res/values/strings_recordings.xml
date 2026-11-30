@@ -13,6 +13,8 @@
     <!-- Main's panel for the running recording: what a screen reader hears for its red live mark, and
          the sensor's battery level beside its icon. -->
     <string name="main_live_mark">Recording now</string>
+    <!-- Main's card while nothing records, beside the live mark's idle form, a ring. -->
+    <string name="main_not_recording">Not recording</string>
     <string name="main_live_percentage">%1$d%%</string>
     <!-- What a screen reader hears where the panel shows a dash for the heart rate. -->
     <string name="main_live_hr_unknown">Heart rate unknown</string>
