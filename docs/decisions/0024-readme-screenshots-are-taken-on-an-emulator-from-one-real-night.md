@@ -10,6 +10,7 @@ date: 2026-11-30
 # 0024 — The README screenshots are taken on an emulator, from one real night with the sensor anonymised
 
 Corrected by: `0025`
+Amended by: `0029`
 
 ## Context
 
