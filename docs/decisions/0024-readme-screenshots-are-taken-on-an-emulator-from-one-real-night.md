@@ -9,6 +9,8 @@ date: 2026-11-30
 
 # 0024 — The README screenshots are taken on an emulator, from one real night with the sensor anonymised
 
+Corrected by: `0025`
+
 ## Context
 
 `AGENTS.md` asks a release to update any README screenshot that no longer matches. Those of 0.7
