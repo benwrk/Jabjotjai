@@ -57,11 +57,9 @@ is detach from the strap and it has no bluetooth connection", and its default is
 that default since the sensor last started, and goes back whenever the sensor shuts down. Going by
 those conditions, it does not shut down while the app is connected, so within a segment its time
 can go back only across a dropout during which the sensor was also off the strap; the documentation
-says shutdown follows "within" a minute, so a short dropout may be enough. Every
-reference recording in `app/src/test/resources/raw-reference/` agrees (read 2026-12-01): each first
-ECG sample is 44 to 549 minutes after the default, and those of 2026-11-27 are as far apart in
-sensor time as in wall time. Across the one reconnection among them, with the sensor left on the
-strap, its time ran on.
+says shutdown follows "within" a minute, so a short dropout may be enough. The reference
+recordings agree (read 2026-12-01): each starts within hours of the default, and across the one
+reconnection among them the sensor's time ran on.
 
 ## Where files live (not part of the schema)
 

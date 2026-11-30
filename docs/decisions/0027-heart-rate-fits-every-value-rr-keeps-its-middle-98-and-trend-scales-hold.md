@@ -18,9 +18,8 @@ was not measured. The owner raised two things on 2026-11-30: the scale jumps whe
 one, and with 98% a heart rate that rises on getting up in the night would be drawn flat at the
 edge.
 
-Two real recordings, replayed one second at a time through the scale on 2026-11-30: a
-night asleep (`20261127T215128Z-68c3`, 8 h 32 min) and a treadmill run (`20261128T151143Z-88c6`,
-94 min).
+Two real recordings, a night asleep and a treadmill run, replayed one second at a time through the
+scale on 2026-11-30:
 
 - **Heart rate holds no stray values.** None of its 30,728 values at night or 6,058 on the run
   leaves both neighbours by 5 bpm or more for one to three readings and comes back. The 98% rule

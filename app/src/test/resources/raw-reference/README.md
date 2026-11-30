@@ -1,8 +1,7 @@
 # Reference recordings
 
-Real recordings from the test phone (Galaxy S25, One UI 9) and a Polar H10, made from 2026-11-27
-on, kept so every later reader is tested against the files earlier versions actually wrote. Raw
-files are kept for good, so the app has to read every schema it has ever written
+Real recordings, kept so every later reader is tested against the files earlier versions actually
+wrote. Raw files are kept for good, so the app has to read every schema it has ever written
 (`docs/raw-format.md`, `docs/rules/raw-format.md`).
 
 Each is the whole file as the app wrote it, with one change: the sensor's identifiers are replaced
@@ -31,9 +30,8 @@ starting with its header (decision `0035`).
 * Written while that version was being built, before the version moved on, so their headers name
 the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8.
 
-The 2.1 recording was made for this folder on 2026-11-30, with the strap worn, by switching the
-phone's Bluetooth off and on over `adb` (`cmd bluetooth_manager disable` and `enable`) and tapping
-Stop while it was off. The first time, ECG and motion failed before the disconnection was
+The 2.1 recording's gaps were made by switching the phone's Bluetooth off and on over `adb`
+(`cmd bluetooth_manager disable` and `enable`), and tapping Stop while it was off. The first time, ECG and motion failed before the disconnection was
 reported, so their gaps give `stream_error` and heart rate's `disconnected`; the second time the
 disconnection came first, and every open gap gives `disconnected`.
 

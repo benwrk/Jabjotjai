@@ -25,8 +25,7 @@ of the recordings for it.
 
 ## Decision
 
-- **The data is every recording from the first, on 27 November 2026, up to the night of 30
-  November**, copied from the recordings folder with the sensor's identity replaced, as
+- **The data is every real recording up to a night**, with the sensor's identity replaced, as
   `0024` does. The script lists every segment that started before the night, so no segment names
   are kept in it. Every one must be of the night's sensor, or the script fails: schema 1.0 headers
   name no address, so the identity is read from the night's header.
