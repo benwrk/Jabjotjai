@@ -156,6 +156,11 @@
     <string name="display_trace_mm_per_second">%1$s mm/s</string>
     <string name="display_trace_minutes">%1$d min</string>
     <string name="display_trace_mm_per_g">%1$s mm/g</string>
+    <string name="display_trace_range">Range</string>
+    <string name="display_trace_fixed">Fixed</string>
+    <string name="display_trace_low">Low</string>
+    <string name="display_trace_high">High</string>
+    <string name="display_trace_range_value">%1$d %2$s</string>
     <string name="display_trace_up">Move up</string>
     <string name="display_trace_down">Move down</string>
     <string name="display_trace_remove">Remove</string>

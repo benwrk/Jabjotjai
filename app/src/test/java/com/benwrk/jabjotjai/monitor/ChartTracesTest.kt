@@ -98,5 +98,55 @@ class ChartTracesTest {
         val ecg = ChartTrace(ECG, rows = 2, height = 3, speed = SweepSpeed.MM_50, scale = TraceScale.Step(4))
         assertEquals(ChartTrace(ACC_X, rows = 2, height = 3, speed = SweepSpeed.MM_50, scale = TraceScale.Auto), ecg.showing(ACC_X))
         assertEquals(ecg, ecg.showing(ECG))
+        // A range of heart rate, in bpm, is not one of RR, in ms.
+        assertEquals(TraceScale.Auto, ChartTrace(HR, scale = TraceScale.Range(40, 180)).showing(RR).scale)
+    }
+
+    @Test
+    fun aFixedRangeIsKeptAndReadBack() {
+        val traces = listOf(ChartTrace(HR, scale = TraceScale.Range(40, 180)), ChartTrace(RR, scale = TraceScale.Range(0, 3_000)))
+        val text = encodeChartTraces(traces)
+        assertEquals(true, """"scale":{"type":"range","low":40,"high":180}""" in text)
+        assertEquals(traces, decodeChartTraces(text))
+    }
+
+    @Test
+    fun aRangeTheMenuCouldNotSetReadsAsNothing() {
+        fun hr(low: Int, high: Int) = decodeChartTraces(encodeChartTraces(listOf(ChartTrace(HR, scale = TraceScale.Range(low, high)))))
+        assertEquals(listOf(ChartTrace(HR, scale = TraceScale.Range(0, 300))), hr(0, 300))
+        // Low not below high, off the 10 bpm steps, below 0 or above 300.
+        assertNull(hr(100, 100))
+        assertNull(hr(120, 100))
+        assertNull(hr(45, 100))
+        assertNull(hr(-10, 100))
+        assertNull(hr(40, 310))
+        // RR's steps are 100 ms, and a waveform has no range at all.
+        assertNull(decodeChartTraces(encodeChartTraces(listOf(ChartTrace(RR, scale = TraceScale.Range(400, 1_050))))))
+        assertNull(decodeChartTraces(encodeChartTraces(listOf(ChartTrace(ECG, scale = TraceScale.Range(0, 100))))))
+    }
+
+    @Test
+    fun aRangeFixedFromTheOneInUseIsRoundedOutToStepsWithinTheirBounds() {
+        assertEquals(TraceScale.Range(40, 100), RangeSteps.HR.fixed(47, 93))
+        assertEquals(TraceScale.Range(0, 20), RangeSteps.HR.fixed(-10, 20))
+        assertEquals(TraceScale.Range(290, 300), RangeSteps.HR.fixed(290, 400))
+        assertEquals(TraceScale.Range(290, 300), RangeSteps.HR.fixed(300, 300))
+        assertEquals(TraceScale.Range(500, 1_300), RangeSteps.RR.fixed(512, 1_250))
+        for (range in listOf(RangeSteps.HR.fixed(47, 93), RangeSteps.HR.initial)) assertEquals(true, RangeSteps.HR.allows(range))
+        assertEquals(true, RangeSteps.RR.allows(RangeSteps.RR.initial))
+    }
+
+    @Test
+    fun aHeartRateTraceIsDrawnAcrossItsFixedRangeWhateverItsValuesAndOtherwiseAcrossThem() {
+        val s = 1_000_000_000L
+        val series = TrendSeries()
+        for ((i, bpm) in listOf(52, 61, 70, 148).withIndex()) series.append((i + 1) * s, bpm)
+        val trends = listOf(series.snapshot())
+        val now = 10 * s
+        assertEquals(60 to 100, ChartTrace(HR, span = TrendSpan.MIN_1, scale = TraceScale.Range(60, 100)).trendRangeAt(trends, now, TrendFilter()))
+        // Automatic: the values shown, rounded out to 10 bpm.
+        assertEquals(50 to 150, ChartTrace(HR, span = TrendSpan.MIN_1).trendRangeAt(trends, now, TrendFilter()))
+        // Automatic with nothing to fit it to.
+        assertNull(ChartTrace(HR, span = TrendSpan.MIN_1).trendRangeAt(listOf(TrendSnapshot.EMPTY), now, TrendFilter()))
     }
 }

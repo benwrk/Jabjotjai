@@ -40,12 +40,14 @@ import java.math.BigDecimal
  * whole monitor.
  *
  * @param stepInUse the gain step each waveform trace is drawn at now, by its place in the chart
+ * @param rangeInUse the range each heart-rate or RR trace is drawn across now, by its place
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DisplaySheet(
     settings: DisplaySettings,
     stepInUse: (Int) -> Int?,
+    rangeInUse: (Int) -> Pair<Int, Int>?,
     onChange: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -59,7 +61,7 @@ fun DisplaySheet(
         ) {
             Text(stringResource(R.string.display_title), style = MaterialTheme.typography.titleMedium)
 
-            TracesEditor(settings.traces, stepInUse) { traces -> onChange { it.copy(traces = traces) } }
+            TracesEditor(settings.traces, stepInUse, rangeInUse) { traces -> onChange { it.copy(traces = traces) } }
 
             Toggle(
                 title = stringResource(R.string.display_pulse),

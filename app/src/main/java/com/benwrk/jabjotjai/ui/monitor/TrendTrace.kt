@@ -31,7 +31,7 @@ import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.inTrendBreak
 import com.benwrk.jabjotjai.monitor.nearestTrendPoint
-import com.benwrk.jabjotjai.monitor.trendRange
+import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.monitor.trendStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -42,12 +42,12 @@ import java.util.Date
  * of the segments a recording continues and the running one's, up to [nowMonoNs], the playhead, at
  * the trace's span across each row. It sweeps like the waveforms, folded across its rows the same
  * way, or scrolls with the newest value at the right edge of its last row (see `TraceStrip`). Its
- * rows are read as one strip: the scale covers what the whole strip shows, rounded out to [step], so
- * every row of it reads alike; the scale's ends are written at the right. Values join into a line,
- * or with [dots] stand alone, one per beat; a line never crosses a break (a gap or a disconnection)
- * or [maxJoinNs] without a value. [filter] decides which values set the scale and which are drawn:
- * one beyond the scale is marked at its edge, and one sent without skin contact is drawn dimmed, if
- * it is drawn at all.
+ * rows are read as one strip: the scale is the trace's fixed range, or one that covers what the
+ * whole strip shows (see `trendRangeAt`), so every row of it reads alike; the scale's ends are
+ * written at the right. Values join into a line, or with [dots] stand alone, one per beat; a line
+ * never crosses a break (a gap or a disconnection) or [maxJoinNs] without a value. [filter] decides
+ * which values set an automatic scale and which are drawn: one beyond the scale is marked at its
+ * edge, and one sent without skin contact is drawn dimmed, if it is drawn at all.
  */
 @Composable
 fun TrendTrace(
@@ -56,8 +56,6 @@ fun TrendTrace(
     trace: ChartTrace,
     row: Int,
     color: Color,
-    step: Int,
-    minRange: Int,
     dots: Boolean,
     maxJoinNs: Long,
     filter: TrendFilter,
@@ -71,7 +69,7 @@ fun TrendTrace(
         val now = nowMonoNs.value
         val strip = trace.trendStrip(now)
         val earliest = strip.fromNs
-        val range = trendRange(series, earliest, now, step, minRange, filter) ?: return@Canvas
+        val range = trace.trendRangeAt(series, now, filter) ?: return@Canvas
         val (low, high) = range
 
         val path = Path()

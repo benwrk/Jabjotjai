@@ -30,6 +30,7 @@ import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.MAX_CHART_ROWS
 import com.benwrk.jabjotjai.monitor.MAX_ROW_HEIGHT
 import com.benwrk.jabjotjai.monitor.MAX_TRACE_ROWS
+import com.benwrk.jabjotjai.monitor.RangeSteps
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
 import com.benwrk.jabjotjai.monitor.TraceDisplay
@@ -42,16 +43,17 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 /**
  * The chart's traces, top to bottom (decision `0023`), each a line that opens its settings: what it
  * shows, how many rows it is folded across, how tall each row is, whether it sweeps or scrolls, its
- * speed or span, and a waveform's gain. One trace is open at a time, so the list stays short. A
+ * speed or span, and its gain or range. One trace is open at a time, so the list stays short. A
  * trace can be moved up or down or removed, and one added at the bottom showing what the last one
  * shows, until the chart holds [MAX_CHART_ROWS] rows.
  *
  * A gain step is shown selected whenever it is the one in use, whether the user chose it or auto
  * scaling did: [stepInUse] gives it by the trace's place. Choosing a step turns auto off, and turning
- * auto off keeps the step auto had chosen, so the trace does not jump.
+ * auto off keeps the step auto had chosen, so the trace does not jump. Heart rate and RR do the
+ * same with their range, which [rangeInUse] gives.
  */
 @Composable
-fun TracesEditor(traces: List<ChartTrace>, stepInUse: (Int) -> Int?, onChange: (List<ChartTrace>) -> Unit) {
+fun TracesEditor(traces: List<ChartTrace>, stepInUse: (Int) -> Int?, rangeInUse: (Int) -> Pair<Int, Int>?, onChange: (List<ChartTrace>) -> Unit) {
     // The trace whose settings are open, by its place; it follows the trace when it is moved.
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     val freeRows = MAX_CHART_ROWS - chartRows(traces)
@@ -73,6 +75,7 @@ fun TracesEditor(traces: List<ChartTrace>, stepInUse: (Int) -> Int?, onChange: (
                     trace = trace,
                     freeRows = freeRows,
                     stepInUse = { stepInUse(index) },
+                    rangeInUse = { rangeInUse(index) },
                     onChange = { changed -> onChange(traces.toMutableList().also { it[index] = changed }) },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,7 +118,7 @@ fun TracesEditor(traces: List<ChartTrace>, stepInUse: (Int) -> Int?, onChange: (
  * [freeRows] left for it.
  */
 @Composable
-private fun TraceSettings(trace: ChartTrace, freeRows: Int, stepInUse: () -> Int?, onChange: (ChartTrace) -> Unit) {
+private fun TraceSettings(trace: ChartTrace, freeRows: Int, stepInUse: () -> Int?, rangeInUse: () -> Pair<Int, Int>?, onChange: (ChartTrace) -> Unit) {
     Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Chips(stringResource(R.string.display_trace_signal)) {
             for (signal in TraceSignal.entries) {
@@ -189,7 +192,53 @@ private fun TraceSettings(trace: ChartTrace, freeRows: Int, stepInUse: () -> Int
                 }
             }
         }
+        trace.signal.rangeSteps?.let { steps -> RangeSettings(trace, steps, rangeInUse, onChange) }
     }
+}
+
+/**
+ * A heart-rate or RR trace's range: automatic, or fixed with its low and high each moved a step at a
+ * time, the low always a step or more below the high. Fixing it starts from the range in use, from
+ * [rangeInUse], so the trace does not jump.
+ */
+@Composable
+private fun RangeSettings(trace: ChartTrace, steps: RangeSteps, rangeInUse: () -> Pair<Int, Int>?, onChange: (ChartTrace) -> Unit) {
+    val fixed = trace.scale as? TraceScale.Range
+    val unit = stringResource(if (trace.signal == TraceSignal.RR) R.string.monitor_ms else R.string.monitor_bpm)
+    Chips(stringResource(R.string.display_trace_range)) {
+        FilterChip(selected = fixed == null, onClick = { onChange(trace.copy(scale = TraceScale.Auto)) }, label = { Text(stringResource(R.string.display_auto)) })
+        FilterChip(
+            selected = fixed != null,
+            onClick = {
+                if (fixed == null) onChange(trace.copy(scale = rangeInUse()?.let { (low, high) -> steps.fixed(low, high) } ?: steps.initial))
+            },
+            label = { Text(stringResource(R.string.display_trace_fixed)) },
+        )
+    }
+    if (fixed == null) return
+    val set = { low: Int, high: Int -> onChange(trace.copy(scale = TraceScale.Range(low, high))) }
+    Chips(stringResource(R.string.display_trace_low)) {
+        Stepper(
+            value = stringResource(R.string.display_trace_range_value, fixed.low, unit),
+            onDown = { set(fixed.low - steps.step, fixed.high) }.takeIf { fixed.low - steps.step >= 0 },
+            onUp = { set(fixed.low + steps.step, fixed.high) }.takeIf { fixed.low + steps.step < fixed.high },
+        )
+    }
+    Chips(stringResource(R.string.display_trace_high)) {
+        Stepper(
+            value = stringResource(R.string.display_trace_range_value, fixed.high, unit),
+            onDown = { set(fixed.low, fixed.high - steps.step) }.takeIf { fixed.high - steps.step > fixed.low },
+            onUp = { set(fixed.low, fixed.high + steps.step) }.takeIf { fixed.high + steps.step <= steps.highest },
+        )
+    }
+}
+
+/** A value between a button that lowers it and one that raises it, each shown off when null. */
+@Composable
+private fun RowScope.Stepper(value: String, onDown: (() -> Unit)?, onUp: (() -> Unit)?) {
+    TextButton(onClick = { onDown?.invoke() }, enabled = onDown != null) { Text("−") }
+    Text(value, modifier = Modifier.align(Alignment.CenterVertically))
+    TextButton(onClick = { onUp?.invoke() }, enabled = onUp != null) { Text("+") }
 }
 
 /**

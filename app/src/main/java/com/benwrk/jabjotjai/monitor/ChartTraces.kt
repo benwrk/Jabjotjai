@@ -29,6 +29,43 @@ enum class TraceSignal(val trend: Boolean = false) {
             ACC, ACC_X, ACC_Y, ACC_Z -> ScaleLadder.ACC
             HR, RR -> null
         }
+
+    /** The steps heart rate and RR are drawn across a range in; null for a waveform, which has a [ladder]. */
+    val rangeSteps: RangeSteps?
+        get() = when (this) {
+            HR -> RangeSteps.HR
+            RR -> RangeSteps.RR
+            ECG, ACC, ACC_X, ACC_Y, ACC_Z -> null
+        }
+}
+
+/**
+ * How a heart-rate or RR trace's range is set, in the unit it is drawn in, bpm or ms: an automatic
+ * range is rounded out to multiples of [step] and is at least [minRange] tall (see [trendRange]); a
+ * fixed one has its low and high set in steps of [step], from 0 to [highest].
+ *
+ * @param initial the fixed range offered when there is no automatic one to start from
+ */
+class RangeSteps(val step: Int, val minRange: Int, val highest: Int, val initial: TraceScale.Range) {
+
+    /** Whether [range] is one the cog menu can set. */
+    fun allows(range: TraceScale.Range): Boolean =
+        range.low >= 0 && range.low < range.high && range.high <= highest && range.low % step == 0 && range.high % step == 0
+
+    /** A fixed range from [low] to [high], rounded out to steps and kept within 0 and [highest]. */
+    fun fixed(low: Int, high: Int): TraceScale.Range {
+        val bottom = (Math.floorDiv(low, step) * step).coerceIn(0, highest - step)
+        val top = (-Math.floorDiv(-high, step) * step).coerceIn(bottom + step, highest)
+        return TraceScale.Range(bottom, top)
+    }
+
+    companion object {
+        /** Heart rate, in bpm. */
+        val HR = RangeSteps(step = 10, minRange = 40, highest = 300, initial = TraceScale.Range(40, 180))
+
+        /** RR intervals, in ms, up to the longest RR an automatic range can be set to count (see [RR_CEILINGS_MS]). */
+        val RR = RangeSteps(step = 100, minRange = 400, highest = 3_000, initial = TraceScale.Range(400, 1_600))
+    }
 }
 
 /** The time across one row of a heart-rate or RR trace. */
@@ -65,6 +102,11 @@ sealed interface TraceScale {
     @Serializable
     @SerialName("step")
     data class Step(val index: Int) : TraceScale
+
+    /** Heart rate or RR drawn from [low] at the bottom to [high] at the top, in bpm or ms (see [RangeSteps]). */
+    @Serializable
+    @SerialName("range")
+    data class Range(val low: Int, val high: Int) : TraceScale
 }
 
 /**
@@ -93,11 +135,12 @@ data class ChartTrace(
         get() = rows in 1..MAX_TRACE_ROWS && height in 1..MAX_ROW_HEIGHT && when (scale) {
             TraceScale.Auto -> true
             is TraceScale.Step -> signal.ladder?.let { scale.index in 0 until it.size } ?: false
+            is TraceScale.Range -> signal.rangeSteps?.allows(scale) ?: false
         }
 
     /**
-     * This trace showing [signal] instead, scaled automatically, since a step of one signal's ladder
-     * means something else on another's; everything else stays.
+     * This trace showing [signal] instead, scaled automatically, since a step or a range of one
+     * signal means something else on another; everything else stays.
      */
     fun showing(signal: TraceSignal): ChartTrace = if (signal == this.signal) this else copy(signal = signal, scale = TraceScale.Auto)
 }
@@ -167,3 +210,14 @@ fun decodeChartTraces(text: String): List<ChartTrace>? {
 
 /** Where a heart-rate or RR trace draws each moment when the playhead is at [nowNs]: [span] across each row. */
 fun ChartTrace.trendStrip(nowNs: Long): TraceStrip = TraceStrip(nowNs, span.ns, rows, display)
+
+/**
+ * The range a heart-rate or RR trace is drawn across from [trends] when the playhead is at [nowNs]:
+ * its fixed range, or the one [trendRange] fits to the values [filter] counts in what its strip
+ * shows. Null while it is automatic and there is nothing to fit it to.
+ */
+fun ChartTrace.trendRangeAt(trends: List<TrendSnapshot>, nowNs: Long, filter: TrendFilter): Pair<Int, Int>? {
+    (scale as? TraceScale.Range)?.let { return it.low to it.high }
+    val steps = signal.rangeSteps ?: return null
+    return trendRange(trends, trendStrip(nowNs).fromNs, nowNs, steps.step, steps.minRange, filter)
+}

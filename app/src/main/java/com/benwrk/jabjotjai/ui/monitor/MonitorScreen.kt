@@ -92,6 +92,7 @@ import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
+import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -310,6 +311,7 @@ private fun Monitor(
         DisplaySheet(
             settings = settings.value,
             stepInUse = { index -> scales.getOrNull(index)?.value?.index },
+            rangeInUse = { index -> traces.getOrNull(index)?.let(bands::trendRangeOf) },
             onChange = viewModel::updateDisplaySettings,
             onDismiss = { showDisplaySheet = false },
         )
@@ -328,7 +330,25 @@ private class Bands(
     val bandMm: MutableMap<Int, Float>,
     /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
     val finished: Boolean,
-)
+) {
+    /**
+     * The history a heart-rate or RR trace draws: the segments this recording continues, once read,
+     * then the running one's, from the capture service's reading.
+     */
+    fun trendSeries(signal: TraceSignal): List<TrendSnapshot> {
+        val earlier = this.earlier.value as? EarlierTrends.Read
+        val running = trends.value
+        return if (signal == TraceSignal.RR) listOfNotNull(earlier?.rr, running.rrTrend) else listOfNotNull(earlier?.heartRate, running.heartRateTrend)
+    }
+
+    /** How a heart-rate or RR trace treats values that would mislead it. */
+    fun trendFilter(signal: TraceSignal): TrendFilter =
+        if (signal == TraceSignal.RR) settings.value.rrFilter else settings.value.heartRateFilter
+
+    /** The range heart-rate or RR [trace] is drawn across now; null for a waveform, or while there is nothing to fit it to. */
+    fun trendRangeOf(trace: ChartTrace): Pair<Int, Int>? =
+        if (trace.signal.trend) trace.trendRangeAt(trendSeries(trace.signal), frameClock.value, trendFilter(trace.signal)) else null
+}
 
 /**
  * The chart: its [traces] top to bottom, each folded across its rows, each row as tall as its
@@ -352,12 +372,12 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                     when (trace.signal) {
                         TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
                         TraceSignal.HR -> TrendBand(
-                            stringResource(R.string.monitor_hr_trend, trace.span.minutes), stringResource(R.string.monitor_bpm), bands.settings.value.heartRateFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.heartRate, bands.trends.value.heartRateTrend) }, bands, trace, row,
-                            MonitorColors.Ecg, step = 10, minRange = 40, dots = false, heldX, rowModifier,
+                            stringResource(R.string.monitor_hr_trend, trace.span.minutes), stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            MonitorColors.Ecg, dots = false, heldX, rowModifier,
                         )
                         TraceSignal.RR -> TrendBand(
-                            stringResource(R.string.monitor_rr_trend, trace.span.minutes), stringResource(R.string.monitor_ms), bands.settings.value.rrFilter, { listOfNotNull((bands.earlier.value as? EarlierTrends.Read)?.rr, bands.trends.value.rrTrend) }, bands, trace, row,
-                            MonitorColors.Text, step = 100, minRange = 400, dots = true, heldX, rowModifier,
+                            stringResource(R.string.monitor_rr_trend, trace.span.minutes), stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal), { bands.trendSeries(trace.signal) }, bands, trace, row,
+                            MonitorColors.Text, dots = true, heldX, rowModifier,
                         )
                         TraceSignal.ACC, TraceSignal.ACC_X, TraceSignal.ACC_Y, TraceSignal.ACC_Z ->
                             if (scale != null) AccBand(bands, accAxes(trace.signal), scale, trace, row, heldX, rowModifier)
@@ -704,8 +724,6 @@ private fun TrendBand(
     trace: ChartTrace,
     row: Int,
     color: Color,
-    step: Int,
-    minRange: Int,
     dots: Boolean,
     heldX: State<Float?>,
     modifier: Modifier,
@@ -729,7 +747,7 @@ private fun TrendBand(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            TrendTrace(trends, bands.frameClock, trace, row, color, step, minRange, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
+            TrendTrace(trends, bands.frameClock, trace, row, color, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
             if (row == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
         }
     }

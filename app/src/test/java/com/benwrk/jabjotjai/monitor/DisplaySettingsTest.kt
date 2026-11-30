@@ -36,7 +36,7 @@ class DisplaySettingsTest {
         val settings = DisplaySettings(
             traces = listOf(
                 ChartTrace(TraceSignal.ACC_Y, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_50, scale = TraceScale.Step(0)),
-                ChartTrace(TraceSignal.RR, height = 4, span = TrendSpan.MIN_30),
+                ChartTrace(TraceSignal.RR, height = 4, span = TrendSpan.MIN_30, scale = TraceScale.Range(300, 2_500)),
             ),
             calibrationPulse = false,
             beep = true,
