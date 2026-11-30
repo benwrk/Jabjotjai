@@ -420,6 +420,6 @@ Not scheduled. Each becomes a version when it is specified:
 - training measures from the beat-to-beat intervals, as derived overlays: DFA alpha1 over time,
   heart-rate recovery after stopping, and heart rate's drift against pace;
 - running dynamics from the sensor's accelerometer: cadence, vertical oscillation and ground
-  contact time;
+  contact time, to an accuracy still to be decided (`docs/backlog.md`);
 - live sharing;
 - sync.

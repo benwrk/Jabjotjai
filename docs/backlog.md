@@ -724,6 +724,30 @@ Done when the detector and the running dynamics are checked against it, from a c
 read: in the repository only once the decision above is recorded and the owner agrees to publish
 this recording, otherwise from a folder of the owner's own.
 
+## Decide how accurate running dynamics and distance must be before the app shows them
+
+The spec lists for later running dynamics from the sensor's accelerometer, and a watch's record of
+a workout on the recording's timeline. Each needs a target for accuracy, and something to check
+it against, before it is built. The treadmill run above has no ground truth for either: Garmin's
+running dynamics are off independent references in published work, and its treadmill distance is
+off by enough that the owner corrects it by hand after every run, yet Garmin's numbers are widely
+accepted by runners; the treadmill's own distance appears to be set speed times time, of unknown
+calibration. Finer effects, such as a treadmill's speed ramps moving distance between an
+interval's work and its recovery, are far smaller than these errors and not worth pursuing first.
+
+The options, which may differ by measure (cadence may already meet any of them):
+
+- **As good as Garmin's**: agree with a Garmin device about as well as Garmin's devices agree with
+  each other and with published references. Cheapest to check; accepts Garmin's errors as the bar.
+- **Against a true reference**: checked to a stated tolerance against something that measures the
+  thing itself, such as slow-motion video of the feet, the belt's measured speed or a force plate.
+- **Shown with its uncertainty**: shown as an estimate, its spread against a reference stated
+  beside it, with no fixed threshold.
+- **Not shown**: a measure no target can reach from a chest strap, such as ground contact time or
+  its left and right balance, is left out.
+
+Done when the owner has chosen, per measure, before either is built.
+
 ## Decide whether the notification shows the time since the start
 
 `docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out, and a comment in
