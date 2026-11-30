@@ -405,6 +405,13 @@ The current scope.
    the night, is never drawn flat at the edge. RR keeps the middle 98% and its limit on long
    intervals, and the cog menu's switch for the 98% says it is RR's.
 
+8. **A stream that falls silent while the sensor stays connected is recorded** (decision `0028`),
+   where before only the empty reading on the monitor showed it. A started stream that delivers
+   nothing for 10 s gets a `stream_silent` record as soon as that runs out, and a `stream_heard`
+   record just before its next frame (raw schema 2.1). It is not a gap, since a silence can end
+   with every sample arriving late; a disconnection or a stream error is still a gap. Nothing on
+   screen shows a silence yet.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
