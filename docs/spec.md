@@ -397,6 +397,14 @@ The current scope.
      does).
    - The app is dark from launch whatever the device is set to.
 
+7. **The heart-rate and RR scales hold steady** (decision `0027`). An automatic scale stays as it is
+   while every value it counts still fits within it and it is less than two steps wider than they
+   need: a value beyond it widens it at once, and values settled two steps narrower narrow it. So a
+   value moving by one at the edge no longer moves the whole scale. Heart rate counts every value
+   with skin contact, in place of 0.7 item 5's middle 98%, so a real rise, such as getting up in
+   the night, is never drawn flat at the edge. RR keeps the middle 98% and its limit on long
+   intervals, and the cog menu's switch for the 98% says it is RR's.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
