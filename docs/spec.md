@@ -373,6 +373,16 @@ The current scope.
    default, keeps the screen upright or sideways, as it was, however the device is turned, until the
    monitor is unlocked. On a display 600 dp wide or more, the operating system may turn it anyway.
 
+5. **Every recording on Main has its details, View and Delete on its row**, in place of 0.8
+   item 4's one row per day of recordings shorter than two minutes, and of holding that row to
+   delete them all: each recording is a row of its own, however short. Its details button opens its
+   page, as tapping the row does (0.8 item 6); View opens it in the monitor (0.8 item 11), and Back
+   from there returns to Main; Delete moves it to the bin, with Undo (0.8 item 7). A recording in
+   which nothing was recorded (0.8 item 8) is marked "nothing recorded" in amber after its size,
+   and its View is greyed out: tapped on Main, it says why, and on its page the reason is under it.
+   One that cannot be read to tell is not marked. The running recording keeps its own row, which
+   opens the monitor (0.8 item 5).
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
