@@ -105,8 +105,7 @@ jobs:
 
       # Gradle's downloads, from the entry saved for these build files, or else the newest one saved
       # for any: a run whose build files changed then fetches only what changed, where starting
-      # empty fetched everything at once and met Maven Central's 429 (decision 0030). The second
-      # prefix is setup-gradle's own entries, saved before this step replaced them.
+      # empty fetched everything at once and met Maven Central's 429 (decisions 0030, 0031).
       - name: Restore Gradle's downloads
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -117,7 +116,6 @@ jobs:
           key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
           restore-keys: |
             gradle-${{ runner.os }}-${{ runner.arch }}-
-            setup-java-Linux-x64-gradle-
 
       # The platform app/build.gradle.kts compiles against (keep the two the same). Installed as a
       # step of its own, so a failure to get it is not mistaken for a failed build.
