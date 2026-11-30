@@ -85,18 +85,26 @@ fun DestructiveTextButton(text: String, onClick: () -> Unit, modifier: Modifier 
     TextBase(text, onClick, modifier, unavailable, MaterialTheme.colorScheme.error)
 }
 
+/**
+ * An outlined button. Greyed, it keeps its outline in the same disabled grey as its text, so it
+ * still reads as a button that cannot be used now (decision `0026`: unavailable is shown, not
+ * hidden). Material's own disabled outline is the outline colour at 10%
+ * (`OutlinedButtonTokens.DisabledContainerOpacity` in Material 3 Compose 1.5.0, read 2026-11-30),
+ * which on the app's dark panels left no edge that could be seen: 0x252525 on a 0x222222 panel,
+ * measured on the test phone. The outlined step buttons and the segmented choices do the same.
+ */
 @Composable
 private fun OutlinedBase(text: String, onClick: () -> Unit, modifier: Modifier, unavailable: Unavailable?, contentColor: Color) {
+    val colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
     OutlinedButton(
         onClick = unavailable?.explain ?: onClick,
         modifier = modifier.heardAs(unavailable),
         shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor).greyedIf(unavailable),
-        border = if (unavailable == null) {
-            BorderStroke(ButtonDefaults.outlinedButtonBorder().width, MaterialTheme.colorScheme.outline)
-        } else {
-            ButtonDefaults.outlinedButtonBorder(enabled = false)
-        },
+        colors = colors.greyedIf(unavailable),
+        border = BorderStroke(
+            ButtonDefaults.outlinedButtonBorder().width,
+            if (unavailable == null) MaterialTheme.colorScheme.outline else colors.disabledContentColor,
+        ),
     ) { Text(text) }
 }
 
@@ -155,16 +163,16 @@ fun Stepper(
 
 @Composable
 private fun StepButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, unavailable: Unavailable?) {
+    val colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
     OutlinedIconButton(
         onClick = unavailable?.explain ?: onClick,
         modifier = Modifier.semantics { contentDescription = description }.heardAs(unavailable),
         shape = MaterialTheme.shapes.small,
-        colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.primary).greyedIf(unavailable),
-        border = if (unavailable == null) {
-            BorderStroke(IconButtonDefaults.outlinedIconButtonBorder(enabled = true).width, MaterialTheme.colorScheme.outline)
-        } else {
-            IconButtonDefaults.outlinedIconButtonBorder(enabled = false)
-        },
+        colors = colors.greyedIf(unavailable),
+        border = BorderStroke(
+            IconButtonDefaults.outlinedIconButtonBorder(enabled = true).width,
+            if (unavailable == null) MaterialTheme.colorScheme.outline else colors.disabledContentColor,
+        ),
     ) { Icon(painterResource(icon), contentDescription = null) }
 }
 

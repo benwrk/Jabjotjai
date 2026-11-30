@@ -76,11 +76,15 @@ fun <T> SegmentedChoices(
     }
 }
 
-/** These colours with an unchosen segment drawn as a disabled one, on a segment that stays enabled. */
+/**
+ * These colours with an unchosen segment drawn as a disabled one, on a segment that stays enabled.
+ * Its border takes the disabled text's grey, as a greyed button's does (see `Buttons.kt`), so the
+ * row's outline stays whole.
+ */
 private fun SegmentedButtonColors.greyed(): SegmentedButtonColors = copy(
     inactiveContainerColor = disabledInactiveContainerColor,
     inactiveContentColor = disabledInactiveContentColor,
-    inactiveBorderColor = disabledInactiveBorderColor,
+    inactiveBorderColor = disabledInactiveContentColor,
 )
 
 /**
