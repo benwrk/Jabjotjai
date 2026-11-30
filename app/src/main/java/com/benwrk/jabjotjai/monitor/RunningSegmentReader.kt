@@ -1,0 +1,47 @@
+package com.benwrk.jabjotjai.monitor
+
+import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
+import java.io.File
+
+/**
+ * The capture service's reader of the running segment: it follows [file] from its first line as it
+ * grows (`AGENTS.md`, "Live is a reader tailing the raw file"), into a model that keeps no waveform,
+ * and maps it with the [SegmentIndex] every other segment is mapped with. Plain Kotlin, so what the
+ * service does with each line is what the tests check.
+ */
+class RunningSegmentReader(private val file: File, private val pollIntervalMs: Long = RawReader.DEFAULT_POLL_INTERVAL_MS) {
+
+    private val model = MonitorModel(keepNs = 0)
+
+    private val index = SegmentIndex()
+
+    /** The map of the segment so far, which the past reader may look things up in while it grows. */
+    val timeline: CaptureTimeline get() = index.timeline
+
+    /** When the segment's last line read so far was received; null before the first. */
+    val endNs: Long? get() = index.endNs
+
+    /** What has been read so far. */
+    fun snapshot(): MonitorSnapshot = model.snapshot()
+
+    /**
+     * Reads the segment until its `end` record, calling [onReading] with what has been read after
+     * each record other than a waveform frame, since nothing that shows the readings draws frames.
+     *
+     * @throws com.benwrk.jabjotjai.raw.UnreadableRawFileException if the file does not start with a
+     *   header this build can read
+     * @throws java.io.IOException if the file cannot be read, or gets shorter
+     */
+    suspend fun read(onReading: (MonitorSnapshot) -> Unit) {
+        RawReader(file).follow(pollIntervalMs = pollIntervalMs).collect { line ->
+            val decoded = line.decoded
+            model.accept(decoded)
+            index.accept(line, decoded)
+            val record = (decoded as? RawLine.Record)?.record ?: return@collect
+            if (record !is EcgRecord && record !is AccRecord) onReading(model.snapshot())
+        }
+    }
+}

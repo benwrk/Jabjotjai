@@ -31,13 +31,13 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Maps [file] as the capture service's reader maps the running segment: following it as it grows,
- * every line decoded.
+ * [file] read to its `end` record by the capture service's own reader of the running segment,
+ * which follows it as it grows and decodes every line.
  */
-internal fun mappedAsRunning(file: File): SegmentIndex = runBlocking {
-    val index = SegmentIndex()
-    withTimeout(5.seconds) { RawReader(file).follow(pollIntervalMs = 5).collect { index.accept(it, it.decoded) } }
-    index
+internal fun mappedAsRunning(file: File): RunningSegmentReader = runBlocking {
+    val reader = RunningSegmentReader(file, pollIntervalMs = 5)
+    withTimeout(5.seconds) { reader.read {} }
+    reader
 }
 
 /**

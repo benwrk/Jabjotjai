@@ -20,18 +20,15 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorModel
-import com.benwrk.jabjotjai.monitor.SegmentIndex
+import com.benwrk.jabjotjai.monitor.RunningSegmentReader
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.beepAtBeats
 import com.benwrk.jabjotjai.monitor.beepGain
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
-import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
-import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawEvents
-import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
@@ -411,35 +408,24 @@ class CaptureService : Service() {
     /**
      * Reads the raw file from its first line, as it grows, and publishes what it has read as
      * [Capture.live]: the one reader behind the notification, the beat beep, and the monitor's
-     * connection, heart rate, battery, gaps and beats (`AGENTS.md`, "Live is a reader tailing the
-     * raw file"). Reading the file, not the capturing, means a segment that stops being written
-     * shows as one. Frames are not published one by one, since nothing that reads [Capture.live]
-     * draws them.
+     * connection, heart rate, battery, gaps and beats (see [RunningSegmentReader]). Reading the
+     * file, not the capturing, means a segment that stops being written shows as one.
      */
     private suspend fun readLive(file: File) = coroutineScope {
         // The heart-rate and RR history of the segments this one continues, read alongside, so the
         // trend rows reach back through a resumed recording (`docs/spec.md` 0.6 item 1).
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
-        val model = MonitorModel(keepNs = 0)
-        // Mapped as it is read, so the monitor can jump back to any moment, by the indexer that maps
-        // every earlier segment and every segment of a finished recording (see SegmentIndex).
-        val index = SegmentIndex()
-        Capture.publishLive(LiveReading.EMPTY.copy(timeline = index.timeline))
+        // Mapped as it is read, so the monitor can jump back to any moment.
+        val reader = RunningSegmentReader(file, pollIntervalMs = LIVE_TAIL_POLL_MS)
+        Capture.publishLive(LiveReading.EMPTY.copy(timeline = reader.timeline))
         try {
-            RawReader(file).follow(pollIntervalMs = LIVE_TAIL_POLL_MS).collect { line ->
-                model.accept(line.decoded)
-                index.accept(line, line.decoded)
-                val record = (line.decoded as? RawLine.Record)?.record ?: return@collect
-                if (record !is EcgRecord && record !is AccRecord) {
-                    Capture.publishLive(LiveReading(model.snapshot(), readError = null, timeline = index.timeline))
-                }
-            }
+            reader.read { snapshot -> Capture.publishLive(LiveReading(snapshot, readError = null, timeline = reader.timeline)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "cannot read the raw file", e)
-            Capture.publishLive(LiveReading(model.snapshot(), readError = e.message ?: e.toString(), timeline = index.timeline))
+            Capture.publishLive(LiveReading(reader.snapshot(), readError = e.message ?: e.toString(), timeline = reader.timeline))
         }
     }
 
