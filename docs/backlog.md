@@ -679,8 +679,15 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
 
 The watch's own numbers are not ground truth either. Its session distance, 21.11 km, is the
 treadmill's display, which the owner enters by hand at the end of every treadmill run; only the
-session's total takes it. How well the treadmill itself is calibrated is not known, but the owner
-takes its distance as the most reliable available, ahead of the watch's estimate from strides. The
+session's total takes it. The treadmill was a Matrix commercial one, model not noted. Matrix's
+service manuals, as found on 2026-11-30 in unofficial copies, describe an optical speed sensor on
+the drive (https://www.manualslib.com/manual/953926/Matrix-C5x-05.html?page=35), an error for
+"Speed Sensor Feedback Missing" (https://www.scribd.com/document/619220330/Matrix-T5x-Error-codes)
+and an auto-calibration routine
+(https://manualmachine.com/matrix/t7xi01/20867591-service-manual): its belt speed is measured and
+controlled, not set open loop. Whether this one was calibrated lately is not known, and a sensor
+on the drive does not see a belt slipping, but the owner takes its distance as the most reliable
+available, ahead of the watch's estimate from strides. The
 per-second records keep the watch's own estimate: their running distance ends at 22,481 m, and
 their speed integrated over time gives 22,477 m, 6.5% more than the treadmill's. So the FIT's
 1 km laps are the watch's kilometres, 22 of them and 481 m; its pace in the middle half of the run
