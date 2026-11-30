@@ -396,13 +396,6 @@ The current scope.
    - Anything unavailable stays in view, greyed, and says why when tapped (as 0.9 item 5's View
      does).
    - The app is dark from launch whatever the device is set to.
-7. **Each recording's row on Main shows when it ended as well as when it started**, before its
-   length: "17:44–17:46  1 min 50 s", both times in the device's 12- or 24-hour format, the end
-   being its last moment, as on its page. One that ends on a later day than it started, counted
-   in the device's time zone as Main's days are, has a small raised "+1", or however many days
-   later, after the end, as a flight's arrival does: "23:50–01:10⁺¹". A screen reader hears
-   "23:50 to 01:10 the next day", or so many days later. The running recording's row is unchanged.
-
 7. **The heart-rate and RR scales hold steady** (decision `0027`). An automatic scale stays as it is
    while every value it counts still fits within it and it is less than two steps wider than they
    need: a value beyond it widens it at once, and values settled two steps narrower narrow it. So a
@@ -417,6 +410,13 @@ The current scope.
    record just before its next frame (raw schema 2.1). It is not a gap, since a silence can end
    with every sample arriving late; a disconnection or a stream error is still a gap. Nothing on
    screen shows a silence yet.
+
+9. **Each recording's row on Main shows when it ended as well as when it started**, before its
+   length: "17:44–17:46  1 min 50 s", both times in the device's 12- or 24-hour format, the end
+   being its last moment, as on its page. One that ends on a later day than it started, counted
+   in the device's time zone as Main's days are, has a small raised "+1", or however many days
+   later, after the end, as a flight's arrival does: "23:50–01:10⁺¹". A screen reader hears
+   "23:50 to 01:10 the next day", or so many days later. The running recording's row is unchanged.
 
 ## Later
 
