@@ -59,9 +59,9 @@ AGP 9.5; it also draws a composable on the JVM rather than the app on a device.
 - The 0.8 pictures were taken from `v0.8.0` with this test as first written, for 0.8's chart rows;
   it was committed rewritten for the chart traces master already held, so that checkout and that
   test together are not in the history.
-- Each release runs the script again from its own checkout, with the owner's recordings folder.
-  Showing a different night, or more of the owner's data, needs the owner's say-so, and changes
-  the segment names the script lists.
+- Each release runs the script again from its own checkout, with the recordings folder kept
+  outside the repository. Showing a different night, or more of the recordings, needs the owner's
+  say-so, and changes the segment names the script lists.
 - The test finds the app's controls by their accessibility labels and sets the chart through
   `DisplaySettingsStore`; a renamed label or a change to the settings needs the test updated
   before the next refresh.

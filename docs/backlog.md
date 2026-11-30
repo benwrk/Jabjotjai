@@ -662,8 +662,8 @@ restart test with their rejected options, and tests pin both.
 ## Keep the treadmill run of 28 November as a reference for detectors and running dynamics
 
 Recording `20261128T151143Z-88c6` holds a 21.1 km treadmill run at 1% incline, from 15:12:56 to
-16:46:55 UTC, and the owner keeps the watch's FIT file of the same run, recorded with the RD Pod
-worn. Read together on 2026-11-30:
+16:46:55 UTC, and a watch's FIT file of the same run, recorded with the RD Pod worn, is kept with
+it outside the repository. Read together on 2026-11-30:
 
 - The recording is whole: 787,378 ECG samples at 130.009 Hz and 1,218,060 accelerometer samples at
   201.135 Hz by the sensor's own timestamps, with no gaps. The sensor's clock ran 34 ppm fast
@@ -677,7 +677,7 @@ worn. Read together on 2026-11-30:
 - Through the steady run, DFA alpha1 over two-minute windows stayed between 0.22 and 0.35, with
   RMSSD 4 to 5 ms, at 163 to 170 bpm. Heart rate fell from 175 to 154 in the first minute after
   stopping. Its fall from about 170 to 164 from lap 12 on, at the same pace, was most likely the
-  room's air conditioning getting colder, as the owner remembers it.
+  room's air conditioning getting colder, remembered rather than measured.
 - The FIT holds the RD Pod's running dynamics every second: on average vertical oscillation 74 mm,
   ground contact time 208 ms, vertical ratio 5.9%, ground contact balance 47.3% left, step length
   1.21 m; cadence about 198 steps a minute, which the H10's accelerometer also gives.
