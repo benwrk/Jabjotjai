@@ -147,7 +147,11 @@ with the monitor on screen, the phone unlocked and awake: `am_kill` for the upda
 broadcast delivered 422 ms after it was queued, and the new segment's start 0.99 s after the old
 segment's last line. So did one at 20:56:49, from the home screen with the phone unlocked and
 awake: `am_kill` at 20:56:53.786, `am_proc_start` for `UpdateReceiver`, reason `broadcast`, at
-20:56:54.471, and the new segment's start 1.18 s after the old segment's last line. Mechanism
+20:56:54.471, and the new segment's start 1.18 s after the old segment's last line. So did five
+on 2026-12-01 at 04:08, 04:20, 04:23, 04:27 and 04:37, during one recording, each `adb install -r`
+after pressing Home, the phone unlocked, awake and charging: each segment's ending note gives
+`PACKAGE_UPDATED`, and the next segment started 0.70 to 0.85 s after its last line (segments
+`20261130T210011Z-dfd1` to `20261130T213740Z-cc9f`, copied to the owner's local store). Mechanism
 unconfirmed: what makes the operating system skip the broadcast is
 decided in its broadcast queue, whose source is not among the SDK sources. Until it is
 understood, an update can leave a recording stopped until the app is next opened, even from the
@@ -168,6 +172,27 @@ the device restarted between them (`clockShiftNs`). A unit test reads an earlier
 restart and fails without the shift, but it has not been seen on the test phone. Done when a
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
+
+## See on the test phone what 0.10 was not seen doing
+
+`docs/spec.md` 0.10 lists what was built but not watched on a device. Done when each has been seen,
+or found wrong and fixed:
+
+- A heart rate of three digits leaves Main's card still: the room kept for "888" should hold it,
+  so nothing beside it moves from 99 to 100. Exercise reaches it.
+- The card's strip stops reading the raw file while the app is in the background, and starts
+  again, from near the end, when it comes back: `repeatOnLifecycle` should do both. Seen in a
+  CPU profile or in the reader's own log, not on the screen.
+- "No H10 found", with no sensor in range.
+- A recording's page after its rework: Open in the monitor and Move to bin on its top bar.
+
+## Word the notification from the content Main's card reads
+
+`NotificationContent.connectionText` words the connection for Main's card, and `CaptureService`
+words it again for the notification, the two kept the same by hand. The gap count, battery and
+contact are worded in `CaptureService` alone. Done when the notification's text is built by
+`NotificationContent`, so the notification and the card cannot drift apart, with a test on the
+wording each connection state gets.
 
 ## Decide whether the recording's notification shows icons
 
@@ -562,9 +587,10 @@ Done when each is fixed and tried on the test phone.
 
 ## Have the offer to resume answered before a new recording starts
 
-While Main offers to resume a stopped recording, its Start buttons still start a new one, and
-doing so withdraws the offer without saying so: on the test phone on 2026-12-01 at 02:23, Main no
-longer showed the offer after Start. The spec says when the offer appears (0.3 items 2 and 3) and
+While Main offers to resume a stopped recording, its card's New recording, tonal while the offer
+shows, still starts a new one, and doing so withdraws the offer without saying so: on the test
+phone on 2026-12-01 at 02:23, Main no longer showed the offer after Start, as the button was then
+called. The spec says when the offer appears (0.3 items 2 and 3) and
 that deleting the recording withdraws it, but not what Start does while it shows. The owner's
 view is that a new recording should not start while the offer stands; it is answered first, by
 Resume or Dismiss. Done when the spec says so, Main offers no Start while the offer shows, and a
