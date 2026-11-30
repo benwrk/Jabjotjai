@@ -18,7 +18,9 @@
     <string name="picker_hint">Put the strap on with its electrodes moistened: an H10 wakes when it touches skin.</string>
     <string name="picker_scan">Scan again</string>
     <string name="picker_scanning">Scanning…</string>
-    <string name="picker_none">No H10 found.</string>
+    <string name="picker_none">No H10 found</string>
+    <!-- Heads the sensors found by a scan, as Past recordings heads Main's list. -->
+    <string name="picker_in_range">Sensors in range</string>
     <string name="picker_failed">The last recording stopped: %1$s</string>
     <string name="picker_rssi">Signal %1$d dBm</string>
 

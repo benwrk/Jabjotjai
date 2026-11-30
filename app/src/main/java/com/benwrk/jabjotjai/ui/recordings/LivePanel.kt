@@ -68,13 +68,12 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
-import com.benwrk.jabjotjai.ui.components.FilledActionButton
+import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.LOW_BATTERY_PERCENTAGE
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.TextActionButton
-import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
@@ -175,7 +174,6 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 @Composable
 internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
     val spacing = MaterialTheme.spacing
-    val style = MaterialTheme.liveStyle
     Panel(Modifier.fillMaxWidth()) {
         val icons = sensorInlineContent()
         val start = if (lastSensor != null) {
@@ -185,12 +183,8 @@ internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onSc
             AnnotatedString(stringResource(R.string.main_start))
         }
         val onStart = { if (lastSensor != null) onStartWith(lastSensor) else onScan() }
-        val inStripsPlace = Modifier.fillMaxWidth().height(style.stripHeight)
-        if (main) {
-            FilledActionButton(start, onStart, inStripsPlace, inlineContent = icons)
-        } else {
-            TonalActionButton(start, onStart, inStripsPlace, inlineContent = icons)
-        }
+        // In the strip's place, as tall as the strip: pressed, that place becomes the live ECG.
+        CardMainAction(start, onStart, main, inlineContent = icons)
         if (lastSensor != null) {
             TextActionButton(
                 stringResource(R.string.main_another_sensor),

@@ -527,6 +527,11 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
 16. **With nothing to list, Main's card stands in the middle of the screen**, and in the middle of
     the space under it a subtle "No recordings yet", or "No recordings" when every one is in the bin,
     in place of a sentence on how to start under the card.
+17. **The picker is laid out as Main is.** Asking for Bluetooth, it is one card in the middle of the
+    screen: what is asked and why, Allow across it, and Open app settings under it, centred. Scanning,
+    a card at the top holds the scan: a spinner with "Scanning…" where its main action goes, then
+    Scan again there, and how to wake a sensor under it; under the card, "Sensors in range" heads a
+    row for each, and with none a quiet "No H10 found" stands in the middle of the space left.
 
 ## Later
 

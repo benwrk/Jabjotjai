@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -35,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
 
 // Buttons by emphasis (`docs/rules/ui.md`, decision `0026`): one filled button for a screen's main
@@ -250,4 +253,25 @@ fun Tooltipped(tooltip: String, content: @Composable () -> Unit) {
         state = rememberTooltipState(),
         content = content,
     )
+}
+
+/**
+ * A card's main action, across the card and as tall as the running recording's ECG strip, so a
+ * card's main action has the same size wherever it is: New recording on Main, where the strip runs
+ * once it is pressed, and Allow and Scan again in the picker. Filled as the screen's [main] action,
+ * and tonal while something else is.
+ */
+@Composable
+fun CardMainAction(
+    text: AnnotatedString,
+    onClick: () -> Unit,
+    main: Boolean = true,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
+) {
+    val modifier = Modifier.fillMaxWidth().height(MaterialTheme.liveStyle.stripHeight)
+    if (main) {
+        FilledActionButton(text, onClick, modifier, inlineContent = inlineContent)
+    } else {
+        TonalActionButton(text, onClick, modifier, inlineContent = inlineContent)
+    }
 }

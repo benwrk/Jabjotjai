@@ -1,11 +1,13 @@
 package com.benwrk.jabjotjai.ui.picker
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,23 +22,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
+import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.appendSensorIcon
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
+import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
- * Lists the H10 sensors in range, each on a panel that starts a recording when tapped, under the
- * top app bar the activity gives it. Scan again is outlined: picking a sensor is the main action.
- * Why the last recording stopped and why the scan failed are technical faults, in light blue.
+ * The H10 sensors in range, under the top app bar the activity gives it, laid out as Main is
+ * (`docs/spec.md` 0.10). A card at the top holds the scan, as Main's holds New recording: while it
+ * scans, a spinner with Scanning… in the main action's place, and once it has, Scan again there,
+ * filled while no sensor was found, tonal once one was, when picking it is the main action; under
+ * it, centred, how to wake a sensor. Why the last recording stopped and why the scan failed follow
+ * in the card, as technical faults, in light blue. Under the card, "Sensors in range" heads a row for
+ * each sensor, as "Past recordings" heads Main's, and a tap on one starts a recording with it; with
+ * none found, a quiet "No H10 found" stands in the middle of the space left.
  */
 @Composable
 fun DevicePickerScreen(
@@ -49,55 +61,84 @@ fun DevicePickerScreen(
     val scanning by viewModel.scanning.collectAsState()
     val error by viewModel.error.collectAsState()
     val spacing = MaterialTheme.spacing
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     LaunchedEffect(Unit) { viewModel.scan() }
 
-    Column(modifier.fillMaxSize().padding(horizontal = spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.large)) {
-        Text(stringResource(R.string.picker_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
-        error?.let { Text(it, color = MaterialTheme.clinicalColors.technical) }
-
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+    Column(modifier.fillMaxSize().padding(horizontal = spacing.large)) {
+        Panel(Modifier.fillMaxWidth()) {
             if (scanning) {
-                CircularProgressIndicator(Modifier.size(SPINNER_SIZE), strokeWidth = SPINNER_STROKE)
-                Text(stringResource(R.string.picker_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(Modifier.fillMaxWidth().height(MaterialTheme.liveStyle.stripHeight), contentAlignment = Alignment.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                        CircularProgressIndicator(Modifier.size(SPINNER_SIZE), strokeWidth = SPINNER_STROKE)
+                        Text(stringResource(R.string.picker_scanning), color = secondary)
+                    }
+                }
             } else {
-                OutlinedActionButton(stringResource(R.string.picker_scan), onClick = viewModel::scan)
-                if (found.isEmpty()) Text(stringResource(R.string.picker_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CardMainAction(AnnotatedString(stringResource(R.string.picker_scan)), onClick = viewModel::scan, main = found.isEmpty())
+            }
+            Text(
+                stringResource(R.string.picker_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = spacing.medium),
+            )
+            failure?.let {
+                Text(
+                    stringResource(R.string.picker_failed, it),
+                    color = MaterialTheme.clinicalColors.technical,
+                    modifier = Modifier.padding(top = spacing.small),
+                )
+            }
+            error?.let { Text(it, color = MaterialTheme.clinicalColors.technical, modifier = Modifier.padding(top = spacing.small)) }
+        }
+        if (found.isNotEmpty()) {
+            Text(
+                stringResource(R.string.picker_in_range),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = spacing.large, bottom = spacing.small).semantics { heading() },
+            )
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                contentPadding = PaddingValues(bottom = spacing.extraLarge),
+            ) {
+                items(found, key = { it.id }) { sensor -> SensorRow(sensor, onPick = { onPick(sensor) }) }
+            }
+        } else if (!scanning) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.picker_none), style = MaterialTheme.typography.bodyMedium, color = secondary)
             }
         }
+    }
+}
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
-            contentPadding = PaddingValues(bottom = spacing.extraLarge),
-        ) {
-            items(found, key = { it.id }) { sensor ->
-                Panel(Modifier.fillMaxWidth(), onClick = { onPick(sensor) }) {
-                    // Choosing between sensors, the model counts too: the icon, then the model small
-                    // and the id, as "⦿ H10 600D732D", heard as the whole name.
-                    val name = SensorName.of(sensor.name)
-                    val modelStyle = MaterialTheme.typography.labelSmall
-                    val modelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    Text(
-                        buildAnnotatedString {
-                            appendSensorIcon(name.maker ?: stringResource(R.string.sensor_spoken))
-                            append(" ")
-                            name.model?.let { model ->
-                                withStyle(SpanStyle(fontSize = modelStyle.fontSize, color = modelColor)) { append(model) }
-                                append(" ")
-                            }
-                            append(name.id)
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        inlineContent = sensorInlineContent(),
-                    )
-                    Text(
-                        stringResource(R.string.picker_rssi, sensor.rssiDbm),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+/**
+ * A sensor in range, as a recording's row is laid out on Main: its name as the title, the icon,
+ * then the model small and the id, as "⦿ H10 600D732D", heard as the whole name, since choosing
+ * between sensors the model counts too; and its signal under it. A tap does [onPick].
+ */
+@Composable
+private fun SensorRow(sensor: FoundSensor, onPick: () -> Unit) {
+    val spacing = MaterialTheme.spacing
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(), onClick = onPick) {
+        Column(Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)) {
+            val name = SensorName.of(sensor.name)
+            val modelStyle = MaterialTheme.typography.labelSmall
+            Text(
+                buildAnnotatedString {
+                    appendSensorIcon(name.maker ?: stringResource(R.string.sensor_spoken))
+                    append(" ")
+                    name.model?.let { model ->
+                        withStyle(SpanStyle(fontSize = modelStyle.fontSize, color = secondary)) { append(model) }
+                        append(" ")
+                    }
+                    append(name.id)
+                },
+                inlineContent = sensorInlineContent(),
+            )
+            Text(stringResource(R.string.picker_rssi, sensor.rssiDbm), style = MaterialTheme.typography.bodySmall, color = secondary)
         }
     }
 }
