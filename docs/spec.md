@@ -517,6 +517,8 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
 13. **Main is titled "Jabjotjai"**, with the version running above "by benwrk" small and in grey
     beside it (decision `0038`), and its list is headed "Past recordings", under the running
     recording's card.
+14. **A past recording plays once it is opened** in the monitor: it waits paused at its start while
+    it is read, then plays from there, as a video does once it has loaded, where it stayed paused.
 
 ## Later
 

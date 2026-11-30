@@ -281,7 +281,8 @@ class MonitorViewModel private constructor(application: Application, private val
             viewing.copy(endNs = endNs, read = EarlierTrends.Read(segment, trends.heartRateTrend, trends.rrTrend, read.unreadable, read.read))
         }
         val viewing = mutableViewing.value?.takeIf { it.recording.id == recording.id } ?: return
-        mutablePlayback.value = Playback.finished(viewing.startNs, viewing.endNs, nowNs())
+        // Read: it plays from its start, as a video does once it has loaded.
+        mutablePlayback.value = Playback.finished(viewing.startNs, viewing.endNs, nowNs(), paused = false)
         replayStart.value++
     }
 

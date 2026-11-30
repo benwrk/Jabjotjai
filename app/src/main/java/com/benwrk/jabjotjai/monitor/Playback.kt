@@ -29,8 +29,11 @@ sealed interface Playback {
         /** Within this of live counts as live, so a catch-up or a seek to the end lands there. */
         const val LIVE_WITHIN_NS: Long = 1_000_000_000L
 
-        /** A finished recording, paused at [startNs]: where viewing it begins. It is never live. */
-        fun finished(startNs: Long, endNs: Long, nowNs: Long): Past = Past(startNs, nowNs, 1f, paused = true, endNs = endNs)
+        /**
+         * A finished recording at [startNs], where viewing it begins: [paused] while it is read, and
+         * playing from there once it has been (`docs/spec.md` 0.10). It is never live.
+         */
+        fun finished(startNs: Long, endNs: Long, nowNs: Long, paused: Boolean = true): Past = Past(startNs, nowNs, 1f, paused, endNs = endNs)
     }
 }
 

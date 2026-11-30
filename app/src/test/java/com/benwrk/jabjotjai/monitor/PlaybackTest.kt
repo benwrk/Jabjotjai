@@ -114,6 +114,13 @@ class PlaybackTest {
     }
 
     @Test
+    fun aFinishedRecordingOnceReadPlaysFromItsStart() {
+        val read = Playback.finished(startNs = start, endNs = end, nowNs = real, paused = false)
+        assertEquals(Playback.Past(start, real, 1f, paused = false, endNs = end), read)
+        assertEquals(start + 60 * s, read.positionNs(real + 60 * s))
+    }
+
+    @Test
     fun aFinishedRecordingIsNeverLiveWhateverTheRealClockSays() {
         assertEquals(Playback.Past(300 * s, real, 1f, true, end), viewed.seek(300 * s, start, nowNs = real))
         val playing = Playback.Past(start, real, 1f, paused = false, endNs = end)
