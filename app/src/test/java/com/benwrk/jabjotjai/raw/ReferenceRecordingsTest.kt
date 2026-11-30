@@ -5,6 +5,9 @@ import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.earlierSegments
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +23,8 @@ class ReferenceRecordingsTest {
 
     private val recordings = root.walk().filter { it.name.endsWith(".jsonl") }.sortedBy { it.name }.toList()
 
+    private val notes = root.walk().filter { it.name.endsWith(".ending.json") }.sortedBy { it.name }.toList()
+
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
         assertEquals(7, recordings.size)
@@ -34,13 +39,47 @@ class ReferenceRecordingsTest {
         }
     }
 
+    /**
+     * Decoding skips a field the record classes do not have (`ignoreUnknownKeys`), so a field dropped
+     * from a class, or renamed, would still decode and would silently go missing from what the app
+     * reads. Writing each record back and comparing it with the line it came from finds that. The
+     * comparison is of JSON values, not text, because the order of an object's fields means nothing;
+     * `RawCodecTest` pins the exact text the current schema writes. A 1.x line is compared as
+     * [Schema1] renames it, since that is the record the app reads it as.
+     */
+    @Test
+    fun everyLineOfEveryRecordingWritesBackTheFieldsItWasReadFrom() {
+        for (file in recordings) {
+            val lines = file.readLines().filter { it.isNotEmpty() }
+            val decode = RawDecoders.forHeaderLine(lines.first(), file)
+            val renamed = requireNotNull(RawDecoders.schemaOf(lines.first())).major == 1
+            lines.forEachIndexed { index, line ->
+                val record = (decode(line) as RawLine.Record).record
+                val stored = Json.parseToJsonElement(line).jsonObject.let { if (renamed) Schema1.upgrade(it) else it }
+                assertEquals("${file.name} line ${index + 1}", stored, Json.parseToJsonElement(RawCodec.encode(record)))
+            }
+        }
+    }
+
     @Test
     fun everyEndingNoteReadsAndNamesItsSegment() {
-        val notes = root.walk().filter { it.name.endsWith(".ending.json") }.toList()
         assertEquals(4, notes.size)
         for (file in notes) {
             val note = requireNotNull(RawCodec.decodeEnding(file.readText().trim())) { "${file.name} did not read" }
             assertEquals(file.name, file.name.removeSuffix(".ending.json"), note.segment)
+        }
+    }
+
+    /** As [everyLineOfEveryRecordingWritesBackTheFieldsItWasReadFrom], for the notes beside them. */
+    @Test
+    fun everyEndingNoteWritesBackTheFieldsItWasReadFrom() {
+        for (file in notes) {
+            val text = file.readText().trim()
+            val note = requireNotNull(RawCodec.decodeEnding(text)) { "${file.name} did not read" }
+            val stored = Json.parseToJsonElement(text).jsonObject
+            val schema = requireNotNull(RawSchema.parse(stored.getValue("schema").jsonPrimitive.content))
+            val expected = if (schema.major == 1) Schema1.upgradeEnding(stored) else stored
+            assertEquals(file.name, expected, Json.parseToJsonElement(RawCodec.encode(note)))
         }
     }
 
