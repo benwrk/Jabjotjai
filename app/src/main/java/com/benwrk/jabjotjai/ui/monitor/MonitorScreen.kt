@@ -34,14 +34,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -98,6 +96,8 @@ import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.components.rememberFrameClock
+import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import kotlinx.coroutines.delay
@@ -731,29 +731,6 @@ internal fun HideStatusBar() {
         controller?.hide(WindowInsetsCompat.Type.statusBars())
         onDispose { if (dialogWindow == null) controller?.show(WindowInsetsCompat.Type.statusBars()) }
     }
-}
-
-/** The monotonic clock, updated every display frame, for the sweep cursor. */
-@Composable
-private fun rememberFrameClock(): State<Long> {
-    val clock = remember { mutableLongStateOf(SystemClock.elapsedRealtimeNanos()) }
-    LaunchedEffect(Unit) {
-        while (true) withFrameNanos { clock.longValue = SystemClock.elapsedRealtimeNanos() }
-    }
-    return clock
-}
-
-/** The monotonic clock, updated once a second, for the elapsed time and stale readings. */
-@Composable
-private fun rememberSecondsClock(): State<Long> {
-    val clock = remember { mutableLongStateOf(SystemClock.elapsedRealtimeNanos()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            clock.longValue = SystemClock.elapsedRealtimeNanos()
-            delay(1_000.milliseconds)
-        }
-    }
-    return clock
 }
 
 /** Physical scale from the density the device reports, so 25 mm/s is 25 millimetres on the glass. */

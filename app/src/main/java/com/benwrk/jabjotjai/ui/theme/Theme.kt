@@ -78,6 +78,7 @@ fun JabjotjaiTheme(content: @Composable () -> Unit) {
         LocalClinicalColors provides AppClinicalColors,
         LocalSignalColors provides AppSignalColors,
         LocalSpacing provides AppSpacing,
+        LocalLiveStyle provides AppLiveStyle,
     ) {
         MaterialTheme(
             colorScheme = AppColorScheme,

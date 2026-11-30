@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCapture
@@ -112,6 +115,8 @@ fun MainScreen(
     val inBin by viewModel.inBin.collectAsState()
     val recovery by viewModel.recovery.collectAsState()
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
+    // The running recording as the capture service reads it from its raw file, for its panel.
+    val live by Capture.live.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
     // Read again on arrival, and whenever a recording starts or ends.
@@ -197,7 +202,7 @@ fun MainScreen(
                     Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                         failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
                         if (running != null) {
-                            RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, onOpenMonitor)
+                            RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
                         } else {
                             // The offer to resume comes first, as the main action while it shows.
                             val offer = recovery
@@ -346,30 +351,6 @@ private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onS
     }
 }
 
-/** The running recording, on a panel of its own that opens the monitor, as its button does. */
-@Composable
-private fun RunningPanel(running: CaptureState.Running, recording: Recording?, onOpenMonitor: () -> Unit) {
-    val context = LocalContext.current
-    val since = recording?.startWallMs?.let { RecordingText.time(context, it) }
-    Panel(Modifier.fillMaxWidth(), onClick = onOpenMonitor) {
-        val name = SensorName.of(running.sensorName)
-        Text(
-            if (since != null) {
-                withSensor(stringResource(R.string.main_recording_now, since, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))
-            } else {
-                AnnotatedString(stringResource(R.string.ending_running))
-            },
-            style = MaterialTheme.typography.titleMedium,
-            inlineContent = sensorInlineContent(),
-        )
-        FilledActionButton(
-            stringResource(R.string.main_recording_open),
-            onClick = onOpenMonitor,
-            modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
-        )
-    }
-}
-
 /**
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
  * how long, then its sensor, how it ended, its interruptions and its size, with what it lost in
@@ -478,18 +459,11 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
     val warning = MaterialTheme.clinicalColors.warning
 
     // Each part, and whether it tells of something lost, which is a warning and so in amber
-    // (docs/rules/ui.md): the interruptions and the time they lost, a missing beginning, and nothing
-    // recorded.
+    // (docs/rules/ui.md): what [lostParts] names, and nothing recorded.
     fun parts(length: (Long) -> String): List<Pair<String, Boolean>> = buildList {
         add(recording.sensor.name to false)
         add(RecordingText.ending(context, recording.ending) to false)
-        if (recording.interruptions > 0) {
-            add(
-                resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)) to
-                    true,
-            )
-        }
-        if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing) to true)
+        addAll(lostParts(resources, recording, length).map { it to true })
         add(RecordingText.size(context, recording.bytes) to false)
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded) to true)
     }
@@ -505,6 +479,18 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
         }
     }
     return shown to parts { Durations.spoken(resources, it) }.joinToString(", ") { it.first }
+}
+
+/**
+ * What [recording] lost, as its row and Main's panel for the running recording word it: its
+ * interruptions and the time they lost, and a missing beginning, each with its lengths written by
+ * [length].
+ */
+internal fun lostParts(resources: Resources, recording: Recording, length: (Long) -> String): List<String> = buildList {
+    if (recording.interruptions > 0) {
+        add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
+    }
+    if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
 }
 
 /**

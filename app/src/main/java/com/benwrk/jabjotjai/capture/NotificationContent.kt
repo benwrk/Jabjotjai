@@ -1,7 +1,10 @@
 package com.benwrk.jabjotjai.capture
 
+import android.content.res.Resources
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
+import com.benwrk.jabjotjai.raw.RawEvents
 
 /**
  * What the recording's notification says, taken from the raw file as read so far. Equal contents mean
@@ -23,6 +26,16 @@ data class NotificationContent(
     val batteryPercentage: Int?,
     val readFailed: Boolean,
 ) {
+    /** The connection in words, as a screen reader hears it on Main's panel for the running recording. */
+    fun connectionText(resources: Resources): String = resources.getString(
+        when (connection) {
+            RawEvents.CONNECTED -> R.string.monitor_connected
+            RawEvents.CONNECTING -> R.string.monitor_connecting
+            RawEvents.DISCONNECTED -> R.string.monitor_disconnected
+            else -> R.string.monitor_waiting
+        },
+    )
+
     companion object {
         /** Before anything has been read. */
         val STARTING = NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = false)

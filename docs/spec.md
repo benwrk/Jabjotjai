@@ -500,6 +500,18 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
    running. Its files' section opens and closes with Material's expand icon at its end.
 10. **What a recording lost is in amber**, on Main and on its page: its interruptions and the time
     they lost, a missing beginning, and nothing recorded, where only nothing recorded was before.
+11. **Main shows the running recording live**, on a panel in place of the words "Recording since
+    02:51" and an Open the monitor button. A strip of the last four seconds of ECG runs from edge to
+    edge across its top. Under it the panel is laid out as a list row. Its title is the row's, when
+    it started and for how long, with a red dot that flashes before it, as LIVE has on the monitor's
+    playback bar; at its end are the heart rate, its number alone, and the monitor's heart that
+    lights at each beat, as the monitor lays them out. Its details are the row's but for how it
+    ended, with the size growing as it records. Under them are the connection, the gap count, the
+    sensor's battery and skin contact, with the monitor's icons. A value that changes keeps the room
+    of its widest, so nothing beside it moves. A tap opens the monitor, as a row's does. It is for a
+    glance: a heart rate gone stale is a dash, and the strip breaks where samples are missing and is
+    left empty when frames stop, never drawn flat. It reads the raw file only while the app is on
+    screen.
 
 ## Later
 

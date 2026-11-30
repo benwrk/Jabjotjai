@@ -50,6 +50,31 @@ class Spacing(
     val extraLarge: Dp,
 )
 
+/**
+ * How a screen shows that a recording is live: a red mark that flashes beside LIVE, as the
+ * monitor's playback bar has it; and a strip of the last seconds of ECG, with the readings under
+ * it. The heart that lights at each beat is the monitor's own.
+ */
+@Immutable
+class LiveStyle(
+    /** The live mark's red: the monitor's, and the one red not on an alarm or a destructive action. */
+    val markColour: Color,
+    /**
+     * The connection's icon while the sensor is connected: the monitor's green, so the icon reads
+     * the same on both, as its amber and red do (`docs/rules/ui.md`).
+     */
+    val connectedColour: Color,
+    val markSize: Dp,
+    /** The mark's opacity at the low point of its pulse. */
+    val markDimAlpha: Float,
+    /** One pulse of the mark, from full to dim and back, in ms. */
+    val markPeriodMs: Int,
+    val stripHeight: Dp,
+    val stripStroke: Dp,
+    /** A reading's icon beside its value, such as the sensor's battery and skin contact. */
+    val readingIcon: Dp,
+)
+
 internal val AppClinicalColors = ClinicalColors(
     alarm = Palette.AlarmRed,
     onAlarm = Palette.Black,
@@ -76,17 +101,29 @@ internal val AppSpacing = Spacing(
     extraLarge = 24.dp,
 )
 
+internal val AppLiveStyle = LiveStyle(
+    markColour = Palette.AlarmRed,
+    connectedColour = Palette.SignalGreen,
+    markSize = 10.dp,
+    markDimAlpha = 0.2f,
+    markPeriodMs = 1_000,
+    stripHeight = 64.dp,
+    stripStroke = 1.5.dp,
+    readingIcon = 18.dp,
+)
+
 // The tokens travel down the composition as Material's own do. "Static" because they never change
 // while the app runs, so Compose need not track who reads them. The defaults are the app's own
 // values, so a component composed without [JabjotjaiTheme], as in a test, still draws.
 internal val LocalClinicalColors = staticCompositionLocalOf { AppClinicalColors }
 internal val LocalSignalColors = staticCompositionLocalOf { AppSignalColors }
 internal val LocalSpacing = staticCompositionLocalOf { AppSpacing }
+internal val LocalLiveStyle = staticCompositionLocalOf { AppLiveStyle }
 
 // Extension properties on Material's own theme object, so a screen reads the app's tokens the way
 // it reads Material's: `MaterialTheme.spacing.large` beside `MaterialTheme.colorScheme.primary`.
 // The receiver is there for that reading alone and is never used, which the IDE's
-// UnusedReceiverParameter inspection reports; it is suppressed for these three.
+// UnusedReceiverParameter inspection reports; it is suppressed for each.
 
 /** The alarm, warning and technical-fault colours. */
 @Suppress("UnusedReceiverParameter")
@@ -105,3 +142,9 @@ val MaterialTheme.signalColors: SignalColors
 val MaterialTheme.spacing: Spacing
     @Composable @ReadOnlyComposable
     get() = LocalSpacing.current
+
+/** How a screen shows that a recording is live. */
+@Suppress("UnusedReceiverParameter")
+val MaterialTheme.liveStyle: LiveStyle
+    @Composable @ReadOnlyComposable
+    get() = LocalLiveStyle.current

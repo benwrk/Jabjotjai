@@ -6,9 +6,12 @@
     <string name="main_start_with">Start with %1$s</string>
     <string name="main_start">Start</string>
     <string name="main_another_sensor">Another sensor</string>
-    <!-- The running recording, at the top of Main: when it started and its sensor. -->
-    <string name="main_recording_now">Recording since %1$s · %2$s</string>
-    <string name="main_recording_open">Open the monitor</string>
+    <!-- Main's panel for the running recording: what a screen reader hears for its red live mark, and
+         the sensor's battery level beside its icon. -->
+    <string name="main_live_mark">Recording now</string>
+    <string name="main_live_percentage">%1$d%%</string>
+    <!-- What a screen reader hears where the panel shows a dash for the heart rate. -->
+    <string name="main_live_hr_unknown">Heart rate unknown</string>
     <string name="main_empty">No recordings yet. Start finds your Polar H10 and records until you stop it.</string>
     <string name="main_bin">Bin</string>
     <!-- The bin's icon on Main's top bar, as a screen reader hears it while the bin holds recordings. -->

@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -29,14 +30,15 @@ private const val FLASH_NS = 150_000_000L
  * The heart beside the heart-rate numeric: lit for a moment at each of the sensor's beats, dim in
  * between. The beats are the same ones the beep sounds ([Capture.live]), so the two stay in step.
  * Its brightness is computed in the layer's draw block, which reads the clock, so it follows every
- * display frame without recomposing anything.
+ * display frame without recomposing anything. Drawn in [color]: the monitor's green there, and the
+ * theme's heart-rate colour on Main's panel for the running recording.
  */
 @Composable
-fun BeatHeart(beats: () -> List<Long>, nowMonoNs: State<Long>, modifier: Modifier = Modifier) {
+fun BeatHeart(beats: () -> List<Long>, nowMonoNs: State<Long>, modifier: Modifier = Modifier, color: Color = MonitorColors.Ecg) {
     Image(
         painter = painterResource(R.drawable.ic_heart),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(MonitorColors.Ecg),
+        colorFilter = ColorFilter.tint(color),
         modifier = modifier.graphicsLayer {
             val now = nowMonoNs.value
             val last = beats().lastOrNull { it <= now }
