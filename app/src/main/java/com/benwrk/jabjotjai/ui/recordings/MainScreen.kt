@@ -14,10 +14,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,7 +93,6 @@ fun MainScreen(
     val loaded by viewModel.loaded.collectAsState()
     val inBin by viewModel.inBin.collectAsState()
     val recovery by viewModel.recovery.collectAsState()
-    val notice by viewModel.notice.collectAsState()
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -103,32 +100,7 @@ fun MainScreen(
     // Read again on arrival, and whenever a recording starts or ends.
     LaunchedEffect(running?.file) { viewModel.refresh() }
 
-    // LocalResources, unlike LocalContext's, follows a configuration change such as the language.
-    val resources = LocalResources.current
-    LaunchedEffect(notice) {
-        val shown = notice ?: return@LaunchedEffect
-        val (text, action) = when (shown) {
-            is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.deleted.size, shown.deleted.size) to
-                resources.getString(R.string.notice_undo)
-            is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
-            is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null
-        }
-        val result = try {
-            snackbar.showSnackbar(text, actionLabel = action, duration = SnackbarDuration.Long)
-        } finally {
-            // Shown once, however it ends. Leaving Main while it shows cancels this; were it kept,
-            // it would come back the next time Main appears, after whatever was done meanwhile,
-            // with an Undo that could name a recording already restored.
-            viewModel.dismissNotice(shown)
-        }
-        if (result == SnackbarResult.ActionPerformed) {
-            when (shown) {
-                is Notice.Deleted -> viewModel.restore(shown.deleted)
-                is Notice.NothingRecorded -> viewModel.restore(listOf(shown.deleted))
-                is Notice.Failed -> Unit
-            }
-        }
-    }
+    ShowNotices(viewModel, snackbar)
 
     val recordings = list.recordings.filter { running == null || !it.holds(running.file) }
     val lastSensor = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }

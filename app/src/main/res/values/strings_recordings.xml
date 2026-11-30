@@ -43,6 +43,11 @@
         <item quantity="one">Recording moved to the bin</item>
         <item quantity="other">%1$d recordings moved to the bin</item>
     </plurals>
+    <!-- Said on the bin's page when Restore has put a recording back on Main. -->
+    <plurals name="notice_restored">
+        <item quantity="one">Recording restored to the list</item>
+        <item quantity="other">%1$d recordings restored to the list</item>
+    </plurals>
     <string name="notice_undo">Undo</string>
     <string name="notice_nothing_recorded">Nothing was recorded, so the recording went to the bin.</string>
     <string name="notice_restore">Restore</string>

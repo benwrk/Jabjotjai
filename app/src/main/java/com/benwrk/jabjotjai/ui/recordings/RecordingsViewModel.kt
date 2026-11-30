@@ -24,13 +24,19 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-/** Something Main tells the user once, with an action where one undoes it. */
+/** Something Main or the bin tells the user once, with an action where one undoes it (see [ShowNotices]). */
 sealed interface Notice {
     /** [deleted] went to the bin at the user's asking; Undo restores them. */
     data class Deleted(val deleted: List<DeletedRecording>) : Notice
 
     /** [deleted] went to the bin when it stopped, because nothing was recorded in it; Restore restores it. */
     data class NothingRecorded(val deleted: DeletedRecording) : Notice
+
+    /**
+     * [count] recordings were restored from the bin. Said only on the bin's page, where a restored
+     * recording leaves the list; on Main, after Undo, it can be seen coming back.
+     */
+    data class Restored(val count: Int) : Notice
 
     /** Something asked for could not be done, and [message] says why. */
     data class Failed(val message: String) : Notice
@@ -122,13 +128,17 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         if (deleted.isNotEmpty() && mutableNotice.value !is Notice.Failed) mutableNotice.value = Notice.Deleted(deleted)
     }
 
-    fun restore(deleted: List<DeletedRecording>) = launchIo {
-        try {
+    /** Restores [deleted] from the bin; with [say], says so once it is done (see [Notice.Restored]). */
+    fun restore(deleted: List<DeletedRecording>, say: Boolean = false) = launchIo {
+        val restored = try {
             deleted.forEach(bin::restore)
+            true
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
+            false
         }
         readAll()
+        if (restored && say) mutableNotice.value = Notice.Restored(deleted.size)
     }
 
     fun deleteForGood(deleted: List<DeletedRecording>) = launchIo {
@@ -143,7 +153,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     /** When [deleted] is deleted for good, on the device's wall clock. */
     fun goesForGoodAtWallMs(deleted: DeletedRecording): Long = bin.goesForGoodAtWallMs(deleted)
 
-    /** Forgets [shown], once Main has shown it; a newer notice that has taken its place stays. */
+    /** Forgets [shown], once it has been shown; a newer notice that has taken its place stays. */
     fun dismissNotice(shown: Notice) {
         mutableNotice.compareAndSet(shown, null)
     }
