@@ -66,6 +66,29 @@ class ReferenceRecordingsTest {
         }
     }
 
+    /** Readers pass over lines by what [RecordType] and [monoNsOf] tell from their text, in every schema. */
+    @Test
+    fun everyLineOfEveryRecordingIsToldItsTypeAndTimeWithoutDecoding() {
+        for (file in recordings) {
+            val lines = file.readLines().filter { it.isNotEmpty() }
+            val decode = RawDecoders.forHeaderLine(lines.first(), file)
+            lines.forEachIndexed { index, line ->
+                val record = (decode(line) as RawLine.Record).record
+                val type = when (record) {
+                    is HeaderRecord -> RecordType.HEADER
+                    is EventRecord -> RecordType.EVENT
+                    is EcgRecord -> RecordType.ECG
+                    is AccRecord -> RecordType.ACC
+                    is HrRecord -> RecordType.HR
+                    is GapRecord -> RecordType.GAP
+                    is EndRecord -> RecordType.END
+                }
+                val monoNs = if (record is HeaderRecord) record.start.monoNs else record.receivedAt()?.monoNs
+                assertEquals("${file.name} line ${index + 1}", type to monoNs, RecordType.of(line) to monoNsOf(line))
+            }
+        }
+    }
+
     @Test
     fun everyEndingNoteReadsAndNamesItsSegment() {
         assertEquals(4, notes.size)

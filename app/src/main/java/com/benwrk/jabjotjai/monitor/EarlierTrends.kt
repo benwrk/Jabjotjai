@@ -12,6 +12,8 @@ import com.benwrk.jabjotjai.raw.RawFileLines
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawTail
+import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.monoNsOf
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -127,8 +129,8 @@ fun readRecordingTrends(
  * on [clock]'s clock and ended with a break, so the interruption between two segments is never
  * joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past reader (see
  * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is told from
- * its start, and its time from its `"mono_ns":` field, so the waveform lines that make up most of a
- * file cost little more than their reading.
+ * how it opens ([RecordType]), and its time from its `"mono_ns":` field ([monoNsOf]), so the
+ * waveform lines that make up most of a file cost little more than their reading.
  *
  * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
  * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
@@ -176,7 +178,7 @@ private fun readSegments(
                         if (time > last) last = time
                     }
                     val use = decode ?: RawDecoders.forHeaderLine(line, file).also { decode = it }
-                    if (!line.startsWith(HR_LINE) && !line.startsWith(GAP_LINE) && !line.startsWith(EVENT_LINE)) continue
+                    if (RecordType.of(line) !in TRENDS_AND_STATE) continue
                     val decoded = use(line)
                     model.acceptEarlier(decoded, shift)
                     val record = (decoded as? RawLine.Record)?.record ?: continue
@@ -199,32 +201,11 @@ private fun readSegments(
     return EarlierTrendsRead(segments, total, unreadable, finished = true, read)
 }
 
-/**
- * The time in a raw line's `"mono_ns":` field, found as text rather than by decoding the line; for
- * a header, its start. A gap line has none: its times are `from_mono_ns` and `to_mono_ns`.
- */
-internal fun monoNsOf(line: String): Long? {
-    val at = line.indexOf(MONO_FIELD)
-    if (at < 0) return null
-    var i = at + MONO_FIELD.length
-    var value = 0L
-    var digits = 0
-    while (i < line.length && line[i] in '0'..'9') {
-        value = value * 10 + (line[i] - '0')
-        i++
-        digits++
-    }
-    return value.takeIf { digits > 0 }
-}
-
-private const val MONO_FIELD = "\"mono_ns\":"
-
 /** How many lines pass between looks at whether to stop and how far reading has got. */
 private const val CHECK_EVERY_LINES = 256
 
-private const val HR_LINE = "{\"type\":\"hr\""
-private const val GAP_LINE = "{\"type\":\"gap\""
-private const val EVENT_LINE = "{\"type\":\"event\""
+/** The types [readSegments] decodes: those that carry the trends or change the state. */
+private val TRENDS_AND_STATE = setOf(RecordType.HR, RecordType.GAP, RecordType.EVENT)
 
 /**
  * Where the history of the segments a recording continues stands, for the running [segment]; or,

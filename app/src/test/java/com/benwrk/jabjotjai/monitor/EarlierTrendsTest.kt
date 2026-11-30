@@ -17,7 +17,6 @@ import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -198,12 +197,6 @@ class EarlierTrendsTest {
         val offsetOf103 = file.readLines().take(3).sumOf { it.length + 1 }.toLong()
         assertEquals(offsetOf103, mapped.timeline.markAtOrBefore(103 * s + shift)?.offset)
         assertEquals(RawEvents.CONNECTED, mapped.timeline.stateAt(102 * s + shift).connection)
-    }
-
-    @Test
-    fun aLinesTimeIsReadFromItsMonoField() {
-        assertEquals(42L, monoNsOf("{\"type\":\"ecg\",\"wall_ms\":1,\"mono_ns\":42,\"t_ns\":[]}"))
-        assertNull(monoNsOf("{\"type\":\"gap\",\"from_mono_ns\":5}"))
     }
 
     @Test
