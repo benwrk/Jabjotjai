@@ -17,9 +17,15 @@ import com.polar.sdk.api.model.PolarHealthThermometerData
 import com.polar.sdk.api.model.PolarDeviceInfo
 import com.polar.sdk.api.model.PolarSensorSetting
 import com.polar.sdk.api.model.PolarSensorSetting.SettingType
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -27,8 +33,10 @@ import kotlinx.coroutines.launch
  * events, the sensor's information and battery as events, and the ECG, accelerometer and
  * heart-rate streams as frames, each stamped with the device's clocks when it arrives.
  *
- * Everything runs on [scope], which must be single-threaded: SDK callbacks are stamped on arrival
- * and then handed over to it, so the segment sees one ordered sequence of calls.
+ * Everything that touches the segment runs on [scope], which must be single-threaded, so the
+ * segment sees one ordered sequence of calls. What the SDK reports is stamped before it is handed
+ * over: a callback on the thread the SDK calls it on, a stream's frames on [intake] (see
+ * [stampedOnArrival]).
  *
  * Every SDK call names the sensor by the Bluetooth [address] the scan saw it advertising from, not
  * by [deviceId], the SDK's name for the sensor's id. The SDK resolves a device id to the first of
@@ -44,6 +52,7 @@ class PolarH10Link(
     private val segment: SegmentCapture,
     private val clock: DeviceClock,
     private val scope: CoroutineScope,
+    private val intake: CoroutineDispatcher,
 ) {
 
     /** A stream's collection, and the connection it was started on. */
@@ -80,6 +89,28 @@ class PolarH10Link(
         val stamp = clock.stamp()
         scope.launch { if (!stopped) block(stamp) }
     }
+
+    /** A frame as the SDK delivered it, and when it arrived. */
+    private data class Arrival<T>(val stamp: Stamp, val frame: T)
+
+    /**
+     * Takes a stream's frames from the SDK on [intake], stamps each as it comes, and hands them to
+     * the capture thread through a buffer with no limit, so a write or a sync that keeps the
+     * capture thread waiting delays frames rather than losing them, and does not move their
+     * receive times.
+     *
+     * The SDK hands each frame to a collector through a buffer of 64 (`Channel.BUFFERED`) with
+     * `trySend`, discarding the result, so a frame that finds the buffer full is dropped without a
+     * word; and the job that empties that buffer runs in the collector's context
+     * (`BlePMDClient.safeParseAndEmit`, `BleHrClient` and `ChannelUtils.monitorNotifications`,
+     * SDK 9.0.0, read from its bytecode on 2026-11-30). Collected on the capture thread, which also
+     * writes and syncs the file, any wait of 64 frames there, about 11 s of accelerometer frames at
+     * the pace the test sensor sent them, would lose frames and leave no gap to show for it.
+     * [intake] does nothing else, so it keeps that buffer empty. A frame kept waiting here costs
+     * memory until it is written; one dropped in the SDK is gone.
+     */
+    private fun <T> Flow<T>.stampedOnArrival(): Flow<Arrival<T>> =
+        map { Arrival(clock.stamp(), it) }.flowOn(intake).buffer(Channel.UNLIMITED)
 
     private fun event(stamp: Stamp, event: String) = EventRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, event = event)
 
@@ -211,8 +242,7 @@ class PolarH10Link(
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ECG)
         val selected = StreamSettings.choose(available.settings, preferred = emptyMap())
         recordSettings(RawStreams.ECG, available, selected)
-        api.startEcgStreaming(address, PolarSensorSetting(selected)).collect { data ->
-            val stamp = clock.stamp()
+        api.startEcgStreaming(address, PolarSensorSetting(selected)).stampedOnArrival().collect { (stamp, data) ->
             val samples = data.samples.map {
                 it as? EcgSample ?: throw IllegalStateException("unexpected ECG sample type ${it::class.simpleName}")
             }
@@ -224,8 +254,7 @@ class PolarH10Link(
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ACC)
         val selected = StreamSettings.choose(available.settings, preferred = ACC_PREFERRED)
         recordSettings(RawStreams.ACC, available, selected)
-        api.startAccStreaming(address, PolarSensorSetting(selected)).collect { data ->
-            val stamp = clock.stamp()
+        api.startAccStreaming(address, PolarSensorSetting(selected)).stampedOnArrival().collect { (stamp, data) ->
             val samples = data.samples
             stored {
                 segment.frame(
@@ -244,8 +273,7 @@ class PolarH10Link(
 
     private suspend fun streamHr() {
         stored { segment.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
-        api.startHrStreaming(address).collect { data ->
-            val stamp = clock.stamp()
+        api.startHrStreaming(address).stampedOnArrival().collect { (stamp, data) ->
             for (sample in data.samples) {
                 stored {
                     segment.frame(

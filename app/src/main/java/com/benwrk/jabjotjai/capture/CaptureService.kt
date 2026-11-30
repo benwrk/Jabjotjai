@@ -82,6 +82,14 @@ class CaptureService : Service() {
     )
 
     /**
+     * The intake thread: takes the streams' frames from the SDK and stamps them, and nothing else,
+     * so that a write keeping the capture thread waiting cannot back up into the SDK, which drops
+     * frames it cannot hand on (see [PolarH10Link]).
+     */
+    private val intakeExecutor = Executors.newSingleThreadExecutor { Thread(it, "jabjotjai-intake") }
+    private val intakeDispatcher = intakeExecutor.asCoroutineDispatcher()
+
+    /**
      * Everything that follows the recording rather than making it: the reader behind
      * [Capture.live], the notification and the beat beep, on the main thread unless they move off
      * it. Separate from [scope] because a failure here must not end the recording: it is logged,
@@ -196,7 +204,7 @@ class CaptureService : Service() {
             liveScope.launch { beepWhileWanted() }
             this@CaptureService.file = file
             segment = newSegment
-            link = PolarH10Link(api, sensorId, sensorAddress, newSegment, clock, scope).also { it.connect() }
+            link = PolarH10Link(api, sensorId, sensorAddress, newSegment, clock, scope, intakeDispatcher).also { it.connect() }
             Capture.publish(CaptureState.Running(file, sensorId, sensorName))
             var sinceRenewalMs = 0L
             while (isActive && !newSegment.ended) {
@@ -332,6 +340,7 @@ class CaptureService : Service() {
         letGo()
         scope.cancel()
         captureExecutor.shutdown()
+        intakeExecutor.shutdown()
         super.onDestroy()
     }
 

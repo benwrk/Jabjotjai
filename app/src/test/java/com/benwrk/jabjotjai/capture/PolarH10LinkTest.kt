@@ -1,0 +1,215 @@
+package com.benwrk.jabjotjai.capture
+
+import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.RawWriter
+import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
+import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
+import com.polar.sdk.api.PolarBleApiCallbackProvider
+import com.polar.sdk.api.model.EcgSample
+import com.polar.sdk.api.model.PolarAccelerometerData
+import com.polar.sdk.api.model.PolarDeviceInfo
+import com.polar.sdk.api.model.PolarEcgData
+import com.polar.sdk.api.model.PolarHrData
+import com.polar.sdk.api.model.PolarSensorSetting
+import com.polar.sdk.api.model.PolarSensorSetting.SettingType
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Collections
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * These drive [PolarH10Link] on real threads, as the capture service does, with a sensor that hands
+ * frames on the way the SDK does, and read back the file it wrote.
+ */
+class PolarH10LinkTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val captureExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-capture") }
+    private val captureDispatcher = captureExecutor.asCoroutineDispatcher()
+    private val intakeExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-intake") }
+    private val failures: MutableList<Throwable> = Collections.synchronizedList(mutableListOf())
+    private val scope = CoroutineScope(SupervisorJob() + captureDispatcher + CoroutineExceptionHandler { _, e -> failures += e })
+
+    @After
+    fun shutDown() {
+        scope.cancel()
+        captureExecutor.shutdownNow()
+        intakeExecutor.shutdownNow()
+    }
+
+    @Test
+    fun framesThatArriveWhileAWriteWaitsAreAllWrittenAndStampedWhenTheyArrived() {
+        val file = File(temp.root, "segment.jsonl")
+        val waiting = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holdNextEcg = AtomicBoolean(true)
+        val writer = RawWriter.createWithSync(
+            file,
+            monoNs = TestClock::monoNs,
+            syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS,
+            // The first frame's write waits until released, as a slow write or sync to storage would.
+            writeBytes = { out, bytes ->
+                if (bytes.decodeToString().startsWith(ECG_LINE) && holdNextEcg.getAndSet(false)) {
+                    waiting.countDown()
+                    release.await()
+                }
+                out.write(bytes)
+            },
+            sync = {},
+        )
+        val sensor = SdkLikeSensor()
+        val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), TestClock, scope, intakeExecutor.asCoroutineDispatcher())
+        scope.launch { link.connect() }
+        assertTrue("the ECG stream was never collected", sensor.collected.await(5, TimeUnit.SECONDS))
+
+        sensor.deliver(ecgFrame(0))
+        assertTrue("the first frame's write never started", waiting.await(5, TimeUnit.SECONDS))
+        var taking = true
+        for (batch in 0 until BATCHES) {
+            // Fewer than the SDK's 64 at a time, as at the sensor's own pace, so that only a
+            // collector that has stopped taking frames can fill its buffer.
+            for (i in 1..BATCH) sensor.deliver(ecgFrame(batch * BATCH + i))
+            if (taking) taking = sensor.awaitTaken(timeoutMs = 2_000)
+        }
+        val waitEndedNs = TestClock.monoNs()
+        release.countDown()
+
+        val sent = (0..BATCHES * BATCH).map { listOf(it.toLong()) }
+        awaitEcgLines(file, sent.size)
+        runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+
+        val ecg = written(file).filterIsInstance<EcgRecord>()
+        assertEquals("frames dropped by the SDK's buffer: ${sensor.dropped.get()}", sent, ecg.map { it.tNs })
+        val stampedLate = ecg.filter { it.monoNs >= waitEndedNs }.map { it.tNs }
+        assertEquals("frames stamped after the write stopped waiting", emptyList<List<Long>>(), stampedLate)
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    private fun ecgFrame(index: Int) = PolarEcgData(listOf(EcgSample(index.toLong(), 100)))
+
+    private fun written(file: File): List<RawRecord> =
+        file.readLines().filter { it.isNotBlank() }.map { (RawCodec.decode(it) as RawLine.Record).record }
+
+    /** Waits until [count] ECG lines are in [file], or 5 s have passed; the assertions say which. */
+    private fun awaitEcgLines(file: File, count: Int) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (file.readLines().count { it.startsWith(ECG_LINE) } < count && System.nanoTime() < deadline) Thread.sleep(10)
+    }
+
+    private object TestClock : DeviceClock {
+        override fun wallMs(): Long = System.currentTimeMillis()
+        override fun monoNs(): Long = System.nanoTime()
+    }
+
+    /**
+     * A sensor that hands frames on the way the Polar SDK 9.0.0 does (`BlePMDClient.safeParseAndEmit`
+     * and `ChannelUtils.monitorNotifications`, read from its bytecode on 2026-11-30): each collector
+     * of a stream gets a buffer of 64 ([Channel.BUFFERED]), which [deliver] fills with `trySend`,
+     * dropping a frame that finds it full, and a job in the collector's context moves frames from it
+     * into the flow. It connects at once, and only its ECG stream delivers anything.
+     */
+    private class SdkLikeSensor : SensorApi {
+        private val ecgBuffers = CopyOnWriteArraySet<Channel<PolarEcgData>>()
+        @Volatile private var callback: PolarBleApiCallbackProvider? = null
+        private val accepted = AtomicInteger()
+        private val taken = AtomicInteger()
+        val dropped = AtomicInteger()
+        val collected = CountDownLatch(1)
+
+        /** What the SDK does with each frame the sensor sends: offers it to every collector's buffer. */
+        fun deliver(frame: PolarEcgData) {
+            for (buffer in ecgBuffers) {
+                if (buffer.trySend(frame).isSuccess) accepted.incrementAndGet() else dropped.incrementAndGet()
+            }
+        }
+
+        /** Waits until every frame [deliver] put in a buffer has been taken out of it; false if [timeoutMs] runs out first. */
+        fun awaitTaken(timeoutMs: Long): Boolean {
+            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            while (taken.get() < accepted.get()) {
+                if (System.nanoTime() > deadline) return false
+                Thread.sleep(1)
+            }
+            return true
+        }
+
+        override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
+            this.callback = callback
+        }
+
+        override fun connectToDevice(identifier: String) {
+            val callback = checkNotNull(callback)
+            callback.deviceConnected(PolarDeviceInfo(DEVICE_ID, ADDRESS, -50, "Polar H10 $DEVICE_ID", true, true, false, false))
+            callback.bleSdkFeatureReady(DEVICE_ID, PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        }
+
+        override fun disconnectFromDevice(identifier: String) = Unit
+
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = when (feature) {
+            PolarDeviceDataType.ECG -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 130, SettingType.RESOLUTION to 14))
+            else -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 200, SettingType.RESOLUTION to 16, SettingType.RANGE to 8))
+        }
+
+        override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = callbackFlow {
+            val buffer = Channel<PolarEcgData>(Channel.BUFFERED)
+            ecgBuffers += buffer
+            launch {
+                for (frame in buffer) {
+                    taken.incrementAndGet()
+                    send(frame)
+                }
+            }
+            collected.countDown()
+            awaitClose {
+                ecgBuffers -= buffer
+                buffer.cancel()
+            }
+        }
+
+        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
+            flow { awaitCancellation() }
+
+        override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow { awaitCancellation() }
+
+        override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
+    }
+
+    private companion object {
+        const val DEVICE_ID = "0FA4E001"
+        const val ADDRESS = "02:00:00:00:00:01"
+        const val ECG_LINE = "{\"type\":\"ecg\""
+
+        /** 200 frames in all, while the first is being written: well past the SDK's 64. */
+        const val BATCHES = 4
+        const val BATCH = 50
+    }
+}
