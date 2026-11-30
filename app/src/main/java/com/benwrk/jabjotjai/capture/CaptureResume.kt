@@ -7,16 +7,11 @@ import android.util.Log
 import androidx.core.content.edit
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
-import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.ProcessExit
 import com.benwrk.jabjotjai.raw.RawCodec
-import com.benwrk.jabjotjai.raw.RawDecoders
-import com.benwrk.jabjotjai.raw.RawFileEnd
 import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
-import com.benwrk.jabjotjai.raw.RawSchema
-import com.benwrk.jabjotjai.raw.RawTail
-import com.benwrk.jabjotjai.raw.UnreadableRawFileException
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
@@ -258,8 +253,9 @@ object CaptureRecovery {
      * failure; an existing note is never written over.
      */
     internal fun inspect(file: File, segment: String, notedWallMs: Long, exitAfter: (startWallMs: Long?) -> ProcessExit?): Inspection = try {
-        val header = RawTail.readHeader(file)
-        val lines = if (header == null) emptyList() else RawFileEnd.lastLineTexts(file).map(decoderFor(header, file))
+        val reader = RawReader(file)
+        val header = reader.header()
+        val lines = if (header == null) emptyList() else reader.lastLines().map { it.decoded }
         val noteFile = ending(file)
         when {
             lines.any { it is RawLine.Record && it.record is EndRecord } -> Inspection.Ended
@@ -280,10 +276,6 @@ object CaptureRecovery {
     } catch (e: IOException) {
         Inspection.Failed(e.message ?: e.toString())
     }
-
-    private fun decoderFor(header: HeaderRecord, file: File): (String) -> RawLine =
-        RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)
-            ?: throw UnreadableRawFileException("$file declares schema ${header.schema}, which this build cannot read")
 
     /** The operating system's record of the app's last process exit after the segment began, if it kept one. */
     private fun lastExit(context: Context, startWallMs: Long?): ProcessExit? {

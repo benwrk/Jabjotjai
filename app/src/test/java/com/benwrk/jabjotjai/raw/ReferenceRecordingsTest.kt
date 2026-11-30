@@ -114,7 +114,7 @@ class ReferenceRecordingsTest {
     @Test
     fun aResumedRecordingsTrendsReachBackThroughTheSegmentItContinues() {
         val directory = File(root, "1.2")
-        val current = requireNotNull(RawTail.readHeader(File(directory, "20261127T131715Z-5794.jsonl")))
+        val current = requireNotNull(RawReader(File(directory, "20261127T131715Z-5794.jsonl")).header())
         assertEquals(listOf("20261127T131351Z-3af1.jsonl"), earlierSegments(directory, current).segments.map { it.first.name })
 
         val model = MonitorModel()
@@ -129,7 +129,7 @@ class ReferenceRecordingsTest {
     @Test
     fun aSegmentWhoseEarlierSegmentIsNotKeptHasNothingToReachBackTo() {
         val directory = File(root, "1.2")
-        val current = requireNotNull(RawTail.readHeader(File(directory, "20261127T152036Z-31fd.jsonl")))
+        val current = requireNotNull(RawReader(File(directory, "20261127T152036Z-31fd.jsonl")).header())
         // The segment it continues is not among the reference recordings, so the chain breaks there.
         assertEquals(EarlierChain(segments = emptyList(), brokenAt = current.continues), earlierSegments(directory, current))
     }

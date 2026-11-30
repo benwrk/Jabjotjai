@@ -4,15 +4,11 @@ import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawCodec
-import com.benwrk.jabjotjai.raw.RawDecoders
-import com.benwrk.jabjotjai.raw.RawFileEnd
 import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
-import com.benwrk.jabjotjai.raw.RawSchema
-import com.benwrk.jabjotjai.raw.RawTail
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
-import com.benwrk.jabjotjai.raw.UnreadableRawFileException
 import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
@@ -120,13 +116,12 @@ object RecordingIndex {
 
     /** The segment in [file], or null if the file has no complete first line. */
     internal fun readSegment(file: File): Segment? {
-        val header = RawTail.readHeader(file) ?: return null
-        val decode = RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)
-            ?: throw UnreadableRawFileException("$file declares schema ${header.schema}, which this build cannot read")
+        val reader = RawReader(file)
+        val header = reader.header() ?: return null
         // Decoded from the end, and only as far as the last line that has a receive time: decoding
         // the whole of every file's last part made listing 87 files take 1.7 s on an emulator.
-        val records = RawFileEnd.lastLineTexts(file).asReversed().asSequence()
-            .mapNotNull { (decode(it) as? RawLine.Record)?.record }
+        val records = reader.lastLines().asReversed().asSequence()
+            .mapNotNull { (it.decoded as? RawLine.Record)?.record }
         val lastRecords = records.takeUntil { it.receivedAt() != null }
         // An `end` record is the last a file holds.
         val end = lastRecords.firstOrNull() as? EndRecord

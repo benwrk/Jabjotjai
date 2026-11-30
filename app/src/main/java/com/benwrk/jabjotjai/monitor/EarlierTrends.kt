@@ -7,13 +7,10 @@ import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.RawDecoders
-import com.benwrk.jabjotjai.raw.RawFileLines
 import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
-import com.benwrk.jabjotjai.raw.RawTail
 import com.benwrk.jabjotjai.raw.RecordType
-import com.benwrk.jabjotjai.raw.monoNsOf
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -61,7 +58,7 @@ fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long = TR
     var segment = current.continues
     while (segment != null && found.size < MAX_EARLIER_SEGMENTS) {
         val file = File(directory, "$segment.jsonl")
-        val header = file.takeIf { it.isFile }?.let { runCatching { RawTail.readHeader(it) }.getOrNull() }
+        val header = file.takeIf { it.isFile }?.let { runCatching { RawReader(it).header() }.getOrNull() }
             ?: return EarlierChain(found.reversed(), brokenAt = segment)
         found += file to header
         if (header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) break
@@ -128,9 +125,9 @@ fun readRecordingTrends(
  * Reads the heart-rate and RR history of [chain]'s segments into [model], oldest first, each placed
  * on [clock]'s clock and ended with a break, so the interruption between two segments is never
  * joined (see [MonitorModel.acceptEarlier]), and maps each segment for the past reader (see
- * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type is told from
- * how it opens ([RecordType]), and its time from its `"mono_ns":` field ([monoNsOf]), so the
- * waveform lines that make up most of a file cost little more than their reading.
+ * [EarlierSegment]). Only heart-rate, gap and event lines are decoded; a line's type and time are
+ * told from its text ([RawReader.Line.type], [RawReader.Line.monoNs]), so the waveform lines that
+ * make up most of a file cost little more than their reading.
  *
  * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
  * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
@@ -160,26 +157,28 @@ private fun readSegments(
         var last = header.start.monoNs
         val timeline = CaptureTimeline()
         val captureState = CaptureStateTracker()
-        var decode: ((String) -> RawLine)? = null
+        // Whether the file's header was read, so its lines could be decoded.
+        var headerRead = false
         try {
-            RawFileLines(file).use { lines ->
+            // Opening refuses a file whose header is of a schema this build cannot read.
+            RawReader(file).lines().use { lines ->
                 var count = 0
-                for ((lineOffset, line) in lines) {
+                for (line in lines) {
+                    headerRead = true
                     if (++count % CHECK_EVERY_LINES == 0) {
                         if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
-                        val percent = ((before + lineOffset) * 100 / total).toInt()
+                        val percent = ((before + line.offset) * 100 / total).toInt()
                         if (percent > reported) {
                             reported = percent
                             onProgress(percent / 100f)
                         }
                     }
-                    monoNsOf(line)?.let { time ->
-                        timeline.addLine(lineOffset, time + shift)
+                    line.monoNs?.let { time ->
+                        timeline.addLine(line.offset, time + shift)
                         if (time > last) last = time
                     }
-                    val use = decode ?: RawDecoders.forHeaderLine(line, file).also { decode = it }
-                    if (RecordType.of(line) !in TRENDS_AND_STATE) continue
-                    val decoded = use(line)
+                    if (line.type !in TRENDS_AND_STATE) continue
+                    val decoded = line.decoded
                     model.acceptEarlier(decoded, shift)
                     val record = (decoded as? RawLine.Record)?.record ?: continue
                     // Where the state changes, by the same rules as the running segment's model.
@@ -195,7 +194,7 @@ private fun readSegments(
         before += file.length()
         model.endEarlier(last + shift)
         // A segment whose header could not be read has nothing the past reader could read either.
-        if (decode != null) read += EarlierSegment(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
+        if (headerRead) read += EarlierSegment(file, header, shift, header.start.monoNs + shift, last + shift, timeline)
     }
     onProgress(1f)
     return EarlierTrendsRead(segments, total, unreadable, finished = true, read)
@@ -262,11 +261,9 @@ internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
  *   cannot read
  */
 internal fun earlierLines(file: File, offset: Long, shiftNs: Long): Flow<RawLine> = flow {
-    val headerLine = RawFileLines(file).use { lines -> if (lines.hasNext()) lines.next().text else null } ?: return@flow
-    val decode = RawDecoders.forHeaderLine(headerLine, file)
-    RawFileLines(file, offset).use { lines ->
-        for ((_, line) in lines) {
-            val decoded = decode(line)
+    RawReader(file).lines(offset).use { lines ->
+        for (line in lines) {
+            val decoded = line.decoded
             emit(if (decoded is RawLine.Record) RawLine.Record(decoded.record.shiftedBy(shiftNs)) else decoded)
         }
     }

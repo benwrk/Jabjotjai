@@ -7,11 +7,8 @@ import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.RawDecoders
-import com.benwrk.jabjotjai.raw.RawFileLines
 import com.benwrk.jabjotjai.raw.RawLine
-import com.benwrk.jabjotjai.raw.RawSchema
-import com.benwrk.jabjotjai.raw.UnreadableRawFileException
+import com.benwrk.jabjotjai.raw.RawReader
 import java.io.File
 import java.io.IOException
 
@@ -25,7 +22,7 @@ import java.io.IOException
  *
  * @throws java.io.IOException if a file cannot be read
  */
-fun nothingRecorded(recording: Recording): Boolean = recording.segments.all { holdsNoFrame(it.file, it.header) }
+fun nothingRecorded(recording: Recording): Boolean = recording.segments.all { holdsNoFrame(it.file) }
 
 /**
  * The ids of those of [recordings] in which nothing was recorded, by [holdsNothing]. One that cannot be
@@ -45,19 +42,16 @@ fun idsWithNothingRecorded(
     }
 }.mapTo(mutableSetOf()) { it.id }
 
-private fun holdsNoFrame(file: File, header: HeaderRecord): Boolean {
-    val decode = RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)
-        ?: throw UnreadableRawFileException("$file declares schema ${header.schema}, which this build cannot read")
-    return RawFileLines(file).use { lines ->
-        lines.asSequence().none { line ->
-            when (val decoded = decode(line.text)) {
-                is RawLine.Record -> when (decoded.record) {
-                    is HeaderRecord, is EventRecord, is GapRecord, is EndRecord -> false
-                    is EcgRecord, is AccRecord, is HrRecord -> true
-                }
-
-                is RawLine.Unknown, is RawLine.Malformed -> true
+/** [file]'s lines are decoded as its header says, and one of a schema this build cannot read throws. */
+private fun holdsNoFrame(file: File): Boolean = RawReader(file).lines().use { lines ->
+    lines.asSequence().none { line ->
+        when (val decoded = line.decoded) {
+            is RawLine.Record -> when (decoded.record) {
+                is HeaderRecord, is EventRecord, is GapRecord, is EndRecord -> false
+                is EcgRecord, is AccRecord, is HrRecord -> true
             }
+
+            is RawLine.Unknown, is RawLine.Malformed -> true
         }
     }
 }

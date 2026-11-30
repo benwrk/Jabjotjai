@@ -13,7 +13,7 @@ import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawLine
-import com.benwrk.jabjotjai.raw.RawTail
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.UnreadableRawFileException
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.CancellationException
@@ -367,8 +367,8 @@ class MonitorViewModel private constructor(application: Application, private val
         val model = MonitorModel(MonitorModel.DEFAULT_KEEP_NS * sweeps)
         try {
             model.setHeader(awaitHeader(file))
-            RawTail(file).lines(RawTail.Start.NearEnd(TAIL_START_BYTES * sweeps)).collect { line ->
-                model.accept(line)
+            RawReader(file).follow(RawReader.Start.NearEnd(TAIL_START_BYTES * sweeps)).collect { line ->
+                model.accept(line.decoded)
                 mutableSnapshot.value = model.snapshot()
             }
         } catch (e: CancellationException) {
@@ -460,7 +460,7 @@ class MonitorViewModel private constructor(application: Application, private val
     }
 
     /** Where a read starts: the segment holding the moment, the place in it, and a model as things stood there. */
-    private class ReadStart(val model: MonitorModel, val segments: List<Segment>, val index: Int, val start: RawTail.Start)
+    private class ReadStart(val model: MonitorModel, val segments: List<Segment>, val index: Int, val start: RawReader.Start)
 
     /**
      * Where to read from to have [fromNs] onwards: the last mark noted at or before it in the segment
@@ -475,7 +475,7 @@ class MonitorViewModel private constructor(application: Application, private val
         val model = MonitorModel(MonitorModel.DEFAULT_KEEP_NS * sweeps)
         header(source)?.let(model::setHeader)
         model.startFrom(if (mark == null) CaptureStateAt.INITIAL else segment.timeline.stateAt(mark.monoNs - 1))
-        return ReadStart(model, segments, index, if (mark == null) RawTail.Start.Beginning else RawTail.Start.At(mark.offset))
+        return ReadStart(model, segments, index, if (mark == null) RawReader.Start.Beginning else RawReader.Start.At(mark.offset))
     }
 
     /**
@@ -489,11 +489,11 @@ class MonitorViewModel private constructor(application: Application, private val
     private fun linesFrom(from: ReadStart): Flow<RawLine> = flow {
         for (i in from.index until from.segments.size) {
             val segment = from.segments[i]
-            val start = if (i == from.index) from.start else RawTail.Start.Beginning
+            val start = if (i == from.index) from.start else RawReader.Start.Beginning
             if (segment.running) {
-                RawTail(segment.file).linesWithOffsets(start).collect { (_, line) -> emit(line) }
+                RawReader(segment.file).follow(start).collect { line -> emit(line.decoded) }
             } else {
-                earlierLines(segment.file, (start as? RawTail.Start.At)?.offset ?: 0L, segment.shiftNs)
+                earlierLines(segment.file, (start as? RawReader.Start.At)?.offset ?: 0L, segment.shiftNs)
                     .catch { e -> if (e is IOException) Log.w(TAG, "passing over ${segment.file.name}, which cannot be read", e) else throw e }
                     .collect { emit(it) }
             }
@@ -541,7 +541,7 @@ class MonitorViewModel private constructor(application: Application, private val
 
     private suspend fun awaitHeader(file: File): HeaderRecord {
         while (true) {
-            withContext(Dispatchers.IO) { RawTail.readHeader(file) }?.let { return it }
+            withContext(Dispatchers.IO) { RawReader(file).header() }?.let { return it }
             delay(HEADER_POLL_MS.milliseconds)
         }
     }

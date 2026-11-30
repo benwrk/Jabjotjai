@@ -34,7 +34,7 @@ import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
-import com.benwrk.jabjotjai.raw.RawTail
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
@@ -372,7 +372,7 @@ class CaptureService : Service() {
      * segment that could not be read, never thrown into the segment's own reading.
      */
     private suspend fun readEarlierTrendsOf(file: File) {
-        val header = runCatching { RawTail.readHeader(file) }.getOrNull()
+        val header = runCatching { RawReader(file).header() }.getOrNull()
         val directory = file.parentFile
         if (header == null || directory == null) {
             // The file's own header names the segment it continues; without it, the earlier segments
@@ -428,11 +428,11 @@ class CaptureService : Service() {
         val timeline = CaptureTimeline()
         Capture.publishLive(LiveReading.EMPTY.copy(timeline = timeline))
         try {
-            RawTail(file, pollIntervalMs = LIVE_TAIL_POLL_MS).linesWithOffsets().collect { (offset, line) ->
-                model.accept(line)
-                val record = (line as? RawLine.Record)?.record ?: return@collect
+            RawReader(file).follow(pollIntervalMs = LIVE_TAIL_POLL_MS).collect { line ->
+                model.accept(line.decoded)
+                val record = (line.decoded as? RawLine.Record)?.record ?: return@collect
                 val time = record.timeMonoNs()
-                timeline.addLine(offset, time)
+                timeline.addLine(line.offset, time)
                 if (record !is EcgRecord && record !is AccRecord) {
                     val snapshot = model.snapshot()
                     timeline.addState(time, CaptureStateAt(snapshot.connection, snapshot.batteryPercentage, snapshot.gaps))
