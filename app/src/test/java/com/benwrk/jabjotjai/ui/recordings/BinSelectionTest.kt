@@ -2,13 +2,14 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.recordings.RecordingList
+import com.benwrk.jabjotjai.ui.recordings.BinSelection.AllChosen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Selecting recordings in the bin to act on together (`docs/spec.md` 0.10 item 2). */
+/** Selecting recordings in the bin to act on together (`docs/rules/ui.md`, "Selecting several"). */
 class BinSelectionTest {
 
     private fun entry(id: String) = DeletedRecording(File("bin", id), deletedWallMs = 0, contents = RecordingList(emptyList(), emptyList()))
@@ -19,41 +20,59 @@ class BinSelectionTest {
     private val inBin = listOf(a, b, c)
 
     @Test
-    fun nothingSelectedIsNotSelecting() {
-        assertFalse(BinSelection().selecting)
+    fun selectStartsSelectingWithNothingChosen() {
+        val started = BinSelection().started()
+        assertTrue(started.selecting)
+        assertEquals(emptyList<DeletedRecording>(), started.chosen(inBin))
+        assertEquals(AllChosen.NONE, started.allChosen(inBin))
     }
 
     @Test
-    fun selectingOneStartsSelectingAndSelectingItAgainEndsIt() {
-        val one = BinSelection().toggled(b)
-        assertTrue(one.selecting)
-        assertTrue(b in one)
-        assertFalse(a in one)
-        assertFalse(one.toggled(b).selecting)
+    fun holdingARecordingStartsSelectingWithItChosen() {
+        val held = BinSelection().toggled(b)
+        assertTrue(held.selecting)
+        assertTrue(b in held)
+        assertFalse(a in held)
     }
 
     @Test
-    fun selectAllSelectsEveryRecordingInTheBin() {
-        assertEquals(setOf("a", "b", "c"), BinSelection().toggled(b).all(inBin).ids)
+    fun choosingTheLastOneOffKeepsSelecting() {
+        assertTrue(BinSelection().toggled(b).toggled(b).selecting)
     }
 
     @Test
-    fun theChosenAreInTheBinsOrderWhateverOrderTheyWereSelectedIn() {
-        val selection = BinSelection().toggled(c).toggled(a)
-        assertEquals(listOf(a, c), selection.chosen(inBin))
+    fun theSelectAllCheckboxIsADashWhenSomeAreChosenAndTicksThemAll() {
+        val some = BinSelection().toggled(b)
+        assertEquals(AllChosen.SOME, some.allChosen(inBin))
+        val all = some.allToggled(inBin)
+        assertEquals(AllChosen.ALL, all.allChosen(inBin))
+        assertEquals(inBin, all.chosen(inBin))
     }
 
     @Test
-    fun aSelectedRecordingNoLongerInTheBinIsNeitherChosenNorCounted() {
-        // b restored, deleted or purged since it was selected.
+    fun theSelectAllCheckboxWhenAllAreChosenChoosesNoneAndKeepsSelecting() {
+        val none = BinSelection().started().allToggled(inBin).allToggled(inBin)
+        assertEquals(AllChosen.NONE, none.allChosen(inBin))
+        assertTrue(none.selecting)
+    }
+
+    @Test
+    fun anEmptyBinHasNothingChosen() {
+        assertEquals(AllChosen.NONE, BinSelection().started().allChosen(emptyList()))
+    }
+
+    @Test
+    fun theChosenAreInTheBinsOrderWhateverOrderTheyWereChosenIn() {
+        assertEquals(listOf(a, c), BinSelection().toggled(c).toggled(a).chosen(inBin))
+    }
+
+    @Test
+    fun aChosenRecordingNoLongerInTheBinIsNeitherChosenNorCounted() {
+        // b restored, deleted or purged since it was chosen.
         val selection = BinSelection().toggled(a).toggled(b)
         val now = listOf(a, c)
         assertEquals(listOf(a), selection.chosen(now))
         assertEquals(setOf("a"), selection.within(now).ids)
-    }
-
-    @Test
-    fun aSelectionWhoseRecordingsAreAllGoneIsNoLongerSelecting() {
-        assertFalse(BinSelection().toggled(b).within(listOf(a, c)).selecting)
+        assertTrue(selection.within(now).selecting)
     }
 }

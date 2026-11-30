@@ -82,6 +82,24 @@ class RecordingBinTest {
     }
 
     @Test
+    fun undoingARestoreKeepsTheTimeTheRecordingFirstWentToTheBin() {
+        val firstWent = bin.delete(recording(first))
+        bin.restore(firstWent)
+        now += 5 * 24 * 60 * 60 * 1000L
+
+        val again = bin.delete(recording(first), deletedWallMs = firstWent.deletedWallMs)
+
+        assertEquals(firstWent.deletedWallMs, again.deletedWallMs)
+        assertEquals(bin.keptUntilWallMs(firstWent), bin.keptUntilWallMs(again))
+    }
+
+    @Test
+    fun aRecordingDeletedWithoutATimeGoesAtTheTimeItIsDeleted() {
+        now = 7_000_000L
+        assertEquals(7_000_000L, bin.delete(recording(first)).deletedWallMs)
+    }
+
+    @Test
     fun restoringOverAFileOfTheSameNameMovesNothing() {
         val deleted = bin.delete(recording(first))
         File(raw, "$second.jsonl").writeText("in the way\n")

@@ -51,17 +51,18 @@ class RecordingBin(
     /**
      * Moves every file of [recording] to the bin, oldest segment first, so that a move cut short
      * leaves the rest listed as a recording whose beginning is missing, and restoring joins them
-     * again.
+     * again. It counts as deleted at [deletedWallMs]: now, or for the Undo of a restore, when it
+     * first went to the bin, so its 30 days run on as before.
      *
      * @throws IOException if a file cannot be moved; those already moved stay in the bin
      */
-    fun delete(recording: Recording): DeletedRecording {
+    fun delete(recording: Recording, deletedWallMs: Long = nowWallMs()): DeletedRecording {
         val directory = directoryFor(recording)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot make $directory")
         val note = File(directory, NOTE)
         // A recording deleted again after a delete was cut short keeps the time it first went.
         if (!note.isFile) {
-            note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = nowWallMs())) + "\n")
+            note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = deletedWallMs)) + "\n")
         }
         for (segment in recording.segments.map { it.id }) {
             for (file in filesOf(rawDirectory, segment)) move(file, File(directory, file.name))

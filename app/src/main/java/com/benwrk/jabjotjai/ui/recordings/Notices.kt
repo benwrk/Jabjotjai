@@ -26,7 +26,9 @@ fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
                 resources.getString(R.string.notice_undo)
 
             is Notice.NothingRecorded -> resources.getString(R.string.notice_nothing_recorded) to resources.getString(R.string.notice_restore)
-            is Notice.Restored -> resources.getQuantityString(R.plurals.notice_restored, shown.count, shown.count) to null
+            is Notice.Restored -> resources.getQuantityString(R.plurals.notice_restored, shown.restored.size, shown.restored.size) to
+                resources.getString(R.string.notice_undo)
+
             is Notice.Failed -> resources.getString(R.string.notice_failed, shown.message) to null
         }
         val result = try {
@@ -41,7 +43,8 @@ fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
             when (shown) {
                 is Notice.Deleted -> viewModel.restore(shown.deleted)
                 is Notice.NothingRecorded -> viewModel.restore(listOf(shown.deleted))
-                is Notice.Restored, is Notice.Failed -> Unit
+                is Notice.Restored -> viewModel.undoRestore(shown.restored)
+                is Notice.Failed -> Unit
             }
         }
     }

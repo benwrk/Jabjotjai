@@ -454,31 +454,38 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     protection holds the level. Before, it showed the bolt only while the level was going up, so a
     device just plugged in, or held by protection, looked unplugged.
 
-## 0.10: a bin worked like Main, and on several recordings at once
+## 0.10: screens built to Material 3's guidelines, and a bin worked like Main
 
-Items 1 to 5 seen working on the test phone on 2026-12-01: the icons, selecting by holding and
-tapping, the three dialogs, which were cancelled, and the bin's icon on Main with its count.
+The screens follow Material 3's guidelines for icons, list items, selecting several and asking
+first (`docs/rules/ui.md`, decision `0037`). Items 1 to 7 seen working on the test phone on
+2026-12-01: the bin's icons, a tooltip, selecting from Select and by tapping, the select-all
+checkbox's dash, Restore with Undo, which put the recording back with its first deletion date, the
+dialogs, which were cancelled, the bin's icon on Main, and durations on Main.
 
 1. **A recording in the bin has icons, as on Main**: Restore, and Delete permanently in red, at the
-   end of its row, in place of 0.8 item 7's Restore and Delete for good buttons under it. A screen
-   reader hears which recording each acts on.
-2. **Recordings in the bin can be selected and acted on together.** Holding one selects it and
-   starts selecting: each recording shows a checkbox, a tap selects or unselects one, and the top
-   bar shows how many are selected, with Select all, Restore and Delete permanently. The cross in
-   place of Back, or Back, stops selecting, as unselecting the last one does. Empty the bin stays
-   where it is while selecting: hiding it moved the list up under the finger, so the next tap
-   selected the recording below the one aimed at.
-3. **The bin asks first before what cannot be undone, and before restoring several**: deleting
-   one or more permanently, emptying the bin, and restoring more than one. Restoring one does not
-   ask, and the page says it was restored.
-4. **The bin's words are "deleted permanently" and "kept until"**, in place of "deleted for good"
-   and "goes for good": a recording in the bin reads "Deleted 1 Dec 02:22 · kept until 31 Dec
-   02:22".
+   end of its row, in place of 0.8 item 7's Restore and Delete for good buttons under it.
+2. **The bin's top bar holds Select and Empty the bin**, as icons, both greyed when the bin is
+   empty. Selecting starts there or by holding a recording. While selecting, the top bar shows a
+   cross in place of Back, a checkbox that selects every recording and shows a dash when only some
+   are, how many are selected, and Restore and Delete permanently for them, greyed until one is.
+   Each recording shows a checkbox, a tap anywhere on it selects or unselects it, and its own icons
+   are hidden. The cross, Back or an action ends selecting. Nothing on the screen moves when it
+   starts.
+3. **Only what cannot be undone asks first**: deleting one or more permanently, and emptying the
+   bin. Restoring, one or several, happens at once and says "Recording restored" or "3 recordings
+   restored" with Undo, which puts them back in the bin with the date each first went there, so
+   its 30 days run on.
+4. **The words are "move to bin", "binned", "kept until" and "deleted permanently"**, in place of
+   "delete", "deleted", "goes for good" and "deleted for good", so "delete" only ever means deleting
+   permanently: Main's action reads "Move to bin", and a recording in the bin reads "Binned 1 Dec
+   02:22 · kept until 31 Dec 02:22".
 5. **Main opens the bin from its icon**, a bin on Main's top bar with how many recordings it holds
    as a badge, in place of the words "Bin · 2". A screen reader hears "Bin, 2 recordings".
 6. **A duration's two units are written together**, "1m05s", "14h04m" and "1d02h", in place of
    0.9 item 11's "1m 05s", everywhere a duration is shown, so one never breaks across two lines. A
    screen reader still hears it in words.
+7. **Every icon button says what it does when held**, in Material's tooltip, as the monitor's
+   icons did, and icons are Material's filled ones throughout, the monitor's included.
 
 ## Later
 

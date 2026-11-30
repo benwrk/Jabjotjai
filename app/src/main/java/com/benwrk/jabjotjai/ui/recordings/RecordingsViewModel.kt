@@ -33,10 +33,11 @@ sealed interface Notice {
     data class NothingRecorded(val deleted: DeletedRecording) : Notice
 
     /**
-     * [count] recordings were restored from the bin. Said only on the bin's page, where a restored
-     * recording leaves the list; on Main, after Undo, it can be seen coming back.
+     * [restored] went back from the bin to the list. Said only on the bin's page, where a restored
+     * recording leaves the list, with Undo, which puts them back in the bin as they were; on Main,
+     * after Undo, a recording can be seen coming back.
      */
-    data class Restored(val count: Int) : Notice
+    data class Restored(val restored: List<DeletedRecording>) : Notice
 
     /** Something asked for could not be done, and [message] says why. */
     data class Failed(val message: String) : Notice
@@ -137,7 +138,24 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
             false
         }
         readAll()
-        if (restored && say) mutableNotice.value = Notice.Restored(deleted.size)
+        if (restored && say) mutableNotice.value = Notice.Restored(deleted)
+    }
+
+    /**
+     * Puts [restored] back in the bin, each counted as deleted when it first went there, so its 30
+     * days run on as before: the Undo of a restore (see [Notice.Restored]).
+     */
+    fun undoRestore(restored: List<DeletedRecording>) = launchIo {
+        val listed = mutableList.value.recordings.associateBy { it.id }
+        try {
+            for (deleted in restored) {
+                val recording = listed[deleted.id] ?: continue
+                bin.delete(recording, deletedWallMs = deleted.deletedWallMs)
+            }
+        } catch (e: IOException) {
+            mutableNotice.value = Notice.Failed(e.message ?: e.toString())
+        }
+        readAll()
     }
 
     fun deletePermanently(deleted: List<DeletedRecording>) = launchIo {

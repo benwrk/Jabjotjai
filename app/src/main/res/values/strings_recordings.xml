@@ -29,7 +29,7 @@
     <!-- The buttons on a recording's row, as a screen reader names them; %1$s is when it started. -->
     <string name="main_row_details">Details of the recording from %1$s</string>
     <string name="main_row_view">View the recording from %1$s</string>
-    <string name="main_row_delete">Delete the recording from %1$s</string>
+    <string name="main_row_delete">Move the recording from %1$s to the bin</string>
     <!-- When a recording ran, first on its row on Main: its start and its last moment, each in the device's time format. The zero-width space after the dash is where a narrow row may break the line. -->
     <string name="main_row_range">%1$s–&#8203;%2$s</string>
     <!-- Raised after the end when a recording ended on a later day than it started: how many days later, as a flight's arrival is marked. -->
@@ -42,15 +42,15 @@
     </plurals>
     <!-- Under the list, when a raw file cannot be read; tapping it names the files. -->
     <string name="main_unreadable">Some recorded data cannot be read</string>
-    <string name="main_delete">Delete</string>
+    <string name="main_delete">Move to bin</string>
     <plurals name="notice_deleted">
         <item quantity="one">Recording moved to the bin</item>
         <item quantity="other">%1$d recordings moved to the bin</item>
     </plurals>
     <!-- Said on the bin's page when Restore has put a recording back on Main. -->
     <plurals name="notice_restored">
-        <item quantity="one">Recording restored to the list</item>
-        <item quantity="other">%1$d recordings restored to the list</item>
+        <item quantity="one">Recording restored</item>
+        <item quantity="other">%1$d recordings restored</item>
     </plurals>
     <string name="notice_undo">Undo</string>
     <string name="notice_nothing_recorded">Nothing was recorded, so the recording went to the bin.</string>
@@ -108,10 +108,10 @@
 
     <!-- The bin. -->
     <string name="bin_title">Bin</string>
-    <string name="bin_hint">Deleted recordings are kept here for 30 days, then deleted permanently. They still take the device\'s space until then. Hold a recording to select several.</string>
+    <string name="bin_hint">Recordings moved to the bin are kept here for 30 days, then deleted permanently. They still take the device\'s space until then.</string>
     <string name="bin_empty">The bin is empty.</string>
-    <!-- A recording in the bin: when it was deleted, and until when it is kept before it is deleted permanently. -->
-    <string name="bin_entry">Deleted %1$s · kept until %2$s</string>
+    <!-- A recording in the bin: when it was moved there, and until when it is kept before it is deleted permanently. -->
+    <string name="bin_entry">Binned %1$s · kept until %2$s</string>
     <string name="bin_unreadable">Nothing in it can be read</string>
     <string name="bin_restore">Restore</string>
     <string name="bin_delete_permanently">Delete permanently</string>
@@ -127,6 +127,9 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <string name="bin_stop_selecting">Stop selecting</string>
+    <string name="bin_select">Select recordings</string>
+    <!-- Why Restore and Delete permanently are greyed out while nothing is selected. -->
+    <string name="bin_none_selected">Select recordings first, by tapping them.</string>
     <string name="bin_select_all">Select all</string>
     <string name="bin_selected_restore">Restore the selected recordings</string>
     <string name="bin_selected_delete">Delete the selected recordings permanently</string>
@@ -141,14 +144,5 @@
     <plurals name="bin_confirm_empty_body">
         <item quantity="one">The recording in the bin will be removed from this device and cannot be restored.</item>
         <item quantity="other">All %1$d recordings in the bin will be removed from this device and cannot be restored.</item>
-    </plurals>
-    <!-- Asked before restoring several recordings at once. -->
-    <plurals name="bin_confirm_restore_title">
-        <item quantity="one">Restore the recording?</item>
-        <item quantity="other">Restore %1$d recordings?</item>
-    </plurals>
-    <plurals name="bin_confirm_restore_body">
-        <item quantity="one">It goes back to the list of recordings.</item>
-        <item quantity="other">They go back to the list of recordings.</item>
     </plurals>
 </resources>

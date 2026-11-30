@@ -151,9 +151,11 @@ private fun TextBase(text: String, onClick: () -> Unit, modifier: Modifier, unav
 }
 
 /**
- * An icon button named [description], which says what it does: a screen reader hears it, and
- * holding the button shows it in Material's plain tooltip (`docs/rules/ui.md`, decision `0037`). In
- * the grey of secondary text, or the error colour where [destructive]. Material 3 1.5.0 marks its
+ * An icon button that a screen reader hears as [description], what it does and, on a row, to which
+ * item. Holding it shows [tooltip] in Material's plain tooltip (`docs/rules/ui.md`, decision
+ * `0037`): by default the same words, or for a row's button only the action, since the finger is
+ * already on the row. In the grey of secondary text, or the error colour where [destructive].
+ * Material 3 1.5.0 marks its
  * tooltip "experimental and is likely to change or to be removed in the future" (the compiler,
  * 2026-12-01), so an update may need this changed.
  */
@@ -166,11 +168,12 @@ fun IconActionButton(
     modifier: Modifier = Modifier,
     destructive: Boolean = false,
     unavailable: Unavailable? = null,
+    tooltip: String = description,
 ) {
     val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(description) } },
+        tooltip = { PlainTooltip { Text(tooltip) } },
         state = rememberTooltipState(),
     ) {
         IconButton(
