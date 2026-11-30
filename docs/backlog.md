@@ -1003,9 +1003,6 @@ derived overlays are stamped in.
   the numerics on the right" and "the two layouts" in `MonitorScreen`, "(0.6)" used as shorthand
   in comments.
 - Names: `raf`, `prefs`, `dir`, `mid` (`AGENTS.md`: whole words).
-- `docs/spec.md` 0.3's header names one exception where this file lists three, and `README.md`
-  says an update resumes the recording by itself without saying it does not while the app is on
-  screen.
 - `AGENTS.md`'s rules table covers `.claude/`, but its pointer matches only `.claude/rules/`; the
   raw-format pointer lists `main` and `test` where the table says any source set.
 - Decisions not recorded: timing the sweep by the least arrival delay, and folding a cascade into

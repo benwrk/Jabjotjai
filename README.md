@@ -112,9 +112,9 @@ because uninstalling deletes them.
 - **Runs in the background** until you stop it, with a notification showing heart rate, RR
   interval, connection, gaps, the sensor's battery and skin contact. It is shown on the lock
   screen, and the app asks for it to be shown as a Live Update where the device supports one.
-- **Swiping the app away does not stop a recording.** After an app update the recording resumes
-  by itself. If the app is stopped any other way, it offers to resume the recording the next time
-  it is opened, and the time in between is kept as a gap.
+- **Swiping the app away does not stop a recording.** After an app update the recording usually
+  resumes by itself; when it does not, or if the app is stopped any other way, it offers to resume
+  the recording the next time it is opened, and the time in between is kept as a gap.
 - **Warns you about battery optimisation**, which can end an overnight recording, while it is
   switched on, and a tap on the warning asks the operating system to let the app run
   unrestricted.
