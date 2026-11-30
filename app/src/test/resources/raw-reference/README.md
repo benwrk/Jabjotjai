@@ -1,9 +1,9 @@
 # Reference recordings
 
-Real recordings from the test phone (Galaxy S25, One UI 9) and a Polar H10, made on 2026-11-27,
-kept so every later reader is tested against the files earlier versions actually wrote. Raw files
-are kept for good, so the app has to read every schema it has ever written (`docs/raw-format.md`,
-`docs/rules/raw-format.md`).
+Real recordings from the test phone (Galaxy S25, One UI 9) and a Polar H10, made from 2026-11-27
+on, kept so every later reader is tested against the files earlier versions actually wrote. Raw
+files are kept for good, so the app has to read every schema it has ever written
+(`docs/raw-format.md`, `docs/rules/raw-format.md`).
 
 Each is the whole file as the app wrote it, with one change: the sensor's identifiers are replaced
 by values of the same length, so every byte offset is as it was.
@@ -12,7 +12,7 @@ by values of the same length, so every byte offset is as it was.
 | -------------------------------------------------- | ------------------- |
 | The sensor's id, in its name and serial number     | `A1B2C3D4`          |
 | The sensor's Bluetooth address                     | `00:11:22:33:44:55` |
-| Its system id (`device_info` key `SYSTEM_ID_HEX`)  | `001122FFFE334455`  |
+| Its system id (`sensor_info` key `SYSTEM_ID_HEX`)  | `001122FFFE334455`  |
 
 The owner agreed to publishing their ECG, heart rate and motion in these files; the replaced
 identifiers are the only personal data taken out.
@@ -24,8 +24,18 @@ identifiers are the only personal data taken out.
 | `1.2/20261127T131351Z-3af1.jsonl`       | 1.2    | 0.3 * | A segment an update stopped: no `end` record, and an ending note with `PACKAGE_UPDATED`             |
 | `1.2/20261127T131715Z-5794.jsonl`       | 1.2    | 0.3 * | The segment that resumed it, its header `continues` naming `3af1`; stopped by an update in turn      |
 | `1.2/20261127T152036Z-31fd.jsonl`       | 1.2    | 0.3.0 | A segment force-stopped, note `USER_REQUESTED`; it continues a segment not kept here                |
+| `2.0/20261128T140100Z-abc8.jsonl`       | 2.0    | 0.8 * | A segment an update stopped: no `end` record, and a 2.0 ending note, naming its `segment`           |
+| `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`      |
 
-* Written by 0.3 while it was being built, before the version moved on, so their headers say
-`0.2.0 (2000)`.
+* Written while that version was being built, before the version moved on, so their headers name
+the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8.
+
+The 2.1 recording was made for this folder on 2026-11-30, with the strap worn, by switching the
+phone's Bluetooth off and on over `adb` (`cmd bluetooth_manager disable` and `enable`) and tapping
+Stop while it was off. The first time, ECG and motion failed before the disconnection was
+reported, so their gaps give `stream_error` and heart rate's `disconnected`; the second time the
+disconnection came first, and every open gap gives `disconnected`.
+
+In 1.x the system id's event is `device_info`, not `sensor_info`.
 
 Add a recording here for every new schema version, from the first app version that writes it.

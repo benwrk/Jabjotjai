@@ -22,7 +22,7 @@ class ReferenceRecordingsTest {
 
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(5, recordings.size)
+        assertEquals(7, recordings.size)
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
@@ -37,7 +37,7 @@ class ReferenceRecordingsTest {
     @Test
     fun everyEndingNoteReadsAndNamesItsSegment() {
         val notes = root.walk().filter { it.name.endsWith(".ending.json") }.toList()
-        assertEquals(3, notes.size)
+        assertEquals(4, notes.size)
         for (file in notes) {
             val note = requireNotNull(RawCodec.decodeEnding(file.readText().trim())) { "${file.name} did not read" }
             assertEquals(file.name, file.name.removeSuffix(".ending.json"), note.segment)
