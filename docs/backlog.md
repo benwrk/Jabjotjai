@@ -434,38 +434,46 @@ What adds up only in use: whether a sweaty finger slides it reliably, whether th
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
 it has been through a session of exercise on the test phone and whatever got in the way is fixed.
 
-## Keep the screen on while the monitor shows, and hold its orientation while it is locked
-
-**The screen still times out on the monitor.** The owner reported on 2026-11-30 that the test
-phone still turned its screen off and locked while the monitor showed. `Monitor` in
-`ui/monitor/MonitorScreen.kt` calls `KeepScreenOn()`, which sets `keepScreenOn` on the activity's
-view while the monitor is on screen. Seen on the test phone the same day, with a finished
-recording in the viewer, which runs the same `Monitor`:
-
-- The app's window carried `FLAG_KEEP_SCREEN_ON` (`dumpsys window windows`: `fl=81810180`; the
-  flag is `0x80`, developer.android.com/reference/android/view/WindowManager.LayoutParams), and
-  `dumpsys power` showed WindowManager holding a screen-bright wake lock.
-- The flag stayed through opening and closing the cog menu, whose own window has none while the
-  activity's keeps it, and through locking the monitor.
-- With the screen timeout set to 15 s and "Stay awake" off, the screen stayed on for 40 s.
-- Earlier, with the screen already off, the window had no flag; the app turned out to be on Main,
-  which does not keep the screen on.
-
-`MainActivity` switches screens with plain branches, not an animation, so two monitors
-overlapping, one clearing the flag the other set, is unlikely. Not yet tried: the running monitor
-itself, a rotation, and a recording resuming into a new segment. Mechanism unconfirmed. When it
-happens again, note what was on screen (the running monitor or the viewer, locked or not, a menu
-open) and read the window's `fl` before touching the device.
+## Let the monitor's screen time out by choice, and hold its orientation while it is locked
 
 **Wanted** (the owner, 2026-11-30):
 
 - A choice in the cog menu for whether the screen stays on while the monitor shows, on by
-  default.
+  default. Today it always stays on: `Monitor` in `ui/monitor/MonitorScreen.kt` calls
+  `KeepScreenOn()`, which sets `keepScreenOn` on the activity's view.
 - A choice for holding the screen's orientation while the monitor is locked, so that turning the
   device does not rotate it, on by default.
 
-Done when the screen has stayed on through a recording on the test phone with the monitor
-showing, both choices exist with those defaults, and each has a test that fails without it.
+Done when both choices exist with those defaults, and each has a test that fails without it.
+
+**Closed, not reproduced: the screen going off on the live monitor.** On the night of
+2026-11-29 the test phone's screen went off with the live monitor showing, about ten minutes after
+it was last on, while the phone sat on a charger whose power comes and goes. It was not a timeout,
+and the app's keep-screen-on was working:
+
+- `dumpsys power`'s WakeUp History, One UI's list of each wake and sleep with its reason and the
+  app in front, gives reason `application` (uid 1000) for the five times the screen went off with
+  the app in front: 02:43, 02:55, 03:07, 03:43 and 13:55 on 2026-11-30. The one `timeout` that
+  day, at 16:36, came 2 minutes after a recording stopped and the app went back to Main.
+- "Stay awake" was off that night (`settings_change_history` shows it switched on at 16:43 the
+  next day), yet the screen stayed on 8½ to 26 minutes past the 2-minute timeout.
+- In the viewer, which runs the same `Monitor`, the window carried `FLAG_KEEP_SCREEN_ON`
+  (`dumpsys window windows`, `fl=81810180`; the flag is `0x80`), WindowManager held a screen-bright
+  wake lock, both held through the cog menu and the lock, and the screen outlasted a 15 s timeout.
+
+Ruled out: pocket protection and the proximity sensor. `screen_off_pocket` is on, but the
+pocket-mode sensor fired only as the screen came on, the proximity sensor recorded nothing that
+night (`dumpsys sensorservice`, last 50 events of each), and face down on a table, with the
+proximity sensor reading near, the screen stayed on for two minutes. Not tried: whether the
+charger's power dropping out is what asks for sleep. Mechanism unconfirmed. No app can refuse such
+a request: `PowerManager.goToSleep` "Overrides all the wake locks that are held" and needs the
+system's `DEVICE_POWER` permission (AOSP `frameworks/base`, archived mirror, read 2026-11-30), so
+the choice above would not have prevented it.
+
+If it happens again, within half an hour, since the phone's system log reached back only about
+that far: run `adb logcat -b system -d | grep "Going to sleep"`, which names the reason and the
+caller's uid, and `adb shell dumpsys power` for the WakeUp History, and note whether the charger
+was delivering power.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
