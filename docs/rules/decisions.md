@@ -1,7 +1,7 @@
 # Writing decisions and instruction files
 
 Applies to: `docs/decisions/**`, `docs/rules/**`, `docs/memories/**`, `.claude/rules/**`,
-`AGENTS.md`, `CLAUDE.md`
+`.claude/settings.json`, `AGENTS.md`, `CLAUDE.md`
 
 ## Where a fact goes, and where it must not
 

@@ -4,6 +4,7 @@ paths:
   - 'docs/rules/**'
   - 'docs/memories/**'
   - '.claude/rules/**'
+  - '.claude/settings.json'
   - 'AGENTS.md'
   - 'CLAUDE.md'
 ---

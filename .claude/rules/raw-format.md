@@ -2,6 +2,7 @@
 paths:
   - 'app/src/main/java/com/benwrk/jabjotjai/raw/**'
   - 'app/src/test/java/com/benwrk/jabjotjai/raw/**'
+  - 'app/src/androidTest/java/com/benwrk/jabjotjai/raw/**'
   - 'docs/raw-format.md'
 ---
 

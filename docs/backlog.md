@@ -1003,8 +1003,6 @@ derived overlays are stamped in.
   the numerics on the right" and "the two layouts" in `MonitorScreen`, "(0.6)" used as shorthand
   in comments.
 - Names: `raf`, `prefs`, `dir`, `mid` (`AGENTS.md`: whole words).
-- `AGENTS.md`'s rules table covers `.claude/`, but its pointer matches only `.claude/rules/`; the
-  raw-format pointer lists `main` and `test` where the table says any source set.
 - Decisions not recorded: timing the sweep by the least arrival delay, and folding a cascade into
   one sweep, each with the option it replaced.
 
