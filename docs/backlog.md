@@ -657,6 +657,19 @@ worn. Read together on 2026-11-30:
 
 So it has ground truth for two things the spec lists for later: the 64 beats the H10 missed, for
 an R-peak detector, and the RD Pod's measures, for running dynamics from the H10's accelerometer.
+
+A first, rough try at the running dynamics, on one minute from each lap (2026-11-30):
+
+- Cadence, from the step period in the vertical acceleration: within about half a step a minute
+  of the watch's, lap by lap.
+- Vertical oscillation, from the harmonics of the step frequency: 64 to 80 mm on most laps
+  against the RD Pod's 70 to 77, but not following its rise from lap 14 (correlation about 0);
+  two laps' windows failed outright.
+- Ground contact time, from the time the total acceleration reads below 400 mG, as in free fall:
+  257 to 269 ms against the RD Pod's 205 to 212, about 60 ms long, and not following it
+  (correlation 0.2).
+- Step length needs the running speed, which the sensor does not give; left and right balance
+  needs left and right steps told apart.
 Done when the detector and the running dynamics are checked against it, from a copy tests can
 read: in the repository only once the decision above is recorded and the owner agrees to publish
 this recording, otherwise from a folder of the owner's own.
