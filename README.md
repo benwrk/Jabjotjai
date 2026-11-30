@@ -98,14 +98,18 @@ because uninstalling deletes them.
 
 **Your recordings, kept and listed**
 
-- **Every recording in one list**, newest first: one row from Start to Stop however often it was
-  interrupted, with when it started and ended, how long it ran, the time not recorded and how it
-  ended. A thumb at the list's edge scrolls it fast, naming the day it reaches. Start connects to
-  the sensor you used last, without a scan.
-- **View any recording** in the monitor, from its row or its page, with your traces and the same
-  playback controls, even while another is recording.
-- **Delete into a bin** that keeps a recording for 30 days, with Undo and Restore. A recording in
-  which nothing was recorded goes there by itself.
+- **The running recording, live on Main**: a strip of its ECG across its card, its heart rate
+  beside the monitor's heart, lit at each beat, how long it has run, its size as it grows, and the
+  sensor's connection, gaps, battery and skin contact. A tap opens the monitor.
+- **Every recording in one list**, newest first: one row from start to stop however often it was
+  interrupted, with when it started and ended, how long it ran, its size, and in amber the time not
+  recorded. A thumb at the list's edge scrolls it fast, naming the day it reaches. New recording
+  connects to the sensor you used last, without a scan.
+- **A tap plays a recording** in the monitor from its start, with your traces and the same playback
+  controls, even while another is recording. Its ⋮ menu holds its details and Move to bin.
+- **Move to the bin**, which keeps a recording for 30 days, with Undo and Restore. Hold a row to
+  select several, on Main or in the bin; only deleting permanently and emptying the bin ask first.
+  A recording in which nothing was recorded goes to the bin by itself.
 
 **Keeps recording when you are not looking**
 
@@ -136,22 +140,22 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **The chart is a list of traces**, each with its own signal, speed, gain, height, sweep or
-  scroll, and up to five rows to fold across. Your layout carries over, looking the same.
-- **Steadier heart-rate and RR scales**, and heart rate fits every value, so a real rise is never
-  drawn flat at the edge.
-- **The screen stays on** while the monitor shows, and **locking it holds the screen's way up**.
-  Each can be switched off.
-- **Every recording has a row of its own** on Main, however short, with View and Delete on it,
-  when it ended as well as when it started, and a fast scroller that names the day it reaches.
-- **A new look**: every screen but the monitor is dark from launch, with steel-blue controls and
-  colour kept for what it means.
-- **Every duration is written one way**, such as "14h 04m" or "1m 05s".
-- **The sensor goes by its icon and id**, a dot sending waves, in place of "Polar H10" on every
-  line, and Another sensor sits beside Start.
-- **The monitor shows the phone's charger** whenever it is plugged in, with a plug while battery
-  protection holds the level.
-- **A stream that falls silent** while the sensor stays connected is now noted in the recording.
+- **The running recording is live on Main**: its card shows a strip of its ECG, its heart rate
+  with the monitor's heart lit at each beat, how long it has run, its size as it grows, and the
+  sensor's connection, gaps, battery and skin contact.
+- **Main is titled Jabjotjai**, with the version running, and lists "Past recordings" under the
+  card. With nothing recorded yet, the card stands in the middle of the screen.
+- **New recording** fills the card while nothing records, naming the sensor you used last, with
+  Use another sensor under it. The sensor picker is laid out the same way.
+- **A tap on a recording plays it** in the monitor from its start. Its details and Move to bin are
+  in its ⋮ menu, and holding a row selects it, to move several to the bin at once.
+- **The bin works like Main**: select several to restore or delete permanently, Restore with Undo,
+  and Empty the bin. Only what cannot be undone asks first. Its icon shows only while it holds a
+  recording.
+- **What a recording lost is in amber**: the times it was interrupted and how long went unrecorded.
+- **Icons in Material 3's style**, filled, each naming what it does when held.
+- **Durations are written without a space**, such as "14h04m" or "1m05s".
+- **A placeholder app icon**: a lowercase j drawn as a heartbeat, its dot the red live mark.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
