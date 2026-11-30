@@ -1,8 +1,10 @@
 package com.benwrk.jabjotjai
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -73,7 +75,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Dark bars whatever the device is set to, so their icons are light on the app's black.
+        // Without styles, enableEdgeToEdge() picks each bar's icons from the device's dark-theme
+        // setting (SystemBarStyle.auto, EdgeToEdge.kt in the activity 1.13.0 sources, read
+        // 2026-11-30), which drew dark icons on black on a device set to light. Transparent: the
+        // app's black shows through, and the system adds no scrim of its own for a dark style.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContent {
             JabjotjaiTheme {
                 App(scanViewModel, monitorViewModel, viewerViewModel, recordingsViewModel)

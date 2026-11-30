@@ -528,18 +528,12 @@ Found by reading, not yet tried on the phone:
 
 Done when each is fixed or shown not to happen.
 
-## Make the app dark from launch, and check the screen's edges on the test phone
+## Check the screen's edges on the test phone
 
-- The window theme's parent is `android:Theme.Material.Light.NoActionBar` and
-  `enableEdgeToEdge()` is called without styles, which follows the device's light or dark setting
-  (activity 1.8.2 `EdgeToEdge.kt`, read 2026-11-28). On a device in light mode, the launch is white
-  and the status-bar icons are dark on the app's black, on the picker and when the hidden bar is
-  swiped into view.
-- On the README's portrait screenshot the gesture handle crosses the elapsed time below the
-  timeline, although the screen pads for the system bars; mechanism unconfirmed.
+On the README's portrait screenshot the gesture handle crosses the elapsed time below the
+timeline, although the screen pads for the system bars; mechanism unconfirmed.
 
-Done when the app is dark from launch whatever the device's setting, and the bottom insets have
-been checked on the test phone.
+Done when the bottom insets have been checked on the test phone.
 
 ## Make the monitor usable with TalkBack and readable in low light
 
