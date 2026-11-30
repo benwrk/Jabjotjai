@@ -673,7 +673,7 @@ private fun rememberBandScale(
     return scale
 }
 
-private val BandScaleSaver = listSaver<BandScale, Int>(
+private val BandScaleSaver = listSaver(
     save = { listOf(it.index, it.centre) },
     restore = { BandScale(index = it[0], centre = it[1]) },
 )

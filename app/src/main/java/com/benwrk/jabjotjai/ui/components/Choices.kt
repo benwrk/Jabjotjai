@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -93,7 +92,6 @@ private fun SegmentedButtonColors.greyed(): SegmentedButtonColors = copy(
  * the chosen one is ticked. [leading], where given, draws something before each option and before
  * the chosen one in the field, such as a signal's colour.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> MenuChoice(
     title: String,

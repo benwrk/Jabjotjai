@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.Stamp
+import kotlin.math.abs
 
 /** A sample read off a waveform trace: [value] at [tNs] on the sensor's clock. */
 data class WavePoint(val tNs: Long, val value: Int)
@@ -21,7 +22,7 @@ fun nearestSample(trace: TraceSnapshot, tNs: Long, fromNs: Long, toNs: Long, wit
     var nearestDistance = Long.MAX_VALUE
     for (i in intArrayOf(after - 1, after)) {
         val index = i.coerceIn(first, last)
-        val distance = Math.abs(times[index] - tNs)
+        val distance = abs(times[index] - tNs)
         if (distance <= withinNs && distance < nearestDistance) {
             nearest = WavePoint(times[index], trace.values[index])
             nearestDistance = distance

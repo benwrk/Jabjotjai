@@ -52,7 +52,6 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private val rawDirectory = RecordingStorage.rawDirectory(application)
     private val bin = RecordingStorage.bin(application)
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(1)
 
     private val mutableList = MutableStateFlow(RecordingList.EMPTY)

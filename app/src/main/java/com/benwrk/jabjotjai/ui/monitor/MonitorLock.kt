@@ -63,6 +63,7 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Lock, beside Stop on the top bar. A tap locks the monitor (see [LockLayer]). While it is locked
@@ -120,7 +121,7 @@ internal fun LockLayer(slot: Rect, onUnlock: () -> Unit, modifier: Modifier = Mo
     LaunchedEffect(touches, held) {
         revealed = true
         if (!held) {
-            delay(REVEAL_MS)
+            delay(REVEAL_MS.milliseconds)
             revealed = false
         }
     }

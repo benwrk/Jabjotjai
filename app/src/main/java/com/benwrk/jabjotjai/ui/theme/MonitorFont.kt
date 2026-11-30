@@ -16,7 +16,6 @@ import com.benwrk.jabjotjai.R
  * ships with the app in `assets/licenses/`. Each weight is a setting of that one file; choosing one
  * is still marked experimental in Compose.
  */
-@OptIn(ExperimentalTextApi::class)
 val MonitorMono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Light, variationSettings = FontVariation.Settings(FontVariation.weight(300))),
     Font(R.font.jetbrains_mono, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),

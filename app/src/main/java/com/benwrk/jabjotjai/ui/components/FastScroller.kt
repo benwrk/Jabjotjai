@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,7 +55,7 @@ fun FastScroller(state: LazyListState, labelAt: (index: Int) -> String?, modifie
     var dragging by remember { mutableStateOf(false) }
     // While dragging, the thumb follows the finger rather than the list, which moves a whole item
     // at a time and would make it jump.
-    var dragFraction by remember { mutableStateOf(0f) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(false) }
     val scrollable by remember { derivedStateOf { state.canScrollForward || state.canScrollBackward } }
     val moving = state.isScrollInProgress || dragging

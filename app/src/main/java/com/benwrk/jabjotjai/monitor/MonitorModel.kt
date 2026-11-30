@@ -331,10 +331,6 @@ internal class SensorGaps {
     fun snapshot(): List<SensorGap> = gaps.toList()
 }
 
-/** Time since this segment started, from the header's monotonic stamp, in whole seconds; null before the header is read. */
-fun MonitorSnapshot.elapsedSeconds(nowMonoNs: Long): Long? =
-    header?.let { ((nowMonoNs - it.start.monoNs) / 1_000_000_000L).coerceAtLeast(0) }
-
 /** [seconds] as `h:mm:ss`. */
 fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
 

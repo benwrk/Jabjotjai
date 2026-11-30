@@ -104,7 +104,7 @@ fun TrendTrace(
                 val x = (along - valueRow) * size.width
                 // Beyond the scale: a marker pinned at the edge it is beyond, in the clipped colour,
                 // so an outlier shows without setting the scale; a line breaks there.
-                if (value > high || value < low) {
+                if (value !in low..high) {
                     val edge = if (value > high) 0f else size.height
                     val tip = if (value > high) marker else -marker
                     val triangle = Path().apply {

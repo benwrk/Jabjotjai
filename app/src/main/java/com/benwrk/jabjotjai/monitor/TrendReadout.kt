@@ -1,5 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
+import kotlin.math.abs
+
 /** A value read off a heart-rate or RR trace: [value] at [tNs] on the device's monotonic clock. */
 data class TrendPoint(val tNs: Long, val value: Int)
 
@@ -17,7 +19,7 @@ fun inTrendBreak(trends: List<TrendSnapshot>, tNs: Long): Boolean {
     for (trend in trends) {
         for (i in 0 until trend.size) {
             val t = trend.tNs[i]
-            if (t > tNs || t < latestNs) continue
+            if (t !in latestNs..tNs) continue
             latestNs = t
             latestIsBreak = trend.values[i] == TrendSnapshot.BREAK
         }
@@ -45,7 +47,7 @@ fun nearestTrendPoint(
             val t = trend.tNs[i]
             val value = trend.values[i]
             if (!filter.shows(trend, i) || t <= fromNs || t > toNs) continue
-            val distance = Math.abs(t - tNs)
+            val distance = abs(t - tNs)
             if (distance <= withinNs && distance < nearestDistance) {
                 nearest = TrendPoint(t, value)
                 nearestDistance = distance

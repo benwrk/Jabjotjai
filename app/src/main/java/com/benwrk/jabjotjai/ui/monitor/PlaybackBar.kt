@@ -182,7 +182,6 @@ fun PlaybackBar(
 }
 
 /** A slider drawn as a thin line with a small dot, which grows while [active]. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThinSlider(
     value: Float,

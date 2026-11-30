@@ -163,7 +163,7 @@ private fun App(
     val state by Capture.state.collectAsState()
     val running = state as? CaptureState.Running
     val stopAsked by StopQuestion.asked.collectAsState()
-    var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf<Page>(Page.Main) }
+    var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf(Page.Main) }
 
     // The monitor opens for each segment as it starts, and when the app is opened while one runs;
     // Back leaves it for Main, and the running recording's row there opens it again. [monitorFor]
