@@ -39,13 +39,13 @@ because uninstalling deletes them.
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/main.png" alt="Main: the running recording at the top, then every recording on a row of its own, with when it started and ended, a raised +1 for one that ran past midnight, how long it ran, and its details, View and Delete" width="260"></td>
+    <td><img src="docs/screenshots/main.png" alt="Main titled Jabjotjai with its version: the running recording's card, a strip of its ECG over its start, length, heart rate, size, interruption in amber and the sensor's readings, then Past recordings, each on a row with when it started and ended, a raised +1 for one that ran past midnight, how long it ran, its size and a menu" width="260"></td>
     <td><img src="docs/screenshots/fast-scroller.gif" alt="Dragging the thumb at the edge of Main's list, its bubble naming each day it reaches" width="260"></td>
-    <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, its sensor, its interruptions and how it ended, with View and Delete" width="260"></td>
+    <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, its sensor, its interruptions, how it ended and its size, with Open in the monitor and Move to bin as icons on its top bar" width="260"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed and gain" width="260"></td>
-    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped" width="260"></td>
+    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped, above the card to start a new recording with the same sensor" width="260"></td>
     <td></td>
   </tr>
 </table>
