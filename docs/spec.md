@@ -405,6 +405,13 @@ Not scheduled. Each becomes a version when it is specified:
 - exporting a recording in standard formats;
 - who a recording is of, and other notes about it (`docs/backlog.md`);
 - detectors, as derived overlays. The monitor's beat beep and heart flash then follow the R-peak
-  detector instead of the sensor's reported beats (decision `0009`);
+  detector instead of the sensor's reported beats (decision `0009`). Among them, marking the beats
+  the sensor did not report: an interval about twice its neighbours with a beat in the ECG between;
+- a watch's record of the same workout, such as a FIT file, shown on the recording's timeline as a
+  derived overlay: pace, distance, laps and running dynamics;
+- training measures from the beat-to-beat intervals, as derived overlays: DFA alpha1 over time,
+  heart-rate recovery after stopping, and heart rate's drift against pace;
+- running dynamics from the sensor's accelerometer: cadence, vertical oscillation and ground
+  contact time;
 - live sharing;
 - sync.
