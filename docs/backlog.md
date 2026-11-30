@@ -277,9 +277,16 @@ calibration pulse keeps below the label by `LABEL_SPACE = 20.dp`, but the label 
 a 16 sp line with 2 dp of padding, so from a font scale of about 1.15 the pulse's top passes the
 label's bottom.
 
-Done when the monitor has been seen in portrait and landscape on the test phone at the default
-and the largest font scale, with the beep failing and battery optimisation on: nothing cut off,
-nothing overlapping and Stop always whole. The first row's layout should come from the measured
+The squeeze has now been seen, on an emulator (Medium Phone, Android 37, US English, portrait,
+2026-11-30). In the viewer, the top bar ran past the right edge and left the lock button 16 px
+wide (bounds `[1032,258][1048,363]` on a 1,080 px screen). The US date and time
+("11/30/26 5:57:37 PM") is longer than the test phone's, and the device battery's percentage
+takes room too. What the viewer's top bar shows is still open (see "Make it plain what on the
+monitor is live and what is past"), so fit it when that is settled.
+
+Done when the monitor and the viewer have been seen in portrait and landscape on the test phone at
+the default and the largest font scale, and in US English, with the beep failing and battery
+optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole. The first row's layout should come from the measured
 widths, not a fixed threshold.
 
 ## Record a stream that goes silent while the sensor is connected
