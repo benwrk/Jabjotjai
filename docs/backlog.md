@@ -97,25 +97,17 @@ SDK 9.0.0, read from its bytecode on 2026-11-30). The job that empties that buff
 stream is collected. That was the capture thread, which also writes and syncs the file, so any
 wait there of 64 frames, about 11 s of accelerometer frames at the 5.6 a second of raw file
 `20261127T152036Z-31fd`, lost frames. The intake thread now collects the streams and does nothing
-else, and a test with a fake sensor that hands frames on the same way loses 135 of 200 frames
-the old way and none now (`PolarH10LinkTest`). Still open:
+else. A test with a fake sensor that hands frames on the same way loses 135 of 200 frames the old
+way and none now (`PolarH10LinkTest`), and so does the real SDK: on the test phone with the strap
+worn (2026-11-30, `StrapStallTest`, installed with `install -r` and run with `am instrument`), a
+write held for 15 s left one hole of 3,230 ms in the accelerometer's `t_ns` with the streams
+collected on the capture thread, and none with the intake thread; ECG, whose 64 frames last
+about 35 s, lost nothing either way, and neither run disconnected or recorded a stream error.
 
-- The test's fake sensor copies the SDK as read from its bytecode, so it shares any mistake in
-  that reading; the drop has not been seen with the real SDK. Checking a recording made on a
-  busy phone for holes would not settle it: with the intake thread no hole is expected either
-  way, and the test phone may never hold up the capture thread for 11 s. Giving
-  `PolarH10Link` the capture thread's own dispatcher as `intake` brings back the old way in the
-  same build, so one run with a write held for 15 s, once each way, can tell. That needs the
-  strap, which no emulator has, while decision `0021` keeps instrumented tests off the test
-  phone.
-- An intake thread starved of the CPU for that long would still lose frames, and a hole in a
-  stream's `t_ns` with no gap record is a missing stretch, which `AGENTS.md` rules out.
-
-Done when, with the real SDK and the strap on, holding a write for 15 s has left a hole in the
-accelerometer's `t_ns` with the intake on the capture thread and none with it on its own, with the
-date and where the run was allowed to touch the test phone; and a frame lost before the app takes
-it shows in the raw file as a gap or an event, or a decision records why the sensor's own times
-are enough to find one.
+Still open: an intake thread starved of the CPU for that long would still lose frames, and a hole
+in a stream's `t_ns` with no gap record is a missing stretch, which `AGENTS.md` rules out. Done when
+a frame lost before the app takes it shows in the raw file as a gap or an event, or a decision
+records why the sensor's own times are enough to find one.
 
 ## Test interrupted recordings in CI, without a sensor
 
