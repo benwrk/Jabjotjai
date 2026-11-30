@@ -54,7 +54,10 @@ when 9.0.0 was the latest release): "The sensor time is nanoseconds since epoch
 to default time when the sensor shutdowns. Shutdown of sensor happen within in a minute, if sensor
 is detach from the strap and it has no bluetooth connection", and its default is
 2019-01-01T00:00:00Z, 599616000000000000 ns. So `t_ns` is not the time of day: it counts on from
-that default since the sensor last started, and goes back whenever the sensor shuts down. Every
+that default since the sensor last started, and goes back whenever the sensor shuts down. Going by
+those conditions, it does not shut down while the app is connected, so within a segment its time
+can go back only across a dropout during which the sensor was also off the strap; the documentation
+says shutdown follows "within" a minute, so a short dropout may be enough. Every
 reference recording in `app/src/test/resources/raw-reference/` agrees (read 2026-12-01): each first
 ECG sample is 44 to 549 minutes after the default, and those of 2026-11-27 are as far apart in
 sensor time as in wall time. Across the one reconnection among them, with the sensor left on the
