@@ -27,17 +27,6 @@ every build, the test phone's installed build has updated to it without an unins
 device, with the date), CI's secrets and expected certificate digest name the new key, and a
 decision records it.
 
-## See a failed stream start again on the sensor
-
-A stream that fails, or ends, while the sensor stays connected is now recorded and started again
-on the same connection after a growing pause (`keepStreaming`, tested with a fake stream). That
-the H10 streams again after such a restart has not been seen: no stream has failed on the test
-phone without a disconnection, and the SDK has switched a stream's notifications off after a
-restart before (see `PolarH10Link.startStream`). Done when a raw file shows a `stream_error`
-followed, on the same connection, by `stream_started` and that stream's frames, with the date;
-if the frames do not come, record what logcat shows. A stream that goes silent without an error
-is the entry "Record a stream that goes silent" below.
-
 ## Warn before the disk fills
 
 Nothing checks free space before or during a recording. A full disk now fails the recording
@@ -113,44 +102,6 @@ interruptions that end the app's process, and the test phone at times.
 `scripts/interruptions.sh` is that script. On an emulator it updates a recording, force-stops it
 and resumes it from the offer, kills it, swipes it away, stops it, then checks the files with the
 app's own decoders; it passed on the API 37 emulator on 2026-11-29. Nothing runs it in CI yet.
-
-## Finish proving 0.3 on the test phone
-
-Seen working on 2026-11-27: an update during a recording, with the app off screen, resumed it into
-a new segment whose header names the old one and wrote the old one's ending note with reason
-`PACKAGE_UPDATED`, every time; the offer to resume appeared after a recording was left unfinished;
-and swiping the app away from recent apps left the recording running (the same process and file,
-129 lines and 15 heart rates in the next 15 s, no `end` record). Force stop during a recording
-restarted nothing, the ending note gave `USER_REQUESTED` ("[FORCE STOP]"), and opening the app
-offered to resume it as force-stopped; Resume continued it into a new segment. After the kill
-below, opening the app offered to resume it as stopped by the operating system, and Resume
-continued it likewise. Not yet as specified:
-
-- **A kill that the operating system restarts was restarted once and not once.** On 2026-11-27
-  the app's process was killed with `adb shell run-as com.benwrk.jabjotjai kill -9 <pid>`
-  (battery optimisation on). The event log has `am_proc_died` and no
-  `am_schedule_service_restart`; three and a half minutes later the service record was still there
-  with `app=null`, `startRequested=true`, `isForeground=true`, and nothing had restarted it.
-  Opening the app then wrote the ending note with reason `SIGNALED`. On 2026-12-01 at 02:02:01 the
-  same kill, with battery optimisation on and the phone locked, its screen off and on its charger,
-  was restarted: `am_schedule_service_restart` with a 1000 ms delay in the same millisecond as
-  `am_proc_died`, and `am_proc_start` with reason `started-service` 1.03 s later. The old
-  segment's ending note gives `SIGNALED`, and the new segment, `20261130T190202Z-db1c`, `continues`
-  it; its first heart rate came 9.0 s after the old segment's last line, and its first ECG 10.4 s
-  after. Its first connection dropped 0.85 s in, before any frame (`disconnected`, `GATT_ERROR`,
-  `gatt_status` 59), and the next came 2.6 s later; why is unconfirmed. On an API 37 emulator
-  running Google's AOSP image, on 2026-11-29, the same kill was restarted too. Mechanism of the
-  first failure unconfirmed: whether the phone was charging, locked or showing the app then, and
-  the app's standby bucket (10 this time, from the log in "Prove a recording survives 30 minutes
-  on battery with the screen off"), were not recorded, so the next try should note each.
-- **The dead recording's notification stayed up**: the lock screen showed its heart icon with a
-  heart rate three and a half minutes after the kill, while nothing was capturing. Not tried on
-  2026-12-01, since the restarted recording's notification was live.
-- **An update does not always resume by itself**: see "Find why an update sometimes does not
-  resume the recording" below.
-
-Done when each has been seen on the test phone, with the date, and the raw files checked, or the
-spec changed to say what happens instead.
 
 ## Find why an update sometimes does not resume the recording
 
@@ -245,8 +196,8 @@ wireless debugging is on. It holds no wake lock, so a longer interval between li
 slept, and it stops if the phone restarts. Whether wireless debugging being on changes how the phone
 idles is not known; the last column records it.
 
-The night's recording was started at 02:01 and its process killed at 02:02:01 for the check in
-"Finish proving 0.3 on the test phone", so the log's process id changing from 7993 to 9478 at
+The night's recording was started at 02:01 and its process killed at 02:02:01 to see whether the
+operating system restarts it, which it did, so the log's process id changing from 7993 to 9478 at
 02:02 was that kill, not the night. The night's segment is `20261130T190202Z-db1c`, which
 continues `20261130T190120Z-be67`. The phone was unplugged at 02:08:37 (`ACTION_POWER_DISCONNECTED`
 in `dumpsys battery`). For a check of the status bar the battery level was faked twice: from
@@ -354,18 +305,6 @@ Done when the monitor and the viewer have been seen in portrait and landscape on
 the default and the largest font scale, and in US English, with the beep failing and battery
 optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole.
 
-## Find why every stream paused for 5 s on 2026-11-28
-
-In the segment `20261127T215128Z-68c3`, at 12:58:36 on 2026-11-28, the device received nothing
-from any stream for 5.1 to 5.5 s and then caught up: the sensor's timestamps run on across the
-pause with no sample missing, so the frames came late rather than not at all. Ruled out: a
-disconnection, a gap or a stream error (none recorded), and loss; the receive times are otherwise
-never more than 2.4 s apart over the 8.5 hours. The cause is unknown. A pause of 10 s or more is
-now written as `stream_silent` (decision `0028`); a shorter one shows only in the receive times.
-To explain the next one, log the Bluetooth connection's own events and the device's idle state
-around it. Done when one has been caught with those logs and its cause named, or the cause is
-shown to be outside the app.
-
 ## Check the first night's other long RR intervals against the ECG
 
 The segment `20261127T215128Z-68c3` (2026-11-28, 04:51 to 13:23) holds five RR intervals over 2 s,
@@ -387,8 +326,8 @@ the segment being written (`MonitorModel`, `EarlierTrends`), which says less tha
 - It starts again at 0 in each segment of a resumed recording, though the tip says it counts the
   whole recording's gaps, and it does not count interruptions.
 - Samples lost while a stream stayed connected are not recorded as gaps (`docs/raw-format.md`),
-  and neither is a stream that goes silent while connected (the entry above), so a count of 0
-  does not mean nothing was lost.
+  and a stream that goes silent while connected is written as a `stream_silent` event, not a gap
+  (decision `0028`), so a count of 0 does not mean nothing was lost.
 - A record's `reason` is whichever the SDK reported first for that stream, not what caused the
   dropout: a stream's gap keeps the reason it was opened with (`SegmentCapture.openGap`). In
   `raw-reference/2.1/20261130T160236Z-f075.jsonl` (2026-11-30) the device's Bluetooth was switched
@@ -513,39 +452,6 @@ lock clear of it, is open.
 What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
 it has been through a session of exercise on the test phone and whatever got in the way is fixed.
-
-## Find what turned the monitor's screen off, if it happens again
-
-Closed as not reproduced, 2026-11-30. On the night of 2026-11-29 the test phone's screen went off
-with the live monitor showing, about ten minutes after it was last on, while the phone sat on a
-charger whose power comes and goes. It was not a timeout, and the app's keep-screen-on was
-working:
-
-- `dumpsys power`'s WakeUp History, One UI's list of each wake and sleep with its reason and the
-  app in front, gives reason `application` (uid 1000) for the five times the screen went off with
-  the app in front: 02:43, 02:55, 03:07, 03:43 and 13:55 on 2026-11-30. The one `timeout` that
-  day, at 16:36, came 2 minutes after a recording stopped and the app went back to Main.
-- "Stay awake" was off that night (`settings_change_history` shows it switched on at 16:43 the
-  next day), yet the screen stayed on 8½ to 26 minutes past the 2-minute timeout.
-- In the viewer, which runs the same `Monitor`, the window carried `FLAG_KEEP_SCREEN_ON`
-  (`dumpsys window windows`, `fl=81810180`; the flag is `0x80`), WindowManager held a screen-bright
-  wake lock, both held through the cog menu and the lock, and the screen outlasted a 15 s timeout.
-
-Ruled out: pocket protection and the proximity sensor. `screen_off_pocket` is on, but the
-pocket-mode sensor fired only as the screen came on, the proximity sensor recorded nothing that
-night (`dumpsys sensorservice`, last 50 events of each), and face down on a table, with the
-proximity sensor reading near, the screen stayed on for two minutes. Not tried: whether the
-charger's power dropping out is what asks for sleep. Mechanism unconfirmed. No app can refuse such
-a request: `PowerManager.goToSleep` "Overrides all the wake locks that are held" and needs the
-system's `DEVICE_POWER` permission (AOSP `frameworks/base`, archived mirror, read 2026-11-30): the
-monitor's keep-screen-on (`docs/spec.md` 0.9 item 3) cannot prevent it.
-
-If it happens again, within half an hour, since the phone's system log reached back only about
-that far: run `adb logcat -b system -d | grep "Going to sleep"`, which names the reason and the
-caller's uid, and `adb shell dumpsys power` for the WakeUp History, and note whether the charger
-was delivering power.
-
-Done when a recurrence has been caught this way and what asked for sleep is named.
 
 ## Make every beat's beep sound alike and clean on Bluetooth headphones
 

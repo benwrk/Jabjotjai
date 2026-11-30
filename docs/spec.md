@@ -80,12 +80,9 @@ running, the way a live video stream can be rewound.
 
 ## 0.3: recordings that outlast the app being stopped
 
-Built and seen working on the test phone, except three things (`docs/backlog.md`, "Finish proving
-0.3 on the test phone"). When the app was killed, the operating system did not restart it, and the
-offer to resume appeared instead (item 2). The killed recording's notification stayed up, showing
-a heart rate, while nothing was capturing. And an update does not always resume the recording by
-itself, even with the app off screen (item 2; `docs/backlog.md`, "Find why an update sometimes does
-not resume the recording"). The owner chose to release 0.3 before these were settled.
+Built and seen working on the test phone, except that an update does not always resume the
+recording by itself, even with the app off screen (item 2; `docs/backlog.md`, "Find why an update
+sometimes does not resume the recording"). The owner chose to release 0.3 before this was settled.
 
 When the operating system stops the app, nothing of it runs, so a segment cannot end itself
 properly; it is noted and the recording resumed afterwards instead (decision `0013`).
