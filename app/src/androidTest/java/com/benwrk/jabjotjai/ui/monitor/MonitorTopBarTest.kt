@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,8 +25,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +46,28 @@ class MonitorTopBarTest {
     val rule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+    private var deviceClockSetting = ""
+
+    /**
+     * The 12-hour clock, which the bar reads from the device's own setting whatever the language:
+     * the README screenshots set the emulator to 24 hours, and on 2026-11-30 that setting outlasted
+     * them into this test. Put back afterwards as it was.
+     */
+    @Before
+    fun twelveHourClock() {
+        deviceClockSetting = shell("settings get system time_12_24")
+        shell("settings put system time_12_24 12")
+    }
+
+    @After
+    fun deviceClockAsItWas() {
+        // "null" is how an unset setting reads, which only deleting it restores.
+        shell(if (deviceClockSetting == "null") "settings delete system time_12_24" else "settings put system time_12_24 $deviceClockSetting")
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }
 
     /** The bar at [width], whatever the screen's own width, so a test can ask for a wider one. */
     private fun show(width: Dp) {
