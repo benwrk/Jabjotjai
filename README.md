@@ -1,7 +1,7 @@
 # Jabjotjai
 
 <p align="center">
-  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape: two cascaded ECG rows, 15-minute heart-rate and RR rows broken where the recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
+  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape: an ECG trace folded across two rows, 15-minute heart-rate and RR traces broken where the night's recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
 </p>
 
 **A Holter-style recorder for a chest-strap ECG sensor.**
@@ -24,27 +24,29 @@ because uninstalling deletes them.
 <table align="center">
   <tr>
     <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, then dragging the timeline back to before a recording resumed while the monitor follows, and playing on from there" width="400"></td>
-    <td><img src="docs/screenshots/monitor-fast-slow.png" alt="The same ECG at 25 mm/s and at 6.25 mm/s, above heart-rate and RR trends" width="400"></td>
-    <td rowspan="4"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: fast and slow ECG above heart-rate and RR trends" width="170"></td>
+    <td><img src="docs/screenshots/ecg-two-ways.png" alt="One ECG drawn two ways, each trace at its own speed and gain: at 25 mm/s and ×0.5 above, and at 12.5 mm/s and ×0.25 folded across two rows below" width="400"></td>
+    <td rowspan="3"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: ECG folded across two rows above an hour of the night's heart rate and RR, broken where the recording resumed" width="170"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/chart-readout.png" alt="A finger held on the chart reads every row under it: the ECG in µV and motion in mG to the millisecond, heart rate and RR to the second" width="400"></td>
-    <td><img src="docs/screenshots/viewing.png" alt="Viewing a finished recording from 03:38, paused nine minutes in, its rows as they were" width="400"></td>
+    <td><img src="docs/screenshots/viewing.png" alt="Viewing a treadmill run, paused an hour in: its ECG, the accelerometer's strides, and its heart rate and RR" width="400"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/monitor-lock.png" alt="The locked monitor after a touch: dimmed, with a track down from the lock to a ring and the hint to slide it there" width="400"></td>
-    <td><img src="docs/screenshots/cascaded-ecg.png" alt="Five ECG rows cascaded into one long sweep" width="400"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/chart-rows.png" alt="The display settings: each row of the chart with its signal and speed, or cascaded or joined to the row above" width="400"></td>
+    <td><img src="docs/screenshots/cascaded-ecg.png" alt="One ECG trace folded across five rows into one long sweep" width="400"></td>
   </tr>
 </table>
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/main.png" alt="Main: the running recording at the top, then the night's earlier recordings with how long each ran, how it ended and its interruptions" width="260"></td>
-    <td><img src="docs/screenshots/recording-page.png" alt="A recording's page: when it started and ended, its sensor, its interruption and how it ended, with View and Delete" width="260"></td>
-    <td><img src="docs/screenshots/strap-picker.png" alt="Picking the sensor from a scan of nearby sensors" width="260"></td>
+    <td><img src="docs/screenshots/main.png" alt="Main: the running recording at the top, then every recording on a row of its own, with when it started and ended, a raised +1 for one that ran past midnight, how long it ran, and its details, View and Delete" width="260"></td>
+    <td><img src="docs/screenshots/fast-scroller.gif" alt="Dragging the thumb at the edge of Main's list, its bubble naming each day it reaches" width="260"></td>
+    <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, its sensor, its interruptions and how it ended, with View and Delete" width="260"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed and gain" width="260"></td>
+    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped" width="260"></td>
+    <td></td>
   </tr>
 </table>
 
