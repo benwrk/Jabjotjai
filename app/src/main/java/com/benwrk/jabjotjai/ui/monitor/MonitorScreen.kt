@@ -157,7 +157,6 @@ private fun Monitor(
     modifier: Modifier,
 ) {
     val finished = viewed != null
-    KeepScreenOn()
     HideStatusBar()
     // The beep follows the monitor only for the running recording.
     if (!finished) ReportMonitorVisible()
@@ -169,6 +168,7 @@ private fun Monitor(
     val readError by viewModel.readError.collectAsState()
     val beepError by Capture.beepError.collectAsState()
     val settings = viewModel.displaySettings.collectAsState()
+    KeepScreenOnWhile(settings.value.keepScreenOn)
     MediaVolumeKeys(enabled = settings.value.beep && !finished)
     val frameClock = rememberFrameClock()
     val secondsClock = rememberSecondsClock()
@@ -199,6 +199,7 @@ private fun Monitor(
     var locked by rememberSaveable { mutableStateOf(false) }
     var lockSlot by remember { mutableStateOf(Rect.Zero) }
     DimWhile(locked && settings.value.dimWhenLocked)
+    HoldOrientationWhile(locked && settings.value.holdOrientationWhenLocked)
     HideNavigationWhile(locked)
 
     // Heart-rate and RR rows draw on the capture service's reading, which holds their whole history.
@@ -668,11 +669,15 @@ private val BandScaleSaver = listSaver<BandScale, Int>(
     restore = { BandScale(index = it[0], centre = it[1]) },
 )
 
+/**
+ * While [on], the screen stays on, past the device's own screen timeout, for as long as this
+ * window shows; it goes off as usual once [on] goes off or the monitor closes.
+ */
 @Composable
-private fun KeepScreenOn() {
+internal fun KeepScreenOnWhile(on: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
-        view.keepScreenOn = true
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
         onDispose { view.keepScreenOn = false }
     }
 }

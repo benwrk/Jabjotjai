@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.ui.monitor
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
@@ -263,6 +264,25 @@ internal fun HideNavigationWhile(hide: Boolean) {
             controller?.hide(WindowInsetsCompat.Type.navigationBars())
         }
         onDispose { if (hide) controller?.show(WindowInsetsCompat.Type.navigationBars()) }
+    }
+}
+
+/**
+ * While [hold] is on, the screen keeps the orientation it has, however the device is turned, by
+ * asking for the orientation the manifest calls `locked`. When [hold] goes off or the monitor closes,
+ * the activity asks for no orientation again, as it does everywhere else (its manifest sets none),
+ * and the screen turns with the device once more. For an app targeting Android 16 or later, the
+ * operating system ignores `setRequestedOrientation` on displays whose smallest width is 600 dp or
+ * more (developer.android.com/about/versions/16/behavior-changes-16, read 2026-11-30), so there the
+ * screen may still turn: the page does not say whether `locked` is among what it ignores.
+ */
+@Composable
+internal fun HoldOrientationWhile(hold: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, hold) {
+        val activity = view.context.activity()
+        if (hold) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        onDispose { if (hold) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 }
 

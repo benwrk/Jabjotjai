@@ -114,12 +114,25 @@ fun DisplaySheet(
                 onCheckedChange = { keep -> onChange { it.copy(beepInBackground = keep) } },
             )
 
+            Toggle(
+                title = stringResource(R.string.display_keep_screen_on),
+                hint = stringResource(R.string.display_keep_screen_on_hint),
+                checked = settings.keepScreenOn,
+                onCheckedChange = { keep -> onChange { it.copy(keepScreenOn = keep) } },
+            )
+
             // What locking the monitor also does; the lock itself is beside Stop on the top bar.
             Toggle(
                 title = stringResource(R.string.display_lock_dim),
                 hint = stringResource(R.string.display_lock_dim_hint),
                 checked = settings.dimWhenLocked,
                 onCheckedChange = { dim -> onChange { it.copy(dimWhenLocked = dim) } },
+            )
+            Toggle(
+                title = stringResource(R.string.display_lock_hold_orientation),
+                hint = stringResource(R.string.display_lock_hold_orientation_hint),
+                checked = settings.holdOrientationWhenLocked,
+                onCheckedChange = { hold -> onChange { it.copy(holdOrientationWhenLocked = hold) } },
             )
 
             // Asks first: one tap would otherwise lose a layout of traces built up over time.

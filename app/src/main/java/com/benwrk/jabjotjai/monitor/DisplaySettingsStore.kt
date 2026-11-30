@@ -79,7 +79,9 @@ object DisplaySettingsForm {
 
     /** The longest RR an RR trace scales to, in ms, with 0 for none. */
     private const val RR_CEILING_MS = "rr_ceiling_ms"
+    private const val KEEP_SCREEN_ON = "keep_screen_on"
     private const val DIM_WHEN_LOCKED = "dim_when_locked"
+    private const val HOLD_ORIENTATION_WHEN_LOCKED = "hold_orientation_when_locked"
 
     // Kept by 0.8 and earlier in place of the traces, and read only to make traces of them.
 
@@ -120,7 +122,9 @@ object DisplaySettingsForm {
                 in RR_CEILINGS_MS -> ceiling
                 else -> defaults.rrCeilingMs
             },
+            keepScreenOn = boolean(KEEP_SCREEN_ON, defaults.keepScreenOn),
             dimWhenLocked = boolean(DIM_WHEN_LOCKED, defaults.dimWhenLocked),
+            holdOrientationWhenLocked = boolean(HOLD_ORIENTATION_WHEN_LOCKED, defaults.holdOrientationWhenLocked),
         )
     }
 
@@ -136,7 +140,9 @@ object DisplaySettingsForm {
         TREND_ROBUST_SCALE to settings.trendRobustScale,
         TREND_HIDE_NO_CONTACT to settings.trendHideNoContact,
         RR_CEILING_MS to (settings.rrCeilingMs ?: 0),
+        KEEP_SCREEN_ON to settings.keepScreenOn,
         DIM_WHEN_LOCKED to settings.dimWhenLocked,
+        HOLD_ORIENTATION_WHEN_LOCKED to settings.holdOrientationWhenLocked,
     )
 
     /**

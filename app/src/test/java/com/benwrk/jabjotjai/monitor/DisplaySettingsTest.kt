@@ -23,7 +23,9 @@ class DisplaySettingsTest {
         assertEquals(true, defaults.trendRobustScale)
         assertEquals(true, defaults.trendHideNoContact)
         assertEquals(2_000, defaults.rrCeilingMs)
+        assertEquals(true, defaults.keepScreenOn)
         assertEquals(false, defaults.dimWhenLocked)
+        assertEquals(true, defaults.holdOrientationWhenLocked)
     }
 
     @Test
@@ -47,7 +49,9 @@ class DisplaySettingsTest {
             trendRobustScale = false,
             trendHideNoContact = false,
             rrCeilingMs = null,
+            keepScreenOn = false,
             dimWhenLocked = true,
+            holdOrientationWhenLocked = false,
         )
         val kept = DisplaySettingsForm.write(settings)
         assertEquals(settings, DisplaySettingsForm.read(kept))

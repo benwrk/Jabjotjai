@@ -63,7 +63,11 @@ class ScaleLadder(
  * @param trendRobustScale heart-rate and RR traces scale to their usual values (see [TrendFilter.robust])
  * @param trendHideNoContact heart-rate and RR traces leave out values sent without skin contact
  * @param rrCeilingMs RR traces count no longer interval than this towards their scale; null for no limit
+ * @param keepScreenOn the screen stays on while the monitor shows, rather than going off at the
+ *   device's own screen timeout
  * @param dimWhenLocked the screen is turned down while the monitor is locked
+ * @param holdOrientationWhenLocked the screen keeps its orientation while the monitor is locked,
+ *   however the device is turned
  */
 data class DisplaySettings(
     val traces: List<ChartTrace> = DEFAULT_CHART_TRACES,
@@ -76,7 +80,9 @@ data class DisplaySettings(
     val trendRobustScale: Boolean = true,
     val trendHideNoContact: Boolean = true,
     val rrCeilingMs: Int? = DEFAULT_RR_CEILING_MS,
+    val keepScreenOn: Boolean = true,
     val dimWhenLocked: Boolean = false,
+    val holdOrientationWhenLocked: Boolean = true,
 )
 
 /** Where a band's middle line sits, in sample units, and which step of its ladder it draws at. */

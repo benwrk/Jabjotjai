@@ -174,8 +174,12 @@
     <string name="signal_rr">RR</string>
     <string name="display_beep_background">Keep beeping in the background</string>
     <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery.</string>
+    <string name="display_keep_screen_on">Keep the screen on</string>
+    <string name="display_keep_screen_on_hint">The screen stays on while the monitor shows. Off, it goes off after the device\'s own screen timeout.</string>
     <string name="display_lock_dim">Dim the screen while locked</string>
     <string name="display_lock_dim_hint">Locking also turns the screen down to a tenth of full brightness, until it is unlocked.</string>
+    <string name="display_lock_hold_orientation">Hold the orientation while locked</string>
+    <string name="display_lock_hold_orientation_hint">Locking also keeps the screen upright or sideways, as it was, however the device is turned, until it is unlocked.</string>
 
     <string name="capture_notification_hr">%1$d bpm</string>
     <string name="capture_notification_hr_none">— bpm</string>
