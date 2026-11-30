@@ -134,6 +134,38 @@ The text is under "Licence texts".
 
 EOF
 list "$work/apache"
+# Matched on 2026-12-01 by comparing each drawable's path data with the icon's SVG in
+# google/material-design-icons, whose LICENSE is Apache 2.0. The other drawables are drawn for the
+# app, apart from the launcher icon.
+cat <<'EOF'
+
+### Material Icons
+
+Icons from Google's Material Icons (https://github.com/google/material-design-icons), as Android
+vector drawables in `app/src/main/res/drawable/`:
+
+- `ic_add`: add
+- `ic_arrow_back`: arrow_back
+- `ic_battery_alert`: battery_alert
+- `ic_check`: check
+- `ic_clock`: schedule
+- `ic_delete`: delete, outlined
+- `ic_gap`: link_off
+- `ic_heart`: favorite
+- `ic_info`: info, outlined
+- `ic_jump_back`: replay
+- `ic_jump_forward`: replay, mirrored
+- `ic_link_connected`: bluetooth_connected
+- `ic_link_lost`: bluetooth_disabled
+- `ic_link_searching`: bluetooth_searching
+- `ic_pause`: pause
+- `ic_play`: play_arrow
+- `ic_remove`: remove
+- `ic_rr`: favorite, redrawn with an ECG trace across it
+- `ic_settings`: settings
+- `ic_volume_off`: volume_off
+- `ic_volume_on`: volume_up
+EOF
 if [ -f "$work/notices" ]; then
     printf '\n### Notices\n\nThe NOTICE files these libraries carry, as section 4(d) of the licence asks.\n\n'
     cat "$work/notices"
