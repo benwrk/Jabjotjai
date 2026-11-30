@@ -233,9 +233,21 @@ sensor (`docs/backlog.md`).
 8. **The whole app is set in the monospaced font that ships with it**, the monitor's, so its start
    screens, sheets and dialogs look the same on every device too.
 
-## 0.8: the next version
+## 0.8: a list of recordings to view and delete, a monitor lock, and every row read under the finger
 
-The current scope.
+Built and seen working on the test phone (Galaxy S25) between 2026-11-28 and 2026-11-30, much of
+it on an emulator (Android 37) too, except:
+
+- the display settings in Android's backup and the recordings in a transfer, seen only on an
+  emulator through Android's local test transport; a transfer to a second device is not yet tried
+  (`docs/backlog.md`);
+- the lock: unlocking and its reveal were seen as now built, and the rest (Stop, the cog, Back and
+  the edge gestures held off, and dimming) with its first design, which the rework did not change,
+  and through an instrumented test; it is not yet tried through a session of exercise;
+- not seen anywhere: the volume slider giving way to the speaker alone at a large text size;
+  Bluetooth permission asked at Start; recorded data that cannot be read, on Main and in a viewed
+  recording; and deleting a day's short recordings at once, deleting for good, the 30-day purge and
+  withdrawing an offer to resume, which unit tests cover.
 
 1. **The playback bar fits a portrait screen.** It is lifted clear of the gesture handle, which no
    longer covers the time, and every button keeps its full size:
