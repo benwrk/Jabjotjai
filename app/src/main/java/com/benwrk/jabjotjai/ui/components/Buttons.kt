@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.theme.spacing
 
@@ -38,23 +40,47 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 /** A screen's main action: the one filled button on it. */
 @Composable
 fun FilledActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    FilledActionButton(AnnotatedString(text), onClick, modifier, unavailable)
+}
+
+/** A filled button whose [text] may hold icons drawn by [inlineContent], such as the sensor's (see `Sensor.kt`). */
+@Composable
+fun FilledActionButton(
+    text: AnnotatedString,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    unavailable: Unavailable? = null,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
+) {
     Button(
         onClick = unavailable?.explain ?: onClick,
         modifier = modifier.heardAs(unavailable),
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors().greyedIf(unavailable),
-    ) { Text(text) }
+    ) { Text(text, inlineContent = inlineContent) }
 }
 
 /** An action that matters, but less than the screen's main one. */
 @Composable
 fun TonalActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    TonalActionButton(AnnotatedString(text), onClick, modifier, unavailable)
+}
+
+/** A tonal button whose [text] may hold icons drawn by [inlineContent], as [FilledActionButton]'s may. */
+@Composable
+fun TonalActionButton(
+    text: AnnotatedString,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    unavailable: Unavailable? = null,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
+) {
     FilledTonalButton(
         onClick = unavailable?.explain ?: onClick,
         modifier = modifier.heardAs(unavailable),
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.filledTonalButtonColors().greyedIf(unavailable),
-    ) { Text(text) }
+    ) { Text(text, inlineContent = inlineContent) }
 }
 
 /**

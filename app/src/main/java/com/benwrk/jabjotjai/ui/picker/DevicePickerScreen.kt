@@ -21,7 +21,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.components.SensorName
+import com.benwrk.jabjotjai.ui.components.appendSensorIcon
+import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -67,7 +73,24 @@ fun DevicePickerScreen(
         ) {
             items(found, key = { it.id }) { sensor ->
                 Panel(Modifier.fillMaxWidth(), onClick = { onPick(sensor) }) {
-                    Text(sensor.name, style = MaterialTheme.typography.titleMedium)
+                    // Choosing between sensors, the model counts too: the icon, then the model small
+                    // and the id, as "⦿ H10 600D732D", heard as the whole name.
+                    val name = SensorName.of(sensor.name)
+                    val modelStyle = MaterialTheme.typography.labelSmall
+                    val modelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(
+                        buildAnnotatedString {
+                            appendSensorIcon(name.maker ?: stringResource(R.string.sensor_spoken))
+                            append(" ")
+                            name.model?.let { model ->
+                                withStyle(SpanStyle(fontSize = modelStyle.fontSize, color = modelColor)) { append(model) }
+                                append(" ")
+                            }
+                            append(name.id)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        inlineContent = sensorInlineContent(),
+                    )
                     Text(
                         stringResource(R.string.picker_rssi, sensor.rssiDbm),
                         style = MaterialTheme.typography.bodySmall,

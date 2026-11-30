@@ -48,6 +48,11 @@ import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
+import com.benwrk.jabjotjai.ui.components.SensorName
+import com.benwrk.jabjotjai.ui.components.appendSensor
+import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
@@ -194,21 +199,26 @@ fun MainScreen(
 }
 
 /**
- * Start, naming the newest recording's sensor, and Another sensor, one above the other: Start names
- * the sensor, which leaves no room beside it on a narrow screen. Start is the [main] action, filled,
- * unless the offer to resume is, when it is tonal.
+ * Start, naming the newest recording's sensor by its icon and id ("Start with ⦿ 600D732D"), and
+ * Another sensor beside it, or below it where the line is too narrow for both, as in portrait at a
+ * large font size. Start is the [main] action, filled, unless the offer to resume is, when it is tonal.
  */
 @Composable
 private fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
-    val start: @Composable (String, () -> Unit) -> Unit = { text, onClick ->
-        if (main) FilledActionButton(text, onClick) else TonalActionButton(text, onClick)
+    val icons = sensorInlineContent()
+    val start: @Composable (AnnotatedString, () -> Unit) -> Unit = { text, onClick ->
+        if (main) FilledActionButton(text, onClick, inlineContent = icons) else TonalActionButton(text, onClick, inlineContent = icons)
     }
-    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+    val spacing = MaterialTheme.spacing
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
         if (lastSensor != null) {
-            start(stringResource(R.string.main_start_with, lastSensor.name)) { onStartWith(lastSensor) }
+            val name = SensorName.of(lastSensor.name)
+            start(withSensor(stringResource(R.string.main_start_with, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))) {
+                onStartWith(lastSensor)
+            }
             OutlinedActionButton(stringResource(R.string.main_another_sensor), onClick = onScan)
         } else {
-            start(stringResource(R.string.main_start), onScan)
+            start(AnnotatedString(stringResource(R.string.main_start)), onScan)
         }
     }
 }
@@ -219,9 +229,15 @@ private fun RunningPanel(running: CaptureState.Running, recording: Recording?, o
     val context = LocalContext.current
     val since = recording?.startWallMs?.let { RecordingText.time(context, it) }
     Panel(Modifier.fillMaxWidth(), onClick = onOpenMonitor) {
+        val name = SensorName.of(running.sensorName)
         Text(
-            if (since != null) stringResource(R.string.main_recording_now, since, running.sensorName) else stringResource(R.string.ending_running),
+            if (since != null) {
+                withSensor(stringResource(R.string.main_recording_now, since, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))
+            } else {
+                AnnotatedString(stringResource(R.string.ending_running))
+            },
             style = MaterialTheme.typography.titleMedium,
+            inlineContent = sensorInlineContent(),
         )
         FilledActionButton(
             stringResource(R.string.main_recording_open),
@@ -276,11 +292,13 @@ internal fun RecordingRow(
                     )
                 }
                 val (shown, spoken) = details(recording, nothingRecorded)
+                val detailsColor = MaterialTheme.colorScheme.onSurfaceVariant
                 Text(
                     shown,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = detailsColor,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.semantics { contentDescription = spoken },
+                    inlineContent = sensorInlineContent(detailsColor),
                 )
             }
             if (onView != null) {
@@ -367,9 +385,13 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
     val shownParts = parts { Durations.short(resources, it) }
+    val sensor = SensorName.of(recording.sensor.name)
+    val spokenKind = sensor.spokenKind(resources.getString(R.string.sensor_spoken))
     val shown = buildAnnotatedString {
-        // The mark for nothing recorded, the last part when there is one, in amber.
-        append(shownParts.dropLast(if (nothingRecorded) 1 else 0).joinToString(" · "))
+        // The sensor, the first part, as its icon and id; the mark for nothing recorded, the last
+        // part when there is one, in amber.
+        appendSensor(sensor, spokenKind)
+        append(shownParts.drop(1).dropLast(if (nothingRecorded) 1 else 0).joinToString(separator = " · ", prefix = " · "))
         if (nothingRecorded) {
             append(" · ")
             withStyle(SpanStyle(color = warning)) { append(shownParts.last()) }

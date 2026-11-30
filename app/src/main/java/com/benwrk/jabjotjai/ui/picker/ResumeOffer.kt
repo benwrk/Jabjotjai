@@ -12,6 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
+import com.benwrk.jabjotjai.ui.components.SensorName
+import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
@@ -48,13 +52,20 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
     val spacing = MaterialTheme.spacing
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.resume_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
+        // The sensor as its icon and id, as everywhere, heard as its whole name.
+        val sensor = SensorName.of(unclean.running.sensorName)
         Text(
-            if (stoppedAt != null) {
-                stringResource(R.string.resume_body_when, unclean.running.sensorName, stoppedAt, why)
-            } else {
-                stringResource(R.string.resume_body, unclean.running.sensorName, why)
-            },
+            withSensor(
+                if (stoppedAt != null) {
+                    stringResource(R.string.resume_body_when, SENSOR_MARK, stoppedAt, why)
+                } else {
+                    stringResource(R.string.resume_body, SENSOR_MARK, why)
+                },
+                sensor,
+                sensor.spokenKind(stringResource(R.string.sensor_spoken)),
+            ),
             modifier = Modifier.padding(top = spacing.small),
+            inlineContent = sensorInlineContent(),
         )
         Row(Modifier.padding(top = spacing.medium), horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalAlignment = Alignment.CenterVertically) {
             FilledActionButton(stringResource(R.string.resume_resume), onClick = onResume)
