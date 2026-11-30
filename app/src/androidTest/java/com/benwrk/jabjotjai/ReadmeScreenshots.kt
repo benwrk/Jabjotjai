@@ -6,6 +6,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -91,20 +92,20 @@ class ReadmeScreenshots {
             SystemClock.sleep(LIVE_BEFORE_SHOTS_MS)
 
             showTraces(PORTRAIT_TRACES)
-            shotClearOfLoopPause("monitor-portrait", sweepSeconds = 12.0)
+            shotClearOfLoopPause("monitor-portrait", sweepSeconds = 12.0, toEdges = false)
             landscape()
             showTraces(HERO_TRACES)
             clipClearOfLoopPause("monitor-landscape", seconds = 8)
             readoutShot("chart-readout")
             showTraces(FAST_SLOW_TRACES)
-            shotClearOfLoopPause("monitor-fast-slow", sweepSeconds = 24.0)
+            shotClearOfLoopPause("monitor-fast-slow", sweepSeconds = 24.0, toEdges = true)
 
             showTraces(HERO_TRACES)
             click(await("the cog") { find("Display settings") })
-            shot("chart-rows")
+            shot("chart-rows", toEdges = true)
             back()
             showTraces(CASCADED_TRACES)
-            shotClearOfLoopPause("cascaded-ecg", sweepSeconds = 30.0)
+            shotClearOfLoopPause("cascaded-ecg", sweepSeconds = 30.0, toEdges = true)
             showTraces(HERO_TRACES)
             rewindingClip()
 
@@ -123,7 +124,7 @@ class ReadmeScreenshots {
             SystemClock.sleep(VIEWER_SETTLE_MS)
             seek(VIEWED_AT)
             find("Pause")?.let(::click)
-            shot("viewing")
+            shot("viewing", toEdges = true)
             back()
             back()
 
@@ -138,7 +139,7 @@ class ReadmeScreenshots {
             SystemClock.sleep(REVEAL_GONE_MS)
             tap(screenCentre())
             SystemClock.sleep(SETTLE_MS)
-            shot("monitor-lock")
+            shot("monitor-lock", toEdges = true)
         }
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
@@ -151,7 +152,7 @@ class ReadmeScreenshots {
         val downAt = SystemClock.uptimeMillis()
         inject(MotionEvent.ACTION_DOWN, at, downAt)
         SystemClock.sleep(HOLD_MS)
-        shot(name)
+        shot(name, toEdges = true)
         inject(MotionEvent.ACTION_UP, at, downAt)
     }
 
@@ -160,6 +161,7 @@ class ReadmeScreenshots {
         awaitClearOfLoopPause(sweepSeconds = 12.0, thenSeconds = 3.0)
         val bounds = timelineBounds()
         val y = bounds.centerY()
+        requireChartToBothEdges("rewinding", checkNotNull(automation.takeScreenshot()) { "no screenshot for rewinding" })
         record("rewinding", seconds = 12) {
             SystemClock.sleep(1_000)
             val pause = await("pause") { find("Pause") }
@@ -175,19 +177,39 @@ class ReadmeScreenshots {
         }
     }
 
+    /**
+     * Shows [traces], reaching under the camera cut-out: the emulator has one, at the left in
+     * landscape, and a chart that stops short of it leaves a black strip along that side.
+     */
     private fun showTraces(traces: List<ChartTrace>) {
-        DisplaySettingsStore.update { it.copy(traces = traces) }
+        DisplaySettingsStore.update { it.copy(traces = traces, chartUnderCutout = true) }
         SystemClock.sleep(SETTLE_MS)
     }
 
-    private fun shotClearOfLoopPause(name: String, sweepSeconds: Double) {
+    private fun shotClearOfLoopPause(name: String, sweepSeconds: Double, toEdges: Boolean) {
         awaitClearOfLoopPause(sweepSeconds, thenSeconds = 2.0)
-        shot(name)
+        shot(name, toEdges)
     }
 
     private fun clipClearOfLoopPause(name: String, seconds: Int) {
         awaitClearOfLoopPause(sweepSeconds = 12.0, thenSeconds = seconds + 2.0)
+        requireChartToBothEdges(name, checkNotNull(automation.takeScreenshot()) { "no screenshot for $name" })
         record(name, seconds) { SystemClock.sleep(seconds * 1_000L) }
+    }
+
+    /**
+     * Fails unless something is drawn in the outermost [EDGE_PX] columns on both sides. A chart
+     * that stops short of the camera cut-out leaves a black strip along that side: every landscape
+     * picture of the first run did, 128 px wide on the API 37 emulator on 2026-11-30, and the README
+     * was published with them before anyone noticed.
+     */
+    private fun requireChartToBothEdges(name: String, bitmap: Bitmap) {
+        for ((side, columns) in listOf("left" to (0 until EDGE_PX), "right" to (bitmap.width - EDGE_PX until bitmap.width))) {
+            val drawn = columns.any { x ->
+                (0 until bitmap.height step 4).any { y -> bitmap.getPixel(x, y).let { maxOf(Color.red(it), Color.green(it), Color.blue(it)) } > LIT }
+            }
+            check(drawn) { "$name: nothing drawn in the $side $EDGE_PX px, so the chart stops short of that edge" }
+        }
     }
 
     /**
@@ -207,9 +229,11 @@ class ReadmeScreenshots {
         }
     }
 
-    private fun shot(name: String) {
+    /** Saves the screen as [name]; [toEdges] for a landscape picture of the monitor, whose chart must fill the width. */
+    private fun shot(name: String, toEdges: Boolean = false) {
         SystemClock.sleep(SETTLE_MS)
         val bitmap = checkNotNull(automation.takeScreenshot()) { "no screenshot for $name" }
+        if (toEdges) requireChartToBothEdges(name, bitmap)
         File(out, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "$name not written" } }
     }
 
@@ -337,6 +361,10 @@ class ReadmeScreenshots {
          * itself closed the monitor on the API 37 emulator on 2026-11-30.
          */
         const val EDGE_CLEAR_PX = 160
+
+        /** How many columns at each side [requireChartToBothEdges] looks in, and how bright a pixel counts as drawn. */
+        const val EDGE_PX = 48
+        const val LIT = 40
 
         /** Where the rewinding clip drags the timeline back to: before the break, in the night. */
         const val REWIND_TO = 0.85f
