@@ -25,6 +25,9 @@ import com.benwrk.jabjotjai.R
  */
 internal const val LOW_BATTERY_PERCENTAGE = 15
 
+/** The sensor mark's size inside the sensor's battery, as a share of the battery's inner height. */
+private const val SENSOR_MARK_SHARE = 0.8f
+
 /** What a battery glyph carries inside it, to tell the device's from the sensor's. */
 internal enum class BatteryMark { NONE, CHARGING, PLUGGED, SENSOR }
 
@@ -75,9 +78,8 @@ internal fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color, cut
             }
 
             BatteryMark.SENSOR -> {
-                // A square as tall as the battery, named so; the IDE's UnnecessaryVariable would inline it.
-                @Suppress("UnnecessaryVariable")
-                val side = height
+                // A square inside the outline, smaller than its inner height so the waves clear it.
+                val side = (height - 2 * stroke) * SENSOR_MARK_SHARE
                 translate(left = centre.x - side / 2, top = centre.y - side / 2) {
                     with(sensor) { draw(Size(side, side), colorFilter = ColorFilter.tint(markColor)) }
                 }
