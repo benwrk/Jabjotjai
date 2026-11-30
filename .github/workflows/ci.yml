@@ -97,13 +97,27 @@ jobs:
           # The major version of the project JDK set in .idea/misc.xml, Android Studio's JBR 25.
           java-version: '25'
 
-      # Checks gradle-wrapper.jar against Gradle's published checksums, and caches Gradle's
-      # downloads. Only master runs write the cache, and every run can read master's. The default
-      # cache provider is a commercial library under its own licence terms; the basic one is
-      # MIT-licensed (setup-gradle docs at v6.4.1, read 2026-11-27).
+      # Checks gradle-wrapper.jar against Gradle's published checksums. Its own caching is off:
+      # Gradle's downloads are cached by the two steps named for them (decision 0030).
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-disabled: true
+
+      # Gradle's downloads, from the entry saved for these build files, or else the newest one saved
+      # for any: a run whose build files changed then fetches only what changed, where starting
+      # empty fetched everything at once and met Maven Central's 429 (decision 0030). The second
+      # prefix is setup-gradle's own entries, saved before this step replaced them.
+      - name: Restore Gradle's downloads
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-
+            setup-java-Linux-x64-gradle-
 
       # The platform app/build.gradle.kts compiles against (keep the two the same). Installed as a
       # step of its own, so a failure to get it is not mistaken for a failed build.
@@ -170,6 +184,23 @@ jobs:
             echo "::error::THIRD_PARTY_NOTICES.md does not match the build's dependencies. Run: sh scripts/third-party-notices.sh > THIRD_PARTY_NOTICES.md"
             exit 1
           fi
+
+      # Saved only by a master run whose Gradle work has all succeeded, and only for build files no
+      # entry has yet: a failed run's half-filled downloads are never saved for the next run to
+      # restore, as setup-gradle's were. The daemon is stopped first, so nothing writes to its
+      # files while they are read. Every run can read what master saved.
+      - name: Stop Gradle before saving its downloads
+        if: github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: ./gradlew --stop
+
+      - name: Save Gradle's downloads
+        if: github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Keep the reports of a failed build
         if: failure()
