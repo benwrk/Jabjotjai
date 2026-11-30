@@ -372,8 +372,9 @@ private fun RunningPanel(running: CaptureState.Running, recording: Recording?, o
 
 /**
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
- * how long, then its sensor, how it ended, its interruptions and its size, with an amber mark if
- * [nothingRecorded]. Never its files (decision `0022`). A tap does [onOpen] and holding it
+ * how long, then its sensor, how it ended, its interruptions and its size, with what it lost in
+ * amber: its interruptions, a missing beginning, and nothing recorded where [nothingRecorded]. Never
+ * its files (decision `0022`). A tap does [onOpen] and holding it
  * [onLongClick]; [leading] goes before it and [trailing] at its end, as Main puts its menu there and
  * the bin its buttons, and both a checkbox before it while selecting. It draws no panel of its own:
  * Main and the bin each put it on theirs.
@@ -475,31 +476,35 @@ private fun details(recording: Recording, nothingRecorded: Boolean): Pair<Annota
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
-    fun parts(length: (Long) -> String) = buildList {
-        add(recording.sensor.name)
-        add(RecordingText.ending(context, recording.ending))
+
+    // Each part, and whether it tells of something lost, which is a warning and so in amber
+    // (docs/rules/ui.md): the interruptions and the time they lost, a missing beginning, and nothing
+    // recorded.
+    fun parts(length: (Long) -> String): List<Pair<String, Boolean>> = buildList {
+        add(recording.sensor.name to false)
+        add(RecordingText.ending(context, recording.ending) to false)
         if (recording.interruptions > 0) {
-            add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
+            add(
+                resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)) to
+                    true,
+            )
         }
-        if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
-        add(RecordingText.size(context, recording.bytes))
-        if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
+        if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing) to true)
+        add(RecordingText.size(context, recording.bytes) to false)
+        if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded) to true)
     }
 
-    val shownParts = parts { Durations.short(resources, it) }
     val sensor = SensorName.of(recording.sensor.name)
     val spokenKind = sensor.spokenKind(resources.getString(R.string.sensor_spoken))
     val shown = buildAnnotatedString {
-        // The sensor, the first part, as its icon and id; the mark for nothing recorded, the last
-        // part when there is one, in amber.
+        // The sensor, the first part, as its icon and id.
         appendSensor(sensor, spokenKind)
-        append(shownParts.drop(1).dropLast(if (nothingRecorded) 1 else 0).joinToString(separator = " · ", prefix = " · "))
-        if (nothingRecorded) {
+        for ((text, lost) in parts { Durations.short(resources, it) }.drop(1)) {
             append(" · ")
-            withStyle(SpanStyle(color = warning)) { append(shownParts.last()) }
+            if (lost) withStyle(SpanStyle(color = warning)) { append(text) } else append(text)
         }
     }
-    return shown to parts { Durations.spoken(resources, it) }.joinToString(", ")
+    return shown to parts { Durations.spoken(resources, it) }.joinToString(", ") { it.first }
 }
 
 /**

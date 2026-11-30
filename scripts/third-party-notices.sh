@@ -153,6 +153,8 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_delete`: delete
 - `ic_delete_permanently`: delete_forever
 - `ic_delete_sweep`: delete_sweep
+- `ic_expand_less`: expand_less
+- `ic_expand_more`: expand_more
 - `ic_gap`: link_off
 - `ic_heart`: favorite
 - `ic_jump_back`: replay
@@ -162,6 +164,7 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_link_searching`: bluetooth_searching
 - `ic_lock`: lock
 - `ic_lock_open`: lock_open
+- `ic_monitor`: monitor_heart
 - `ic_more_vert`: more_vert
 - `ic_pause`: pause
 - `ic_play`: play_arrow

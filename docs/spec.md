@@ -494,6 +494,12 @@ opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking 
    bin, in place of 0.9 item 5's Details, View and Delete buttons. A recording in which nothing was
    recorded opens its page instead, as there is nothing to watch. Holding a recording starts
    selecting, as in the bin, with Move to bin for the selected, which says so with Undo.
+9. **A recording's page has Open in the monitor and Move to bin as icons on its top bar**, in place
+   of 0.8 item 6's View and Delete buttons under its facts. Each is greyed, and says why when
+   tapped, where it cannot be used: nothing was recorded to watch, or the recording is still
+   running. Its files' section opens and closes with Material's expand icon at its end.
+10. **What a recording lost is in amber**, on Main and on its page: its interruptions and the time
+    they lost, a missing beginning, and nothing recorded, where only nothing recorded was before.
 
 ## Later
 

@@ -100,12 +100,10 @@
     <string name="recording_beginning_missing">Its beginning is not on this device.</string>
     <!-- In the files section, when the first file continues one that is not on the device. -->
     <string name="recording_continues_missing">Continues %1$s, which is not on this device</string>
-    <string name="recording_running">This recording is running. Open the monitor to see it or stop it.</string>
-    <!-- Opens a finished recording in the monitor, played back from its start. -->
-    <string name="recording_view">View</string>
-    <!-- Why View is greyed out, shown when it is tapped, and how a screen reader says it is unavailable. -->
+    <!-- On a recording's page: its top bar's Open in the monitor, which plays a finished recording back from its start; why it is greyed where nothing was recorded; and why Move to bin is greyed while the recording runs. -->
+    <string name="recording_open_monitor">Open in the monitor</string>
     <string name="view_nothing_recorded">Nothing was recorded, so there is nothing to view.</string>
-    <string name="view_unavailable">Unavailable: nothing was recorded</string>
+    <string name="recording_running_stays">A recording cannot be moved to the bin while it runs. Stop it first.</string>
     <string name="recording_gone">This recording is no longer on this device.</string>
 
     <!-- The bin. -->
