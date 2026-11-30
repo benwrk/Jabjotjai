@@ -1,7 +1,8 @@
 # In CI, "plugin was not found" can be a failed download, not a missing plugin
 
-The download failure itself is unexplained. Why it then kept coming back is explained: a failed
-run's incomplete Gradle cache was kept and restored (see "Why reruns kept failing").
+On 2026-11-30 the failed download was Maven Central refusing with 429, rate limiting (see "Maven
+Central rate limiting"). Why it then kept coming back is explained too: a failed run's incomplete
+Gradle cache was kept and restored (see "Why reruns kept failing").
 
 ## What happened
 
@@ -55,14 +56,20 @@ Searched in the following repositories: Google, MavenRepo, Gradle Central Plugin
 - So every one of those runs downloaded everything again, and the flaky download had another
   chance to fail each time. A complete cache would have needed almost no network.
 
-## Leading explanation, unconfirmed
+## Maven Central rate limiting, seen on 2026-11-30
 
-Maven Central rate limiting. Sonatype says a 429 "means the aggregate traffic Maven Central sees
-from your organization, network, provider, platform, toolchain, or shared egress path has crossed
-a consumption threshold". It adds that "Rate limit blocks are temporary", and names "Hosted CI
-systems" among the shared egress paths (central.sonatype.org/faq/429-error and
-central.sonatype.org/faq/429-shared-egress, both read 2026-11-27). Whether GitHub's runners were
-blocked that day was not checked, and nothing recorded the status code, so this remains a lead.
+The master run for the commit that set the version to 0.9.0 (run 46449734353, attempt 1) failed
+the same way, again with an empty cache after the version bump. Its "Record what the repositories
+answer" step showed Maven Central answering the plugin's marker with **429** in 0.03 s while the
+Plugin Portal answered 200, and the `--debug` attempt gave "Received status code 429 from server:
+Too Many Requests". It saved a 129 MiB cache entry, which was deleted before the rerun.
+
+Sonatype says a 429 "means the aggregate traffic Maven Central sees from your organization,
+network, provider, platform, toolchain, or shared egress path has crossed a consumption
+threshold". It adds that "Rate limit blocks are temporary", and names "Hosted CI systems" among
+the shared egress paths (central.sonatype.org/faq/429-error and
+central.sonatype.org/faq/429-shared-egress, both read 2026-11-27). The failures of 2026-11-27
+recorded no status code, so whether they were the same is not known.
 
 ## If it happens again
 
