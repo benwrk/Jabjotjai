@@ -849,16 +849,12 @@ that `docs/spec.md` 0.1 item 4 promises. A higher importance may make a sound or
 notification. Done when both have been seen on the test phone with silent icons hidden, and the
 owner has chosen.
 
-## Harden what the build downloads
+## See Polar's SDK stream on the libraries raised under it
 
-- There is no `gradle/verification-metadata.xml`, so no artifact's checksum is checked. JitPack
-  is now an exclusive repository for Polar's group.
-- Polar's SDK brings in old versions with published advisories (OSV, 2026-11-28): gson 2.8.5,
-  okhttp 3.14.9, okio 1.17.2, commons-io 2.11.0, protobuf-javalite 3.20.0. Without the INTERNET
-  permission the HTTP stack is inert; protobuf parses what the sensor sends.
-
-Done when verification metadata covers every artifact, and each advisory is either resolved by a
-newer version or recorded as not reachable.
+gson, okio, commons-io and protobuf-javalite are raised above the versions Polar's SDK asks for,
+past their advisories (decision `0036`). No test runs the SDK against a sensor, so whether it
+still connects and streams on them has not been seen. Done when a recording on the test phone, on
+a build that has them, shows ECG, accelerometer and heart-rate frames, with the date.
 
 ## Give the app a launcher icon of its own
 
