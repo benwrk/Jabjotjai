@@ -163,6 +163,12 @@ those is analysis of the raw file, not something the writer decides.
 The last line of a file that was closed deliberately: `wall_ms`, `mono_ns`, `reason`, and
 `open_gaps`, a list of `gap` objects for streams that had not resumed, without their `to_` fields.
 
+| `reason`            | Written when                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `user_stop`         | The user stopped the recording                                                            |
+| `error`             | A failure while capturing ended it                                                        |
+| `service_destroyed` | The capture service was destroyed while the file was still open and not already ending    |
+
 ## Schema 1.1
 
 First written by app 0.1.0. Everything in 1.0, plus:
