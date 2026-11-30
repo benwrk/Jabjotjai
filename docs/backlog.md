@@ -659,16 +659,6 @@ for a finished one (`EarlierTrendsTest`); none pins the restart test's 60 s.
 Done when the owner has chosen, the spec and code agree, a decision records the bound and the
 restart test with their rejected options, and tests pin both.
 
-## Record the decision to publish the owner's recordings as test references
-
-`app/src/test/resources/raw-reference/` holds the owner's own ECG, heart rate and motion with
-their times, published with the source, with the sensor's and the test phone's identifiers
-replaced; the owner chose this on 2026-11-27, and only that folder's README says so.
-`AGENTS.md` says nothing personal goes in committed files, with the `LICENSE` copyright line as
-the one exception (decision `0014`). Publishing cannot be undone. Done when a decision records
-what is kept, what was replaced and the rejected options (synthetic files, keeping them out of the
-repository), and `AGENTS.md` names it as a second exception.
-
 ## Keep the treadmill run of 28 November as a reference for detectors and running dynamics
 
 Recording `20261128T151143Z-88c6` holds a 21.1 km treadmill run at 1% incline, from 15:12:56 to
@@ -773,8 +763,8 @@ full):
   alpha1 of 0.22 to 0.35 is approximate.
 
 Done when the detector and the running dynamics are checked against it, from a copy tests can
-read: in the repository only once the decision above is recorded and the owner agrees to publish
-this recording, otherwise from a folder of the owner's own.
+read: in the repository only once the owner agrees to publish this recording (decision `0035`),
+otherwise from a folder of the owner's own.
 
 ## Decide how accurate running dynamics and distance must be before the app shows them
 

@@ -14,8 +14,8 @@ by values of the same length, so every byte offset is as it was.
 | The sensor's Bluetooth address                     | `00:11:22:33:44:55` |
 | Its system id (`sensor_info` key `SYSTEM_ID_HEX`)  | `001122FFFE334455`  |
 
-The owner agreed to publishing their ECG, heart rate and motion in these files; the replaced
-identifiers are the only personal data taken out.
+A longer recording is kept as a part of it: the stretch its tests need, cut at whole lines and
+starting with its header (decision `0035`).
 
 | File                                    | Schema | App   | What it shows                                                                                       |
 | --------------------------------------- | ------ | ----- | --------------------------------------------------------------------------------------------------- |
