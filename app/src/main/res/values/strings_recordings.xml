@@ -14,23 +14,21 @@
     <string name="main_bin_count">Bin · %1$d</string>
     <string name="main_today">Today</string>
     <string name="main_yesterday">Yesterday</string>
-    <plurals name="main_short">
-        <item quantity="one">%1$d short recording, under 2 min</item>
-        <item quantity="other">%1$d short recordings, under 2 min</item>
-    </plurals>
     <!-- How often the app was stopped during a recording and resumed it, and the time not recorded meanwhile. -->
     <plurals name="main_interrupted">
         <item quantity="one">interrupted %1$d time, %2$s not recorded</item>
         <item quantity="other">interrupted %1$d times, %2$s not recorded</item>
     </plurals>
     <string name="main_beginning_missing">beginning not on this device</string>
+    <!-- After the size, in amber, for a recording that holds no ECG, accelerometer or heart-rate frame. -->
+    <string name="main_nothing_recorded">nothing recorded</string>
+    <!-- The buttons on a recording's row, as a screen reader names them; %1$s is when it started. -->
+    <string name="main_row_details">Details of the recording from %1$s</string>
+    <string name="main_row_view">View the recording from %1$s</string>
+    <string name="main_row_delete">Delete the recording from %1$s</string>
     <!-- Under the list, when a raw file cannot be read; tapping it names the files. -->
     <string name="main_unreadable">Some recorded data cannot be read</string>
     <string name="main_delete">Delete</string>
-    <plurals name="main_delete_all">
-        <item quantity="one">Delete it</item>
-        <item quantity="other">Delete all %1$d</item>
-    </plurals>
     <plurals name="notice_deleted">
         <item quantity="one">Recording moved to the bin</item>
         <item quantity="other">%1$d recordings moved to the bin</item>
@@ -89,6 +87,9 @@
     <string name="recording_running">This recording is running. Open the monitor to see it or stop it.</string>
     <!-- Opens a finished recording in the monitor, played back from its start. -->
     <string name="recording_view">View</string>
+    <!-- Why View is greyed out, shown when it is tapped, and how a screen reader says it is unavailable. -->
+    <string name="view_nothing_recorded">Nothing was recorded, so there is nothing to view.</string>
+    <string name="view_unavailable">Unavailable: nothing was recorded</string>
     <string name="recording_gone">This recording is no longer on this device.</string>
 
     <!-- The bin. -->

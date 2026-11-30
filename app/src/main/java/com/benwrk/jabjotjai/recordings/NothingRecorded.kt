@@ -13,6 +13,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawSchema
 import com.benwrk.jabjotjai.raw.UnreadableRawFileException
 import java.io.File
+import java.io.IOException
 
 /**
  * Whether nothing was recorded in [recording]: none of its segments holds an ECG, accelerometer or
@@ -25,6 +26,24 @@ import java.io.File
  * @throws java.io.IOException if a file cannot be read
  */
 fun nothingRecorded(recording: Recording): Boolean = recording.segments.all { holdsNoFrame(it.file, it.header) }
+
+/**
+ * The ids of those of [recordings] in which nothing was recorded, by [holdsNothing]. One that cannot be
+ * read to tell, whose check throws, is not among them, so it is never marked as holding nothing on
+ * the strength of a failed read; [onUnknown] hears of it.
+ */
+fun idsWithNothingRecorded(
+    recordings: List<Recording>,
+    holdsNothing: (Recording) -> Boolean = ::nothingRecorded,
+    onUnknown: (Recording, IOException) -> Unit = { _, _ -> },
+): Set<String> = recordings.filter { recording ->
+    try {
+        holdsNothing(recording)
+    } catch (e: IOException) {
+        onUnknown(recording, e)
+        false
+    }
+}.mapTo(mutableSetOf()) { it.id }
 
 private fun holdsNoFrame(file: File, header: HeaderRecord): Boolean {
     val decode = RawSchema.parse(header.schema)?.let(RawDecoders::forSchema)

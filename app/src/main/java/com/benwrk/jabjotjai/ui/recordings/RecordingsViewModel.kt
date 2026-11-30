@@ -13,6 +13,7 @@ import com.benwrk.jabjotjai.capture.RunningCaptureStore
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
+import com.benwrk.jabjotjai.recordings.idsWithNothingRecorded
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,15 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Whether the list has been read at least once, so an empty one means there are none. */
     val loaded: StateFlow<Boolean> = mutableLoaded.asStateFlow()
+
+    private val mutableNothingRecordedIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * The listed recordings in which nothing was recorded (`docs/spec.md` 0.8 item 8), by id, which Main
+     * marks and whose View it greys out. One that could not be read to tell is not among them, and
+     * neither is the one being recorded.
+     */
+    val nothingRecordedIds: StateFlow<Set<String>> = mutableNothingRecordedIds.asStateFlow()
 
     private val mutableInBin = MutableStateFlow<List<DeletedRecording>>(emptyList())
     val inBin: StateFlow<List<DeletedRecording>> = mutableInBin.asStateFlow()
@@ -158,6 +168,11 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         val read = RecordingIndex.read(rawDirectory)
         Log.i(TAG, "listed ${read.recordings.size} recordings, ${read.recordings.sumOf { it.segments.size }} segments, in ${SystemClock.elapsedRealtime() - started} ms")
         mutableList.value = read
+        val running = (Capture.state.value as? CaptureState.Running)?.file
+        mutableNothingRecordedIds.value = idsWithNothingRecorded(
+            read.recordings.filter { running == null || !it.holds(running) },
+            onUnknown = { recording, e -> Log.w(TAG, "could not tell whether ${recording.id} holds anything", e) },
+        )
         mutableLoaded.value = true
         mutableInBin.value = try {
             bin.list()

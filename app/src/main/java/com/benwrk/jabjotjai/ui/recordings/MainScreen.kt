@@ -17,6 +17,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -30,13 +32,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureState
@@ -48,18 +59,17 @@ import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
-import java.time.LocalDate
-import kotlin.time.Duration.Companion.minutes
-
-/** Recordings shorter than this are gathered into one row per day (`docs/spec.md` 0.8 item 4). */
-private val SHORT_MS = 2.minutes.inWholeMilliseconds
+import kotlinx.coroutines.launch
 
 /**
- * Main: Start, or the running recording, above the list of recordings by day, newest first
- * (`docs/spec.md` 0.8 items 3 to 5). Nothing here needs Bluetooth, which Start asks for.
+ * Main: Start, or the running recording, above the list of recordings by day, newest first, each
+ * with its details, View and Delete on its row (`docs/spec.md` 0.8 items 3 to 5, 0.9 item 5).
+ * Nothing here needs Bluetooth, which Start asks for.
  *
  * @param onStartWith starts a recording with the sensor of the newest recording, without a scan
  * @param onScan opens the scan, to start with another sensor or the first one
+ * @param onOpenRecording opens a recording's page, by its id
+ * @param onViewRecording opens a recording in the monitor, by its id
  */
 @Composable
 fun MainScreen(
@@ -70,6 +80,7 @@ fun MainScreen(
     onScan: () -> Unit,
     onOpenMonitor: () -> Unit,
     onOpenRecording: (String) -> Unit,
+    onViewRecording: (String) -> Unit,
     onOpenBin: () -> Unit,
     onResume: (RunningCapture) -> Unit,
     modifier: Modifier = Modifier,
@@ -80,7 +91,9 @@ fun MainScreen(
     val inBin by viewModel.inBin.collectAsState()
     val recovery by viewModel.recovery.collectAsState()
     val notice by viewModel.notice.collectAsState()
+    val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     // Read again on arrival, and whenever a recording starts or ends.
     LaunchedEffect(running?.file) { viewModel.refresh() }
@@ -116,7 +129,7 @@ fun MainScreen(
     val lastSensor = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
-    var openShort by remember { mutableStateOf(emptySet<LocalDate>()) }
+    val nothingToView = stringResource(R.string.view_nothing_recorded)
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -154,29 +167,17 @@ fun MainScreen(
                         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                     )
                 }
-                val (short, long) = ofDay.partition { it.durationMs < SHORT_MS }
-                items(long, key = { it.id }) { recording ->
-                    RecordingRow(recording, onOpen = { onOpenRecording(recording.id) }, onDelete = { viewModel.delete(listOf(recording)) })
-                }
-                if (short.isNotEmpty()) {
-                    item(key = "short-$day") {
-                        ShortRow(
-                            count = short.size,
-                            open = day in openShort,
-                            onToggle = { openShort = if (day in openShort) openShort - day else openShort + day },
-                            onDeleteAll = { viewModel.delete(short) },
-                        )
-                    }
-                    if (day in openShort) {
-                        items(short, key = { it.id }) { recording ->
-                            RecordingRow(
-                                recording,
-                                onOpen = { onOpenRecording(recording.id) },
-                                onDelete = { viewModel.delete(listOf(recording)) },
-                                modifier = Modifier.padding(start = 16.dp),
-                            )
-                        }
-                    }
+                // Every recording its own row, however short, in place of 0.8's one row of short
+                // recordings per day (docs/spec.md 0.9 item 5).
+                items(ofDay, key = { it.id }) { recording ->
+                    RecordingRow(
+                        recording,
+                        onOpen = { onOpenRecording(recording.id) },
+                        onDelete = { viewModel.delete(listOf(recording)) },
+                        onView = { onViewRecording(recording.id) },
+                        nothingRecorded = recording.id in nothingRecordedIds,
+                        onNothingToView = { scope.launch { snackbar.showSnackbar(nothingToView) } },
+                    )
                 }
             }
             if (list.unreadable.isNotEmpty()) {
@@ -217,24 +218,54 @@ private fun RunningRow(running: CaptureState.Running, recording: Recording?, onO
 
 /**
  * One recording: when it started and for how long, then its sensor, how it ended, its interruptions
- * and its size. Never its files (decision `0022`). Held, it offers Delete.
+ * and its size, with an amber mark if [nothingRecorded]. Never its files (decision `0022`). Tapped,
+ * it opens its page; held, it offers Delete. With [onView], its details, View and Delete are also
+ * buttons on the row (`docs/spec.md` 0.9 item 5). View is greyed out where [nothingRecorded], but
+ * still answers a tap, with [onNothingToView], so the greying is explained rather than dead.
  */
 @Composable
-internal fun RecordingRow(recording: Recording, onOpen: () -> Unit, onDelete: (() -> Unit)?, modifier: Modifier = Modifier, withDate: Boolean = false) {
+internal fun RecordingRow(
+    recording: Recording,
+    onOpen: () -> Unit,
+    onDelete: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    withDate: Boolean = false,
+    onView: (() -> Unit)? = null,
+    nothingRecorded: Boolean = false,
+    onNothingToView: () -> Unit = {},
+) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
     Box(modifier) {
-        Column(
-            Modifier.fillMaxWidth()
-                .combinedClickable(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
-                .padding(vertical = 8.dp),
-        ) {
-            Row {
-                Text(if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs), color = MonitorColors.Text)
-                Spacer(Modifier.width(16.dp))
-                Text(RecordingText.duration(context, recording.durationMs), color = MonitorColors.Text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier.weight(1f)
+                    .combinedClickable(onLongClick = if (onDelete != null) ({ menu = true }) else null, onClick = onOpen)
+                    .padding(vertical = 8.dp),
+            ) {
+                Row {
+                    Text(started, color = MonitorColors.Text)
+                    Spacer(Modifier.width(16.dp))
+                    Text(RecordingText.duration(context, recording.durationMs), color = MonitorColors.Text)
+                }
+                Text(details(recording, nothingRecorded), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
             }
-            Text(details(recording), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
+            if (onView != null) {
+                RowAction(R.drawable.ic_info, stringResource(R.string.main_row_details, started), onClick = onOpen)
+                if (nothingRecorded) {
+                    RowAction(
+                        R.drawable.ic_play,
+                        stringResource(R.string.main_row_view, started),
+                        onClick = onNothingToView,
+                        tint = MonitorColors.Secondary.copy(alpha = GREYED_ALPHA),
+                        unavailable = stringResource(R.string.view_unavailable),
+                    )
+                } else {
+                    RowAction(R.drawable.ic_play, stringResource(R.string.main_row_view, started), onClick = onView)
+                }
+                if (onDelete != null) RowAction(R.drawable.ic_delete, stringResource(R.string.main_row_delete, started), onClick = onDelete)
+            }
         }
         if (onDelete != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -247,11 +278,32 @@ internal fun RecordingRow(recording: Recording, onOpen: () -> Unit, onDelete: ((
     }
 }
 
+/**
+ * A button on a recording's row, named [description] for a screen reader. Where it is [unavailable],
+ * it is drawn greyed with [tint] and says so, and why, without being disabled, since a disabled
+ * button would ignore the tap that explains it.
+ */
 @Composable
-private fun details(recording: Recording): String {
+private fun RowAction(icon: Int, description: String, onClick: () -> Unit, tint: Color = MonitorColors.Secondary, unavailable: String? = null) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            contentDescription = description
+            if (unavailable != null) stateDescription = unavailable
+        },
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint)
+    }
+}
+
+/** How faint a greyed-out button is drawn, as Material draws a disabled one. */
+private const val GREYED_ALPHA = 0.38f
+
+@Composable
+private fun details(recording: Recording, nothingRecorded: Boolean): AnnotatedString {
     val context = LocalContext.current
     val resources = LocalResources.current
-    return buildList {
+    val parts = buildList {
         add(recording.sensor.name)
         add(RecordingText.ending(context, recording.ending))
         if (recording.interruptions > 0) {
@@ -259,23 +311,12 @@ private fun details(recording: Recording): String {
         }
         if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
         add(RecordingText.size(context, recording.bytes))
-    }.joinToString(" · ")
-}
-
-@Composable
-private fun ShortRow(count: Int, open: Boolean, onToggle: () -> Unit, onDeleteAll: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            (if (open) "▾ " else "▸ ") + pluralStringResource(R.plurals.main_short, count, count),
-            color = MonitorColors.Secondary,
-            modifier = Modifier.fillMaxWidth().combinedClickable(onLongClick = { menu = true }, onClick = onToggle).padding(vertical = 8.dp),
-        )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(pluralStringResource(R.plurals.main_delete_all, count, count)) }, onClick = {
-                menu = false
-                onDeleteAll()
-            })
+    }
+    return buildAnnotatedString {
+        append(parts.joinToString(" · "))
+        if (nothingRecorded) {
+            append(" · ")
+            withStyle(SpanStyle(color = MonitorColors.Warning)) { append(resources.getString(R.string.main_nothing_recorded)) }
         }
     }
 }

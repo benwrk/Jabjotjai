@@ -114,8 +114,11 @@ private sealed interface Page {
     data object Bin : Page
     data class Recording(val recordingId: String) : Page
 
-    /** A finished recording, played back in the monitor; Back returns to its page. */
-    data class View(val recordingId: String) : Page
+    /**
+     * A finished recording, played back in the monitor; Back returns to its page, or to Main when
+     * it was opened [fromMain], by the View on its row there.
+     */
+    data class View(val recordingId: String, val fromMain: Boolean = false) : Page
 }
 
 /** Keeps the page across the activity being recreated, as one string. */
@@ -126,7 +129,7 @@ private val PageSaver = Saver<Page, String>(
             Page.Picker -> "picker"
             Page.Bin -> "bin"
             is Page.Recording -> "recording:" + page.recordingId
-            is Page.View -> "view:" + page.recordingId
+            is Page.View -> (if (page.fromMain) "view-from-main:" else "view:") + page.recordingId
         }
     },
     restore = { saved ->
@@ -135,6 +138,7 @@ private val PageSaver = Saver<Page, String>(
             saved == "bin" -> Page.Bin
             saved.startsWith("recording:") -> Page.Recording(saved.removePrefix("recording:"))
             saved.startsWith("view:") -> Page.View(saved.removePrefix("view:"))
+            saved.startsWith("view-from-main:") -> Page.View(saved.removePrefix("view-from-main:"), fromMain = true)
             else -> Page.Main
         }
     },
@@ -205,6 +209,7 @@ private fun App(
                     onScan = { page = Page.Picker },
                     onOpenMonitor = { monitorOpen = true },
                     onOpenRecording = { page = Page.Recording(it) },
+                    onViewRecording = { page = Page.View(it, fromMain = true) },
                     onOpenBin = { page = Page.Bin },
                     onResume = { stopped -> Capture.resume(context, stopped) },
                 )
@@ -240,7 +245,7 @@ private fun App(
                     )
                 }
                 is Page.View -> {
-                    val back = { page = Page.Recording(current.recordingId) }
+                    val back = { page = if (current.fromMain) Page.Main else Page.Recording(current.recordingId) }
                     BackHandler(onBack = back)
                     val list by recordingsViewModel.list.collectAsState()
                     val loaded by recordingsViewModel.loaded.collectAsState()

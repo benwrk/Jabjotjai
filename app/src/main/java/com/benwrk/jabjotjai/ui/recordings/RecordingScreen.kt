@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -25,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureState
@@ -48,6 +51,7 @@ fun RecordingScreen(
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
+    val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val recording = list.recordings.firstOrNull { it.id == recordingId }
     var filesOpen by remember { mutableStateOf(false) }
     Column(
@@ -107,7 +111,20 @@ fun RecordingScreen(
             Text(stringResource(R.string.recording_running), color = MonitorColors.Secondary, modifier = Modifier.padding(top = 8.dp))
             Button(onClick = onOpenMonitor) { Text(stringResource(R.string.main_recording_open)) }
         } else {
-            Button(onClick = onView, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.recording_view)) }
+            if (recording.id in nothingRecordedIds) {
+                // Greyed out as a disabled button is, but not disabled, which would make it ignore a tap;
+                // the reason is under it, and a screen reader hears it unavailable (docs/spec.md 0.9 item 5).
+                val unavailable = stringResource(R.string.view_unavailable)
+                val enabled = ButtonDefaults.buttonColors()
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(containerColor = enabled.disabledContainerColor, contentColor = enabled.disabledContentColor),
+                    modifier = Modifier.padding(top = 8.dp).semantics { stateDescription = unavailable },
+                ) { Text(stringResource(R.string.recording_view)) }
+                Text(stringResource(R.string.view_nothing_recorded), color = MonitorColors.Warning)
+            } else {
+                Button(onClick = onView, modifier = Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.recording_view)) }
+            }
             OutlinedButton(
                 onClick = {
                     viewModel.delete(listOf(recording))
