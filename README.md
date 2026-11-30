@@ -56,23 +56,29 @@ because uninstalling deletes them.
   traces, the heart rate beside a heart that flashes at every beat the sensor reports, and the last
   RR interval.
 - **Read it the way a monitor is read**: sweep speed from 6.25 to 50 mm/s and ECG gain from ×0.25
-  to ×4 of 10 mm/mV, or automatic scaling, with a 1 mV calibration pulse that follows both. The
-  gain is one per signal, so every ECG row is drawn to the same scale and rows compare directly.
-- **Lay out the chart as you need it**: up to six rows, each showing ECG, the accelerometer, a
-  single axis, heart rate or RR intervals. A row can be a graph of its own, with its own speed,
-  or join the row above into one taller graph, or cascade on from it into one long sweep, the way
-  a bedside monitor folds a long ECG strip across its screen.
-- **Heart-rate and RR trends**: rows that plot the values the sensor reported across 1 to 60
-  minutes, sweeping like the waveforms or scrolling with the newest value at the edge. They reach
-  back through a recording that resumed, with the time in between shown as a break.
-- **Stray values do not flatten the trends**: the heart-rate and RR rows scale to the middle 98%
-  of their values, leave out or dim values the sensor sent without skin contact, and keep RR
-  intervals beyond a limit you choose off the scale. A value left off the scale is marked at its
-  edge, and the recording keeps every value.
+  to ×4 of 10 mm/mV, or automatic scaling, with a 1 mV calibration pulse that follows both. Each
+  trace has its own gain, given on its label, so the same ECG can be drawn large and small at once.
+- **Lay out the chart as you need it**: a list of traces, each showing ECG, the accelerometer, a
+  single axis, heart rate or RR intervals, with its own speed, gain and height, sweeping with a
+  moving cursor or scrolling with the newest moment at the edge. A signal can be shown more than
+  once, such as ECG fast and slow, and a trace can fold across up to five rows as one long sweep,
+  the way a bedside monitor folds a long ECG strip across its screen. Up to ten rows in all.
+- **Heart-rate and RR trends**: traces that plot the values the sensor reported across 1 minute
+  to an hour. They reach back through a recording that resumed, with the time in between shown as
+  a break.
+- **Trend scales that hold steady**: an automatic scale widens at once for a value beyond it, and
+  narrows only once the values have settled, so a value wavering at its edge does not move the
+  whole scale. Heart rate fits every value sent with skin contact, so a real rise is never drawn
+  flat at the edge. RR fits the middle 98% of its intervals, so one stray interval does not
+  flatten the rest, and keeps intervals beyond a limit you choose off the scale. Values sent
+  without skin contact are left out or dimmed. A value off the scale is marked at its edge, and
+  the recording keeps every value. A trend can also be drawn across a fixed range you set.
 - **Read every row under your finger**: hold a finger on the chart to see, in each row, the value
   there and its time: the ECG in µV, motion in mG, heart rate and RR intervals.
+- **The screen stays on** while the monitor shows, live or viewing a recording, past the device's
+  screen timeout, unless you choose to let it time out.
 - **Lock it against stray touches**, for exercise: locked, the monitor takes no touch until the
-  lock is slid down, and it can dim the screen.
+  lock is slid down, keeps the screen upright or sideways as it was, and can dim it.
 - **An optional beep at each beat**, with its own volume, in the foreground or in the background
   too.
 - **Nothing is hidden by the display**: a peak that runs off the edge of its row is drawn on the
@@ -91,10 +97,11 @@ because uninstalling deletes them.
 **Your recordings, kept and listed**
 
 - **Every recording in one list**, newest first: one row from Start to Stop however often it was
-  interrupted, with how long it ran, the time not recorded and how it ended. Start connects to
+  interrupted, with when it started and ended, how long it ran, the time not recorded and how it
+  ended. A thumb at the list's edge scrolls it fast, naming the day it reaches. Start connects to
   the sensor you used last, without a scan.
-- **View any recording** in the monitor, with your rows and the same playback controls, even while
-  another is recording.
+- **View any recording** in the monitor, from its row or its page, with your traces and the same
+  playback controls, even while another is recording.
 - **Delete into a bin** that keeps a recording for 30 days, with Undo and Restore. A recording in
   which nothing was recorded goes there by itself.
 
@@ -114,7 +121,9 @@ because uninstalling deletes them.
 
 - **Nothing is filtered, cleaned or downsampled.** Every sample is written to the device as
   it arrives, so a crash costs seconds, not the night.
-- **A dropout is recorded as a gap**, never stitched over, so it cannot pass for a real event.
+- **A dropout is recorded as a gap**, never stitched over, so it cannot pass for a real event. A
+  stream that falls silent while the sensor stays connected is noted too, and when it is heard
+  again.
 - **Timestamps are kept as the sensor delivered them**, alongside the device's own clocks.
 - **Plain, documented files**: one JSON object per line, described in
   [`docs/raw-format.md`](docs/raw-format.md).
@@ -125,16 +134,18 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **Your recordings, listed**: the app opens on a list of them, each one row from Start to Stop,
-  with a page of its own.
-- **View a past recording** in the monitor, even while another is recording.
-- **Delete into a bin** that keeps a recording for 30 days. A recording in which nothing was
-  recorded goes there by itself.
-- **Lock the monitor** against stray touches.
-- **Read every row under your finger**: the ECG and motion too, not only heart rate and RR.
-- **Start in one tap**, with the sensor you used last.
-- **Your display settings follow you to a new phone**, through Android's backup.
-- **The playback bar fits a portrait screen**, clear of the gesture handle.
+- **The chart is a list of traces**, each with its own signal, speed, gain, height, sweep or
+  scroll, and up to five rows to fold across. Your layout carries over, looking the same.
+- **Steadier heart-rate and RR scales**, and heart rate fits every value, so a real rise is never
+  drawn flat at the edge.
+- **The screen stays on** while the monitor shows, and **locking it holds the screen's way up**.
+  Each can be switched off.
+- **Every recording has a row of its own** on Main, however short, with View and Delete on it,
+  when it ended as well as when it started, and a fast scroller that names the day it reaches.
+- **A new look**: every screen but the monitor is dark from launch, with steel-blue controls and
+  colour kept for what it means.
+- **Every duration is written one way**, such as "14h 04m" or "1m 05s".
+- **A stream that falls silent** while the sensor stays connected is now noted in the recording.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
