@@ -89,6 +89,12 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("stable")
+            // R8 optimizes only AndroidX and Kotlin, which Android's guide names as "stable
+            // libraries that have been configured for R8 compatibility"; the app's own code and
+            // Polar's SDK ship as compiled, so they need no keep rules. packageScope is
+            // experimental (developer.android.com/topic/performance/app-optimization/optimize-specified-packages,
+            // read 2026-12-01). The release build's mapping.txt lists only androidx, kotlin and
+            // kotlinx classes, and a few platform ones they refer to (AGP 9.5.3, 2026-12-01).
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

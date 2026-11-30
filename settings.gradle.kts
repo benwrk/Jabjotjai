@@ -12,6 +12,10 @@ pluginManagement {
     }
 }
 plugins {
+    // A toolchain download repository, which `./gradlew updateDaemonJvm` needs to write the
+    // daemon's JDK download links into gradle/gradle-daemon-jvm.properties: "This process requires
+    // toolchain download repositories to be configured" (docs.gradle.org, gradle_daemon.html,
+    // "Daemon JVM criteria", read 2026-12-01).
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 dependencyResolutionManagement {
