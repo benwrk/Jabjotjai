@@ -38,6 +38,7 @@ every session.** Claude Code loads it through the import below.
 | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `docs/decisions/**`, `docs/rules/**`, `docs/memories/**`, `.claude/`, this file | [`docs/rules/decisions.md`](docs/rules/decisions.md)   |
 | `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`              | [`docs/rules/raw-format.md`](docs/rules/raw-format.md) |
+| `app/src/main/java/com/benwrk/jabjotjai/ui/**`, `res/values/themes.xml`         | [`docs/rules/ui.md`](docs/rules/ui.md)                 |
 
 Each rule lives once, in `docs/rules/`. For Claude Code, `.claude/rules/<area>.md` carries the
 same paths and a one-line pointer to the rule, which appears when a matching file is touched.
