@@ -84,6 +84,30 @@ class EarlierTrendsTest {
         assertEquals(0, model.snapshot().ecg.size)
     }
 
+    /**
+     * The chain is followed back from the newest, so it is found newest first and has to be turned
+     * round. Three earlier segments put one in the middle, which must be read in its place and ended
+     * with a break of its own.
+     */
+    @Test
+    fun threeEarlierSegmentsAreReadOldestFirstEachEndedWithABreak() {
+        val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)
+        write(a, hr(101 * s, 61))
+        val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "a")
+        write(b, hr(111 * s, 62))
+        val c = header("c", wallMs = 1_020_000, monoNs = 120 * s, continues = "b")
+        write(c, hr(121 * s, 63))
+        val d = header("d", wallMs = 1_030_000, monoNs = 130 * s, continues = "c")
+
+        assertEquals(listOf("a", "b", "c"), earlierSegments(folder.root, d).segments.map { it.second.segment })
+        val model = MonitorModel()
+        val read = readEarlierTrends(model, folder.root, d)
+        assertEquals(listOf("a.jsonl", "b.jsonl", "c.jsonl"), read.read.map { it.file.name })
+        val trend = model.snapshot().heartRateTrend
+        assertEquals(listOf(61, TrendSnapshot.BREAK, 62, TrendSnapshot.BREAK, 63, TrendSnapshot.BREAK), trend.values.take(trend.size))
+        assertEquals(listOf(101 * s, 101 * s, 111 * s, 111 * s, 121 * s, 121 * s), trend.tNs.take(trend.size))
+    }
+
     @Test
     fun aMissingEarlierFileBreaksTheChainAndIsCountedAsNotRead() {
         val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "gone")
