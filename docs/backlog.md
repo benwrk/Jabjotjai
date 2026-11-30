@@ -11,15 +11,30 @@ decided.
 ## Take new README screenshots for 0.9.0
 
 The README's text describes 0.9, but its pictures still show 0.8: the chart's old row settings,
-and Main, a recording's page and the sensor picker before the design system. The owner wants a
-new set, taken once 0.9's scope is closed, that shows 0.9's newer features rather than retaking
-0.8's pictures (2026-11-30). To settle with the owner first: which recordings the pictures are
-taken from, since decision `0024` fixes the night of 28 November, and which picture shows what,
-such as the list of traces, Main's rows with their end times and buttons, and the fast
-scroller's bubble. `ReadmeScreenshots` drives 0.8's screens and will need changing for 0.9's.
+and Main, a recording's page and the sensor picker before the design system. The owner wants
+what the pictures show thought out again for 0.9, not 0.8's pages retaken, once 0.9's scope is
+closed (2026-11-30). Proposed, for the owner to settle before `ReadmeScreenshots` is changed:
 
-Done when every picture in the README shows 0.9, each alt text says what its picture shows, and
-a decision records the recordings used if they are not the ones `0024` names.
+- **At the top**: the live monitor in landscape, as a clip, laid out as 0.9 can: ECG folded
+  across two rows above heart-rate and RR trends.
+- **Watching live**: the cog menu's list of traces, in place of 0.8's row settings; one ECG drawn
+  two ways, fast above the same ECG slower and at another gain, folded across three rows, in
+  place of the separate fast-and-slow and cascade pictures; heart-rate and RR trends across an
+  hour of the night, a value marked at a scale's edge; the readout under a finger; the locked
+  monitor; and the monitor in portrait.
+- **Rewinding**: the rewinding clip, and a finished recording viewed from its row on Main.
+- **Recordings**: Main, with the running recording on top and the night's recordings below, their
+  end times, a raised "+1", their lengths, and View and Delete on each row; a clip of the fast
+  scroller, its bubble naming each day it passes; a recording's page; and the offer to resume,
+  saying when the recording stopped. The sensor picker is left out.
+- **In the background**: the recording's notification, if the emulator shows it as a phone does.
+
+The fast scroller shows only on a list longer than the screen, which the night of 28 November,
+the data decision `0024` fixes, does not fill. That picture needs recordings from several days,
+copied and stripped of the sensor's identity as `0024`'s are, and a decision amending `0024`.
+
+Done when the owner has settled the list, every picture in the README shows 0.9, and each alt
+text says what its picture shows.
 
 ## Back up the signing keystore somewhere that survives losing the machine
 
