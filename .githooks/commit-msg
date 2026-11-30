@@ -1,26 +1,28 @@
 #!/bin/sh
-# Keep commit messages free of attribution trailers, and hold their subjects to one form.
+# Keep commit messages free of attribution trailers, and hold them to one line in one form.
 #
-# AGENTS.md requires a one-line subject with no trailers, but coding-agent harnesses
-# append a "Co-Authored-By:" line, a "Generated with Claude Code" line or a
-# "Claude-Session:" link by default. A written rule alone does not hold against that,
-# so this hook removes such lines from every commit message, whatever added them.
+# AGENTS.md requires a one-line subject with no body and no trailers, but coding-agent harnesses
+# append a "Co-Authored-By:" line, a "Generated with Claude Code" line or a "Claude-Session:" link
+# by default. A written rule alone does not hold against that, so this hook removes such lines from
+# every commit message, whatever added them. It strips rather than rejects, so an appended line
+# never blocks a commit, and a message with no such line is not rewritten at all. See decision 0002.
 #
-# It strips rather than rejects, so an appended line never blocks a commit. A message
-# with no such line is not rewritten at all. See decision 0002.
-#
-# It then rejects a subject that is not in the form type(scope): description, since the
-# release notes are generated from subjects (scripts/commits.sh, decision 0012). Merge
-# subjects written by git, and the fixup!, squash! and amend! subjects that
-# `git rebase --autosquash` consumes, are let through.
+# It then rejects a message with more than its subject, and a subject not in the form
+# type(scope): description, since the release notes are generated from subjects
+# (scripts/commits.sh, decision 0012). The subjects git writes for a merge, and the fixup!,
+# squash! and amend! subjects that `git rebase --autosquash` consumes, are let through with
+# whatever follows them.
 #
 # Installed through git's core.hooksPath, which points at this directory.
 msg_file="$1"
 [ -n "$msg_file" ] && [ -f "$msg_file" ] || exit 0
 
-pattern='^[[:space:]]*(Co-Authored-By|Claude-Session):|Generated with \[?Claude Code'
+# An attribution line starts with one of these, after any spaces, or after any symbols for the
+# robot emoji that comes before "Generated with Claude Code". Anchored, so a subject that only
+# mentions one is kept.
+pattern='^[[:space:]]*(Co-Authored-By|Claude-Session):|^[^[:alnum:]]*Generated with \[?Claude Code'
 
-# Only POSIX grep options, so the hook behaves the same under Git for Windows, Linux and
+# Only POSIX grep and sed options, so the hook behaves the same under Git for Windows, Linux and
 # macOS. grep exits 1 when it selects no lines, which is not an error here.
 if grep -i -E -q -e "$pattern" "$msg_file"; then
     cleaned="$msg_file.noattribution"
@@ -32,10 +34,20 @@ if grep -i -E -q -e "$pattern" "$msg_file"; then
     fi
 fi
 
-# The subject is the first line that is neither blank nor a comment git will remove. An
-# empty message is left for git itself to refuse.
-subject=$(grep -v -E -e '^[[:space:]]*(#|$)' "$msg_file" | head -n 1)
+# The lines git keeps: those above the scissors line that `git commit --verbose` writes over the
+# diff, other than comments and blank lines. An empty message is left for git itself to refuse.
+kept=$(sed -e '/^# -* >8 -*$/,$d' "$msg_file" | grep -v -E -e '^[[:space:]]*(#|$)')
+subject=$(printf '%s\n' "$kept" | head -n 1)
 case "$subject" in
-    '' | 'Merge '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+    '' | "Merge branch '"* | "Merge branches '"* | "Merge remote-tracking branch '"* | \
+        "Merge tag '"* | "Merge commit '"* | 'fixup! '* | 'squash! '* | 'amend! '*)
+        exit 0
+        ;;
 esac
+
+if [ "$(printf '%s\n' "$kept" | grep -c -e .)" -gt 1 ]; then
+    printf 'A commit message is its subject alone, with no body or trailers (AGENTS.md). Also found:\n' >&2
+    printf '%s\n' "$kept" | sed -e '1d' -e 's/^/  /' >&2
+    exit 1
+fi
 exec sh "$(git rev-parse --show-toplevel)/scripts/commits.sh" check-subject "$subject"

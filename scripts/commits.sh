@@ -2,7 +2,8 @@
 # The one form commit subjects follow, and the release notes generated from them.
 #
 #   sh scripts/commits.sh check-subject SUBJECT  fail, saying why, unless SUBJECT is in the form
-#   sh scripts/commits.sh check RANGE            check every non-merge commit in a revision range
+#   sh scripts/commits.sh check RANGE            check that every non-merge commit in a revision
+#                                                range has a subject in the form and nothing more
 #   sh scripts/commits.sh notes TAG              Markdown release notes for TAG, covering the
 #                                                commits since the previous v* tag
 #
@@ -37,6 +38,14 @@ list_commits() {
     }
 }
 
+# Lists "<hash> <subject>" for every non-merge commit in a range whose message has more than its
+# subject: a body or a trailer. Each commit is printed as its hash, a unit separator and its body,
+# ended by a record separator, so awk can read a body of several lines as one record.
+list_with_body() {
+    git log --no-merges --format='%h %s%x1f%b%x1e' "$1" |
+        awk 'BEGIN { RS = "\036"; FS = "\037" } { sub(/^\n+/, "", $1) } $2 ~ /[^[:space:]]/ { print $1 }'
+}
+
 check_range() {
     commits=$(list_commits "$1") || exit 2
     if [ -z "$commits" ]; then
@@ -53,12 +62,17 @@ check_range() {
     done <<EOF
 $commits
 EOF
+    with_body=$(list_with_body "$1")
+    if [ -n "$with_body" ]; then
+        printf '%s\n' "$with_body" | sed 's/^/More than a subject, with a body or trailers: /' >&2
+        bad=$((bad + $(printf '%s\n' "$with_body" | grep -c -e .)))
+    fi
     if [ "$bad" -gt 0 ]; then
-        printf '%s of %s commit subjects in %s are not in the form; see AGENTS.md.\n' \
-            "$bad" "$count" "$1" >&2
+        printf 'Not every commit message in %s is one subject in the form (%s checked); see AGENTS.md.\n' \
+            "$1" "$count" >&2
         exit 1
     fi
-    printf 'Every commit subject in %s is in the form (%s checked).\n' "$1" "$count"
+    printf 'Every commit message in %s is one subject in the form (%s checked).\n' "$1" "$count"
 }
 
 # Prints one section of the notes, if any parsed subject has a kind matching $2.
