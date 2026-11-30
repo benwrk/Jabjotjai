@@ -354,6 +354,14 @@ the segment being written (`MonitorModel`, `EarlierTrends`), which says less tha
 - Samples lost while a stream stayed connected are not recorded as gaps (`docs/raw-format.md`),
   and neither is a stream that goes silent while connected (the entry above), so a count of 0
   does not mean nothing was lost.
+- A record's `reason` is whichever the SDK reported first for that stream, not what caused the
+  dropout: a stream's gap keeps the reason it was opened with (`SegmentCapture.openGap`). In
+  `raw-reference/2.1/20261130T160236Z-f075.jsonl` (2026-11-30) the device's Bluetooth was switched
+  off twice. The first time ECG and motion failed about 23 ms before the disconnection was
+  reported, so their gaps give `stream_error` and heart rate's `disconnected`; the second time the
+  disconnection came first, and all three give `disconnected`. Seen in that one recording; why the
+  SDK's order varies is unconfirmed. So counting a disconnection once means grouping the gaps that
+  overlap in time, not counting those whose reason is `disconnected`.
 
 Candidates are the number of dropouts, counting a disconnection once, and the time they lost,
 each across every segment of the recording and counted from the moment a dropout begins. This is
@@ -981,19 +989,20 @@ derived overlays are stamped in.
 
 ## Make the tests able to fail
 
-- No reference recording contains a gap, a disconnection, a `stream_error` or open gaps, so the gap
-  path has never been checked against a file the real SDK produced. The test phone's
-  `20261128T121407Z-ea1f.jsonl` has all but open gaps, from Bluetooth switched off for 6 s: a
-  `ble_power` off and on, `stream_error` on ECG and motion, `disconnected`, and a `gap` per stream.
-- `ReferenceRecordingsTest` checks that every line decodes, not that it encodes back the same, so
-  a field dropped from a record class would pass, hidden by `ignoreUnknownKeys`.
-- `CaptureRecovery` and `PolarH10Link` have no tests: a missing file, a note reused, `end` found,
-  a stale stream, a restart after reconnecting.
-- Untested: the order of several earlier segments, the 6 h bound and `unreadable` above zero;
-  `ArrivalDelay` letting frames older than 30 s go; `SampleSeries` growing after a trim.
+The gap path is now checked against a file the real SDK wrote:
+`raw-reference/2.1/20261130T160236Z-f075.jsonl` holds `stream_error`s, `disconnected`, a `gap` per
+stream and an `end` with an open gap per stream, and `ReferenceRecordingsTest` checks that the live
+reader and a finished recording's reader agree on it. Every reference line and ending note must
+also write back the fields it was read from, so a field dropped from a record class no longer
+passes hidden by `ignoreUnknownKeys`. Each of those tests failed when the code was broken on
+purpose (2026-11-30). Still untested:
 
-Done when a reference recording with a disconnection and a gap is in `raw-reference` (identifiers
-replaced), and each listed case has a test that fails when the code is broken on purpose.
+- `CaptureRecovery` given a raw file that is missing.
+- `PolarH10Link`: a stale stream, and a restart after reconnecting.
+- Three or more earlier segments read in order (`EarlierTrendsTest` reads two); `ArrivalDelay`
+  letting go of frames older than its 30 s window; `SampleSeries` growing after a trim.
+
+Done when each listed case has a test that fails when the code is broken on purpose.
 
 ## Tidy the comments, docs and leftovers
 
