@@ -73,15 +73,15 @@ recorded no status code, so whether they were the same is not known.
 
 ## If it happens again
 
-- Setting the version no longer empties the cache: since 0.9.0 it is in `app/version.txt`, which
-  no pattern of the cache's key matches. A change to a build script or the version catalog still
-  starts a run from nothing, so that run is the one most likely to meet the limit.
+Since decision `0030` (2026-12-01) CI caches Gradle's downloads with `actions/cache`: a run whose
+build files changed restores the newest entry instead of starting empty, and a failed run saves
+nothing. A run now starts empty only when no entry exists, such as after a week without a run,
+when GitHub evicts them. The version, set in `app/version.txt`, is not in the key at all.
+
 - Read the failed run's "Record what the repositories answer" step. Since commit `c0b7338`, CI
   prints each repository's HTTP status to the runner and the failing request from a `--debug`
   attempt whenever the build step fails. A 429 there confirms rate limiting.
-- Delete the cache entry the failed run saved (`gh cache list`, then `gh cache delete <id>`),
-  or every rerun restores it. A cache entry of well under 500 MiB is the sign.
-- Then re-run. A version tag goes up only after master's run for that commit has passed, so the
-  tag run starts from a complete cache.
+- Re-run later rather than at once: Sonatype says more retries "usually make the problem worse".
+  A failed run leaves no entry behind, so there is nothing to delete first.
 - Keep a `--debug` log out of uploaded artifacts. The job log showed the signing passwords as
   `***`, but nothing checked that an artifact gets the same treatment.
