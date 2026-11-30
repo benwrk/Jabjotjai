@@ -73,6 +73,9 @@ recorded no status code, so whether they were the same is not known.
 
 ## If it happens again
 
+- Setting the version no longer empties the cache: since 0.9.0 it is in `app/version.txt`, which
+  no pattern of the cache's key matches. A change to a build script or the version catalog still
+  starts a run from nothing, so that run is the one most likely to meet the limit.
 - Read the failed run's "Record what the repositories answer" step. Since commit `c0b7338`, CI
   prints each repository's HTTP status to the runner and the failing request from a `--debug`
   attempt whenever the build step fails. A 429 there confirms rate limiting.
