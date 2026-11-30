@@ -1,18 +1,16 @@
 package com.benwrk.jabjotjai.ui.picker
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,9 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
+import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.theme.clinicalColors
+import com.benwrk.jabjotjai.ui.theme.spacing
 
-/** Lists the H10 sensors in range; picking one starts a recording. */
+/**
+ * Lists the H10 sensors in range, each on a panel that starts a recording when tapped, under the
+ * top app bar the activity gives it. Scan again is outlined: picking a sensor is the main action.
+ * Why the last recording stopped and why the scan failed are technical faults, in light blue.
+ */
 @Composable
 fun DevicePickerScreen(
     viewModel: ScanViewModel,
@@ -37,34 +42,43 @@ fun DevicePickerScreen(
     val found by viewModel.found.collectAsState()
     val scanning by viewModel.scanning.collectAsState()
     val error by viewModel.error.collectAsState()
+    val spacing = MaterialTheme.spacing
 
     LaunchedEffect(Unit) { viewModel.scan() }
 
-    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.picker_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
-        Text(stringResource(R.string.picker_hint), style = MaterialTheme.typography.bodyMedium, color = MonitorColors.Secondary)
-        failure?.let { Text(stringResource(R.string.picker_failed, it), color = MonitorColors.Alarm) }
-        error?.let { Text(it, color = MonitorColors.Alarm) }
+    Column(modifier.fillMaxSize().padding(horizontal = spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.large)) {
+        Text(stringResource(R.string.picker_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
+        error?.let { Text(it, color = MaterialTheme.clinicalColors.technical) }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
             if (scanning) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.picker_scanning), color = MonitorColors.Secondary)
+                CircularProgressIndicator(Modifier.size(SPINNER_SIZE), strokeWidth = SPINNER_STROKE)
+                Text(stringResource(R.string.picker_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                Button(onClick = viewModel::scan) { Text(stringResource(R.string.picker_scan)) }
-                if (found.isEmpty()) Text(stringResource(R.string.picker_none), color = MonitorColors.Secondary)
+                OutlinedActionButton(stringResource(R.string.picker_scan), onClick = viewModel::scan)
+                if (found.isEmpty()) Text(stringResource(R.string.picker_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
-        LazyColumn {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+            contentPadding = PaddingValues(bottom = spacing.extraLarge),
+        ) {
             items(found, key = { it.id }) { sensor ->
-                ListItem(
-                    headlineContent = { Text(sensor.name) },
-                    supportingContent = { Text(stringResource(R.string.picker_rssi, sensor.rssiDbm)) },
-                    colors = ListItemDefaults.colors(containerColor = MonitorColors.Background),
-                    modifier = Modifier.clickable { onPick(sensor) },
-                )
+                Panel(Modifier.fillMaxWidth(), onClick = { onPick(sensor) }) {
+                    Text(sensor.name, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.picker_rssi, sensor.rssiDbm),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
+
+/** The scanning spinner: as tall as the line of text beside it, with a line to match. */
+private val SPINNER_SIZE = 20.dp
+private val SPINNER_STROKE = 2.dp

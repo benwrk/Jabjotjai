@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,10 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.components.FilledActionButton
+import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
+import com.benwrk.jabjotjai.ui.theme.spacing
 
 /** Needed to find and connect to the sensor; without them nothing else can work. */
 private val REQUIRED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -65,7 +64,11 @@ fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit 
     }
 }
 
-/** Shows [content] once the Bluetooth permissions are granted, and asks for them until then. */
+/**
+ * Shows [content] once the Bluetooth permissions are granted, and asks for them until then: Allow
+ * as the filled main action, and the app's settings, outlined, for when the operating system has
+ * stopped asking.
+ */
 @Composable
 fun BluetoothPermissionGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -77,15 +80,16 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
         content()
         return
     }
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.headlineSmall, color = MonitorColors.Text)
-        Text(stringResource(R.string.permission_body), color = MonitorColors.Secondary)
-        Button(onClick = { launcher.launch(REQUESTED) }) { Text(stringResource(R.string.permission_grant)) }
+    val spacing = MaterialTheme.spacing
+    Column(Modifier.fillMaxSize().padding(horizontal = spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.large)) {
+        Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.permission_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledActionButton(stringResource(R.string.permission_grant), onClick = { launcher.launch(REQUESTED) })
         // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it.
-        TextButton(onClick = {
+        OutlinedActionButton(stringResource(R.string.permission_settings), onClick = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
             )
-        }) { Text(stringResource(R.string.permission_settings)) }
+        })
     }
 }

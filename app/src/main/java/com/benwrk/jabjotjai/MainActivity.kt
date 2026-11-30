@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,12 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
+import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
 import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
@@ -218,9 +216,7 @@ private fun App(
                     // The scan ends with the picker, rather than running on behind Main until it times out.
                     DisposableEffect(Unit) { onDispose { scanViewModel.stopScan() } }
                     Column {
-                        TextButton(onClick = { page = Page.Main }, modifier = Modifier.padding(start = 12.dp, top = 12.dp)) {
-                            Text(stringResource(R.string.back))
-                        }
+                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { page = Page.Main })
                         BluetoothPermissionGate {
                             DevicePickerScreen(
                                 viewModel = scanViewModel,
