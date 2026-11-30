@@ -807,24 +807,6 @@ recording's segments (each segment, its clock shift, start and timeline, and whe
 growing), given its clock and dispatcher, serves both, with tests for scrubbing, crossing segments
 and playing to a finished recording's end.
 
-## Keep a rewind from counting a gap twice
-
-Suspected from reading the code on 2026-12-01, not seen: each stream's frames wait in a queue of
-their own before the capture thread writes them, so lines of different streams can be written out
-of time order. An accelerometer gap ending at 9.990 s can then follow an ECG frame stamped 10.000
-s that the segment's map (`SegmentIndex`, `CaptureTimeline`) has marked as a place to start
-reading. Rewinding to 10.000 s or later takes the state from just before the mark, which already
-counts the gap, then reads the gap's line again: the gap count is one too many. Connection and
-battery are set, not counted, so they are not affected; a gap written just before its own frame,
-at the same time, the usual case, is handled. Done when a test that writes such a gap after a
-later frame shows the count right after a rewind, or a decision records why it cannot happen.
-
-The same review found tests thinner than they could be: `follow` is never run with a buffer
-smaller than a line, so a line that arrives in two reads has its offset unchecked there;
-`SegmentIndexTest.aLineWithNoTimeIsNotAPlace` would pass if such a line were placed at the previous
-time, and checks no `endNs`; and `CaptureService.readLive`'s own use of the index is copied in the
-tests rather than tested. Done when each can fail on the mistake it is about.
-
 ## Split CaptureService and narrow Capture
 
 `CaptureService` (514 lines) holds the service's life and wake lock, the header, the live reader
