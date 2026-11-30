@@ -15,12 +15,12 @@ name: Stats
 
 on:
   schedule:
-    # Daily at 00:10 UTC, soon after GitHub's traffic day ends. Not on the hour: scheduled runs can
+    # Daily at 01:10 UTC, an hour after GitHub's traffic day ends. Not on the hour: scheduled runs can
     # be delayed when Actions is busy, the start of every hour included, and under enough load
     # dropped (GitHub's documentation of the schedule event, as quoted in
     # github.com/orgs/community/discussions/201738, read 2026-11-30). Each run re-reads 14 days, so
     # a late or missed run loses nothing.
-    - cron: '10 0 * * *'
+    - cron: '10 1 * * *'
   workflow_dispatch:
 
 # Only to push the stats branch; the traffic is read with STATS_TOKEN.
