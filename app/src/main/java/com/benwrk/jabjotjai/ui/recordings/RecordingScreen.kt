@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,9 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.ui.components.DestructiveActionButton
@@ -69,26 +71,33 @@ fun RecordingScreen(
             if (recording.beginningMissing) {
                 Text(stringResource(R.string.recording_beginning_missing), color = MaterialTheme.clinicalColors.warning)
             }
+            val sensor = recording.sensor
+            val facts = listOf(
+                stringResource(R.string.recording_started) to RecordingText.dateAndTime(context, recording.startWallMs),
+                stringResource(R.string.recording_last) to RecordingText.dateAndTime(context, recording.lastWallMs),
+                stringResource(R.string.recording_length) to RecordingText.duration(context, recording.durationMs),
+                stringResource(R.string.recording_sensor) to listOfNotNull(sensor.name, sensor.address).joinToString(" · "),
+                stringResource(R.string.recording_interruptions) to if (recording.interruptions == 0) {
+                    stringResource(R.string.recording_not_interrupted)
+                } else {
+                    pluralStringResource(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, RecordingText.duration(context, recording.interruptedMs))
+                },
+                stringResource(R.string.recording_ended) to if (isRunning) stringResource(R.string.ending_running) else RecordingText.ending(context, recording.ending),
+                stringResource(R.string.recording_size) to RecordingText.size(context, recording.bytes),
+            )
+            // The labels' column is as wide as the widest label as drawn, so the values line up and no
+            // label breaks inside a word at a large font size, as a fixed width did.
+            val measurer = rememberTextMeasurer()
+            val labelStyle = LocalTextStyle.current
+            val labelWidth = with(LocalDensity.current) { facts.maxOf { (label, _) -> measurer.measure(label, labelStyle).size.width }.toDp() }
             Panel(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-                    Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs))
-                    Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs))
-                    Fact(stringResource(R.string.recording_length), RecordingText.duration(context, recording.durationMs))
-                    val sensor = recording.sensor
-                    Fact(stringResource(R.string.recording_sensor), listOfNotNull(sensor.name, sensor.address).joinToString(" · "))
-                    Fact(
-                        stringResource(R.string.recording_interruptions),
-                        if (recording.interruptions == 0) {
-                            stringResource(R.string.recording_not_interrupted)
-                        } else {
-                            pluralStringResource(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, RecordingText.duration(context, recording.interruptedMs))
-                        },
-                    )
-                    Fact(
-                        stringResource(R.string.recording_ended),
-                        if (isRunning) stringResource(R.string.ending_running) else RecordingText.ending(context, recording.ending),
-                    )
-                    Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes))
+                    for ((label, value) in facts) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                            Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(labelWidth))
+                            Text(value)
+                        }
+                    }
                 }
             }
 
@@ -143,14 +152,3 @@ fun RecordingScreen(
         }
     }
 }
-
-@Composable
-private fun Fact(label: String, value: String) {
-    Row {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(FACT_LABEL_WIDTH))
-        Text(value)
-    }
-}
-
-/** The width of a fact's label, so the values line up: the longest label, "Last moment", at the default font size. */
-private val FACT_LABEL_WIDTH = 120.dp
