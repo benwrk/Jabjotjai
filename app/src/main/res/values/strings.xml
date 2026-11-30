@@ -115,8 +115,8 @@
     <string name="display_pulse_hint">A 1 mV pulse at the left of the ECG, rising from the line where the trace draws 0 mV.</string>
     <string name="display_under_cutout">Chart under the camera</string>
     <string name="display_under_cutout_hint">The waveforms and graphs reach the edge of the screen behind the camera, with their labels kept clear of it.</string>
-    <string name="display_trend_robust">Heart rate and RR scaled to their usual values</string>
-    <string name="display_trend_robust_hint">The scale fits the middle 98% of values, so a stray one cannot flatten the rest; one beyond it is marked at the edge.</string>
+    <string name="display_trend_robust">RR scaled to its usual values</string>
+    <string name="display_trend_robust_hint">The RR scale fits the middle 98% of intervals, so a stray one, such as a missed beat, cannot flatten the rest; one beyond it is marked at the edge. Heart rate always fits every value.</string>
     <string name="display_trend_no_contact">Leave out values without skin contact</string>
     <string name="display_trend_no_contact_hint">Values the sensor sends while it has no skin contact are often wrong. Shown, they are dimmed; either way they do not set the scale.</string>
     <string name="display_rr_ceiling">Longest RR on the scale</string>

@@ -213,11 +213,14 @@ fun ChartTrace.trendStrip(nowNs: Long): TraceStrip = TraceStrip(nowNs, span.ns, 
 
 /**
  * The range a heart-rate or RR trace is drawn across from [trends] when the playhead is at [nowNs]:
- * its fixed range, or the one [trendRange] fits to the values [filter] counts in what its strip
- * shows. Null while it is automatic and there is nothing to fit it to.
+ * its fixed range, or one fitted to the values [filter] counts in what its strip shows. With [hold],
+ * the scale it drew at last is kept while those values still fit it (see [heldTrendScale]); without,
+ * it is worked out afresh. Null while it is automatic and there is nothing to fit it to.
  */
-fun ChartTrace.trendRangeAt(trends: List<TrendSnapshot>, nowNs: Long, filter: TrendFilter): Pair<Int, Int>? {
+fun ChartTrace.trendRangeAt(trends: List<TrendSnapshot>, nowNs: Long, filter: TrendFilter, hold: TrendScaleHold? = null): Pair<Int, Int>? {
     (scale as? TraceScale.Range)?.let { return it.low to it.high }
     val steps = signal.rangeSteps ?: return null
-    return trendRange(trends, trendStrip(nowNs).fromNs, nowNs, steps.step, steps.minRange, filter)
+    val fromNs = trendStrip(nowNs).fromNs
+    if (hold == null) return trendRange(trends, fromNs, nowNs, steps.step, steps.minRange, filter)
+    return hold.next(trendExtent(trends, fromNs, nowNs, filter), steps.step, steps.minRange)
 }

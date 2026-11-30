@@ -32,6 +32,7 @@ import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.inTrendBreak
 import com.benwrk.jabjotjai.monitor.nearestTrendPoint
+import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.monitor.trendStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -48,7 +49,9 @@ import java.util.Date
  * written at the right. Values join into a line, or with [dots] stand alone, one per beat; a line
  * never crosses a break (a gap or a disconnection) or [maxJoinNs] without a value. [filter] decides
  * which values set an automatic scale and which are drawn: one beyond the scale is marked at its
- * edge, and one sent without skin contact is drawn dimmed, if it is drawn at all.
+ * edge, and one sent without skin contact is drawn dimmed, if it is drawn at all. With [hold], an
+ * automatic scale is held while its values fit it, as every row of the trace and the cog menu read
+ * it.
  */
 @Composable
 fun TrendTrace(
@@ -61,6 +64,7 @@ fun TrendTrace(
     maxJoinNs: Long,
     filter: TrendFilter,
     modifier: Modifier = Modifier,
+    hold: TrendScaleHold? = null,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val cutout = LocalCutout.current
@@ -70,7 +74,7 @@ fun TrendTrace(
         val now = nowMonoNs.value
         val strip = trace.trendStrip(now)
         val earliest = strip.fromNs
-        val range = trace.trendRangeAt(series, now, filter) ?: return@Canvas
+        val range = trace.trendRangeAt(series, now, filter, hold) ?: return@Canvas
         val (low, high) = range
 
         val path = Path()

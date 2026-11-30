@@ -94,6 +94,7 @@ import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
+import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -348,9 +349,18 @@ private class Bands(
     fun trendFilter(signal: TraceSignal): TrendFilter =
         if (signal == TraceSignal.RR) settings.value.rrFilter else settings.value.heartRateFilter
 
+    /**
+     * Each heart-rate or RR trace's automatic scale, held from frame to frame (decision `0027`),
+     * and shared by its rows and the cog menu, so they all read the one it is drawn at. Kept by
+     * the trace's settings, so a trace whose settings change starts afresh.
+     */
+    private val holds = mutableMapOf<ChartTrace, TrendScaleHold>()
+
+    fun holdOf(trace: ChartTrace): TrendScaleHold = holds.getOrPut(trace) { TrendScaleHold() }
+
     /** The range heart-rate or RR [trace] is drawn across now; null for a waveform, or while there is nothing to fit it to. */
     fun trendRangeOf(trace: ChartTrace): Pair<Int, Int>? =
-        if (trace.signal.trend) trace.trendRangeAt(trendSeries(trace.signal), frameClock.value, trendFilter(trace.signal)) else null
+        if (trace.signal.trend) trace.trendRangeAt(trendSeries(trace.signal), frameClock.value, trendFilter(trace.signal), holdOf(trace)) else null
 }
 
 /**
@@ -777,7 +787,7 @@ private fun TrendBand(
         },
     ) {
         Box(Modifier.fillMaxSize()) {
-            TrendTrace(trends, bands.frameClock, trace, row, color, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, modifier = Modifier.fillMaxSize())
+            TrendTrace(trends, bands.frameClock, trace, row, color, dots, maxJoinNs = TREND_JOIN_NS, filter = filter, hold = bands.holdOf(trace), modifier = Modifier.fillMaxSize())
             if (row == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
         }
     }

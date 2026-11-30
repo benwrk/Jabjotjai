@@ -60,7 +60,8 @@ class ScaleLadder(
  * @param beepInBackground with [beep], keep beeping while the monitor is not on screen as well
  * @param timeFromStart the timeline's time counts from the recording's start rather than back from live
  * @param chartUnderCutout the chart reaches under the camera cut-out, its labels kept clear of the camera
- * @param trendRobustScale heart-rate and RR traces scale to their usual values (see [TrendFilter.robust])
+ * @param trendRobustScale RR traces scale to their usual values, leaving out a stray interval such as a
+ *   missed beat's (see [TrendFilter.robust]); heart rate always fits every value (decision `0027`)
  * @param trendHideNoContact heart-rate and RR traces leave out values sent without skin contact
  * @param rrCeilingMs RR traces count no longer interval than this towards their scale; null for no limit
  * @param keepScreenOn the screen stays on while the monitor shows, rather than going off at the
@@ -101,8 +102,13 @@ const val DEFAULT_RR_CEILING_MS = 2_000
 /** The longest RR intervals the display settings offer, besides none. */
 val RR_CEILINGS_MS = listOf(1_500, 2_000, 3_000)
 
-/** How the heart-rate traces treat values that would mislead them; heart rate has no ceiling. */
-val DisplaySettings.heartRateFilter: TrendFilter get() = TrendFilter(trendRobustScale, trendHideNoContact)
+/**
+ * How the heart-rate traces treat values that would mislead them. Every value with skin contact sets
+ * the scale, however [DisplaySettings.trendRobustScale] is set: none of the 36,786 heart rates the
+ * sensor sent over a night asleep and a treadmill run strayed from its neighbours, so leaving any out
+ * only flattened real ones (decision `0027`). Heart rate has no ceiling.
+ */
+val DisplaySettings.heartRateFilter: TrendFilter get() = TrendFilter(robust = false, hideNoContact = trendHideNoContact)
 
 /** How the RR traces treat values that would mislead them. */
 val DisplaySettings.rrFilter: TrendFilter get() = TrendFilter(trendRobustScale, trendHideNoContact, rrCeilingMs)
