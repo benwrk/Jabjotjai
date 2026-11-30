@@ -434,22 +434,12 @@ What adds up only in use: whether a sweaty finger slides it reliably, whether th
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
 it has been through a session of exercise on the test phone and whatever got in the way is fixed.
 
-## Let the monitor's screen time out by choice, and hold its orientation while it is locked
+## Find what turned the monitor's screen off, if it happens again
 
-**Wanted** (the owner, 2026-11-30):
-
-- A choice in the cog menu for whether the screen stays on while the monitor shows, on by
-  default. Today it always stays on: `Monitor` in `ui/monitor/MonitorScreen.kt` calls
-  `KeepScreenOn()`, which sets `keepScreenOn` on the activity's view.
-- A choice for holding the screen's orientation while the monitor is locked, so that turning the
-  device does not rotate it, on by default.
-
-Done when both choices exist with those defaults, and each has a test that fails without it.
-
-**Closed, not reproduced: the screen going off on the live monitor.** On the night of
-2026-11-29 the test phone's screen went off with the live monitor showing, about ten minutes after
-it was last on, while the phone sat on a charger whose power comes and goes. It was not a timeout,
-and the app's keep-screen-on was working:
+Closed as not reproduced, 2026-11-30. On the night of 2026-11-29 the test phone's screen went off
+with the live monitor showing, about ten minutes after it was last on, while the phone sat on a
+charger whose power comes and goes. It was not a timeout, and the app's keep-screen-on was
+working:
 
 - `dumpsys power`'s WakeUp History, One UI's list of each wake and sleep with its reason and the
   app in front, gives reason `application` (uid 1000) for the five times the screen went off with
@@ -467,13 +457,15 @@ night (`dumpsys sensorservice`, last 50 events of each), and face down on a tabl
 proximity sensor reading near, the screen stayed on for two minutes. Not tried: whether the
 charger's power dropping out is what asks for sleep. Mechanism unconfirmed. No app can refuse such
 a request: `PowerManager.goToSleep` "Overrides all the wake locks that are held" and needs the
-system's `DEVICE_POWER` permission (AOSP `frameworks/base`, archived mirror, read 2026-11-30), so
-the choice above would not have prevented it.
+system's `DEVICE_POWER` permission (AOSP `frameworks/base`, archived mirror, read 2026-11-30): the
+monitor's keep-screen-on (`docs/spec.md` 0.9 item 3) cannot prevent it.
 
 If it happens again, within half an hour, since the phone's system log reached back only about
 that far: run `adb logcat -b system -d | grep "Going to sleep"`, which names the reason and the
 caller's uid, and `adb shell dumpsys power` for the WakeUp History, and note whether the charger
 was delivering power.
+
+Done when a recurrence has been caught this way and what asked for sleep is named.
 
 ## Keep the heart-rate scale from jumping when a value moves by one
 
