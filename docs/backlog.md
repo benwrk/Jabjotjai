@@ -673,18 +673,20 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
 - Ground contact time, from the time the total acceleration reads below 400 mG, as in free fall:
   257 to 269 ms against the RD Pod's 205 to 212, about 60 ms long, and not following it
   (correlation 0.2).
-- Step length needs the running speed, which the sensor does not give: on a treadmill, the speed
-  the belt was set to. Left and right balance needs left and right steps told apart.
+- Step length needs the running speed, which the sensor does not give: on a treadmill, the belt's
+  speed, which its display may not give truly (below). Left and right balance needs left and right
+  steps told apart.
 
 The watch's own numbers are not ground truth either. Its session distance, 21.11 km, is the
 treadmill's display, which the owner enters by hand at the end of every treadmill run; only the
-session's total takes it. The per-second records keep the watch's own estimate: their running
-distance ends at 22,481 m, and their speed integrated over time gives 22,477 m, 6.5% more. So the
-FIT's 1 km laps are the watch's kilometres, 22 of them and 481 m; its pace in the middle half of
-the run reads 4:06 to 4:14/km, smooth from second to second, where the true average was 4:27/km
-(21.11 km in 1:33:59); and its step length, 1.21 m on average, compares with about 1.13 m from
-the true distance over some 18,600 steps. Step length times cadence matching its speed is the
-watch agreeing with itself.
+session's total takes it. How well the treadmill itself is calibrated is not known. The
+per-second records keep the watch's own estimate: their running distance ends at 22,481 m, and
+their speed integrated over time gives 22,477 m, 6.5% more than the treadmill's. So the FIT's
+1 km laps are the watch's kilometres, 22 of them and 481 m; its pace in the middle half of the run
+reads 4:06 to 4:14/km, smooth from second to second, where the treadmill's distance gives 4:27/km
+on average (21.11 km in 1:33:59); and its step length, 1.21 m on average, compares with about
+1.13 m from the treadmill's distance over some 18,600 steps. Step length times cadence matching
+its speed is the watch agreeing with itself.
 
 Published work, from a web search on 2026-11-30 (read as the search summarised the papers, not in
 full):
@@ -700,7 +702,8 @@ full):
   sensor placement drifting is a known source of error
   (https://www.mdpi.com/1424-8220/24/2/656/review_report). So the RD Pod measures agreement, not
   accuracy: a true reference would be slow-motion video of the feet, 240 frames a second timing
-  contact to about 4 ms, and the belt's set speed for step length.
+  contact to about 4 ms, and, for step length, the belt's speed measured rather than read off its
+  display: the belt's length, marked, times its turns in a timed minute at the set speed.
 - Methods: foot strike and push-off from a low-back accelerometer, freely available and checked
   against force plates (Benson et al. 2019, https://pmc.ncbi.nlm.nih.gov/articles/PMC6480623);
   18 such methods compared for a shank or sacrum sensor (Kiernan et al. 2023,
