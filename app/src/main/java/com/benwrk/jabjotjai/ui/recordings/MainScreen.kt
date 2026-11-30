@@ -410,6 +410,9 @@ private fun UnreadableRow(unreadable: List<UnreadableFile>, modifier: Modifier =
     Panel(modifier.fillMaxWidth(), onClick = { open = !open }) {
         Text((if (open) "▾ " else "▸ ") + stringResource(R.string.main_unreadable), color = MaterialTheme.clinicalColors.warning)
         if (open) {
+            // By name, not destructured as the IDE's DestructuringDeclaration inspection offers:
+            // destructuring goes by field order, which a later change to UnreadableFile could move.
+            @Suppress("DestructuringDeclaration")
             for (file in unreadable) {
                 Text(
                     "${file.file.name}: ${file.message}",

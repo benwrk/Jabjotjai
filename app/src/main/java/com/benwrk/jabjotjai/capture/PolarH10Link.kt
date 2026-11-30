@@ -274,6 +274,11 @@ class PolarH10Link(
     private suspend fun streamHr() {
         stored { segment.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
         api.startHrStreaming(address).stampedOnArrival().collect { (stamp, data) ->
+            // Each field by name, not destructured, though the IDE's DestructuringDeclaration
+            // inspection offers to: destructuring goes by the SDK's field order, and its sample holds
+            // three Ints and three Booleans in a row, so a reordering would still compile and write
+            // each value under another field's name in every raw file.
+            @Suppress("DestructuringDeclaration")
             for (sample in data.samples) {
                 stored {
                     segment.frame(

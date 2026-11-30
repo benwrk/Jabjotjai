@@ -85,18 +85,23 @@ internal val LocalSpacing = staticCompositionLocalOf { AppSpacing }
 
 // Extension properties on Material's own theme object, so a screen reads the app's tokens the way
 // it reads Material's: `MaterialTheme.spacing.large` beside `MaterialTheme.colorScheme.primary`.
+// The receiver is there for that reading alone and is never used, which the IDE's
+// UnusedReceiverParameter inspection reports; it is suppressed for these three.
 
 /** The alarm, warning and technical-fault colours. */
+@Suppress("UnusedReceiverParameter")
 val MaterialTheme.clinicalColors: ClinicalColors
     @Composable @ReadOnlyComposable
     get() = LocalClinicalColors.current
 
 /** The signals' colours. */
+@Suppress("UnusedReceiverParameter")
 val MaterialTheme.signalColors: SignalColors
     @Composable @ReadOnlyComposable
     get() = LocalSignalColors.current
 
 /** The spacing scale. */
+@Suppress("UnusedReceiverParameter")
 val MaterialTheme.spacing: Spacing
     @Composable @ReadOnlyComposable
     get() = LocalSpacing.current
