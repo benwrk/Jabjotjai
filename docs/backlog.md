@@ -64,19 +64,58 @@ chosen by the owner.
 
 ## Say what the stored times measure
 
-- ECG, accelerometer and heart-rate frames are stamped when the capture thread takes them, and
-  the same thread runs `fd.sync()` inline from `RawWriter.write`, so their `mono_ns` and
-  `wall_ms` include any wait behind a sync rather than being the time the device received the
-  frame (traced 2026-11-28; the size of the wait is not measured).
+- ECG, accelerometer and heart-rate frames are stamped on the intake thread as the SDK's flow
+  hands them over, before any wait behind a write or a sync on the capture thread
+  (`PolarH10Link.stampedOnArrival`, `PolarH10LinkTest`). Before that stamp lies the SDK's own
+  path, from its Bluetooth callback through its buffer to the intake thread, whose length is not
+  measured. Files from earlier builds stamped frames when the capture thread took them, so their
+  `mono_ns` and `wall_ms` include any wait behind `fd.sync()` (traced 2026-11-28; the size of
+  the wait is not measured).
+- Each stream's frames wait in a buffer of their own and are written in turn, so after a wait on
+  the capture thread, lines of different streams can be out of `mono_ns` order by up to that wait.
+  After a wait of over 10 s, the silence check, which runs on the capture thread, can write a
+  stream silent while its frames, stamped inside that silence, are still waiting (decision
+  `0028`); the old way had the same race. Nothing in `docs/raw-format.md` promises lines in time
+  order, and `CaptureTimeline` already allows for it.
 - In SDK 9.0.0 only the last sample of a frame carries the sensor's own time; the others are
   computed from it in `double` and rounded, and on the first frame of a stream from the nominal
   rate (`PmdTimeStampUtils.getTimeStamps`, read from the SDK's bytecode on 2026-11-28, not
   checked again since).
 
-Done when receive times are taken before the sync (on arrival, or with the sync on another
-thread), the size of the wait has been measured on the test phone, and `docs/raw-format.md` says
-which of `t_ns` is measured, in a note that leaves the 1.0 section as written
+Done when how long a write and a sync take on the test phone has been measured, which bounds how
+late an earlier build's frames may be stamped, and `docs/raw-format.md` says which of `t_ns` is
+measured, that frames from builds before the intake thread may be stamped late, and that lines of
+different streams need not be in `mono_ns` order, in a note that leaves the 1.0 section as written
 (`docs/rules/raw-format.md`).
+
+## Record frames lost before the app takes them
+
+The SDK hands each stream's frames to the app through a buffer of 64 per collector, filled with
+`trySend` whose result it discards, so a frame that finds the buffer full is dropped and nothing
+reports it (`BlePMDClient.safeParseAndEmit`, `BleHrClient`, `ChannelUtils.monitorNotifications`,
+SDK 9.0.0, read from its bytecode on 2026-11-30). The job that empties that buffer runs where the
+stream is collected. That was the capture thread, which also writes and syncs the file, so any
+wait there of 64 frames, about 11 s of accelerometer frames at the 5.6 a second of raw file
+`20261127T152036Z-31fd`, lost frames. The intake thread now collects the streams and does nothing
+else, and a test with a fake sensor that hands frames on the same way loses 135 of 200 frames
+the old way and none now (`PolarH10LinkTest`). Still open:
+
+- The test's fake sensor copies the SDK as read from its bytecode, so it shares any mistake in
+  that reading; the drop has not been seen with the real SDK. Checking a recording made on a
+  busy phone for holes would not settle it: with the intake thread no hole is expected either
+  way, and the test phone may never hold up the capture thread for 11 s. Giving
+  `PolarH10Link` the capture thread's own dispatcher as `intake` brings back the old way in the
+  same build, so one run with a write held for 15 s, once each way, can tell. That needs the
+  strap, which no emulator has, while decision `0021` keeps instrumented tests off the test
+  phone.
+- An intake thread starved of the CPU for that long would still lose frames, and a hole in a
+  stream's `t_ns` with no gap record is a missing stretch, which `AGENTS.md` rules out.
+
+Done when, with the real SDK and the strap on, holding a write for 15 s has left a hole in the
+accelerometer's `t_ns` with the intake on the capture thread and none with it on its own, with the
+date and where the run was allowed to touch the test phone; and a frame lost before the app takes
+it shows in the raw file as a gap or an event, or a decision records why the sensor's own times
+are enough to find one.
 
 ## Test interrupted recordings in CI, without a sensor
 
@@ -585,6 +624,33 @@ Found by reading, not measured:
 Done when an allocation and CPU trace of the monitor on the test phone, live and replaying, has
 been recorded before and after; nothing runs for the monitor while it is not on screen; and
 folding and copying happen off the main thread, at most once per frame.
+
+## Prove a recording holds up on a low-end phone, and keep a frozen screen from ending it
+
+On a slow phone the screen should lag before the recording does. Capture writes on its own
+thread and the screens only read the file, so a slow screen does not hold up a write, and the
+load is light: about 8 lines and 10 KB a second. Not measured, and two risks remain:
+
+- **A frozen screen can end the recording.** The screens and the capture service share one
+  process. Android declares an app not responding when a touch waits 5 s; in the foreground "the
+  ANR dialog lets the user force quit the app", and otherwise "it's silently stopped"
+  (developer.android.com/topic/performance/vitals/anr and /training/articles/perf-anr, read
+  2026-11-30; neither says what becomes of a foreground service in that process). Stopping the
+  process stops capture, and recovery offers to resume (decision `0013`); whether the service
+  restarts by itself after one is unverified. A screen that does its work in short pieces lags
+  without this, and with the screen off no touch waits. The service's live reader and
+  notification loop run on the main thread (`liveScope`), besides the work listed under "Measure
+  the monitor's work and take it off the main thread" and "Split CaptureService and narrow
+  Capture". Capture in its own process could not be ended by the screen at all, but the screens
+  share `Capture`'s state, the service's `CaptureTimeline` and `DisplaySettingsStore` with it in
+  memory, so that is a decision to make with measurements, not a quick fix.
+- **Nothing has run on a low-end phone.** The test phone is a flagship.
+
+Done when the service runs nothing on the main thread; the fake-sensor recording test passes on
+an emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
+monitor replaying at 8×; a low-end phone has recorded a night whose `t_ns` has no hole outside a
+gap record; no run's exit records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`)
+show an ANR; and whether capture moves to its own process has been decided from those results.
 
 ## Decide how far back a resumed recording's timeline reaches
 
