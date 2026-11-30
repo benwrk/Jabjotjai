@@ -9,6 +9,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,8 +19,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,9 +151,13 @@ private fun TextBase(text: String, onClick: () -> Unit, modifier: Modifier, unav
 }
 
 /**
- * An icon button on a row, such as a recording's View, named [description] for a screen reader:
- * in the grey of secondary text, or the error colour where [destructive].
+ * An icon button named [description], which says what it does: a screen reader hears it, and
+ * holding the button shows it in Material's plain tooltip (`docs/rules/ui.md`, decision `0037`). In
+ * the grey of secondary text, or the error colour where [destructive]. Material 3 1.5.0 marks its
+ * tooltip "experimental and is likely to change or to be removed in the future" (the compiler,
+ * 2026-12-01), so an update may need this changed.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IconActionButton(
     @DrawableRes icon: Int,
@@ -158,11 +168,17 @@ fun IconActionButton(
     unavailable: Unavailable? = null,
 ) {
     val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    IconButton(
-        onClick = unavailable?.explain ?: onClick,
-        modifier = modifier.semantics { contentDescription = description }.heardAs(unavailable),
-        colors = IconButtonDefaults.iconButtonColors(contentColor = tint).greyedIf(unavailable),
-    ) { Icon(painterResource(icon), contentDescription = null) }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = unavailable?.explain ?: onClick,
+            modifier = modifier.semantics { contentDescription = description }.heardAs(unavailable),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = tint).greyedIf(unavailable),
+        ) { Icon(painterResource(icon), contentDescription = null) }
+    }
 }
 
 /**

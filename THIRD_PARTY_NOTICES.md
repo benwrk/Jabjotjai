@@ -134,25 +134,28 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_arrow_back`: arrow_back
 - `ic_battery_alert`: battery_alert
 - `ic_check`: check
-- `ic_close`: close, outlined
+- `ic_close`: close
 - `ic_clock`: schedule
-- `ic_delete`: delete, outlined
-- `ic_delete_permanently`: delete_forever, outlined
+- `ic_delete`: delete
+- `ic_delete_permanently`: delete_forever
 - `ic_gap`: link_off
 - `ic_heart`: favorite
-- `ic_info`: info, outlined
+- `ic_info`: info
 - `ic_jump_back`: replay
 - `ic_jump_forward`: replay, mirrored
 - `ic_link_connected`: bluetooth_connected
 - `ic_link_lost`: bluetooth_disabled
 - `ic_link_searching`: bluetooth_searching
+- `ic_lock`: lock
+- `ic_lock_open`: lock_open
 - `ic_pause`: pause
 - `ic_play`: play_arrow
 - `ic_remove`: remove
-- `ic_restore`: restore_from_trash, outlined
+- `ic_restore`: restore_from_trash
 - `ic_rr`: favorite, redrawn with an ECG trace across it
 - `ic_select_all`: select_all, outlined
 - `ic_settings`: settings
+- `ic_stop`: stop
 - `ic_volume_off`: volume_off
 - `ic_volume_on`: volume_up
 
