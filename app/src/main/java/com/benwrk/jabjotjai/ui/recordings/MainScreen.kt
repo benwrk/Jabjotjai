@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.UnreadableFile
+import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
 import com.benwrk.jabjotjai.ui.components.IconActionButton
@@ -108,6 +110,14 @@ fun MainScreen(
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val nothingToView = stringResource(R.string.view_nothing_recorded)
     val spacing = MaterialTheme.spacing
+    val listState = rememberLazyListState()
+    // The day of each of the list's items, in the order the list below emits them, for the fast
+    // scroller's bubble: the top, then each day's heading and its recordings, then any unreadable files.
+    val itemDays = buildList {
+        add(null)
+        for ((day, ofDay) in days) repeat(1 + ofDay.size) { add(day) }
+        if (list.unreadable.isNotEmpty()) add(null)
+    }
 
     Column(modifier.fillMaxSize()) {
         ScreenTopBar(title = stringResource(R.string.main_title), onBack = null) {
@@ -119,6 +129,7 @@ fun MainScreen(
         Box(Modifier.weight(1f)) {
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = SNACKBAR_CLEARANCE),
                 verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
             ) {
@@ -171,6 +182,11 @@ fun MainScreen(
                     item(key = "unreadable") { UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large)) }
                 }
             }
+            FastScroller(
+                listState,
+                labelAt = { index -> RecordingText.dayAt(itemDays, index)?.let { RecordingText.dayShort(context, it, today) } },
+                Modifier.align(Alignment.TopEnd),
+            )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
     }

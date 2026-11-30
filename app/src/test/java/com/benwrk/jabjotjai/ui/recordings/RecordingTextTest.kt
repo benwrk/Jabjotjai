@@ -2,13 +2,14 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
  * How many days after its start a recording ended, as the raised number after its end on Main
- * (`docs/spec.md` 0.9 item 7): counted in calendar days of the zone given, not in 24-hour spans.
+ * (`docs/spec.md` 0.9 item 9): counted in calendar days of the zone given, not in 24-hour spans.
  */
 class RecordingTextTest {
 
@@ -41,5 +42,41 @@ class RecordingTextTest {
         val end = wallMs("2026-11-28T00:30Z")
         assertEquals(1, RecordingText.daysLater(start, end, ZoneOffset.UTC))
         assertEquals(0, RecordingText.daysLater(start, end, bangkok))
+    }
+
+    // The day the fast scroller's bubble names for an item of Main's list (docs/spec.md 0.9 item 10).
+
+    private val nov27 = LocalDate.of(2026, 11, 27)
+    private val nov28 = LocalDate.of(2026, 11, 28)
+
+    /** Main's items: the buttons on top, 28 Nov's heading and two recordings, 27 Nov's heading and one, the unreadable files. */
+    private val items = listOf(null, nov28, nov28, nov28, nov27, nov27, null)
+
+    @Test
+    fun anItemOfADayIsThatDay() {
+        assertEquals(nov28, RecordingText.dayAt(items, 2))
+        assertEquals(nov27, RecordingText.dayAt(items, 5))
+    }
+
+    @Test
+    fun theButtonsOnTopTakeTheFirstDayBelowThem() {
+        assertEquals(nov28, RecordingText.dayAt(items, 0))
+    }
+
+    @Test
+    fun theUnreadableFilesAtTheEndTakeTheLastDayAboveThem() {
+        assertEquals(nov27, RecordingText.dayAt(items, 6))
+    }
+
+    @Test
+    fun anIndexPastEitherEndIsTakenAsThatEnd() {
+        assertEquals(nov28, RecordingText.dayAt(items, -3))
+        assertEquals(nov27, RecordingText.dayAt(items, 99))
+    }
+
+    @Test
+    fun aListWithNoDayHasNone() {
+        assertEquals(null, RecordingText.dayAt(listOf(null), 0))
+        assertEquals(null, RecordingText.dayAt(emptyList(), 0))
     }
 }

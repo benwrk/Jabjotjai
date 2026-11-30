@@ -38,6 +38,25 @@ internal object RecordingText {
     fun daysLater(startWallMs: Long, endWallMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
         ChronoUnit.DAYS.between(day(startWallMs, zone), day(endWallMs, zone)).toInt()
 
+    /**
+     * The day of item [index] of a list whose items' days are [itemDays], in order, null for an item
+     * that belongs to no day, such as Main's buttons above the first day: the next day at or after
+     * it, or failing that the last one before it. Null only when no item has a day.
+     */
+    fun dayAt(itemDays: List<LocalDate?>, index: Int): LocalDate? {
+        if (itemDays.isEmpty()) return null
+        val from = index.coerceIn(0, itemDays.lastIndex)
+        return itemDays.subList(from, itemDays.size).firstOrNull { it != null }
+            ?: itemDays.subList(0, from).lastOrNull { it != null }
+    }
+
+    /** A day put shortly, for the fast scroller's bubble: today, yesterday, or its date in the device's medium form. */
+    fun dayShort(context: Context, day: LocalDate, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = when (day) {
+        today -> context.getString(R.string.main_today)
+        today.minusDays(1) -> context.getString(R.string.main_yesterday)
+        else -> date(context, day.atStartOfDay(zone).toInstant().toEpochMilli())
+    }
+
     /** A day as a heading: today, yesterday, or its date in full. */
     fun dayHeading(context: Context, day: LocalDate, today: LocalDate): String = when (day) {
         today -> context.getString(R.string.main_today)
