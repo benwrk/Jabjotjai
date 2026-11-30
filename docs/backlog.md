@@ -129,6 +129,16 @@ tapped:
   event log has `am_kill` for the update at 21:01:41.854 and no `am_proc_start` for the app after
   it; the broadcast was queued at 21:01:42.065 and skipped. The recording was stopped for 71 s,
   until Resume was tapped at 21:02:53.
+- 2026-12-01 at 02:22:28, `adb install -r` with the monitor on screen, the phone unlocked, awake
+  and charging: `am_kill` at 02:22:28.096, "stop com.benwrk.jabjotjai due to
+  killDueToPackageUpdate"; the broadcast queued at 02:22:28.253 and skipped; no `am_proc_start`
+  until the app was opened by hand at 02:23:41. The exit record and the ending note give reason
+  13, `OTHER`, "[INVALID START]", not `PACKAGE_UPDATED`, so the list showed the stop as "cause
+  unknown". New in logcat: One UI's `CorePackageUpdate` logged "Going ahead with stop and kill",
+  found `MainActivity` for the process and handed its task to `PackageUpdateController`, which
+  started a transition to "continue package update" for it. That One UI handles an update of an
+  app on screen itself, and that this is why the broadcast is skipped, is a lead for the cases
+  with the app on screen, not a confirmed mechanism.
 
 The other installs that night, ten between 00:09 and 02:12, all from the home screen with the
 phone unlocked, resumed by themselves. So did one on 2026-11-28 at 19:45:59, after pressing Home
@@ -534,6 +544,16 @@ large text and icons).
 
 Done when each is fixed and tried on the test phone.
 
+## Have the offer to resume answered before a new recording starts
+
+While Main offers to resume a stopped recording, its Start buttons still start a new one, and
+doing so withdraws the offer without saying so: on the test phone on 2026-12-01 at 02:23, Main no
+longer showed the offer after Start. The spec says when the offer appears (0.3 items 2 and 3) and
+that deleting the recording withdraws it, but not what Start does while it shows. The owner's
+view is that a new recording should not start while the offer stands; it is answered first, by
+Resume or Dismiss. Done when the spec says so, Main offers no Start while the offer shows, and a
+test covers it.
+
 ## Measure the monitor's work and take it off the main thread
 
 Found by reading, not measured:
@@ -754,13 +774,6 @@ bar (see shouldHideSilentStatusBarIcons())" (`NotificationManager.java`, SDK 37 
 that `docs/spec.md` 0.1 item 4 promises. A higher importance may make a sound or a heads-up
 notification. Done when both have been seen on the test phone with silent icons hidden, and the
 owner has chosen.
-
-## See Polar's SDK stream on the libraries raised under it
-
-gson, okio, commons-io and protobuf-javalite are raised above the versions Polar's SDK asks for,
-past their advisories (decision `0036`). No test runs the SDK against a sensor, so whether it
-still connects and streams on them has not been seen. Done when a recording on the test phone, on
-a build that has them, shows ECG, accelerometer and heart-rate frames, with the date.
 
 ## Give the app a launcher icon of its own
 
