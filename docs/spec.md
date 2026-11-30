@@ -467,10 +467,9 @@ Items 10 to 17 seen working on the test phone the same day: the running recordin
 strap on, its strip, heart rate and heart, readings and size, through a recording interrupted six
 times by a force-stop and five installs; the sizes and interruptions on Main's rows; the title; the
 card to start, Main with nothing listed and the bin's icon hidden while empty, in a copy of the app
-never opened before; and the picker, its Bluetooth card in that copy and a scan finding the sensor.
-Not seen on a device:
+never opened before; the picker, its Bluetooth card in that copy and a scan finding the sensor; and
+a recording of 2m12s, opened from Main, playing from its start with no tap. Not seen on a device:
 
-- a past recording playing once it is opened (item 14), built and unit-tested only;
 - a three-digit heart rate leaving the card still (item 11), which follows from the room kept for
   it, not from watching one;
 - the strip's reading stopping while the app is in the background (item 11);
