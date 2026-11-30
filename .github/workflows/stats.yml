@@ -1,0 +1,96 @@
+# Keeps the repository's traffic, which GitHub holds for 14 days only, and the release APKs'
+# download counts, by appending them every day to CSV files on the orphan `stats` branch. Its
+# README describes the files. The job runs none of the project's code: only gh and jq, which the
+# runner image carries, so it may push (decision 0011).
+#
+# GitHub-hosted runners are free for public repositories ("About billing for GitHub Actions",
+# docs.github.com/en/billing/managing-billing-for-github-actions/about-billing-for-github-actions,
+# read 2026-11-30).
+#
+# Reading traffic needs a fine-grained token with the repository's "Administration" permission,
+# read-only (docs.github.com/en/rest/metrics/traffic, read 2026-11-30); the job's own token lists
+# no such permission. It comes from the repository secret STATS_TOKEN. Without it the job fails
+# rather than record nothing.
+name: Stats
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+# Only to push the stats branch; the traffic is read with STATS_TOKEN.
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: stats
+
+      - name: Append today's traffic and downloads
+        env:
+          GH_TOKEN: ${{ secrets.STATS_TOKEN }}
+          # The job's own token, for the releases: STATS_TOKEN may hold no more than traffic needs.
+          JOB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The STATS_TOKEN secret is not set. See the comment at the top of .github/workflows/stats.yml."
+            exit 1
+          fi
+          today=$(date -u +%F)
+
+          # Views and clones come per day for the last 14 days; each day's row is replaced by the
+          # newest count, since today's is still partial and earlier days can still grow.
+          per_day() {
+            file=$1
+            new=$2
+            { tail -n +2 "$file"; cat "$new"; } | awk -F, '{ row[$1] = $0 } END { for (d in row) print row[d] }' | sort > body
+            { head -n 1 "$file"; cat body; } > "$file.new"
+            mv "$file.new" "$file"
+            rm body "$new"
+          }
+          gh api "repos/$REPO/traffic/views" --jq '.views[] | [.timestamp[0:10], .count, .uniques] | @csv' > new
+          per_day views.csv new
+          gh api "repos/$REPO/traffic/clones" --jq '.clones[] | [.timestamp[0:10], .count, .uniques] | @csv' > new
+          per_day clones.csv new
+
+          # Referrers and popular pages come only as totals over the last 14 days, and download
+          # counts as totals since each release: each is kept as a dated snapshot, replacing any
+          # taken earlier the same day.
+          snapshot() {
+            file=$1
+            new=$2
+            { head -n 1 "$file"; tail -n +2 "$file" | grep -v "^\"$today\"," || true; cat "$new"; } > "$file.new"
+            mv "$file.new" "$file"
+            rm "$new"
+          }
+          gh api "repos/$REPO/traffic/popular/referrers" --jq ".[] | [\"$today\", .referrer, .count, .uniques] | @csv" > new
+          snapshot referrers.csv new
+          gh api "repos/$REPO/traffic/popular/paths" --jq ".[] | [\"$today\", .path, .title, .count, .uniques] | @csv" > new
+          snapshot paths.csv new
+          GH_TOKEN="$JOB_TOKEN" gh api --paginate "repos/$REPO/releases" --jq ".[] | select(.draft | not) | .tag_name as \$tag | .assets[] | [\"$today\", \$tag, .name, .download_count] | @csv" > new
+          snapshot downloads.csv new
+
+      - name: Push to the stats branch
+        run: |
+          set -euo pipefail
+          # The identity actions/checkout's README gives for commits the built-in token pushes
+          # (README change #1707, seen 2026-11-30).
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add views.csv clones.csv referrers.csv paths.csv downloads.csv
+          if git diff --cached --quiet; then
+            echo "Nothing changed since the last run."
+            exit 0
+          fi
+          git commit -m "chore(stats): record traffic and downloads for $(date -u +%F)"
+          git push origin HEAD:stats
