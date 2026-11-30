@@ -434,6 +434,39 @@ What adds up only in use: whether a sweaty finger slides it reliably, whether th
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
 it has been through a session of exercise on the test phone and whatever got in the way is fixed.
 
+## Keep the screen on while the monitor shows, and hold its orientation while it is locked
+
+**The screen still times out on the monitor.** The owner reported on 2026-11-30 that the test
+phone still turned its screen off and locked while the monitor showed. `Monitor` in
+`ui/monitor/MonitorScreen.kt` calls `KeepScreenOn()`, which sets `keepScreenOn` on the activity's
+view while the monitor is on screen. Seen on the test phone the same day, with a finished
+recording in the viewer, which runs the same `Monitor`:
+
+- The app's window carried `FLAG_KEEP_SCREEN_ON` (`dumpsys window windows`: `fl=81810180`; the
+  flag is `0x80`, developer.android.com/reference/android/view/WindowManager.LayoutParams), and
+  `dumpsys power` showed WindowManager holding a screen-bright wake lock.
+- The flag stayed through opening and closing the cog menu, whose own window has none while the
+  activity's keeps it, and through locking the monitor.
+- With the screen timeout set to 15 s and "Stay awake" off, the screen stayed on for 40 s.
+- Earlier, with the screen already off, the window had no flag; the app turned out to be on Main,
+  which does not keep the screen on.
+
+`MainActivity` switches screens with plain branches, not an animation, so two monitors
+overlapping, one clearing the flag the other set, is unlikely. Not yet tried: the running monitor
+itself, a rotation, and a recording resuming into a new segment. Mechanism unconfirmed. When it
+happens again, note what was on screen (the running monitor or the viewer, locked or not, a menu
+open) and read the window's `fl` before touching the device.
+
+**Wanted** (the owner, 2026-11-30):
+
+- A choice in the cog menu for whether the screen stays on while the monitor shows, on by
+  default.
+- A choice for holding the screen's orientation while the monitor is locked, so that turning the
+  device does not rotate it, on by default.
+
+Done when the screen has stayed on through a recording on the test phone with the monitor
+showing, both choices exist with those defaults, and each has a test that fails without it.
+
 ## Keep the heart-rate scale from jumping when a value moves by one
 
 The heart-rate row's scale is worked out again from the values in view (`trendRange`, in steps of
