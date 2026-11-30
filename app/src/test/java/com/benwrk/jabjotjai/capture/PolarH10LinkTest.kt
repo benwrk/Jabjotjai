@@ -198,7 +198,18 @@ class PolarH10LinkTest {
 
         override fun connectToDevice(identifier: String) {
             val callback = checkNotNull(callback)
-            callback.deviceConnected(PolarDeviceInfo(DEVICE_ID, ADDRESS, -50, "Polar H10 $DEVICE_ID", true, true, false, false))
+            callback.deviceConnected(
+                PolarDeviceInfo(
+                    DEVICE_ID,
+                    ADDRESS,
+                    -50,
+                    "Polar H10 $DEVICE_ID",
+                    isConnectable = true,
+                    hasHeartRateService = true,
+                    hasFileSystemService = false,
+                    hasSAGRFCFileSystem = false,
+                ),
+            )
             callback.bleSdkFeatureReady(DEVICE_ID, PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
         }
 

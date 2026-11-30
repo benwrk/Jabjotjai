@@ -1,3 +1,7 @@
+// `Dp` is a value class, so `assertEquals` compares two boxed `Dp`s; the IDE reads the expected one as
+// the `float` it wraps, against a `Dp`.
+@file:Suppress("AssertBetweenInconvertibleTypes")
+
 package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.ui.unit.dp

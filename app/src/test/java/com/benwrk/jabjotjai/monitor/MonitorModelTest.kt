@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class MonitorModelTest {
 
@@ -103,7 +104,7 @@ class MonitorModelTest {
         bpm = 60,
         rr1024 = rr1024.toList(),
         // Rounded as the SDK rounds, so a beat placed from these would land on whole milliseconds.
-        rrMs = rr1024.map { Math.round(it * 1000.0 / 1024).toInt() },
+        rrMs = rr1024.map { (it * 1000.0 / 1024).roundToInt() },
         rrAvailable = rrAvailable,
         contact = true,
         contactSupported = true,

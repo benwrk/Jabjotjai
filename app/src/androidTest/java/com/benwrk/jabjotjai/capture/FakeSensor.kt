@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.util.Collections
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A reference file's frames, oldest first, with when each arrived on the test phone, and the
@@ -98,7 +99,16 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     val sentAcc: MutableList<PolarAccelerometerData> = Collections.synchronizedList(mutableListOf())
     val sentHr: MutableList<PolarHrData> = Collections.synchronizedList(mutableListOf())
 
-    private val info = PolarDeviceInfo(deviceId, address, RSSI_DBM, name, true, true, false, false)
+    private val info = PolarDeviceInfo(
+        deviceId,
+        address,
+        RSSI_DBM,
+        name,
+        isConnectable = true,
+        hasHeartRateService = true,
+        hasFileSystemService = false,
+        hasSAGRFCFileSystem = false,
+    )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Volatile private var callback: PolarBleApiCallbackProvider? = null
@@ -198,7 +208,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     private suspend fun announceConnection() {
         val callback = callback ?: return
         callback.deviceConnecting(info)
-        delay(CONNECT_DELAY_MS)
+        delay(CONNECT_DELAY_MS.milliseconds)
         if (replayStartNs == 0L) replayStartNs = SystemClock.elapsedRealtimeNanos()
         connection++
         connected = true
@@ -211,7 +221,8 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         callback.disInformationReceived(deviceId, DisInfo(DEVICE_INFO_KEY, deviceId))
     }
 
-    /** Both disconnect overloads, as the SDK calls both (see `PolarH10Link`'s callback). */
+    /** Both disconnect overloads, as the SDK calls both (see `PolarH10Link`'s callback); the older one is deprecated. */
+    @Suppress("DEPRECATION")
     private fun reportDisconnection() {
         val callback = callback ?: return
         callback.deviceDisconnected(info)
@@ -222,11 +233,6 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     }
 
     /**
-     * [frames] sent at the pace they arrived, from the one due now, each made with the shift that
-     * keeps the sensor's clock running on from pass to pass. It fails once the connection it
-     * started on has gone, as the SDK's streams did when the connection dropped.
-     */
-    /**
      * How long the replay has gone on since its last silence ended, the pause between one pass of
      * the reference and the next; nothing sent during that pause, a sweep shows it as a hole.
      */
@@ -235,6 +241,11 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     /** How long a pass lasts with its pause: frames are sent for this less [LOOP_PAUSE_NS]. */
     val passNs: Long get() = loopNs
 
+    /**
+     * [frames] sent at the pace they arrived, from the one due now, each made with the shift that
+     * keeps the sensor's clock running on from pass to pass. It fails once the connection it
+     * started on has gone, as the SDK's streams did when the connection dropped.
+     */
     private fun <F, T> replay(stream: String, frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
         val startedOn = connection
         val elapsedNs = SystemClock.elapsedRealtimeNanos() - replayStartNs
@@ -248,7 +259,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             val frame = frames[index]
             val dueNs = replayStartNs + (monoNs(frame) - firstNs) + pass * loopNs
             val waitMs = (dueNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000
-            if (waitMs > 0) delay(waitMs)
+            if (waitMs > 0) delay(waitMs.milliseconds)
             check(connected && connection == startedOn) { "the fake sensor's connection has gone" }
             if (stream !in held) emit(toSdk(frame, pass * loopNs))
             if (++index == frames.size) {

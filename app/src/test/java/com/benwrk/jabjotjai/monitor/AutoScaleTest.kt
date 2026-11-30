@@ -12,6 +12,7 @@ class AutoScaleTest {
      * An ECG-like trace: [seconds] seconds at 100 Hz of [baseline], with one peak of [peak] and one
      * trough of [trough] in each second, ending at sensor time [seconds] s.
      */
+    @Suppress("SameParameterValue") // The length named at each call, though every test uses 8 s.
     private fun beats(seconds: Int, baseline: Int = 0, peak: Int, trough: Int): TraceSnapshot {
         val n = seconds * 100
         val t = LongArray(n) { (it + 1) * (second / 100) }

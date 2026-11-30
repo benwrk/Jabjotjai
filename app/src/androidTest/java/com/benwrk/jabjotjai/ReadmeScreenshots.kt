@@ -55,6 +55,7 @@ import java.util.Locale
  * Each picture is a PNG in the app's `files/readme-screenshots`, each clip an MP4 in
  * `/sdcard/readme-screenshots`, named as the README uses it.
  */
+@Suppress("SameParameterValue") // Each picture's name and timings are named at its call, some used once.
 @RunWith(AndroidJUnit4::class)
 class ReadmeScreenshots {
 

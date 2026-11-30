@@ -120,6 +120,9 @@ class RecordingBinTest {
         assertEquals(listOf(first), RecordingIndex.read(raw).recordings.map { it.id })
     }
 
+    // The note's JSON in a raw string, followed by the newline a raw string cannot escape, reads
+    // better than the string template the IDE's ConvertToStringTemplate would make of it.
+    @Suppress("ConvertToStringTemplate")
     @Test
     fun aDeleteFinishedLaterKeepsTheTimeTheRecordingFirstWent() {
         // A delete cut short after the first file: the rest is listed with its start missing.

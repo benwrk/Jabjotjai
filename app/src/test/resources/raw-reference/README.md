@@ -22,10 +22,10 @@ identifiers are the only personal data taken out.
 | `1.0/20261127T100423Z-3cf1.jsonl`       | 1.0    | 0.1.0 | The first recording: a header and an end, the sensor never connected                                |
 | `1.1/20261127T112124Z-4b29.jsonl`       | 1.1    | 0.1.0 | A short recording stopped from the app, ending with an `end` record                                 |
 | `1.2/20261127T131351Z-3af1.jsonl`       | 1.2    | 0.3 * | A segment an update stopped: no `end` record, and an ending note with `PACKAGE_UPDATED`             |
-| `1.2/20261127T131715Z-5794.jsonl`       | 1.2    | 0.3 * | The segment that resumed it, its header `continues` naming `3af1`; stopped by an update in turn      |
+| `1.2/20261127T131715Z-5794.jsonl`       | 1.2    | 0.3 * | The segment that resumed it, its header `continues` naming `3af1`; stopped by an update in turn     |
 | `1.2/20261127T152036Z-31fd.jsonl`       | 1.2    | 0.3.0 | A segment force-stopped, note `USER_REQUESTED`; it continues a segment not kept here                |
 | `2.0/20261128T140100Z-abc8.jsonl`       | 2.0    | 0.8 * | A segment an update stopped: no `end` record, and a 2.0 ending note, naming its `segment`           |
-| `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`      |
+| `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`       |
 
 * Written while that version was being built, before the version moved on, so their headers name
 the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8.

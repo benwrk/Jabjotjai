@@ -163,6 +163,7 @@ class SegmentCaptureTest {
     private fun started(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_STARTED, stream = stream)
     private fun silentSince(monoNs: Long, stream: String, sinceMonoNs: Long) =
         EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_SILENT, stream = stream, sinceMonoNs = sinceMonoNs)
+    @Suppress("SameParameterValue") // Its stream named, as started and silentSince name theirs.
     private fun heard(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_HEARD, stream = stream)
     private fun checkSilenceAt(monoNs: Long) = segment.checkSilence(Stamp(monoNs / 1_000_000, monoNs))
     private fun end(monoNs: Long) = segment.end(Stamp(monoNs / 1_000_000, monoNs), "user_stop")

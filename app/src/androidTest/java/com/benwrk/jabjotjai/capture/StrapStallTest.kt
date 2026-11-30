@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Checks with the real SDK and a worn H10 what [PolarH10LinkTest] checks against a copy of how the
+ * Checks with the real SDK and a worn H10 what `PolarH10LinkTest` checks against a copy of how the
  * SDK hands frames on: that a write holding the capture thread for [HOLD_MS] loses accelerometer
  * frames when the streams are collected on the capture thread, as they were, and none when they
  * are collected on an intake thread of their own. [PolarH10Link] given the capture thread's own
@@ -71,6 +71,9 @@ class StrapStallTest {
         Thread.sleep(BETWEEN_RUNS_MS)
         val onIntakeThread = run("intake-thread", strapId, strapAddress, intakeOnCaptureThread = false)
 
+        // By name, not destructured as the IDE's DestructuringDeclaration offers: three of the five
+        // fields are read, and destructuring would tie each to its place in Run.
+        @Suppress("DestructuringDeclaration")
         for (run in listOf(onCaptureThread, onIntakeThread)) {
             assertEquals("failures while capturing", emptyList<Throwable>(), run.failures)
             assertEquals("disconnections, which would make holes of their own", 0, run.disconnections)

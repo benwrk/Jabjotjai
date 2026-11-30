@@ -1,3 +1,7 @@
+// Every assertion here puts the expected value first. The IDE takes the call under test, given
+// literals, for the expected value, and would swap them.
+@file:Suppress("KotlinMisorderedAssertEqualsArguments")
+
 package com.benwrk.jabjotjai.raw
 
 import org.junit.Assert.assertEquals
