@@ -360,6 +360,12 @@ The current scope.
    separate row a trace of its own, each with the gain its signal had. A fresh install shows two ECG
    rows at 25 mm/s, then heart rate and RR at 15 minutes, as 0.7 item 2 sets.
 
+   Three layouts 0.8 could hold have no trace that looks the same, since a trace's rows are all one
+   height, at most four times another row's, and it folds across at most five rows. Each comes as
+   close as it can: a block of five or six joined rows is four rows tall, a cascade of six rows
+   becomes one of five, and a cascade holding a joined block takes the average height of its graphs,
+   rounded.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
