@@ -54,7 +54,7 @@ object RawCodec {
             ?: return RawLine.Malformed(line, "not an object with a string \"type\" field")
         if (type !in knownTypes) return RawLine.Unknown(type)
         return try {
-            RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), upgrade(element as JsonObject)))
+            RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), upgrade(element)))
         } catch (e: IllegalArgumentException) {
             // SerializationException is an IllegalArgumentException, and so is a failed `require`
             // in a record's init block, such as an ECG frame whose lists differ in length.
