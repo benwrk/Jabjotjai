@@ -1,0 +1,112 @@
+package com.benwrk.jabjotjai.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+
+/**
+ * Every pair of colours the screens draw text or a control in meets WCAG 2.2's contrast minimum:
+ * 4.5:1 for text (success criterion 1.4.3), 3:1 for an icon, a control's boundary or a swatch
+ * (1.4.11). Disabled controls are exempt from both, and are not checked.
+ */
+class ContrastTest {
+
+    private val scheme = AppColorScheme
+    private val clinical = AppClinicalColors
+    private val signals = AppSignalColors
+
+    /** The surfaces text is drawn on: the black screen, the sheet, panels and dialogs, and the switch's track. */
+    private val surfaces = mapOf(
+        "surface" to scheme.surface,
+        "surfaceContainerLow" to scheme.surfaceContainerLow,
+        "surfaceContainer" to scheme.surfaceContainer,
+        "surfaceContainerHigh" to scheme.surfaceContainerHigh,
+        "surfaceContainerHighest" to scheme.surfaceContainerHighest,
+    )
+
+    /** The panels a screen raises off the black: Main's rows, the sheet, the panels on it and dialogs. */
+    private val panels = surfaces.filterKeys { it != "surface" && it != "surfaceContainerHighest" }
+
+    private class Pair(val name: String, val foreground: Color, val background: Color, val minimum: Double)
+
+    private fun on(foreground: String, color: Color, backgrounds: Map<String, Color>, minimum: Double) =
+        backgrounds.map { (name, background) -> Pair("$foreground on $name", color, background, minimum) }
+
+    private val pairs: List<Pair> = buildList {
+        // Text, and the controls' labels.
+        addAll(on("onSurface", scheme.onSurface, surfaces, TEXT))
+        addAll(on("onSurfaceVariant", scheme.onSurfaceVariant, surfaces, TEXT))
+        addAll(on("primary", scheme.primary, mapOf("surface" to scheme.surface) + panels, TEXT))
+        addAll(on("error", scheme.error, mapOf("surface" to scheme.surface) + panels, TEXT))
+        add(Pair("onPrimary on primary", scheme.onPrimary, scheme.primary, TEXT))
+        add(Pair("onPrimaryContainer on primaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer, TEXT))
+        add(Pair("onSecondaryContainer on secondaryContainer", scheme.onSecondaryContainer, scheme.secondaryContainer, TEXT))
+        add(Pair("onError on error", scheme.onError, scheme.error, TEXT))
+        add(Pair("onErrorContainer on errorContainer", scheme.onErrorContainer, scheme.errorContainer, TEXT))
+        // A snackbar and its action.
+        add(Pair("inverseOnSurface on inverseSurface", scheme.inverseOnSurface, scheme.inverseSurface, TEXT))
+        add(Pair("inversePrimary on inverseSurface", scheme.inversePrimary, scheme.inverseSurface, TEXT))
+        // Alarms, warnings and faults: on the black, and a warning or fault on a row's panel too.
+        addAll(on("alarm", clinical.alarm, mapOf("surface" to scheme.surface), TEXT))
+        addAll(on("warning", clinical.warning, mapOf("surface" to scheme.surface) + panels, TEXT))
+        addAll(on("technical", clinical.technical, mapOf("surface" to scheme.surface) + panels, TEXT))
+        add(Pair("onAlarm on alarm", clinical.onAlarm, clinical.alarm, TEXT))
+        add(Pair("onWarning on warning", clinical.onWarning, clinical.warning, TEXT))
+        add(Pair("onTechnical on technical", clinical.onTechnical, clinical.technical, TEXT))
+        // The signals: text on the monitor's black, and swatches on the cog menu's panels.
+        val signal = mapOf(
+            "ecg" to signals.ecg, "heartRate" to signals.heartRate, "rr" to signals.rr,
+            "accX" to signals.accX, "accY" to signals.accY, "accZ" to signals.accZ,
+        )
+        for ((name, color) in signal) {
+            addAll(on(name, color, mapOf("surface" to scheme.surface), TEXT))
+            addAll(on(name, color, panels, GRAPHIC))
+        }
+        // A control's boundary: an outlined button, a segmented button, a text field, a switch's track.
+        addAll(on("outline", scheme.outline, surfaces, GRAPHIC))
+        // A chosen segment and a switch that is on, against what they sit on.
+        addAll(on("primary as a switch's track", scheme.primary, panels, GRAPHIC))
+    }
+
+    @Test
+    fun everyPairMeetsItsMinimum() {
+        // Every ratio, in the test report, so a change of colour shows how much room it left.
+        for (pair in pairs) println("${pair.name}: %.2f".format(contrast(pair.foreground, pair.background)))
+        val failing = pairs.filter { contrast(it.foreground, it.background) < it.minimum }
+            .map { "${it.name}: %.2f, needs %.1f".format(contrast(it.foreground, it.background), it.minimum) }
+        assertTrue("below the minimum:\n" + failing.joinToString("\n"), failing.isEmpty())
+    }
+
+    /** The formula itself, against values WCAG and common checkers give. */
+    @Test
+    fun contrastIsWcagsRatio() {
+        assertEquals(21.0, contrast(Color.Black, Color.White), 0.01)
+        assertEquals(1.0, contrast(Color.White, Color.White), 0.001)
+        // #777777 on white is the grey that just fails 4.5:1.
+        assertEquals(4.48, contrast(Color(0xFF777777), Color.White), 0.01)
+        // Order does not matter.
+        assertEquals(contrast(Color(0xFF777777), Color.White), contrast(Color.White, Color(0xFF777777)), 1e-9)
+    }
+
+    private companion object {
+        const val TEXT = 4.5
+        const val GRAPHIC = 3.0
+
+        /** WCAG 2.2's contrast ratio of two opaque sRGB colours: (L1 + 0.05) / (L2 + 0.05), the lighter over the darker. */
+        fun contrast(a: Color, b: Color): Double {
+            val (lighter, darker) = listOf(luminance(a), luminance(b)).sortedDescending()
+            return (lighter + 0.05) / (darker + 0.05)
+        }
+
+        /** WCAG's relative luminance: each sRGB channel made linear, weighted by how bright it looks. */
+        fun luminance(color: Color): Double {
+            fun linear(channel: Float): Double {
+                val c = channel.toDouble()
+                return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+            }
+            return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+        }
+    }
+}

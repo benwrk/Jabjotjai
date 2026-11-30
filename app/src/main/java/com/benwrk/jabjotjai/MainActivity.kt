@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
@@ -46,7 +47,6 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import com.benwrk.jabjotjai.ui.recordings.BinScreen
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
-import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
  * The only screen host. It shows the monitor while a recording runs, until Back leaves it for
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            JabjotjaiTheme(darkTheme = true, dynamicColor = false) {
+            JabjotjaiTheme {
                 App(scanViewModel, monitorViewModel, viewerViewModel, recordingsViewModel)
             }
         }
@@ -187,7 +187,7 @@ private fun App(
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
     // chart can reach under the cut-out (see MonitorScreen); every other screen keeps clear of both.
-    Scaffold(containerColor = MonitorColors.Background, contentWindowInsets = WindowInsets(0)) { frame ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0)) { frame ->
         val insets = if (monitored != null || page is Page.View) Modifier else Modifier.windowInsetsPadding(ScaffoldDefaults.contentWindowInsets)
         // [frame] is only what the Scaffold's own bars take, none so far.
         Box(Modifier.fillMaxSize().padding(frame).then(insets)) {

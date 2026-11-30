@@ -1,0 +1,187 @@
+package com.benwrk.jabjotjai.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.theme.spacing
+
+// Buttons by emphasis (`docs/rules/ui.md`, decision `0026`): one filled button for a screen's main
+// action, tonal or outlined for the others, text for the least important and a dialog's actions,
+// and the error colour for a destructive one. Each has 8 dp corners, the theme's small shape, where
+// Material draws a pill. Each can be [Unavailable]: drawn with that button's disabled colours from
+// Material, it still takes the tap that explains why.
+
+/** A screen's main action: the one filled button on it. */
+@Composable
+fun FilledActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    Button(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = modifier.heardAs(unavailable),
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.buttonColors().greyedIf(unavailable),
+    ) { Text(text) }
+}
+
+/** An action that matters, but less than the screen's main one. */
+@Composable
+fun TonalActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    FilledTonalButton(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = modifier.heardAs(unavailable),
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.filledTonalButtonColors().greyedIf(unavailable),
+    ) { Text(text) }
+}
+
+/**
+ * A secondary action, in the controls' steel blue. Its border is the outline role, as a segmented
+ * button's and a text field's are, rather than Material's fainter default, so it reads as a
+ * control on black.
+ */
+@Composable
+fun OutlinedActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    OutlinedBase(text, onClick, modifier, unavailable, MaterialTheme.colorScheme.primary)
+}
+
+/** One of the least important actions, or a dialog's. */
+@Composable
+fun TextActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    TextBase(text, onClick, modifier, unavailable, MaterialTheme.colorScheme.primary)
+}
+
+/** A destructive action, such as Delete or Remove, on a screen or a panel. */
+@Composable
+fun DestructiveActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    OutlinedBase(text, onClick, modifier, unavailable, MaterialTheme.colorScheme.error)
+}
+
+/** A destructive action in a dialog, or on a row among others. */
+@Composable
+fun DestructiveTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, unavailable: Unavailable? = null) {
+    TextBase(text, onClick, modifier, unavailable, MaterialTheme.colorScheme.error)
+}
+
+@Composable
+private fun OutlinedBase(text: String, onClick: () -> Unit, modifier: Modifier, unavailable: Unavailable?, contentColor: Color) {
+    OutlinedButton(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = modifier.heardAs(unavailable),
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor).greyedIf(unavailable),
+        border = if (unavailable == null) {
+            BorderStroke(ButtonDefaults.outlinedButtonBorder().width, MaterialTheme.colorScheme.outline)
+        } else {
+            ButtonDefaults.outlinedButtonBorder(enabled = false)
+        },
+    ) { Text(text) }
+}
+
+@Composable
+private fun TextBase(text: String, onClick: () -> Unit, modifier: Modifier, unavailable: Unavailable?, contentColor: Color) {
+    TextButton(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = modifier.heardAs(unavailable),
+        shape = MaterialTheme.shapes.small,
+        colors = ButtonDefaults.textButtonColors(contentColor = contentColor).greyedIf(unavailable),
+    ) { Text(text) }
+}
+
+/**
+ * An icon button on a row, such as a recording's View, named [description] for a screen reader:
+ * in the grey of secondary text, or the error colour where [destructive].
+ */
+@Composable
+fun IconActionButton(
+    @DrawableRes icon: Int,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    destructive: Boolean = false,
+    unavailable: Unavailable? = null,
+) {
+    val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    IconButton(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = modifier.semantics { contentDescription = description }.heardAs(unavailable),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = tint).greyedIf(unavailable),
+    ) { Icon(painterResource(icon), contentDescription = null) }
+}
+
+/**
+ * A value between an outlined button that lowers it and one that raises it, each named for a
+ * screen reader, and either one [Unavailable] at the end of the value's range.
+ */
+@Composable
+fun Stepper(
+    value: String,
+    lowerDescription: String,
+    raiseDescription: String,
+    onLower: () -> Unit,
+    onRaise: () -> Unit,
+    modifier: Modifier = Modifier,
+    lowerUnavailable: Unavailable? = null,
+    raiseUnavailable: Unavailable? = null,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
+        StepButton(R.drawable.ic_remove, lowerDescription, onLower, lowerUnavailable)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
+        StepButton(R.drawable.ic_add, raiseDescription, onRaise, raiseUnavailable)
+    }
+}
+
+@Composable
+private fun StepButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, unavailable: Unavailable?) {
+    OutlinedIconButton(
+        onClick = unavailable?.explain ?: onClick,
+        modifier = Modifier.semantics { contentDescription = description }.heardAs(unavailable),
+        shape = MaterialTheme.shapes.small,
+        colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.primary).greyedIf(unavailable),
+        border = if (unavailable == null) {
+            BorderStroke(IconButtonDefaults.outlinedIconButtonBorder(enabled = true).width, MaterialTheme.colorScheme.outline)
+        } else {
+            IconButtonDefaults.outlinedIconButtonBorder(enabled = false)
+        },
+    ) { Icon(painterResource(icon), contentDescription = null) }
+}
+
+/** These colours, or where [unavailable], the disabled ones drawn on a button that stays enabled. */
+private fun ButtonColors.greyedIf(unavailable: Unavailable?): ButtonColors =
+    if (unavailable == null) this else copy(containerColor = disabledContainerColor, contentColor = disabledContentColor)
+
+/** These colours, or where [unavailable], the disabled ones drawn on a button that stays enabled. */
+private fun IconButtonColors.greyedIf(unavailable: Unavailable?): IconButtonColors =
+    if (unavailable == null) this else copy(containerColor = disabledContainerColor, contentColor = disabledContentColor)
+
+/** A destructive item in a menu, such as Delete, in the error colour. */
+@Composable
+fun DestructiveMenuItem(text: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        onClick = onClick,
+        colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error),
+    )
+}

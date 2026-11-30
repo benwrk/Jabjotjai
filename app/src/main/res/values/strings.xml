@@ -3,6 +3,8 @@
 
     <string name="capture_channel_name">Recording</string>
     <string name="stop">Stop</string>
+    <!-- How a screen reader states a greyed-out control, with the reason it gives when tapped. -->
+    <string name="unavailable_because">Unavailable. %1$s</string>
 
     <string name="permission_title">Bluetooth access</string>
     <string name="permission_body">Jabjotjai needs permission to find and connect to your Polar H10. It never uses Bluetooth to work out where you are.</string>
