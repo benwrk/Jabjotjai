@@ -1,7 +1,7 @@
 # Jabjotjai
 
 <p align="center">
-  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape, reaching the screen's edges under the camera: two cascaded ECG rows, 5-minute heart-rate and RR trends broken where the recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
+  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape: two cascaded ECG rows, 15-minute heart-rate and RR rows broken where the recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
 </p>
 
 **A Holter-style recorder for a chest-strap ECG sensor.**
@@ -25,15 +25,26 @@ because uninstalling deletes them.
   <tr>
     <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, then dragging the timeline back to before a recording resumed while the monitor follows, and playing on from there" width="400"></td>
     <td><img src="docs/screenshots/monitor-fast-slow.png" alt="The same ECG at 25 mm/s and at 6.25 mm/s, above heart-rate and RR trends" width="400"></td>
-    <td rowspan="3"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: fast and slow ECG above heart-rate and RR trends" width="170"></td>
+    <td rowspan="4"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: fast and slow ECG above heart-rate and RR trends" width="170"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/trend-readout.png" alt="A finger held on the heart-rate row reads the value and the time under it, 73 bpm at 03:45:18" width="400"></td>
-    <td><img src="docs/screenshots/chart-rows.png" alt="The display settings: heart-rate and RR rows, each with its time span and whether it sweeps or scrolls" width="400"></td>
+    <td><img src="docs/screenshots/chart-readout.png" alt="A finger held on the chart reads every row under it: the ECG in µV and motion in mG to the millisecond, heart rate and RR to the second" width="400"></td>
+    <td><img src="docs/screenshots/viewing.png" alt="Viewing a finished recording from 03:38, paused nine minutes in, its rows as they were" width="400"></td>
   </tr>
   <tr>
+    <td><img src="docs/screenshots/monitor-lock.png" alt="The locked monitor after a touch: dimmed, with a track down from the lock to a ring and the hint to slide it there" width="400"></td>
     <td><img src="docs/screenshots/cascaded-ecg.png" alt="Five ECG rows cascaded into one long sweep" width="400"></td>
-    <td><img src="docs/screenshots/strap-picker.png" alt="Picking the sensor from a scan of nearby sensors" width="400"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/chart-rows.png" alt="The display settings: each row of the chart with its signal and speed, or cascaded or joined to the row above" width="400"></td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <td><img src="docs/screenshots/main.png" alt="Main: the running recording at the top, then the night's earlier recordings with how long each ran, how it ended and its interruptions" width="260"></td>
+    <td><img src="docs/screenshots/recording-page.png" alt="A recording's page: when it started and ended, its sensor, its interruption and how it ended, with View and Delete" width="260"></td>
+    <td><img src="docs/screenshots/strap-picker.png" alt="Picking the sensor from a scan of nearby sensors" width="260"></td>
   </tr>
 </table>
 
