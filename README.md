@@ -58,8 +58,10 @@ because uninstalling deletes them.
   of their values, leave out or dim values the sensor sent without skin contact, and keep RR
   intervals beyond a limit you choose off the scale. A value left off the scale is marked at its
   edge, and the recording keeps every value.
-- **Read the value under your finger**: hold a finger on a heart-rate or RR row to see the value
-  there and the time it was received.
+- **Read every row under your finger**: hold a finger on the chart to see, in each row, the value
+  there and its time: the ECG in µV, motion in mG, heart rate and RR intervals.
+- **Lock it against stray touches**, for exercise: locked, the monitor takes no touch until the
+  lock is slid down, and it can dim the screen.
 - **An optional beep at each beat**, with its own volume, in the foreground or in the background
   too.
 - **Nothing is hidden by the display**: a peak that runs off the edge of its row is drawn on the
@@ -74,6 +76,16 @@ because uninstalling deletes them.
   forward, replay at 0.5× to 8×, and return to live with one tap. It spans the whole recording,
   including the time before it resumed, with the gap between kept as a gap.
 - **The past is shown exactly as it was received**, read back from the recording itself.
+
+**Your recordings, kept and listed**
+
+- **Every recording in one list**, newest first: one row from Start to Stop however often it was
+  interrupted, with how long it ran, the time not recorded and how it ended. Start connects to
+  the sensor you used last, without a scan.
+- **View any recording** in the monitor, with your rows and the same playback controls, even while
+  another is recording.
+- **Delete into a bin** that keeps a recording for 30 days, with Undo and Restore. A recording in
+  which nothing was recorded goes there by itself.
 
 **Keeps recording when you are not looking**
 
@@ -102,15 +114,16 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **Stray values no longer flatten the heart-rate and RR rows**: the scale ignores the few values
-  furthest out, values sent without skin contact and RR intervals beyond a limit, and marks them
-  at the edge instead. Each is a setting, on by default.
-- **Read the value under your finger** on a heart-rate or RR row.
-- **The chart can reach under the camera**, an option in the display settings.
-- **A shortcut out of battery optimisation**: tap the amber battery icon.
-- **Restore the display settings to their defaults**. A fresh install now starts with two
-  cascaded ECG rows above heart-rate and RR rows.
-- **One font throughout**: every screen now uses the monitor's monospaced font.
+- **Your recordings, listed**: the app opens on a list of them, each one row from Start to Stop,
+  with a page of its own.
+- **View a past recording** in the monitor, even while another is recording.
+- **Delete into a bin** that keeps a recording for 30 days. A recording in which nothing was
+  recorded goes there by itself.
+- **Lock the monitor** against stray touches.
+- **Read every row under your finger**: the ECG and motion too, not only heart rate and RR.
+- **Start in one tap**, with the sensor you used last.
+- **Your display settings follow you to a new phone**, through Android's backup.
+- **The playback bar fits a portrait screen**, clear of the gesture handle.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
@@ -120,7 +133,8 @@ Each release's notes, generated from its changes, are on the
 - **No data collected, no data shared.** The app does not request internet access, and there is
   no account.
 - **Recordings stay on your device**, in the app's private storage, and are excluded from
-  Android's cloud backup.
+  Android's cloud backup. Your display settings are included in it, so they follow you to a new
+  phone.
 - **Uninstalling deletes every recording.** There is no export yet (see below), so keep the app
   installed and update it in place.
 
@@ -148,8 +162,8 @@ your recordings.
 
 **Not there yet**
 
-- **No list of past recordings, no viewer and no export.** Recordings are kept in the app's private
-  storage, and nothing can get them off the device yet.
+- **No export or sharing.** Recordings are kept in the app's private storage, and the app has no
+  way to get them off the device yet.
 - **No guided setup beyond the operating system's own battery optimisation.** Battery management
   a device's maker adds on top of it is not covered.
 - **No beat detection of its own.** The flash and the beep follow the beats the sensor reports.
