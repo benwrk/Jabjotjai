@@ -636,6 +636,31 @@ the one exception (decision `0014`). Publishing cannot be undone. Done when a de
 what is kept, what was replaced and the rejected options (synthetic files, keeping them out of the
 repository), and `AGENTS.md` names it as a second exception.
 
+## Keep the treadmill run of 28 November as a reference for detectors and running dynamics
+
+Recording `20261128T151143Z-88c6` holds a 21.1 km treadmill run at 1% incline, from 15:12:56 to
+16:46:55 UTC, and the owner keeps the watch's FIT file of the same run, recorded with the RD Pod
+worn. Read together on 2026-11-30:
+
+- The recording is whole: 787,378 ECG samples at 130.009 Hz and 1,218,060 accelerometer samples at
+  201.135 Hz by the sensor's own timestamps, with no gaps. The sensor's clock ran 34 ppm fast
+  against the phone's monotonic clock.
+- The watch took its heart rate from the same H10 over ANT+: the two agree within 0.19 bpm on
+  average, with no offset between the clocks.
+- The H10 reported 64 intervals about twice their neighbours. At every one the ECG shows a beat in
+  the middle, in a noisy stretch, so the H10 missed it. The watch's intervals have those 64 and
+  about 70 more that the app's Bluetooth stream has whole.
+- No interval showed an early beat followed by a pause.
+- The FIT holds the RD Pod's running dynamics every second: on average vertical oscillation 74 mm,
+  ground contact time 208 ms, vertical ratio 5.9%, ground contact balance 47.3% left, step length
+  1.21 m; cadence about 198 steps a minute, which the H10's accelerometer also gives.
+
+So it has ground truth for two things the spec lists for later: the 64 beats the H10 missed, for
+an R-peak detector, and the RD Pod's measures, for running dynamics from the H10's accelerometer.
+Done when the detector and the running dynamics are checked against it, from a copy tests can
+read: in the repository only once the decision above is recorded and the owner agrees to publish
+this recording, otherwise from a folder of the owner's own.
+
 ## Decide whether the notification shows the time since the start
 
 `docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out, and a comment in
