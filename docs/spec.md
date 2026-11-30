@@ -457,10 +457,11 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
 ## 0.10: screens built to Material 3's guidelines, and a bin worked like Main
 
 The screens follow Material 3's guidelines for icons, list items, selecting several and asking
-first (`docs/rules/ui.md`, decision `0037`). Items 1 to 7 seen working on the test phone on
-2026-12-01: the bin's icons, a tooltip, selecting from Select and by tapping, the select-all
+first (`docs/rules/ui.md`, decision `0037`). Items 1 to 8 seen working on the test phone on
+2026-12-01: the bin's icons, a tooltip, the select-all
 checkbox's dash, Restore with Undo, which put the recording back with its first deletion date, the
-dialogs, which were cancelled, the bin's icon on Main, and durations on Main.
+dialogs, which were cancelled, the bin's icon on Main, durations on Main, and Main's rows: a tap
+opening the monitor, the ⋮ menu, and selecting by holding, ended by unticking the last one.
 
 1. **A recording in the bin has icons, as on Main**: Restore, and Delete permanently in red, at the
    end of its row, in place of 0.8 item 7's Restore and Delete for good buttons under it.
