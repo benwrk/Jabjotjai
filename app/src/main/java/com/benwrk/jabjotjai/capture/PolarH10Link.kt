@@ -13,8 +13,8 @@ import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
 import com.polar.sdk.api.PolarBleApiCallback
 import com.polar.sdk.api.PolarBleDisconnectInfo
 import com.polar.sdk.api.model.EcgSample
-import com.polar.sdk.api.model.PolarHealthThermometerData
 import com.polar.sdk.api.model.PolarDeviceInfo
+import com.polar.sdk.api.model.PolarHealthThermometerData
 import com.polar.sdk.api.model.PolarSensorSetting
 import com.polar.sdk.api.model.PolarSensorSetting.SettingType
 import kotlinx.coroutines.CoroutineDispatcher

@@ -89,12 +89,12 @@ import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.TrendFilter
+import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
-import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations

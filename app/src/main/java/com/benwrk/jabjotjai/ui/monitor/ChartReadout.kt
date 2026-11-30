@@ -35,12 +35,12 @@ import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.Sweep
+import com.benwrk.jabjotjai.monitor.TraceDisplay
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
+import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.monitor.inGap
 import com.benwrk.jabjotjai.monitor.nearestSample
 import com.benwrk.jabjotjai.monitor.sensorWallMs
-import com.benwrk.jabjotjai.monitor.TraceDisplay
-import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import java.text.SimpleDateFormat

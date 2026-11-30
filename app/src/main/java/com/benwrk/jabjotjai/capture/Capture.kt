@@ -2,8 +2,8 @@ package com.benwrk.jabjotjai.capture
 
 import android.content.Context
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
-import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.EarlierTrends
+import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

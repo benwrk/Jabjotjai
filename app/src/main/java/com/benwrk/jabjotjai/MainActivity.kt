@@ -41,11 +41,11 @@ import com.benwrk.jabjotjai.ui.monitor.StopQuestion
 import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
 import com.benwrk.jabjotjai.ui.picker.DevicePickerScreen
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
-import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
+import com.benwrk.jabjotjai.ui.recordings.BinScreen
 import com.benwrk.jabjotjai.ui.recordings.MainScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
-import com.benwrk.jabjotjai.ui.recordings.BinScreen
+import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 
 /**
