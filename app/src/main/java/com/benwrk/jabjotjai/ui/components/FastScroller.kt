@@ -75,6 +75,11 @@ fun FastScroller(state: LazyListState, labelAt: (index: Int) -> String?, modifie
             thumbFraction(state.firstVisibleItemIndex, offsetFraction, info.totalItemsCount, info.visibleItemsInfo.size)
         }
     }
+    // The item a drag points at: the list's layout is read here, so the bubble is recomposed when the
+    // item changes rather than on every frame the list moves.
+    val dragTarget by remember {
+        derivedStateOf { targetIndex(dragFraction, state.layoutInfo.totalItemsCount, state.layoutInfo.visibleItemsInfo.size) }
+    }
 
     BoxWithConstraints(modifier.fillMaxHeight()) {
         val density = LocalDensity.current
@@ -92,7 +97,7 @@ fun FastScroller(state: LazyListState, labelAt: (index: Int) -> String?, modifie
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (dragging) {
-                    labelAt(targetIndex(dragFraction, state.layoutInfo.totalItemsCount, state.layoutInfo.visibleItemsInfo.size))?.let { label ->
+                    labelAt(dragTarget)?.let { label ->
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
