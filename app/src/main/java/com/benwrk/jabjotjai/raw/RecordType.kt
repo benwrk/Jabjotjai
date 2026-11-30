@@ -31,7 +31,8 @@ enum class RecordType(val tag: String) {
  * The time in a raw line's `"mono_ns":` field, found as text rather than by decoding the line: the
  * receive time of an event, a frame or an end, and a header's start. A gap has none: its times are
  * `from_mono_ns` and `to_mono_ns`, which, like an event's `since_mono_ns`, are other fields. No
- * record [RawCodec.encode] writes holds more than one `mono_ns`.
+ * record [RawCodec.encode] writes holds more than one `mono_ns`. A value too large for a [Long], as
+ * only a damaged line could hold, is no time at all rather than a wrapped, wrong one.
  */
 fun monoNsOf(line: String): Long? {
     val at = line.indexOf(MONO_FIELD)
@@ -40,7 +41,9 @@ fun monoNsOf(line: String): Long? {
     var value = 0L
     var digits = 0
     while (i < line.length && line[i] in '0'..'9') {
-        value = value * 10 + (line[i] - '0')
+        val digit = line[i] - '0'
+        if (value > (Long.MAX_VALUE - digit) / 10) return null
+        value = value * 10 + digit
         i++
         digits++
     }

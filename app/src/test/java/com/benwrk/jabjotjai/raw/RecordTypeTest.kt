@@ -66,4 +66,13 @@ class RecordTypeTest {
         assertNull(monoNsOf("{\"type\":\"ecg\",\"mono_ns\":\"soon\"}"))
         assertNull(monoNsOf("{\"type\":\"ecg\",\"mono_ns\":"))
     }
+
+    @Test
+    fun aMonoFieldTooLargeForALongHasNoTimeRatherThanAWrappedOne() {
+        // The largest that fits is read as it is; one digit more, as only a damaged line could hold,
+        // would wrap to a negative or smaller time if read on, and place the line wrongly.
+        assertEquals(Long.MAX_VALUE, monoNsOf("{\"type\":\"ecg\",\"mono_ns\":9223372036854775807}"))
+        assertNull(monoNsOf("{\"type\":\"ecg\",\"mono_ns\":9223372036854775808}"))
+        assertNull(monoNsOf("{\"type\":\"ecg\",\"mono_ns\":99999999999999999999}"))
+    }
 }
