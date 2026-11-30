@@ -84,8 +84,11 @@
     <string name="monitor_battery_optimised">Battery optimisation is on: the operating system may stop an overnight recording</string>
     <string name="monitor_battery_optimised_detail">Battery optimisation is on for this app. The operating system may then stop a long recording, or refuse to restart one it stopped, so an overnight recording can end early. Tap the icon to let the app run unrestricted before a long recording.</string>
     <string name="tip_clock">Device date and time</string>
+    <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
+    <string name="sensor_spoken">Sensor</string>
     <string name="tip_device_battery">Device battery %1$s</string>
     <string name="tip_device_battery_charging">Device battery %1$s, charging</string>
+    <string name="tip_device_battery_plugged">Device battery %1$s, plugged in but not charging</string>
     <string name="tip_sensor_battery">Sensor battery %1$s</string>
     <string name="tip_gaps">Gaps in this recording: %1$d</string>
     <string name="tip_rr">Last RR interval: %1$s ms</string>

@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.ui.monitor
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.PowerManager
@@ -283,16 +284,38 @@ private fun DeviceStatus() {
             IconValue(R.drawable.ic_clock, status.time, clockCells, MonitorColors.Secondary)
         }
         val level = percent(status.batteryPercentage)
-        WithTip(stringResource(if (status.charging) R.string.tip_device_battery_charging else R.string.tip_device_battery, level)) {
+        val (tip, mark) = when (status.power) {
+            DevicePower.BATTERY -> R.string.tip_device_battery to BatteryMark.NONE
+            DevicePower.CHARGING -> R.string.tip_device_battery_charging to BatteryMark.CHARGING
+            DevicePower.PLUGGED -> R.string.tip_device_battery_plugged to BatteryMark.PLUGGED
+        }
+        WithTip(stringResource(tip, level)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconSlot { BatteryGlyph(status.batteryPercentage, if (status.charging) BatteryMark.CHARGING else BatteryMark.NONE, batteryColor(status.batteryPercentage)) }
+                IconSlot { BatteryGlyph(status.batteryPercentage, mark, batteryColor(status.batteryPercentage)) }
                 Value(level, PERCENT_CELLS, batteryColor(status.batteryPercentage), alignEnd = false)
             }
         }
     }
 }
 
-private data class DeviceStatusValues(val time: String, val batteryPercentage: Int?, val charging: Boolean)
+private data class DeviceStatusValues(val time: String, val batteryPercentage: Int?, val power: DevicePower)
+
+/**
+ * How the device is powered: on its battery; plugged in and charging; or plugged in but not
+ * charging, as when the battery is full or the operating system holds its level to spare it, as
+ * the test phone's battery protection does.
+ */
+internal enum class DevicePower { BATTERY, CHARGING, PLUGGED }
+
+/**
+ * The [DevicePower] that a battery broadcast's [plugged] (`BatteryManager.EXTRA_PLUGGED`, "0 means
+ * it is on battery") and [status] (`EXTRA_STATUS`) mean (SDK 37 source, read 2026-11-30).
+ */
+internal fun devicePower(plugged: Int, status: Int): DevicePower = when {
+    plugged == 0 -> DevicePower.BATTERY
+    status == BatteryManager.BATTERY_STATUS_CHARGING -> DevicePower.CHARGING
+    else -> DevicePower.PLUGGED
+}
 
 /**
  * The date and the time to the second as the device is set to show them: the date in Android's own
@@ -322,15 +345,24 @@ private fun widestTime(format: SimpleDateFormat): Int {
 /**
  * The date and time, the battery as a whole percentage, or null when the device cannot say
  * (`getIntProperty` returns `Integer.MIN_VALUE` on any error for apps targeting API 28 or later),
- * and whether it is charging: plugged in and the level going up, or full (`BatteryManager`, SDK
- * 37 source, read 2026-11-27).
+ * and how the device is powered.
+ *
+ * The power comes from the last battery broadcast, which the operating system keeps and hands to a
+ * registration with no receiver, rather than from `BatteryManager.isCharging`: that is true only
+ * while "the battery level is going up (or the battery is fully charged)" (SDK 37 source, read
+ * 2026-11-30), so a device just plugged in, or held at a level by battery protection, showed no
+ * sign of its charger on the test phone. No broadcast reads as on battery.
  */
 private fun readDeviceStatus(context: Context, clock: SimpleDateFormat): DeviceStatusValues {
     val battery = context.getSystemService(BatteryManager::class.java)
+    val changed = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     return DeviceStatusValues(
         time = clock.format(Date()),
         batteryPercentage = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 },
-        charging = battery?.isCharging == true,
+        power = devicePower(
+            plugged = changed?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0,
+            status = changed?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN) ?: BatteryManager.BATTERY_STATUS_UNKNOWN,
+        ),
     )
 }
 
@@ -443,13 +475,13 @@ private fun Value(value: String, cells: Int, color: Color, alignEnd: Boolean = t
 }
 
 /** What a battery glyph carries inside it, to tell the device's from the sensor's. */
-private enum class BatteryMark { NONE, CHARGING, SENSOR }
+private enum class BatteryMark { NONE, CHARGING, PLUGGED, SENSOR }
 
 /**
  * A battery on its side, filled to [percentage] from the left as the system status bar draws it,
- * carrying [mark]: the sensor's has the sensor's sensor icon in it, the device's a bolt while
- * charging. The mark is cut out of the fill once that reaches past the middle, and drawn in the
- * battery's colour before then, so it shows either way.
+ * carrying [mark]: the sensor's has the sensor icon in it; the device's a bolt while charging, and
+ * a plug while plugged in but not charging. The mark is cut out of the fill once that reaches past
+ * the middle, and drawn in the battery's colour before then, so it shows either way.
  */
 @Composable
 private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
@@ -478,6 +510,15 @@ private fun BatteryGlyph(percentage: Int?, mark: BatteryMark, color: Color) {
                     close()
                 }
                 drawPath(bolt, markColor)
+            }
+            BatteryMark.PLUGGED -> {
+                // A plug on its side, prongs to the right and its cord to the left.
+                val unit = height
+                drawRect(markColor, Offset(centre.x - unit * 0.22f, centre.y - unit * 0.24f), Size(unit * 0.34f, unit * 0.48f))
+                for (prongTop in listOf(-0.17f, 0.07f)) {
+                    drawRect(markColor, Offset(centre.x + unit * 0.12f, centre.y + unit * prongTop), Size(unit * 0.24f, unit * 0.1f))
+                }
+                drawRect(markColor, Offset(centre.x - unit * 0.4f, centre.y - unit * 0.05f), Size(unit * 0.18f, unit * 0.1f))
             }
             BatteryMark.SENSOR -> {
                 val side = height
