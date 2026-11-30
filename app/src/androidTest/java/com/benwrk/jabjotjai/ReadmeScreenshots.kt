@@ -113,17 +113,23 @@ class ReadmeScreenshots {
 
             portrait()
             back()
-            await("Main with the running recording") { find("Open the monitor") }
+            // The running recording's card, found by its red mark, which a screen reader hears.
+            await("Main with the running recording") { find(RECORDING_NOW) }
             shot("main")
             fastScrollerClip()
 
             // Back at the top of the list, where the viewed recording's row shows whole, as in the
-            // picture of Main, its own details button opens its page, as its row does.
+            // picture of Main, its ⋮ menu's Details opens its page; a tap on the row itself would
+            // open it in the monitor.
             scrollToTop()
-            tapWhole("Details of the recording from $viewed")
+            scrollIntoView("More for the recording from $viewed")
+            tapWhole("More for the recording from $viewed")
+            val details = bounds(await("its menu's Details") { find("Details") })
+            tap(Pair(details.exactCenterX(), details.exactCenterY()))
+            SystemClock.sleep(SETTLE_MS)
             await("the page of the recording from $viewed") { find("Last moment")?.takeIf { find(viewed) != null } }
             shot("recording-page")
-            click("View")
+            click(await("Open in the monitor") { find("Open in the monitor") })
             landscape()
             showTraces(VIEWING_TRACES)
             await("its segments read") { find("Play") ?: find("Pause") }
@@ -134,7 +140,7 @@ class ReadmeScreenshots {
             back()
             back()
 
-            click(await("the running recording") { find("Open the monitor") })
+            click(await("the running recording") { find(RECORDING_NOW) })
             showTraces(HERO_TRACES)
             // Back to live from where the rewinding clip left the timeline, then long enough for
             // the sweeps to fill again before the time locking and its reveal take.
@@ -152,7 +158,7 @@ class ReadmeScreenshots {
             // through the action a screen reader is offered, since the locked monitor takes no Back.
             click(await("the locked monitor") { find(context.getString(R.string.monitor_locked)) })
             back()
-            await("Main") { find("Open the monitor") }
+            await("Main") { find(RECORDING_NOW) }
         }
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
@@ -252,6 +258,22 @@ class ReadmeScreenshots {
             SystemClock.sleep(SCROLL_SETTLE_MS)
         }
         throw AssertionError("Main's list still scrolled up after $LIST_SCROLLS screens")
+    }
+
+    /**
+     * Scrolls Main's list on a quarter of its height at a time until what says [text] shows whole in
+     * it. The running recording's card, taller than the panel before it, can push a row that was on
+     * the top screen below its edge.
+     */
+    private fun scrollIntoView(text: String) {
+        repeat(LIST_SCROLLS) {
+            SystemClock.sleep(SCROLL_SETTLE_MS)
+            val list = bounds(await("Main's list") { all().firstOrNull { it.isScrollable } })
+            val node = find(text)
+            if (node != null && list.contains(bounds(node))) return
+            shell("input swipe ${list.centerX()} ${list.centerY()} ${list.centerX()} ${list.centerY() - list.height() / 4} 400")
+        }
+        throw AssertionError("$text never showed whole in Main's list")
     }
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
@@ -423,6 +445,9 @@ class ReadmeScreenshots {
     }
 
     private companion object {
+        /** What a screen reader hears for the red mark on Main's card for the running recording. */
+        const val RECORDING_NOW = "Recording now"
+
         const val CLIP_DIR = "/sdcard/readme-screenshots"
         const val LIVE_BEFORE_SHOTS_MS = 75_000L
         const val SETTLE_MS = 1_500L
