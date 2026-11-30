@@ -56,7 +56,9 @@ internal class TrendSeries {
 /**
  * When each of a heart-rate frame's RR intervals ended, on the device's monotonic clock: the last at
  * [receivedMonoNs], when the frame arrived, and each earlier one an interval before the next. The
- * sensor sends no time per interval, so this places them as the frame implies.
+ * sensor sends no time per interval: Polar counts heart rate among the streams where "time of the
+ * individual sample cannot be defined" (polar-ble-sdk `documentation/TimeSystemExplained.md`, read
+ * 2026-12-01). So this places them as the frame implies.
  */
 fun rrEndTimes(receivedMonoNs: Long, rrMs: List<Int>): LongArray {
     val times = LongArray(rrMs.size)

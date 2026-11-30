@@ -332,7 +332,12 @@ class PolarH10Link(
     }
 
     companion object {
-        /** 200 Hz and 8 G: the highest rate the H10 offers, and a range a run does not clip (`docs/spec.md`). */
+        /**
+         * 200 Hz and 8 G: the highest rate and range the H10 offers, "sample rates of 25Hz, 50Hz, 100Hz
+         * and 200Hz and range of 2G, 4G and 8G" (polar-ble-sdk `documentation/products/PolarH10.md`,
+         * read 2026-12-01), as the sensor's own `settings` list in every reference recording; and a
+         * range a run does not clip (`docs/spec.md`).
+         */
         private val ACC_PREFERRED = mapOf(SettingType.SAMPLE_RATE to 200, SettingType.RANGE to 8)
     }
 }

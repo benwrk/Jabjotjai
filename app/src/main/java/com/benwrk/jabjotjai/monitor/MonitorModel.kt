@@ -316,8 +316,9 @@ internal class SensorGaps {
     private val gaps = ArrayList<SensorGap>()
 
     /**
-     * Keeps [record]'s span. A sensor whose clock went back on reconnecting gives a gap that ends
-     * before it starts, on two different runs of its clock, which places nothing, so it is not kept.
+     * Keeps [record]'s span. A sensor whose clock went back, having shut down during a dropout
+     * (`docs/raw-format.md`, "Three clocks"), gives a gap that ends before it starts, on two different
+     * runs of its clock, which places nothing, so it is not kept.
      */
     fun add(record: GapRecord) {
         val from = record.fromTNs ?: return
@@ -354,7 +355,8 @@ internal class ArrivalDelay {
 
     /** The timing to draw [lastSampleTNs] with, its frame having arrived at [receivedMonoNs]. */
     fun timing(previous: FrameTiming?, lastSampleTNs: Long, receivedMonoNs: Long): FrameTiming {
-        // The sensor's clock went back, as on reconnecting: delays measured against it no longer hold.
+        // The sensor's clock went back, as it does when the sensor shuts down (`docs/raw-format.md`,
+        // "Three clocks"): delays measured against it no longer hold.
         if (previous != null && lastSampleTNs < previous.lastSampleTNs) {
             received.clear()
             delays.clear()

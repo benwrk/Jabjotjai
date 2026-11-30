@@ -85,7 +85,9 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
         Text(stringResource(R.string.permission_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.permission_body), color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilledActionButton(stringResource(R.string.permission_grant), onClick = { launcher.launch(REQUESTED) })
-        // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it.
+        // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it:
+        // after Deny "more than once", "the user will no longer see the system permissions dialog"
+        // (developer.android.com/training/permissions/requesting, read 2026-12-01).
         OutlinedActionButton(stringResource(R.string.permission_settings), onClick = {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),

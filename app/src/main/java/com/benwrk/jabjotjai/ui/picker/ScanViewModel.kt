@@ -65,7 +65,11 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val SCAN_MS = 30_000L
 
-        /** H10s advertise as "Polar H10 <device id>". */
+        /**
+         * H10s advertise as "Polar H10 <device id>", as the test sensor did in every scan (the header's
+         * `sensor.name` in each reference recording, 2026-11-27 to 2026-11-30). Polar's documentation
+         * does not say (polar-ble-sdk `documentation/products/PolarH10.md`, read 2026-12-01).
+         */
         const val H10_NAME = "H10"
     }
 }

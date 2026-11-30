@@ -50,8 +50,11 @@ fun BeatHeart(beats: () -> List<Long>, nowMonoNs: State<Long>, modifier: Modifie
 
 /**
  * Tells the capture service, which sounds the beat beep, whether the monitor is on screen: from
- * when the screen is started until it is stopped, so leaving the app or switching the screen off
- * counts as not on screen.
+ * when the screen is started until it is stopped, so leaving the app counts as not on screen.
+ * Switching the screen off is meant to count too, but Android's documentation says only that it
+ * takes an activity out of the resumed state, not that it stops it
+ * (developer.android.com/guide/components/activities/activity-lifecycle, read 2026-12-01), and it
+ * has not been seen on the test phone (`docs/backlog.md`).
  */
 @Composable
 fun ReportMonitorVisible() {

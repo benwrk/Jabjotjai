@@ -55,7 +55,7 @@ data class HeaderRecord(
     val device: Device,
     val start: Stamp,
     val sensor: Sensor,
-    /** The date sensor timestamps count from. The SDK documents the date but not a time zone. */
+    /** The date sensor timestamps count from, at midnight UTC (`docs/raw-format.md`, "Three clocks"). */
     @SerialName("sensor_epoch") val sensorEpoch: String,
     /**
      * The `segment` this one continues, when the app resumed a recording it did not end itself;

@@ -32,7 +32,9 @@ const val TREND_HISTORY_NS: Long = 6 * 60 * 60_000_000_000L
  * the device both segments share one monotonic clock, so nothing; a restart in between starts it
  * again from zero, which shows as the gap between wall-clock and monotonic time at each segment's
  * start differing, and that difference moves the earlier times across. Network time corrections
- * move the wall clock by far less than [RESTART_THRESHOLD_NS], so they are not taken for a restart.
+ * are assumed to move the wall clock by far less than [RESTART_THRESHOLD_NS], and so are not taken
+ * for a restart; how far they move it has not been measured (`docs/backlog.md`, "Decide how far
+ * back a resumed recording's timeline reaches").
  */
 fun clockShiftNs(earlier: HeaderRecord, current: HeaderRecord): Long {
     val shift = (earlier.start.wallMs * 1_000_000 - earlier.start.monoNs) - (current.start.wallMs * 1_000_000 - current.start.monoNs)

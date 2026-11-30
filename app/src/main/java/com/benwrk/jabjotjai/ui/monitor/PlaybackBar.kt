@@ -124,7 +124,8 @@ fun PlaybackBar(
                 enabled = startNs != null,
                 active = dragging != null,
                 // The line reaches the screen's edges, where a swipe in is the operating system's back
-                // gesture; grabbing the knob at live there closed the monitor instead of dragging it.
+                // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
+                // 2026-11-28).
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
