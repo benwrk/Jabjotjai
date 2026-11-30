@@ -171,6 +171,14 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.polar.ble.sdk)
+    // Raises libraries Polar's SDK brings in past the advisories against the versions it asks for,
+    // without adding any it does not use (decision 0036).
+    constraints {
+        implementation(libs.gson)
+        implementation(libs.okio)
+        implementation(libs.commons.io)
+        implementation(libs.protobuf.javalite)
+    }
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)

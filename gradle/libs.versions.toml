@@ -17,6 +17,13 @@ kotlinxSerialization = "1.13.0"
 # coroutines module to this version through the coroutines BOM, so the app and the SDK share one
 # copy of each (`gradlew :app:dependencies`, 2026-11-28).
 kotlinxCoroutines = "1.11.0"
+# Libraries the Polar BLE SDK 9.0.0 brings in at versions with advisories (gson 2.8.5, okio 1.17.2,
+# commons-io 2.11.0, protobuf-javalite 3.20.0), raised to the first versions OSV lists as fixing
+# them (decision 0036).
+gson = "2.8.9"
+okio = "1.17.6"
+commonsIo = "2.14.0"
+protobufJavalite = "3.25.5"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 
@@ -39,6 +46,10 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 polar-ble-sdk = { group = "com.github.polarofficial", name = "polar-ble-sdk", version.ref = "polarBleSdk" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
+commons-io = { group = "commons-io", name = "commons-io", version.ref = "commonsIo" }
+protobuf-javalite = { group = "com.google.protobuf", name = "protobuf-javalite", version.ref = "protobufJavalite" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

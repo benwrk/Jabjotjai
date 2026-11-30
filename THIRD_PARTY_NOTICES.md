@@ -106,14 +106,14 @@ The text is under "Licence texts".
 - `androidx.window:window-core-android:1.5.0`
 - `androidx.window:window-core:1.5.0`
 - `androidx.window:window:1.5.0`
-- `com.google.code.gson:gson:2.8.5`
+- `com.google.code.gson:gson:2.8.9`
 - `com.google.flatbuffers:flatbuffers-java:25.2.10`
 - `com.google.guava:listenablefuture:1.0`
 - `com.squareup.okhttp3:okhttp:3.14.9`
-- `com.squareup.okio:okio:1.17.2`
+- `com.squareup.okio:okio:1.17.6`
 - `com.squareup.retrofit2:converter-gson:2.9.0`
 - `com.squareup.retrofit2:retrofit:2.9.0`
-- `commons-io:commons-io:2.11.0`
+- `commons-io:commons-io:2.14.0`
 - `io.reactivex.rxjava3:rxjava:3.0.2`
 - `org.jetbrains.kotlin:kotlin-stdlib:2.4.21`
 - `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0`
@@ -156,11 +156,11 @@ vector drawables in `app/src/main/res/drawable/`:
 
 The NOTICE files these libraries carry, as section 4(d) of the licence asks.
 
-### `commons-io:commons-io:2.11.0`
+### `commons-io:commons-io:2.14.0`
 
 ```
 Apache Commons IO
-Copyright 2002-2021 The Apache Software Foundation
+Copyright 2002-2023 The Apache Software Foundation
 
 This product includes software developed at
 The Apache Software Foundation (https://www.apache.org/).
@@ -169,7 +169,7 @@ The Apache Software Foundation (https://www.apache.org/).
 
 ## BSD 3-Clause License
 
-- `com.google.protobuf:protobuf-javalite:3.20.0`
+- `com.google.protobuf:protobuf-javalite:3.25.5`
 
 ```
 Copyright 2008 Google Inc.  All rights reserved.
