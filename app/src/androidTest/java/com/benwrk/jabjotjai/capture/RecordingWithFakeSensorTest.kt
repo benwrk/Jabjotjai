@@ -18,6 +18,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.polar.sdk.api.model.EcgSample
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,6 +50,8 @@ class RecordingWithFakeSensorTest {
 
     @After
     fun stopAnyRecording() {
+        // A test that failed while holding a stream quiet must not leave it quiet for the next.
+        for (stream in STREAMS) sensor.release(stream)
         val running = Capture.state.value as? CaptureState.Running ?: return
         stopAndWait(running.file)
     }
@@ -132,6 +135,41 @@ class RecordingWithFakeSensorTest {
         )
     }
 
+    /**
+     * A stream that stops delivering while the sensor stays connected is written as silent once
+     * 10 s run out, and as heard again just before its next frame; it is not a gap (decision `0028`).
+     */
+    @Test
+    fun aStreamThatFallsSilentWhileConnectedIsWrittenSilentThenHeardAgain() {
+        val file = startRecording()
+        await("heart rate before the silence") { records(file).takeIf { written -> written.any { it is HrRecord } } }
+        sensor.hold(RawStreams.HR)
+        await("the heart rate written as silent") { records(file).filterIsInstance<EventRecord>().firstOrNull { it.event == RawEvents.STREAM_SILENT } }
+        sensor.release(RawStreams.HR)
+        await("the heart rate heard again") { records(file).filterIsInstance<EventRecord>().firstOrNull { it.event == RawEvents.STREAM_HEARD } }
+        stopAndWait(file)
+
+        val written = records(file)
+        val silent = written.filterIsInstance<EventRecord>().filter { it.event == RawEvents.STREAM_SILENT }
+        assertEquals("only the heart rate fell silent", listOf(RawStreams.HR), silent.map { it.stream })
+        val silence = silent.single()
+        // Since the last heart rate written before it, and written once 10 s had run out, within
+        // the second the check comes round in.
+        val lastBefore = written.subList(0, written.indexOf(silence)).filterIsInstance<HrRecord>().last()
+        assertEquals(lastBefore.monoNs, silence.sinceMonoNs)
+        val silentForNs = silence.monoNs - lastBefore.monoNs
+        assertTrue("written after ${silentForNs / 1_000_000} ms of silence", silentForNs in SILENCE_NS..SILENCE_NS + CHECK_SLACK_NS)
+
+        // Heard again just before the next heart rate, at the moment it arrived.
+        val heard = written.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_HEARD }
+        val next = written[written.indexOf(heard) + 1]
+        assertTrue("the record after stream_heard is $next", next is HrRecord)
+        assertEquals((next as HrRecord).monoNs, heard.monoNs)
+        assertEquals(RawStreams.HR, heard.stream)
+
+        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+    }
+
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
         return await("the recording to start") { (Capture.state.value as? CaptureState.Running)?.file }
@@ -166,6 +204,9 @@ class RecordingWithFakeSensorTest {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 100L
         const val DROPOUT_MS = 3_000L
+
+        /** How long after the 10 s a silence may be written: the check runs about once a second. */
+        const val CHECK_SLACK_NS = 2_000_000_000L
         val STREAMS = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
     }
 }

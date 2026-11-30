@@ -107,6 +107,12 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     @Volatile private var connection = 0
     @Volatile private var connected = false
 
+    /**
+     * Streams held quiet by [hold]: each frame that falls due while its stream is held is skipped,
+     * as a stream that stops delivering while the connection stays up. Frames skipped are lost.
+     */
+    private val held: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
     /** When replaying began, on the device's monotonic clock; the reference's first frame is due then. */
     @Volatile private var replayStartNs = 0L
 
@@ -138,12 +144,12 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     }
 
     override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> =
-        replay(reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
+        replay(RawStreams.ECG, reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
             PolarEcgData(frame.tNs.indices.map { EcgSample(frame.tNs[it] + shiftNs, frame.uV[it]) }).also { sentEcg += it }
         }
 
     override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
-        replay(reference.acc, AccRecord::monoNs) { frame, shiftNs ->
+        replay(RawStreams.ACC, reference.acc, AccRecord::monoNs) { frame, shiftNs ->
             PolarAccelerometerData(
                 frame.tNs.indices.map {
                     PolarAccelerometerData.PolarAccelerometerDataSample(frame.tNs[it] + shiftNs, frame.xMg[it], frame.yMg[it], frame.zMg[it])
@@ -152,7 +158,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         }
 
     override fun startHrStreaming(identifier: String): Flow<PolarHrData> =
-        replay(reference.hr, HrRecord::monoNs) { frame, _ ->
+        replay(RawStreams.HR, reference.hr, HrRecord::monoNs) { frame, _ ->
             PolarHrData(
                 listOf(
                     PolarHrData.PolarHrSample(
@@ -177,6 +183,16 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     /** Connects again after [dropOut], each stream carrying on from where the sensor's clock has got to. */
     fun comeBack() {
         scope.launch { announceConnection() }
+    }
+
+    /** Stops sending [stream], one of `RawStreams`, while staying connected, until [release]. */
+    fun hold(stream: String) {
+        held += stream
+    }
+
+    /** Sends [stream] again after [hold], from the frame now due. */
+    fun release(stream: String) {
+        held -= stream
     }
 
     private suspend fun announceConnection() {
@@ -219,7 +235,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     /** How long a pass lasts with its pause: frames are sent for this less [LOOP_PAUSE_NS]. */
     val passNs: Long get() = loopNs
 
-    private fun <F, T> replay(frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
+    private fun <F, T> replay(stream: String, frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
         val startedOn = connection
         val elapsedNs = SystemClock.elapsedRealtimeNanos() - replayStartNs
         var pass = elapsedNs / loopNs
@@ -234,7 +250,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             val waitMs = (dueNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000
             if (waitMs > 0) delay(waitMs)
             check(connected && connection == startedOn) { "the fake sensor's connection has gone" }
-            emit(toSdk(frame, pass * loopNs))
+            if (stream !in held) emit(toSdk(frame, pass * loopNs))
             if (++index == frames.size) {
                 index = 0
                 pass++
