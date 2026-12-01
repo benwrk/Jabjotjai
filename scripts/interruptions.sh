@@ -91,6 +91,31 @@ tap_text() {
 # Recent apps labels the app's card with the app's name.
 shows_card() { [ -n "$(bounds_of content-desc Jabjotjai)" ]; }
 
+# Swipes the app's card up over $1 ms, from two thirds down it to its top, from where recent apps
+# places it once it shows it. From the card's centre it never dismissed the card (API 37, 0 in 5).
+swipe_card_up() {
+    duration=$1
+    wait_for 10 shows_card || die "recent apps does not show the app's card"
+    sleep 1
+    card=$(bounds_of content-desc Jabjotjai)
+    [ -n "$card" ] || die "the app's card left recent apps before the swipe"
+    set -- $card
+    shell input swipe $((($1 + $3) / 2)) $(($2 + ($4 - $2) * 2 / 3)) $((($1 + $3) / 2)) "$2" "$duration"
+}
+
+# Taps Clear all, which ends the list of recent apps to the left of its oldest card; first drags the
+# list right across the app's card to bring it into view when it is not.
+tap_clear_all() {
+    if [ -z "$(bounds_of text "CLEAR ALL")" ]; then
+        card=$(bounds_of content-desc Jabjotjai)
+        [ -n "$card" ] || die "the app's card is not on screen to scroll recent apps by"
+        set -- $card
+        shell input swipe $(($1 + 50)) $((($2 + $4) / 2)) "$3" $((($2 + $4) / 2)) 300
+        sleep 2
+    fi
+    tap_text "CLEAR ALL"
+}
+
 start_intent="am start-foreground-service -n $package/.capture.CaptureService -a $package.action.START_CAPTURE \
 --es sensor_id 0FA4E001 --es sensor_name 'Polar H10 0FA4E001' --es sensor_address 02:00:00:00:00:01"
 stop_intent="am startservice -n $package/.capture.CaptureService -a $package.action.STOP_CAPTURE"
@@ -160,17 +185,26 @@ sleep 3
 process=$(shell pidof "$package") || die "the app is not running to swipe away"
 wait_for 10 in_recents || die "the app is not in recent apps to swipe away"
 shell input keyevent KEYCODE_APP_SWITCH
-# Swiped from where recent apps places the card, once it shows it.
-wait_for 10 shows_card || die "recent apps does not show the app's card"
-sleep 1
-card=$(bounds_of content-desc Jabjotjai)
-[ -n "$card" ] || die "the app's card left recent apps before the swipe"
-set -- $card
-# Up from two thirds down the card to its top, over 600 ms. On the API 37 emulator on 2026-11-29
-# this dismissed the card 12 times in 12; from the card's centre it never did (0 in 5), and faster
-# swipes only sometimes (150 ms: 7 in 10). Mechanism unconfirmed.
-shell input swipe $((($1 + $3) / 2)) $(($2 + ($4 - $2) * 2 / 3)) $((($1 + $3) / 2)) "$2" 600
-wait_for 10 not_in_recents || die "the swipe did not remove the app from recent apps"
+# How fast a swipe dismisses the card differs between releases, so it is swiped over 300 ms and,
+# if the card is still there, again over 600 ms. On the API 37 emulator, 600 ms dismissed it 12
+# times in 12 and 150 ms 7 in 10 (2026-11-29), and 300 ms 4 in 5 (2026-12-01). On the API 36
+# emulator on 2026-12-01, 200 and 300 ms dismissed it 6 times in 6, and 400 to 1000 ms never (0 in
+# 8). Mechanism unconfirmed.
+swipe_card_up 300
+if ! wait_for 5 not_in_recents; then
+    printf 'interruptions: the card stayed; swiping it again, more slowly\n'
+    swipe_card_up 600
+    # On GitHub's runner neither swipe dismissed the card (API 36, 2026-12-01), where on a local
+    # emulator of the same image the first one did. The runner's log shows no dismissal begun, and
+    # recent apps settling on a page after each touch, as if it took the touch for a scroll
+    # (mechanism unconfirmed). Clear all removes the app's task too, as a user can, so the checks
+    # below still apply; the log says when it is used.
+    if ! wait_for 5 not_in_recents; then
+        printf 'interruptions: the card stayed again; removing it with Clear all instead\n'
+        tap_clear_all
+        wait_for 10 not_in_recents || die "neither a swipe nor Clear all removed the app from recent apps"
+    fi
+fi
 sleep 5
 [ "$(shell pidof "$package")" = "$process" ] || die "swiping the app away ended its process"
 [ "$(newest_segment)" = "$fourth" ] || die "swiping the app away started a segment"
