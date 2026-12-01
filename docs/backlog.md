@@ -137,14 +137,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 the broadcast or another way, such as the watchdog in "Tell the user when the operating system ends
 a recording", or the app and README say when it does not.
 
-## Prove on the test phone that 0.6 places an earlier segment correctly after a restart
-
-`docs/spec.md` 0.6 item 2 moves an earlier segment's times onto the current segment's clock when
-the device restarted between them (`clockShiftNs`). A unit test reads an earlier segment across a
-restart and fails without the shift, but it has not been seen on the test phone. Done when a
-recording resumed after restarting the test phone has been seen with the earlier segment's trend
-and timeline in the right place, with the date.
-
 ## See "No H10 found" on the test phone
 
 `docs/spec.md` 0.10 item 17: with no sensor in range, the picker says "No H10 found" in the middle
