@@ -41,8 +41,8 @@ The owner's choice, 2026-12-01:
 - Neither shows once the app runs unrestricted. The request itself, the permission it needs and the
   fallback to the list of apps stay as decision `0017` has them.
 - A notification at the moment a recording is ended, which the owner also asked for, waits for a
-  watchdog: nothing of the app runs once the operating system has ended it (`docs/backlog.md`, "Tell
-  the user when the operating system ends a recording"). Until then the offer to resume says it.
+  watchdog: nothing of the app runs once the operating system has ended it (built since, decision
+  `0044`). Until then the offer to resume says it.
 
 ## Rejected
 
