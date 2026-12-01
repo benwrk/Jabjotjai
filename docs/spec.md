@@ -687,6 +687,13 @@ The current scope.
     test phone on 2026-12-01: the warning under Restricted and under deep sleep and none under
     Optimised, gone once the request was allowed, and a deep-sleep stop named so in its notice, the
     offer and its row.
+12. **Every beep sounds alike on Bluetooth headphones** (decision `0050`): the beep is written into
+    one track kept playing while the beep is on, in place of 0.7's track started again at each
+    beat, which made each beep a little louder or quieter than the last and crackle at its end on
+    Bluetooth headphones. Writes keep 60 ms ahead of what plays. On Bluetooth headphones the beep
+    still sounds after the heart's flash, by the link's own latency, about 350 ms on the test phone,
+    left as it is for now. Heard on the test phone with a Sudio C8 on 2026-12-01: even and clean,
+    following the media volume and the beep-volume slider.
 
 ## Later
 

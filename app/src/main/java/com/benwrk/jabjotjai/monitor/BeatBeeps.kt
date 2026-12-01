@@ -16,7 +16,8 @@ private const val MAX_SLEEP_MS = 200L
 /**
  * Sounds one beep for each beat in [beats] as it comes due, until cancelled. Beats already past
  * when it starts are not sounded. It sleeps until the next beat rather than polling, so leaving it
- * running all night costs little. Call it from a background dispatcher: [BeatBeeper]'s calls block.
+ * running all night costs little. Call it from a background dispatcher: opening and closing
+ * [BeatBeeper] block while the audio server answers.
  *
  * @param beats the beats to sound, on the device's monotonic clock, oldest first; read on each pass
  * @param gain the beep's gain, read at each beep
