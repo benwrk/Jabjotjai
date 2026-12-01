@@ -5,7 +5,6 @@ run whose missed beats the ECG shows, with a watch's record of the same run to c
 Moved here from the backlog on 2026-12-01, where it was kept as work; what is written below was
 seen on the dates it gives.
 
-
 Recording `20261128T151143Z-88c6` holds a 21.1 km treadmill run at 1% incline, from 15:12:56 to
 16:46:55 UTC, and a watch's FIT file of the same run, recorded with the RD Pod worn, is kept with
 it outside the repository. Read together on 2026-11-30:
