@@ -97,7 +97,10 @@ class RecordingBin(
     /** Deletes permanently every recording that went to the bin [keepMs] or more ago; returns how many. */
     fun purge(): Int {
         val now = nowWallMs()
-        val expired = list().filter { keptUntilWallMs(it) <= now }
+        // Never by a time that could not be read: without its note, a directory's time stands in,
+        // and `File.lastModified` gives 0 "if an I/O error occurs" (SDK 37 source, read 2026-12-01),
+        // which would count as 56 years in the bin.
+        val expired = list().filter { it.deletedWallMs > 0 && keptUntilWallMs(it) <= now }
         expired.forEach(::deletePermanently)
         return expired.size
     }

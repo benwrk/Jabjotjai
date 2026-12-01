@@ -131,6 +131,19 @@ class RecordingBinTest {
     }
 
     @Test
+    fun aRecordingWhoseTimeInTheBinCannotBeReadIsNeverDeletedPermanently() {
+        val deleted = bin.delete(recording(other))
+        File(deleted.directory, RecordingBin.NOTE).writeText("not a note\n")
+        // What `File.lastModified` gives when it cannot read the directory's time.
+        assertTrue(deleted.directory.setLastModified(0))
+        assertEquals(0L, bin.list().single().deletedWallMs)
+
+        now = 100L * keepMs
+        assertEquals(0, bin.purge())
+        assertTrue(deleted.directory.isDirectory)
+    }
+
+    @Test
     fun deletingPermanentlyRemovesTheRecordingAndItsNote() {
         val deleted = bin.delete(recording(other))
         bin.deletePermanently(deleted)
