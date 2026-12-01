@@ -694,6 +694,11 @@ The current scope.
     still sounds after the heart's flash, by the link's own latency, about 350 ms on the test phone,
     left as it is for now. Heard on the test phone with a Sudio C8 on 2026-12-01: even and clean,
     following the media volume and the beep-volume slider.
+13. **The picker lists only the sensors a scan hears** (decision `0051`), in place of every sensor
+    Polar's search reported, which included the paired H10 at -100 dBm while it was asleep, so that
+    "No H10 found" never showed. A sensor counts as heard from the second report of one of its
+    addresses in a scan. Seen on the test phone on 2026-12-01: "No H10 found" with the sensor
+    asleep, and the H10 listed with the strap on.
 
 ## Later
 

@@ -9,7 +9,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,7 +16,7 @@ import kotlin.time.Duration.Companion.milliseconds
 /** A sensor seen in a scan, with the Bluetooth address it was advertising from. */
 data class FoundSensor(val id: String, val name: String, val address: String, val rssiDbm: Int)
 
-/** Scans for H10 sensors for a while and lists them, strongest signal first. */
+/** Scans for H10 sensors for a while and lists those it hears ([HeardSensors]), strongest signal first. */
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mutableFound = MutableStateFlow<List<FoundSensor>>(emptyList())
@@ -38,11 +37,12 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         job = viewModelScope.launch {
             mutableScanning.value = true
             try {
+                val heard = HeardSensors()
                 withTimeoutOrNull(SCAN_MS.milliseconds) {
                     getApplication<Application>().sensorApi.searchForDevice().collect { info ->
                         if (!info.name.contains(H10_NAME)) return@collect
                         val sensor = FoundSensor(id = info.deviceId, name = info.name, address = info.address, rssiDbm = info.rssi)
-                        mutableFound.update { list -> (list.filterNot { it.id == sensor.id } + sensor).sortedByDescending { it.rssiDbm } }
+                        mutableFound.value = heard.report(sensor)
                     }
                 }
             } catch (e: CancellationException) {

@@ -90,16 +90,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
-## See "No H10 found" on the test phone
-
-`docs/spec.md` 0.10 item 17: with no sensor in range, the picker says "No H10 found" in the middle
-of the space left. The rest of what 0.10 was not seen doing was seen on 2026-12-01: a heart rate
-going from 99 to 107 left the running recording's card still (the figure's bounds unchanged); the
-card's strip stopped reading the file in the background and started again near its end (the app
-read about 35 kB/s with Main on screen and 22 kB/s, the capture service's own reader, in the
-background, twice over); and a recording's page showed Open in the monitor and Move to bin on its
-top bar. Done when "No H10 found" has been seen with the strap off and out of range.
-
 ## Say plainly while a recording waits for its sensor
 
 A recording started while its sensor is asleep or out of range waits for it, and looks almost like
