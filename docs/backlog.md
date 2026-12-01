@@ -281,9 +281,13 @@ slides straight down and hides the navigation is decision `0049`. Open from its 
 Android the first lock brings up the operating system's one-time "Viewing full screen" notice
 over the monitor, which One UI 9 did not show; whether to explain it, or keep the lock clear of it.
 
-What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
-slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
-it has been through a session of exercise on the test phone and whatever got in the way is fixed.
+What adds up only in use. A sweaty finger slides it reliably, in the owner's use (said on
+2026-12-01). Still to be judged in a session of exercise: whether the ring and the slide are the
+right size, and, with dimming chosen, whether a tenth of full brightness is readable; the owner had
+dimming off. As drawn on the test phone in portrait on 2026-12-01 (`uiautomator dump` and a
+screenshot, 420 dpi), the lock is about 40 dp across with a touch area of 48 by 47 dp, and the ring
+about 61 dp across, its centre about 160 dp below the lock's. Done when it has been through a
+session of exercise on the test phone and whatever got in the way is fixed.
 
 ## Keep the monitor's indicators current
 
