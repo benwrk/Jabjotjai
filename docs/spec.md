@@ -572,13 +572,15 @@ The current scope.
    a recording before.
 4. **Resume asks for Bluetooth when the app no longer has it**, as New recording does. Without it
    the capture service could not start, and the app crashed (seen on the test phone, 2026-12-01).
-5. **Battery optimisation is suggested once, and again when a recording is ended**, in place of
-   0.3 item 2's warning during every recording and 0.7 item 3's amber icon on the monitor
-   (decision `0040`). Main suggests letting the app run unrestricted the first time it opens while
-   battery optimisation is on, after this version is installed too, with the operating system's
-   request (decision `0017`) or Not now. The offer to resume (0.3 item 3), for a recording that
-   the operating system ended or that ended for a cause unknown, says the same while battery
-   optimisation is on. Neither shows once the app runs unrestricted.
+5. **Battery optimisation is suggested once, and again after the app is stopped during a
+   recording**, in place of 0.3 item 2's warning during every recording and 0.7 item 3's amber
+   icon on the monitor (decisions `0040` and `0041`). While battery optimisation is on, Main
+   suggests letting the app run unrestricted, with the operating system's request (decision
+   `0017`) or Not now, the first time it opens, after this version is installed too. It suggests
+   it again, saying when, after the operating system stops the app during a recording, or the app
+   is stopped for a cause unknown, whether or not the app resumed the recording by itself. The
+   offer to resume (0.3 item 3), for such a stop, says it in place of the panel. Nothing shows once
+   the app runs unrestricted.
 
 ## Later
 

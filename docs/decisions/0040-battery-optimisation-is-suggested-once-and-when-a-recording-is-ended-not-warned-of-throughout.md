@@ -11,6 +11,7 @@ date: 2026-12-01
 
 Amends: `0017`
 Resolves: `0017`
+Amended by: `0041`
 
 ## Context
 

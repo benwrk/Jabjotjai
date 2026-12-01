@@ -291,14 +291,14 @@ safety section says that a transfer moves recordings.
 the app has to guide the user through exempting it, with the settings paths verified on the
 actual device. The operating system's own request to stop battery optimisation (decision `0017`)
 sets One UI's battery setting for the app to Unrestricted (seen 2026-11-28). `docs/spec.md` 0.11
-item 5 offers it once on Main and again in the offer to resume after the operating system ends a
-recording, in place of the monitor's amber icon (decision `0040`). One UI's other battery
-management (sleeping apps, adaptive battery) is not covered. On 2026-12-01 a recording of 7h01m
-held on the test phone with battery optimisation at its default (`docs/spec.md` 0.1), so there
-the exemption was not needed that night; whether other devices or One UI's other managers end a
-recording is not known. Done when each of One UI's settings that can end a recording has been
-found, its path checked on the test phone (Galaxy S25, Android 17, One UI 9.0) with the date, and
-the app either walks the user through it or a recording has been seen to survive it.
+item 5 suggests it once on Main, and again after the operating system stops the app during a
+recording, in place of the monitor's amber icon (decisions `0040` and `0041`). One UI's other
+battery management (sleeping apps, adaptive battery) is not covered. On 2026-12-01 a recording of
+7h01m held on the test phone with battery optimisation at its default (`docs/spec.md` 0.1), so
+there the exemption was not needed that night; whether other devices or One UI's other managers
+end a recording is not known. Done when each of One UI's settings that can end a recording has
+been found, its path checked on the test phone (Galaxy S25, Android 17, One UI 9.0) with the date,
+and the app either walks the user through it or a recording has been seen to survive it.
 
 ## Fit the monitor at the default text size and larger
 
