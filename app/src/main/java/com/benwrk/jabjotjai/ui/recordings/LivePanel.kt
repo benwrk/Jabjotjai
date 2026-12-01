@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -145,14 +146,12 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             // Says where a tap leads; the card itself is what is tapped, so it is not heard apart.
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = secondary)
         }
-        val (shown, spoken) = runningDetails(running, recording, content, tail.bytes)
-        Text(
-            shown,
-            color = secondary,
-            style = MaterialTheme.typography.bodySmall,
-            inlineContent = sensorInlineContent(secondary),
-            modifier = inset.semantics { contentDescription = spoken },
-        )
+        val (first, lost, spoken) = runningDetails(running, recording, content, tail.bytes)
+        // Heard as one, as a row's details are.
+        Column(inset.clearAndSetSemantics { contentDescription = spoken }) {
+            Text(first, color = secondary, style = MaterialTheme.typography.bodySmall, inlineContent = sensorInlineContent(secondary))
+            lost?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
         LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
         Row(inset, verticalAlignment = Alignment.CenterVertically) {
             Readings(content, Modifier.weight(1f))
@@ -241,11 +240,13 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
 }
 
 /**
- * The running recording's details, as shown and as a screen reader says them, as a row's are but
- * for how it ended: its sensor, its size, and what it lost, in amber as a row words it
- * ([lostParts]). Its connection is the first of the [Readings] under them. The size is that of its
- * earlier segments and of the running one as far as [runningBytes], once read, so it grows as the
- * recording does.
+ * The running recording's details, as a row's are but for how it ended (`docs/spec.md` 0.12 item
+ * 2): its sensor and its size on one line, which never wraps, so the size growing does not move
+ * the card; and what it lost, in amber as a row words it ([lostParts]), and a file that cannot be
+ * read, on a line of its own under it, or no line while there is nothing to say. With them, how a
+ * screen reader says the whole. Its connection is the first of the [Readings]. The size is that of
+ * its earlier segments and of the running one as far as [runningBytes], once read, so it grows as
+ * the recording does.
  */
 @Composable
 private fun runningDetails(
@@ -253,33 +254,37 @@ private fun runningDetails(
     recording: Recording?,
     content: NotificationContent,
     runningBytes: Long?,
-): Pair<AnnotatedString, String> {
+): Triple<AnnotatedString, AnnotatedString?, String> {
     val context = LocalContext.current
     val resources = LocalResources.current
     val clinical = MaterialTheme.clinicalColors
+    val size = recording?.let {
+        val (runningSegment, earlier) = it.segments.partition { segment -> segment.file == running.file }
+        RecordingText.size(context, earlier.sumOf { segment -> segment.bytes } + (runningBytes ?: runningSegment.sumOf { segment -> segment.bytes }))
+    }
 
-    // Each part, and its colour where it has one of its own: a warning in amber, and a file that
-    // cannot be read, a technical fault, in light blue (docs/rules/ui.md).
-    fun parts(length: (Long) -> String): List<Pair<String, Color?>> = buildList {
-        if (recording != null) {
-            val (runningSegment, earlier) = recording.segments.partition { it.file == running.file }
-            val bytes = earlier.sumOf { it.bytes } + (runningBytes ?: runningSegment.sumOf { it.bytes })
-            add(RecordingText.size(context, bytes) to null)
-            addAll(lostParts(resources, recording, length).map { it to clinical.warning })
-        }
+    // What it lost in amber, a warning, and a file that cannot be read in light blue, a technical
+    // fault (docs/rules/ui.md).
+    fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
+        if (recording != null) addAll(lostParts(resources, recording, length).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.technical)
     }
 
     val sensor = SensorName.of(running.sensorName)
-    val shown = buildAnnotatedString {
+    val first = buildAnnotatedString {
         appendSensor(sensor, sensor.spokenKind(resources.getString(R.string.sensor_spoken)))
-        for ((text, colour) in parts { Durations.short(resources, it) }) {
-            append(" · ")
-            if (colour != null) withStyle(SpanStyle(color = colour)) { append(text) } else append(text)
+        if (size != null) append(" · $size")
+    }
+    val second = lost { Durations.short(resources, it) }.takeIf { it.isNotEmpty() }?.let { parts ->
+        buildAnnotatedString {
+            parts.forEachIndexed { index, (text, colour) ->
+                if (index > 0) append(" · ")
+                withStyle(SpanStyle(color = colour)) { append(text) }
+            }
         }
     }
-    val spoken = (listOf(running.sensorName) + parts { Durations.spoken(resources, it) }.map { it.first }).joinToString(", ")
-    return shown to spoken
+    val spoken = (listOfNotNull(running.sensorName, size) + lost { Durations.spoken(resources, it) }.map { it.first }).joinToString(", ")
+    return Triple(first, second, spoken)
 }
 
 /**

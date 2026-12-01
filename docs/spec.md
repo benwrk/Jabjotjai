@@ -617,6 +617,10 @@ The current scope.
    lost come first, with a chevron at the top right for the monitor a tap opens; then the strip of
    its ECG from edge to edge; then the sensor's readings, with the heart rate and the monitor's
    heart at the end of their row.
+2. **The card holds still as the recording grows**: its sensor and size on one line, and what it
+   lost, in amber, on a line of its own under it, where the three shared one line that wrapped or
+   not as the size grew, moving the card and the list under it. The card now changes height only
+   when the recording first loses something.
 
 ## Later
 
