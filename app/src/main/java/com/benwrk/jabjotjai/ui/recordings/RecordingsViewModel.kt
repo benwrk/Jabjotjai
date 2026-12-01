@@ -84,6 +84,22 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         return Sensor(id = id, name = name, address = address)
     }
 
+    // When the user last answered the suggestion to let the app run unrestricted (`docs/spec.md`
+    // 0.11 item 5); absent until they first do. A file of its own, which the backup rules leave
+    // out: whether battery optimisation is on is the device's own setting, not one to carry over.
+    private val batteryPreferences = application.getSharedPreferences(BATTERY_PREFERENCES, Context.MODE_PRIVATE)
+    private val mutableBatteryAnsweredWallMs = MutableStateFlow(
+        if (batteryPreferences.contains(KEY_ANSWERED_WALL_MS)) batteryPreferences.getLong(KEY_ANSWERED_WALL_MS, 0L) else null,
+    )
+    val batteryAnsweredWallMs: StateFlow<Long?> = mutableBatteryAnsweredWallMs.asStateFlow()
+
+    /** Answers the suggestion now, by the request or Not now: it shows again only after a later stop. */
+    fun answerBatterySuggestion() {
+        val now = System.currentTimeMillis()
+        batteryPreferences.edit(commit = true) { putLong(KEY_ANSWERED_WALL_MS, now) }
+        mutableBatteryAnsweredWallMs.value = now
+    }
+
     private val mutableLoaded = MutableStateFlow(false)
 
     /** Whether the list has been read at least once, so an empty one means there are none. */
@@ -252,5 +268,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         const val KEY_ID = "id"
         const val KEY_NAME = "name"
         const val KEY_ADDRESS = "address"
+        const val BATTERY_PREFERENCES = "battery"
+        const val KEY_ANSWERED_WALL_MS = "answered_wall_ms"
     }
 }

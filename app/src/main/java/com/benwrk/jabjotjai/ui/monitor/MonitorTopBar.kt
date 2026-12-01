@@ -1,14 +1,9 @@
 package com.benwrk.jabjotjai.ui.monitor
 
-import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.os.BatteryManager
-import android.os.PowerManager
-import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -49,7 +44,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
@@ -109,7 +103,6 @@ fun MonitorTopBar(
         DeviceStatus()
     }
     val warnings: @Composable () -> Unit = {
-        BatteryOptimisationWarning()
         beepError?.let { BeepWarning(it) }
     }
     val vitalsGrid: @Composable () -> Unit = {
@@ -370,53 +363,6 @@ private fun readDeviceStatus(context: Context, clock: SimpleDateFormat): DeviceS
             status = changed?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN) ?: BatteryManager.BATTERY_STATUS_UNKNOWN,
         ),
     )
-}
-
-/**
- * Shown only while battery optimisation is on, which may refuse the restart that resumes a
- * recording the operating system stopped (decision `0013`). A tap asks it to let the app run
- * unrestricted (decision `0017`) and a long press explains why. It is looked at again whenever the
- * monitor comes back on screen, so it goes once that has been allowed.
- */
-@Composable
-private fun BatteryOptimisationWarning() {
-    val context = LocalContext.current
-    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    var optimised by remember { mutableStateOf(!power.isIgnoringBatteryOptimizations(context.packageName)) }
-    LifecycleResumeEffect(power) {
-        optimised = !power.isIgnoringBatteryOptimizations(context.packageName)
-        onPauseOrDispose {}
-    }
-    if (!optimised) return
-    WithTip(
-        stringResource(R.string.monitor_battery_optimised_detail),
-        tint = MonitorColors.Warning,
-        onClick = { askToRunUnrestricted(context) },
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_battery_alert),
-            contentDescription = stringResource(R.string.monitor_battery_optimised),
-            tint = MonitorColors.Warning,
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
-/**
- * Opens the operating system's request to let this app ignore battery optimisation, a dialog the
- * `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission allows (`Settings` in the SDK 37 source, read
- * 2026-11-28). Where a device does not offer it, the list of apps and their battery optimisation
- * opens instead. Lint's BatteryLife says the request goes against Google Play's policy on acceptable
- * uses; the app is not distributed on Google Play, and decision `0017` chose this request.
- */
-@SuppressLint("BatteryLife")
-private fun askToRunUnrestricted(context: Context) {
-    val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
-    try {
-        context.startActivity(request)
-    } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    }
 }
 
 /** Shown only when the beat beep could not play: the device would not open an audio track, or it failed. */

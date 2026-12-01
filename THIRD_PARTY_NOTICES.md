@@ -132,7 +132,6 @@ vector drawables in `app/src/main/res/drawable/`:
 
 - `ic_add`: add
 - `ic_arrow_back`: arrow_back
-- `ic_battery_alert`: battery_alert
 - `ic_check`: check
 - `ic_close`: close
 - `ic_clock`: schedule

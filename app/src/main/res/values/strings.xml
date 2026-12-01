@@ -89,8 +89,6 @@
     <string name="monitor_auto">· auto</string>
     <string name="monitor_read_error">Cannot read this recording: %1$s</string>
     <string name="monitor_beep_unavailable">No beep: %1$s</string>
-    <string name="monitor_battery_optimised">Battery optimisation is on: the operating system may stop an overnight recording</string>
-    <string name="monitor_battery_optimised_detail">Battery optimisation is on for this app. The operating system may then stop a long recording, or refuse to restart one it stopped, so an overnight recording can end early. Tap the icon to let the app run unrestricted before a long recording.</string>
     <string name="tip_clock">Device date and time</string>
     <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
     <string name="sensor_spoken">Sensor</string>

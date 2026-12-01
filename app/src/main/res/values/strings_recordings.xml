@@ -155,4 +155,12 @@
         <item quantity="one">The recording in the bin will be removed from this device and cannot be restored.</item>
         <item quantity="other">All %1$d recordings in the bin will be removed from this device and cannot be restored.</item>
     </plurals>
+
+    <!-- The suggestion to let the app run unrestricted while battery optimisation is on (docs/spec.md 0.11 item 5). -->
+    <string name="battery_title">Battery optimisation is on</string>
+    <string name="battery_first_run">The operating system may then stop a long recording, or not let the app resume it, so a night\'s recording can end early.</string>
+    <string name="battery_after_stop">The app was stopped during a recording %1$s, which battery optimisation may have caused.</string>
+    <string name="battery_in_offer">Battery optimisation is on for this app, which may have caused it.</string>
+    <string name="battery_run_unrestricted">Let it run unrestricted</string>
+    <string name="battery_not_now">Not now</string>
 </resources>

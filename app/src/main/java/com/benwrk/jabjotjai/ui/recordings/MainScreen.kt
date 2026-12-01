@@ -81,6 +81,7 @@ import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
+import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
@@ -151,6 +152,14 @@ fun MainScreen(
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
     val lastSensor = chosenSensor ?: list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    // Battery optimisation (`docs/spec.md` 0.11 item 5): said in the offer to resume when it may be
+    // why that recording stopped, and otherwise suggested in a panel of its own, once the list is
+    // read, since a stop it follows is found there.
+    val batteryOptimised = rememberBatteryOptimised()
+    val batteryAnsweredWallMs by viewModel.batteryAnsweredWallMs.collectAsState()
+    val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
+    val batteryInOffer = offered != null && batteryOptimised && offered.unclean.cause.batteryMayBeWhy
+    val batterySuggestion = if (loaded && offered == null) BatterySuggestion.of(list.recordings, batteryOptimised, batteryAnsweredWallMs) else null
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
@@ -212,11 +221,12 @@ fun MainScreen(
                 }
             }
         }
-        // What goes above the list: a failure to start, then the running recording's card, or the
-        // offer to resume and the card to start one.
+        // What goes above the list: a failure to start, the suggestion about battery optimisation,
+        // then the running recording's card, or the offer to resume and the buttons to start one.
         val top: @Composable () -> Unit = {
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
+                batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,
                     // growing down from the top; one already running when Main opens is simply there.
@@ -232,9 +242,20 @@ fun MainScreen(
                     // The offer to resume comes first, as the main action while it shows.
                     val offer = recovery
                     when (offer) {
-                        is Recovery.Found -> ResumeOffer(offer.unclean, onResume = {
-                            onResume(offer.unclean.running)
-                        }, onDismiss = viewModel::dismissRecovery)
+                        // Answering the offer answers what it said about battery optimisation too,
+                        // so the panel does not say it again for the same stop.
+                        is Recovery.Found -> ResumeOffer(
+                            offer.unclean,
+                            onResume = {
+                                if (batteryInOffer) viewModel.answerBatterySuggestion()
+                                onResume(offer.unclean.running)
+                            },
+                            onDismiss = {
+                                if (batteryInOffer) viewModel.answerBatterySuggestion()
+                                viewModel.dismissRecovery()
+                            },
+                            onBattery = if (batteryInOffer) viewModel::answerBatterySuggestion else null,
+                        )
 
                         is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
                         Recovery.None -> Unit

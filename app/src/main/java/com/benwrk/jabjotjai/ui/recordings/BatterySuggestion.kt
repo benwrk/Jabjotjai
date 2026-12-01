@@ -1,0 +1,91 @@
+package com.benwrk.jabjotjai.ui.recordings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.TonalActionButton
+import com.benwrk.jabjotjai.ui.components.askToRunUnrestricted
+import com.benwrk.jabjotjai.ui.theme.spacing
+import java.time.LocalDate
+
+/**
+ * Main's suggestion to let the app run unrestricted while battery optimisation is on
+ * (`docs/spec.md` 0.11 item 5, decisions `0040` and `0041`): once, the first time Main opens, and
+ * again after the app is stopped during a recording by the operating system or for a cause unknown.
+ */
+sealed interface BatterySuggestion {
+    /** Never answered yet. */
+    data object FirstRun : BatterySuggestion
+
+    /** The app was stopped during a recording at [stoppedWallMs], noted after the last answer. */
+    data class AfterStop(val stoppedWallMs: Long) : BatterySuggestion
+
+    companion object {
+        /**
+         * What to suggest, if anything: nothing while battery optimisation is off ([optimised] false);
+         * [FirstRun] until the user has answered once, at [answeredWallMs]; then [AfterStop] for the
+         * latest segment of [recordings] that the operating system ended, or that ended for a cause
+         * unknown, noted after that answer.
+         */
+        fun of(recordings: List<Recording>, optimised: Boolean, answeredWallMs: Long?): BatterySuggestion? {
+            if (!optimised) return null
+            if (answeredWallMs == null) return FirstRun
+            val stopped = recordings.asSequence().flatMap { it.segments }.filter { segment ->
+                val ending = segment.ending
+                ending is SegmentEnding.Noted && ending.note.notedWallMs > answeredWallMs && StopCause.of(ending.note.exit).batteryMayBeWhy
+            }.maxOfOrNull { it.lastWallMs } ?: return null
+            return AfterStop(stopped)
+        }
+    }
+}
+
+/**
+ * Whether battery optimisation may be why the app was stopped: the operating system stopped it, or
+ * no cause was recorded. Not when it was force-stopped, stopped from the task manager, updated or
+ * crashed.
+ */
+val StopCause.batteryMayBeWhy: Boolean get() = this == StopCause.OPERATING_SYSTEM || this == StopCause.UNKNOWN
+
+/**
+ * The suggestion in a panel above Main's start or running recording: what battery optimisation may
+ * do, or that it may be why the app was stopped, then the request (decision `0017`), tonal, since
+ * New recording or Resume stays the screen's main action, and Not now. Either answers it ([onAnswer]).
+ */
+@Composable
+internal fun BatterySuggestionPanel(suggestion: BatterySuggestion, onAnswer: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val spacing = MaterialTheme.spacing
+    val body = when (suggestion) {
+        BatterySuggestion.FirstRun -> stringResource(R.string.battery_first_run)
+        is BatterySuggestion.AfterStop -> stringResource(R.string.battery_after_stop, RecordingText.moment(context, suggestion.stoppedWallMs, LocalDate.now()))
+    }
+    Panel(modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.battery_title), style = MaterialTheme.typography.titleMedium)
+        Text(body, modifier = Modifier.padding(top = spacing.small))
+        Row(
+            Modifier.padding(top = spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TonalActionButton(stringResource(R.string.battery_run_unrestricted), onClick = {
+                onAnswer()
+                askToRunUnrestricted(context)
+            })
+            TextActionButton(stringResource(R.string.battery_not_now), onClick = onAnswer)
+        }
+    }
+}

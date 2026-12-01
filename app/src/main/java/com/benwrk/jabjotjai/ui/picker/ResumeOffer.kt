@@ -19,6 +19,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.askToRunUnrestricted
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
@@ -32,9 +33,12 @@ import java.time.LocalDate
  * Resuming starts a new segment that names the stopped one as the one it continues.
  *
  * A panel titled in amber, as a warning, whose Resume is Main's filled button while it shows.
+ * With [onBattery], it also says battery optimisation may have caused the stop, and offers the
+ * request to let the app run unrestricted (`docs/spec.md` 0.11 item 5): [onBattery] is called
+ * when that is tapped, before the request opens.
  */
 @Composable
-fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, onBattery: (() -> Unit)? = null) {
     // With its day, since the offer can come the morning after a recording stopped in the night.
     val context = LocalContext.current
     val stoppedAt = unclean.note.lastLine?.wallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
@@ -67,6 +71,13 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
             modifier = Modifier.padding(top = spacing.small),
             inlineContent = sensorInlineContent(),
         )
+        if (onBattery != null) {
+            Text(stringResource(R.string.battery_in_offer), modifier = Modifier.padding(top = spacing.small))
+            TextActionButton(stringResource(R.string.battery_run_unrestricted), onClick = {
+                onBattery()
+                askToRunUnrestricted(context)
+            })
+        }
         Row(
             Modifier.padding(top = spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
