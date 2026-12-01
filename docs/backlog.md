@@ -185,18 +185,15 @@ exact-alarm permission, and what it costs in battery. Done when a killed recordi
 within a stated time, seen on the test phone with a kill, and a recording stopped by the user posts
 nothing.
 
-## See on the test phone what 0.10 was not seen doing
+## See "No H10 found" on the test phone
 
-`docs/spec.md` 0.10 lists what was built but not watched on a device. Done when each has been seen,
-or found wrong and fixed:
-
-- A heart rate of three digits leaves Main's card still: the room kept for "888" should hold it,
-  so nothing beside it moves from 99 to 100. Exercise reaches it.
-- The card's strip stops reading the raw file while the app is in the background, and starts
-  again, from near the end, when it comes back: `repeatOnLifecycle` should do both. Seen in a
-  CPU profile or in the reader's own log, not on the screen.
-- "No H10 found", with no sensor in range.
-- A recording's page after its rework: Open in the monitor and Move to bin on its top bar.
+`docs/spec.md` 0.10 item 17: with no sensor in range, the picker says "No H10 found" in the middle
+of the space left. The rest of what 0.10 was not seen doing was seen on 2026-12-01: a heart rate
+going from 99 to 107 left the running recording's card still (the figure's bounds unchanged); the
+card's strip stopped reading the file in the background and started again near its end (the app
+read about 35 kB/s with Main on screen and 22 kB/s, the capture service's own reader, in the
+background, twice over); and a recording's page showed Open in the monitor and Move to bin on its
+top bar. Done when "No H10 found" has been seen with the strap off and out of range.
 
 ## Word the notification from the content Main's card reads
 
@@ -516,13 +513,6 @@ Found by reading, not yet tried on the phone:
   ahead, less than one sweep at 6.25 mm/s.
 
 Done when each is fixed or shown not to happen.
-
-## Check the screen's edges on the test phone
-
-On the README's portrait screenshot the gesture handle crosses the elapsed time below the
-timeline, although the screen pads for the system bars; mechanism unconfirmed.
-
-Done when the bottom insets have been checked on the test phone.
 
 ## Make the monitor usable with TalkBack and readable in low light
 
