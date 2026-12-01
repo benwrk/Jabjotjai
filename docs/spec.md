@@ -657,6 +657,11 @@ The current scope.
    recording it stopped, whose stop left no record of the process's exit, is resumed once the
    device is unlocked, and any other stop found then is said once. The notice has a channel of its
    own, heard, though Do Not Disturb holds it back.
+8. **A stop is named as Android names it**: Force stop and removing the app from recent apps are
+   one stop, "force-stopped or removed from recent apps", and the reason taken since 0.3 for the
+   task manager is a device user being stopped, on a device with several (`ApplicationExitInfo`,
+   SDK 37 source). Before Android 14 an update gave the same reason as Force stop, so there an
+   update is offered rather than resumed.
 
 ## Later
 

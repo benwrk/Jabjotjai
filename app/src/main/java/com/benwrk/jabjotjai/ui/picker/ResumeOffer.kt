@@ -29,8 +29,9 @@ import java.time.LocalDate
 
 /**
  * Offers to resume a recording the app did not end, when nothing resumed it by itself: after Force
- * stop, the task manager, a crash, or a restart the operating system refused (decision `0013`).
- * Resuming starts a new segment that names the stopped one as the one it continues.
+ * stop or removal from Recents, a stopped device user, a crash, or a restart the operating system
+ * refused (decision `0013`). Resuming starts a new segment that names the stopped one as the one it
+ * continues.
  *
  * A panel titled in amber, as a warning, whose Resume is Main's filled button while it shows.
  * With [onBattery], it also says battery optimisation may have caused the stop, and offers the
@@ -48,7 +49,7 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
             StopCause.OPERATING_SYSTEM -> R.string.resume_why_operating_system
             StopCause.UPDATED -> R.string.resume_why_updated
             StopCause.FORCE_STOPPED -> R.string.resume_why_force_stopped
-            StopCause.TASK_MANAGER -> R.string.resume_why_task_manager
+            StopCause.DEVICE_USER_STOPPED -> R.string.resume_why_device_user_stopped
             StopCause.PERMISSION_CHANGED -> R.string.resume_why_permission_changed
             StopCause.CRASHED -> R.string.resume_why_crashed
             StopCause.UNKNOWN -> R.string.resume_why_unknown

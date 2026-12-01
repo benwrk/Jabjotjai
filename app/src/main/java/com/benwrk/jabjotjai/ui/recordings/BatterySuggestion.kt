@@ -55,8 +55,8 @@ sealed interface BatterySuggestion {
 
 /**
  * Whether battery optimisation may be why the app was stopped: the operating system stopped it, or
- * no cause was recorded. Not when it was force-stopped, stopped from the task manager, updated or
- * crashed.
+ * no cause was recorded. Not when it was force-stopped or removed from Recents, its device user was
+ * stopped, it was updated or it crashed.
  */
 val StopCause.batteryMayBeWhy: Boolean get() = this == StopCause.OPERATING_SYSTEM || this == StopCause.UNKNOWN
 

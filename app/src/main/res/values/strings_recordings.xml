@@ -86,8 +86,8 @@
     <string name="ending_service">the app\'s service ended</string>
     <string name="ending_operating_system">the operating system</string>
     <string name="ending_updated">an update</string>
-    <string name="ending_force_stopped">force-stopped</string>
-    <string name="ending_task_manager">the task manager</string>
+    <string name="ending_force_stopped">force-stopped or removed from recent apps</string>
+    <string name="ending_device_user_stopped">its device user was stopped</string>
     <string name="ending_permission_changed">a permission changed</string>
     <string name="ending_crashed">the app stopped working</string>
     <string name="ending_unknown">cause unknown</string>

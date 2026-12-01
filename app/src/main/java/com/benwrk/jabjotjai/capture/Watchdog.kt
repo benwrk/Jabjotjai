@@ -100,7 +100,7 @@ sealed interface WatchdogAction {
          * Resumes only a stop the app would resume by itself (`StopCause.resumesByItself`: the
          * operating system, an update), and only where it [mayStart] the capture service from the
          * background; anything else is said, never resumed, since a crash resumed could crash again
-         * and Force stop or the task manager was usually meant (the owner's choice, 2026-12-01).
+         * and Force stop or removing the app from Recents was usually meant (the owner's choice, 2026-12-01).
          */
         fun of(recovery: Recovery, mayStart: Boolean): WatchdogAction = when (recovery) {
             Recovery.None -> None

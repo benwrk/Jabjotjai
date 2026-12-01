@@ -100,9 +100,9 @@ object ExitReasons {
 /**
  * How a segment the app did not end was stopped, as far as the operating system's record of the
  * process exit tells, and whether it [resumesByItself]: only when the operating system ended the
- * process for its own reasons, or for an update. Everything else (Force stop, the task manager, a crash, a revoked
- * permission, or no record at all) is offered instead: the user chose it, resuming could repeat
- * it, or the cause is unknown.
+ * process for its own reasons, or for an update. Everything else (Force stop or removal from
+ * Recents, a stopped device user, a crash, a revoked permission, or no record at all) is offered
+ * instead: the user chose it, resuming could repeat it, or the cause is unknown.
  */
 enum class StopCause(val resumesByItself: Boolean) {
     /**
@@ -114,11 +114,22 @@ enum class StopCause(val resumesByItself: Boolean) {
     /** The app was updated. */
     UPDATED(true),
 
-    /** Force stop (`USER_REQUESTED`). */
+    /**
+     * The user stopped the app (`USER_REQUESTED`): "clicked the "Force stop" button of the
+     * application in the Settings, or removed the application away from Recents"
+     * (`ApplicationExitInfo`, SDK 37 source, read 2026-12-01). Before Android 14 the same reason was
+     * also given for an update ("Prior to" Android 14, "one of the uses of this reason was to indicate
+     * that an app was killed due to it being updated", same), so there an update reads as this, and
+     * is offered rather than resumed.
+     */
     FORCE_STOPPED(false),
 
-    /** The task manager (`USER_STOPPED`). */
-    TASK_MANAGER(false),
+    /**
+     * The device's user the app ran as was stopped (`USER_STOPPED`): "the user it is running as on
+     * devices with multiple users, was stopped" (same). Not the task manager, as this was once taken
+     * to be: removing the app from Recents is [FORCE_STOPPED].
+     */
+    DEVICE_USER_STOPPED(false),
 
     /**
      * One of the app's runtime permissions changed (`PERMISSION_CHANGE`): "killed due to a runtime
@@ -145,7 +156,7 @@ enum class StopCause(val resumesByItself: Boolean) {
 
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
-            ApplicationExitInfo.REASON_USER_STOPPED -> TASK_MANAGER
+            ApplicationExitInfo.REASON_USER_STOPPED -> DEVICE_USER_STOPPED
             ApplicationExitInfo.REASON_PERMISSION_CHANGE -> PERMISSION_CHANGED
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> CRASHED
             else -> UNKNOWN

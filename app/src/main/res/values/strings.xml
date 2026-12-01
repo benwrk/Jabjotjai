@@ -33,8 +33,8 @@
     <string name="resume_body">The recording with %1$s stopped: %2$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
     <string name="resume_why_operating_system">the operating system stopped the app</string>
     <string name="resume_why_updated">the app was updated</string>
-    <string name="resume_why_force_stopped">the app was force-stopped</string>
-    <string name="resume_why_task_manager">it was stopped from the task manager</string>
+    <string name="resume_why_force_stopped">the app was force-stopped or removed from recent apps</string>
+    <string name="resume_why_device_user_stopped">the device user it ran as was stopped</string>
     <string name="resume_why_permission_changed">the operating system stopped the app when one of its permissions changed</string>
     <string name="resume_why_crashed">the app stopped working</string>
     <string name="resume_why_unknown">the app was stopped</string>
