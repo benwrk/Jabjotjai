@@ -662,9 +662,10 @@ The current scope.
    task manager is a device user being stopped, on a device with several (`ApplicationExitInfo`,
    SDK 37 source). Before Android 14 an update gave the same reason as Force stop, so there an
    update is offered rather than resumed.
-9. **The battery suggestion says what running unrestricted buys**: that the app can then resume a
-   stopped recording by itself, even at night, as item 7's watchdog may only for an app running
-   unrestricted. When it shows is as 0.11 item 5 has it.
+9. **The battery suggestion says what running unrestricted buys**: "Running unrestricted also lets
+   the app resume, by itself, more of the recordings that stop unexpectedly" (the owner's wording),
+   as item 7's watchdog may resume only for an app running unrestricted. When it shows is as 0.11
+   item 5 has it.
 
 ## Later
 
