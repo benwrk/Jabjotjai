@@ -306,6 +306,11 @@ The alarm was held, not lost. About 10 s after the app was taken out of Deep sle
 Main's card, opened at 18:50, worded the same stop differently: "stopped today at 18:38: the app was
 stopped", offering Resume and the battery suggestion.
 
+The suggestion also blames a restart on battery optimisation. After the owner restarted the phone
+during a recording at 18:51, Main showed at 18:55, and still at 19:06: "The app was stopped during a
+recording today at 18:51, which battery optimisation may have caused". The restart left no record
+of the process's exit.
+
 Not tried: Sleeping apps, Restricted, and how long unused puts an app to sleep. Done when each has
 been tried during a recording, and the app either keeps the user from putting it where a recording
 ends, walks them out of it, or says so when it opens.
