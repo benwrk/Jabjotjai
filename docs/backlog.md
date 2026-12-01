@@ -540,6 +540,12 @@ Found by reading, not yet tried on the phone:
 - The past reader is not restarted when the number of sweeps kept changes, and a scrub reads 10 s
   ahead, less than one sweep at 6.25 mm/s.
 
+Seen on the test phone on 2026-12-01 at 18:56, playing the running recording at 1× through the
+restart's gap (18:51:02 to 18:52:32), reached by tapping the timeline: the ECG and accelerometer
+rows held a whole sweep, unchanged for 26 s. Heart rate, contact and the last RR showed "—". A
+waveform row playing through a gap shows nothing that says so. Whether the sweep held is the last
+one before the gap, or one left from the moment shown before the tap, was not told apart.
+
 Done when each is fixed or shown not to happen.
 
 ## Make the monitor usable with TalkBack and readable in low light
