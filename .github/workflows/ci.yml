@@ -5,6 +5,9 @@
 # commit already on master builds the same way, then attaches both APKs to a draft GitHub Release
 # with generated notes, which the owner publishes. Decision 0011 records the choices made here.
 #
+# Beside the build, the emulator job runs the instrumented tests and scripts/interruptions.sh on an
+# Android emulator it starts itself (decisions 0021 and 0048).
+#
 # Signing needs four repository secrets, under Settings > Secrets and variables > Actions:
 #   SIGNING_KEYSTORE        the keystore file, base64-encoded
 #   SIGNING_STORE_PASSWORD  its password
@@ -296,6 +299,297 @@ jobs:
           name: release
           path: dist/
           if-no-files-found: error
+
+  # Runs the instrumented tests, with the fake sensor, and then scripts/interruptions.sh, which
+  # drives a recording through the interruptions that end the app's process, on one emulator that
+  # this job starts itself rather than through Gradle Managed Devices, so the script drives the same
+  # emulator the tests ran on (decisions 0021 and 0048). Independent of the build job, so the two
+  # run side by side.
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # API 36, not the app's target of 37, until the API 37 image is fixed (decision 0048). On the
+      # API 37.0 default image, reading a frame back aborted with "Assertion failed:
+      # !rcEnc->featureInfo()->hasReadColorBufferDma" under every software renderer the emulator
+      # offers (2026-12-01), which ends system_server whenever it saves a task's snapshot. Other
+      # projects report the same on API 37 and an API 36 image working (rock3r/clockblock#122,
+      # pohunekd/pohunek-companion-android#25, not-mehul/Mise#10, read 2026-12-01). The test phone
+      # still checks the app on API 37 (decision 0021). This is AOSP's "default" image, as the
+      # local managed device uses: revision 2, needing emulator 35.4.9 or later
+      # (dl.google.com/android/repository/sys-img/android/sys-img2-3.xml, read 2026-12-01). The
+      # script needs adb to run as root, which it checks itself.
+      SYSTEM_IMAGE: system-images;android-36;default;x86_64
+      # The emulator's console port, which makes its adb serial emulator-5554.
+      EMULATOR_PORT: 5554
+      SERIAL: emulator-5554
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      # Restored as the build job restores them; only that job saves them (decision 0030).
+      - name: Restore Gradle's downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-
+
+      # Lets the emulator use the processor's virtualisation. GitHub's standard Linux runners offer
+      # it after this udev rule (github.blog/changelog/2024-04-02-github-actions-hardware-
+      # accelerated-android-virtualization-now-available, read 2026-12-01), though its runner
+      # documentation calls nested virtualisation "not officially supported" (decision 0021).
+      # --settle "also waits for those events to finish" (man7.org/linux/man-pages/man8/udevadm.8.html,
+      # read 2026-12-01): without it, /dev/kvm was not writable when checked straight after
+      # (2026-12-01).
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          ls -l /dev/kvm
+          if [[ ! -w /dev/kvm ]]; then
+            echo "::error::/dev/kvm is not writable, so the emulator would run without acceleration."
+            exit 1
+          fi
+
+      # Checked by what is on disk afterwards, not by sdkmanager's exit status alone, so a package it
+      # did not install stops the job here rather than as a missing emulator later.
+      - name: Install the Android platform, the emulator and its system image
+        run: |
+          sdkmanager="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          "$sdkmanager" --install "platforms;android-37.2" platform-tools emulator "$SYSTEM_IMAGE"
+          image="$ANDROID_HOME/${SYSTEM_IMAGE//;//}"
+          for file in "$image/system.img" "$ANDROID_HOME/emulator/emulator" "$ANDROID_HOME/platform-tools/adb"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file is missing after sdkmanager ran."
+              exit 1
+            fi
+          done
+          grep -E '^(Pkg.Revision|Pkg.Dependencies)=' "$image/source.properties"
+          # The emulator's QEMU links PulseAudio's library even when run without audio, and the
+          # runner image did not have it: "error while loading shared libraries: libpulse.so.0"
+          # (ubuntu-24.04, emulator 37.3.10, 2026-12-01).
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q libpulse0 > /dev/null
+          "$ANDROID_HOME/emulator/emulator" -version | sed -n 1p
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      - name: Write the keystore where the build reads it
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        run: |
+          if [[ -z "$SIGNING_KEYSTORE" ]]; then
+            echo "::error::The SIGNING_KEYSTORE secret is not available to this run, so its APKs cannot be signed."
+            exit 1
+          fi
+          base64 --decode <<< "$SIGNING_KEYSTORE" > "$RUNNER_TEMP/signing.keystore"
+
+      # A Pixel 6 with the cores, memory and data partition of the local api37 managed device (its
+      # AVD's config.ini, 2026-12-01). Started now and left running for the rest of the job, so it
+      # boots while the next step builds. Without a window or audio, which the runner has neither of.
+      # The renderer is left to the emulator: its default, auto, which lets it "choose between
+      # hardware or software graphics acceleration" and is "the recommended mode for most users"
+      # (developer.android.com/studio/run/emulator-acceleration, read 2026-12-01). -no-snapshot
+      # boots it afresh and saves nothing. The AVD goes where ANDROID_AVD_HOME names, which the
+      # emulator searches first (developer.android.com/tools/variables, read 2026-12-01):
+      # avdmanager did not put it in ~/.android/avd on the runner, the documented default.
+      - name: Create the emulator and start it
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | sort -V | tail -n 1)"
+          echo no | "$avdmanager" create avd --name ci --package "$SYSTEM_IMAGE" --device pixel_6
+          "$avdmanager" list avd
+          config="$ANDROID_AVD_HOME/ci.avd/config.ini"
+          sed -i -E '/^(hw\.cpu\.ncore|hw\.ramSize|disk\.dataPartition\.size) *=/d' "$config"
+          cat >> "$config" <<EOF
+          hw.cpu.ncore = 2
+          hw.ramSize = 2G
+          disk.dataPartition.size = 6442450944
+          EOF
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci -port "$EMULATOR_PORT" -no-window -no-audio \
+            -no-boot-anim -no-snapshot -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/emulator.pid"
+
+      - name: Build the app and its instrumented tests
+        env:
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug assembleDebugAndroidTest
+
+      # Waits up to 10 minutes for the emulator to say it has booted, and stops at once if its
+      # process ends first. Then keeps its screen on for the rest of the job, and enlarges logcat's
+      # buffer so a failure's dump reaches back to the start of the tests. The lock screen needs no
+      # dismissing: dumpsys window said isKeyguardShowing=false once it had booted (2026-12-01).
+      - name: Wait for the emulator to boot
+        id: boot
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          booted() { [[ "$("$adb" -s "$SERIAL" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" == 1 ]]; }
+          until booted; do
+            if ! kill -0 "$(cat "$RUNNER_TEMP/emulator.pid")" 2> /dev/null; then
+              echo "::error::The emulator stopped before it booted."
+              tail -n 50 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            if (( SECONDS > 600 )); then
+              echo "::error::The emulator did not boot within 10 minutes."
+              tail -n 50 "$RUNNER_TEMP/emulator.log"
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Booted after ${SECONDS}s of waiting."
+          "$adb" -s "$SERIAL" shell svc power stayon true
+          "$adb" -s "$SERIAL" logcat -G 16M || echo "::warning::logcat's buffer could not be enlarged."
+          "$adb" -s "$SERIAL" shell getprop ro.build.fingerprint
+          grep -E '^(hw\.device\.name|hw\.cpu\.ncore|hw\.ramSize|disk\.dataPartition\.size|image\.sysdir\.1) *=' \
+            "$ANDROID_AVD_HOME/ci.avd/config.ini"
+          grep -E 'emuglConfig_init|Graphics Adapter' "$RUNNER_TEMP/emulator.log" || true
+          # On the API 37 image, screencap aborted with the same assertion that later ended
+          # system_server (2026-12-01), so an emulator that cannot give a frame back stops the job
+          # here rather than partway through the tests.
+          "$adb" -s "$SERIAL" exec-out screencap -p > "$RUNNER_TEMP/booted.png" || true
+          if [[ "$(head -c 4 "$RUNNER_TEMP/booted.png" | tail -c 3)" != PNG ]]; then
+            echo "::error::screencap gave no picture: $(head -c 200 "$RUNNER_TEMP/booted.png")"
+            exit 1
+          fi
+
+      # ANDROID_SERIAL names the device. developer.android.com documents it only for adb, so this is
+      # from AGP 9.5.3's own classes, read 2026-12-01: its ConnectedDeviceProvider tests only that
+      # device, and fails with "Connected device with serial ... not found!" if it is not connected.
+      # The task's --serial option does not work there: it failed with a bare
+      # UnsupportedOperationException (2026-12-01), and the task's getFilteredDevices removes each
+      # serial it finds from the list ListProperty.get() returned.
+      - name: Run the instrumented tests
+        env:
+          ANDROID_SERIAL: ${{ env.SERIAL }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew connectedDebugAndroidTest
+
+      # The script runs InterruptedRecordingFilesTest itself, through Gradle, once the files are off
+      # the emulator. It runs even when the instrumented tests failed, so each reports on its own.
+      # A failure that ended the system left the package service unreachable ("cmd: Can't find
+      # service: package", 2026-12-01), so the script first waits up to 5 minutes for it to answer.
+      - name: Drive a recording through its interruptions
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        env:
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          until "$adb" -s "$SERIAL" shell pm path android > /dev/null 2>&1; do
+            if (( SECONDS > 300 )); then
+              echo "::error::The emulator's package service did not answer within 5 minutes."
+              exit 1
+            fi
+            sleep 5
+          done
+          sh scripts/interruptions.sh "$SERIAL" app/build/outputs/apk/debug/app-debug.apk
+
+      # A test whose assumption fails is skipped and passes, so the tasks above can succeed without
+      # having checked anything. This reads their JUnit results: the instrumented tests must have run
+      # with only the two that need arguments skipped (ReadmeScreenshots, run by
+      # scripts/readme-screenshots.sh, and StrapStallTest, which needs a worn sensor), and
+      # InterruptedRecordingFilesTest, which skips itself when the script's files are missing, must
+      # have run and not been skipped.
+      - name: Check that the tests ran rather than skipped
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          def check(name, pattern, may_skip):
+              files = glob.glob(pattern, recursive=True)
+              cases = [case for file in files for case in ET.parse(file).getroot().iter("testcase")]
+              skipped = sorted(f"{case.get('classname')}.{case.get('name')}" for case in cases if case.find("skipped") is not None)
+              failed = [case for case in cases if case.find("failure") is not None or case.find("error") is not None]
+              print(f"{name}: {len(files)} result files, {len(cases)} tests, {len(cases) - len(skipped)} ran, {len(skipped)} skipped, {len(failed)} failed")
+              for test in skipped:
+                  print(f"  skipped: {test}")
+              for case in failed:
+                  print(f"  failed: {case.get('classname')}.{case.get('name')}")
+              unexpected = [test for test in skipped if test.rsplit(".", 1)[0] not in may_skip]
+              problems = []
+              if len(cases) == len(skipped):
+                  problems.append("no test ran")
+              if unexpected:
+                  problems.append(f"skipped unexpectedly: {', '.join(unexpected)}")
+              if failed:
+                  problems.append(f"{len(failed)} failed")
+              for problem in problems:
+                  print(f"::error::{name}: {problem}.")
+              return not problems
+
+          instrumented = check(
+              "Instrumented tests",
+              "app/build/outputs/androidTest-results/connected/**/TEST-*.xml",
+              {"com.benwrk.jabjotjai.ReadmeScreenshots", "com.benwrk.jabjotjai.capture.StrapStallTest"},
+          )
+          interrupted = check(
+              "InterruptedRecordingFilesTest",
+              "app/build/test-results/testDebugUnitTest/TEST-com.benwrk.jabjotjai.capture.InterruptedRecordingFilesTest.xml",
+              set(),
+          )
+          raise SystemExit(0 if instrumented and interrupted else 1)
+          EOF
+
+      # What the emulator logged and showed when a step failed, kept with the reports below.
+      - name: Record the emulator's state
+        if: failure()
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          out=app/build/emulator
+          mkdir -p "$out"
+          cp "$RUNNER_TEMP/emulator.log" "$out/" || true
+          # Asked of an emulator that never started, `adb logcat -d` waited out its whole time limit
+          # (2026-12-01), so nothing is asked of one that is not connected.
+          if [[ -z "$("$adb" devices | sed -n "/^$SERIAL\t/p")" ]]; then
+            echo "$SERIAL is not connected."
+            exit 0
+          fi
+          timeout 60 "$adb" -s "$SERIAL" logcat -d -b all > "$out/logcat.txt" || true
+          # What was on screen, as a picture and as UI Automator reads it.
+          timeout 30 "$adb" -s "$SERIAL" exec-out screencap -p > "$out/screen.png" || true
+          timeout 30 "$adb" -s "$SERIAL" shell uiautomator dump /sdcard/window.xml > /dev/null || true
+          timeout 30 "$adb" -s "$SERIAL" exec-out cat /sdcard/window.xml > "$out/window.xml" || true
+          timeout 30 "$adb" -s "$SERIAL" shell dumpsys activity recents > "$out/recents.txt" || true
+
+      - name: Keep the reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-reports
+          path: |
+            app/build/reports/
+            app/build/outputs/androidTest-results/
+            app/build/test-results/
+            app/build/interruptions/
+            app/build/emulator/
+          if-no-files-found: ignore
 
   release:
     needs: build
