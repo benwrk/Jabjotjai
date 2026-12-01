@@ -2,8 +2,9 @@
 
 The investigation of CI runs that failed on 2026-11-27 and 2026-11-30 with Gradle saying a plugin
 was not found, where the plugin was there and the download had failed: what happened, what was
-ruled out, and why reruns kept failing. Moved here from `docs/memories/` on 2026-12-01, which keeps
-what to do if it happens again; what is written below was seen on the dates it gives.
+ruled out, and why reruns kept failing, then what to do if it happens again. The fix is decision
+`0030`. Moved here from `docs/memories/` on 2026-12-01; what is written was seen on the dates it
+gives.
 
 ## What happened
 
@@ -65,9 +66,29 @@ answer" step showed Maven Central answering the plugin's marker with **429** in 
 Plugin Portal answered 200, and the `--debug` attempt gave "Received status code 429 from server:
 Too Many Requests". It saved a 129 MiB cache entry, which was deleted before the rerun.
 
+Two more runs the same day failed on their first attempt with the same 429 and passed when rerun:
+46460694001 at 16:20 UTC and 46472896548 at 17:24 UTC. Added 2026-12-01 from the runs' logs,
+where this section had named only the first.
+
 Sonatype says a 429 "means the aggregate traffic Maven Central sees from your organization,
 network, provider, platform, toolchain, or shared egress path has crossed a consumption
 threshold". It adds that "Rate limit blocks are temporary", and names "Hosted CI systems" among
 the shared egress paths (central.sonatype.org/faq/429-error and
 central.sonatype.org/faq/429-shared-egress, both read 2026-11-27). The failures of 2026-11-27
 recorded no status code, so whether they were the same is not known.
+
+## If it happens again
+
+Since decision `0030` (2026-12-01) CI caches Gradle's downloads with `actions/cache`: a run whose
+build files changed restores the newest entry instead of starting empty, and a failed run saves
+nothing. A run now starts empty only when no entry exists, such as after a week without a run,
+when GitHub evicts them. The version, set in `app/version.txt`, is not in the key at all.
+
+- Read the failed run's "Record what the repositories answer" step. Since commit `c0b7338`, CI
+  prints each repository's HTTP status to the runner and the failing request from a `--debug`
+  attempt whenever the build step fails. A 429 there confirms rate limiting.
+- Re-run later rather than at once: Sonatype says more retries "usually make the problem worse"
+  (central.sonatype.org/faq/429-error, read 2026-11-27).
+  A failed run leaves no entry behind, so there is nothing to delete first.
+- Keep a `--debug` log out of uploaded artifacts. The job log showed the signing passwords as
+  `***`, but nothing checked that an artifact gets the same treatment.

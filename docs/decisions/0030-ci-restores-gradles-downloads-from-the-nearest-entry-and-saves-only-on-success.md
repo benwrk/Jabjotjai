@@ -12,6 +12,11 @@ date: 2026-12-01
 Amends: `0011`
 Corrected by: `0031`
 
+Corrected 2026-12-01: Maven Central's 429 was not seen on 2026-11-27. The four runs that failed
+with "plugin was not found" that day logged no status code, as the step that records each
+repository's answer was not there yet. It was seen three times on 2026-11-30, in runs 46449734353,
+46460694001 and 46472896548, each on its first attempt (their logs, read 2026-12-01).
+
 ## Context
 
 Decision `0011` cached Gradle's downloads with setup-gradle's `basic` provider. Its key is a hash of
@@ -21,7 +26,7 @@ So every change to a build file, such as setting the version or a Gradle update,
 with nothing cached, downloading everything at once.
 
 Such runs failed at the first request: Maven Central answered 429, rate limiting, on 2026-11-27
-and three times on 2026-11-30 (`docs/memories/ci-plugin-not-found-can-be-a-network-failure.md`).
+and three times on 2026-11-30 (`docs/observations/ci-plugin-not-found-was-a-failed-download.md`).
 Each failed run then saved its half-filled cache, about 129 MiB where a complete one is about
 590 MiB, and every rerun restored that entry instead of a complete one until it was deleted by
 hand.
