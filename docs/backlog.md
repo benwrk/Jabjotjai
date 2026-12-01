@@ -173,16 +173,6 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## Compile the instrumented tests in CI and in the fast loop
-
-Neither CI's `./gradlew build` nor the fast loop compiles `app/src/androidTest`, so the instrumented
-tests stopped compiling when 0.10 reworked Main's rows, and nothing said so: `RecordingRowTest`
-still called `RecordingRow` with Details, View and Delete. It was found on 2026-12-01 only because
-the README's screenshots build that source set, and fixed then; the whole suite then passed on the
-managed device (`./gradlew api37DebugAndroidTest`, 28 tests). Done when CI's build step and the fast
-loop in `AGENTS.md` run `assembleDebugAndroidTest`, which compiles them without a device, so a
-change that breaks them fails before it is committed.
-
 ## See on the test phone what 0.10 was not seen doing
 
 `docs/spec.md` 0.10 lists what was built but not watched on a device. Done when each has been seen,

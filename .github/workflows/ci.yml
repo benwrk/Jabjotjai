@@ -134,7 +134,9 @@ jobs:
           fi
           base64 --decode <<< "$SIGNING_KEYSTORE" > "$RUNNER_TEMP/signing.keystore"
 
-      # Assembles the debug and release APKs, runs the unit tests and runs lint. Gradle reads
+      # Assembles the debug and release APKs, runs the unit tests and runs lint, and compiles the
+      # instrumented tests, which need a device to run: in 0.10 one stopped compiling and nothing said
+      # so until the README's screenshots were next taken. Gradle reads
       # ORG_GRADLE_PROJECT_<name> as the property <name> (observed 2026-11-27, Gradle 9.9.2), and
       # the build stops if any of the four is missing.
       - name: Build, unit-test and lint
@@ -144,7 +146,7 @@ jobs:
           ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew build
+        run: ./gradlew build assembleDebugAndroidTest
 
       # Gradle reports a failed download the same way as a missing plugin, and only --debug shows
       # which request failed and why (docs/memories/ci-plugin-not-found-can-be-a-network-failure.md).
