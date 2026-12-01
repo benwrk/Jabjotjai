@@ -100,6 +100,25 @@ read about 35 kB/s with Main on screen and 22 kB/s, the capture service's own re
 background, twice over); and a recording's page showed Open in the monitor and Move to bin on its
 top bar. Done when "No H10 found" has been seen with the strap off and out of range.
 
+## Say plainly while a recording waits for its sensor
+
+A recording started while its sensor is asleep or out of range waits for it, and looks almost like
+one that records. On the test phone on 2026-12-01 at 21:02, New recording with the H10 asleep:
+Main's card read "Recording now" with its length running, 530 B, and only the connection's icon
+said "Connecting"; the notification read "— bpm · Connecting", "Gaps 0 · Contact —"; the file held
+only `ble_power` and `connecting`. Polar's SDK tried a direct connection, which timed out after
+10 s (`GATT_CONNECTION_TIMEOUT` in logcat), then waited in the background with no limit, and
+connected at 21:05:46, within seconds of the strap going on, 3m11s after the start. So a recording
+started before the strap is on, or with the sensor out of range, can wait all night and record
+nothing, with only a small icon to say so.
+
+Refusing New recording while the sensor is not heard, which the owner raised, is rejected in
+decision `0051`. Proposed instead: while a recording has never connected, its card and its
+notification say so in words, such as "Waiting for the sensor: put the strap on", and if it still
+has not after a few minutes, that is said as a stop is (decisions `0044` and `0045`). Done when the
+owner has chosen what is said and when, and it has been seen on the test phone with the sensor
+asleep.
+
 ## Word the notification from the content Main's card reads
 
 `NotificationContent.connectionText` words the connection for Main's card, and `CaptureService`
