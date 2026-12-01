@@ -337,15 +337,20 @@ jobs:
         with:
           cache-disabled: true
 
-      # Restored as the build job restores them; only that job saves them (decision 0030).
+      # This job's own entry, as the build job keeps one (decision 0030): running the instrumented
+      # tests downloads what the build job never does, such as the test platform's JUnit artifacts,
+      # and fetched afresh on every run they met Maven Central's 429 (run 46675593194, 2026-12-01).
+      # Without an entry of its own yet, the build job's nearest is restored.
       - name: Restore Gradle's downloads
+        id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
+          key: gradle-emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
           restore-keys: |
+            gradle-emulator-${{ runner.os }}-${{ runner.arch }}-
             gradle-${{ runner.os }}-${{ runner.arch }}-
 
       # Lets the emulator use the processor's virtualisation. GitHub's standard Linux runners offer
@@ -558,6 +563,21 @@ jobs:
           EOF
 
       # What the emulator logged and showed when a step failed, kept with the reports below.
+      # Saved as the build job saves its own: only by a master run whose steps have all succeeded,
+      # and only for build files this job has no entry for yet, with Gradle stopped first.
+      - name: Stop Gradle before saving its downloads
+        if: github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: ./gradlew --stop
+
+      - name: Save Gradle's downloads
+        if: github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
       - name: Record the emulator's state
         if: failure()
         run: |
