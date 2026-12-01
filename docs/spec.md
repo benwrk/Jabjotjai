@@ -608,9 +608,24 @@ why when tapped (item 6). Not seen on a device:
    first. Before, it started a new recording and withdrew the offer without saying so. Use another
    sensor stays available, since choosing one starts nothing.
 
-## 0.12: the next version
+## 0.12: a stop said even with the app gone, warnings before a recording is lost, and an even beep
 
-The current scope.
+Seen working on the test phone on 2026-12-01: the running recording's card with its start and
+length over its sensor and size and its readings (item 1); a row's details a line each, an end
+other than Stop in amber on a line of its own (item 4); an install over a recording with Main in
+front, resumed by itself (item 3); a stop said with nothing of the app running, by the watchdog
+after Bluetooth was revoked and after deep sleep, and a recording a restart stopped resumed once the
+phone was unlocked, saying "Recording resumed" (item 7); the battery suggestion's new sentence (item
+9); and items 11 to 13 as each says. Seen only on an emulator (API 37): the card's sensor and size on
+one line (item 2), a stop named "force-stopped or removed from recent apps" (item 8), and
+notifications asked for on their own, with Main's panel while they are off (item 10). Not seen on a
+device:
+
+- the card's ECG strip and its chevron (item 1), and what it shows once a recording has lost
+  something (item 2);
+- amber for a technical fault, such as a scan that failed (item 5);
+- the warnings before the device runs out of space (item 6);
+- the page for the stopped recordings' notification channel (item 10).
 
 1. **The running recording's card reads from the top down**, in place of 0.10 item 11's strip
    across its top: its start time after the live mark, its length, and its sensor, size and what it
