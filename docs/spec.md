@@ -562,11 +562,12 @@ The current scope.
 2. **The start is one large button group, not a card**: two buttons joined as Material 3's
    connected button group, in place of 0.10 item 15's card, with the app's button corners outside
    and tighter ones where they meet. Its wide part, "New recording with ⦿ 600D732D", starts a
-   recording, filled as Main's main action and tonal while the offer to resume shows; its narrow
-   part, always tonal, the sensor's mark with a cog, named "Use another sensor" when held, opens
-   the picker. With no sensor known, "New recording" alone opens it. Once a recording has started,
-   its card comes in where the start was, growing down from the top, and "Recording started"
-   shows, as it does after Resume; a recording already running when Main opens is simply there.
+   recording, filled as Main's main action and unavailable while the offer to resume shows (item
+   6); its narrow part, always tonal, the sensor's mark with a cog, named "Use another sensor"
+   when held, opens the picker. With no sensor known, "New recording" alone opens it. Once a
+   recording has started, its card comes in where the start was, growing down from the top, and
+   "Recording started" shows, as it does after Resume; a recording already running when Main opens
+   is simply there.
 3. **New recording is the one way to start**: the picker only chooses the sensor, kept between
    runs, and returns to Main, whose New recording then names it, where a tap in the picker started
    a recording before.
@@ -585,6 +586,10 @@ The current scope.
    is stopped for a cause unknown, whether or not the app resumed the recording by itself. The
    offer to resume (0.3 item 3), for such a stop, says it in place of the panel. Nothing shows once
    the app runs unrestricted.
+6. **The offer to resume is answered before a new recording starts**: while it shows, New
+   recording is shown unavailable, and a tap on it says to resume or dismiss the stopped recording
+   first. Before, it started a new recording and withdrew the offer without saying so. Use another
+   sensor stays available, since choosing one starts nothing.
 
 ## Later
 

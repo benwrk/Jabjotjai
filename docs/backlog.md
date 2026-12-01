@@ -544,16 +544,6 @@ large text and icons).
 
 Done when each is fixed and tried on the test phone.
 
-## Have the offer to resume answered before a new recording starts
-
-While Main offers to resume a stopped recording, its New recording, tonal while the offer shows,
-still starts a new one, and doing so withdraws the offer without saying so: on the test phone on
-2026-12-01 at 02:23, Main no longer showed the offer after Start, as the button was then called.
-The spec says when the offer appears (0.3 items 2 and 3) and that deleting the recording withdraws
-it, but not what New recording does while it shows. The owner's view is that a new recording
-should not start while the offer stands; it is answered first, by Resume or Dismiss. Done when
-the spec says so, Main offers no New recording while it shows, and a test covers it.
-
 ## Measure the monitor's work and take it off the main thread
 
 Found by reading, not measured:

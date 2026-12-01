@@ -221,7 +221,7 @@ private fun StepButton(@DrawableRes icon: Int, description: String, onClick: () 
 }
 
 /** These colours, or where [unavailable], the disabled ones drawn on a button that stays enabled. */
-private fun ButtonColors.greyedIf(unavailable: Unavailable?): ButtonColors =
+internal fun ButtonColors.greyedIf(unavailable: Unavailable?): ButtonColors =
     if (unavailable == null) this else copy(containerColor = disabledContainerColor, contentColor = disabledContentColor)
 
 /** These colours, or where [unavailable], the disabled ones drawn on a button that stays enabled. */

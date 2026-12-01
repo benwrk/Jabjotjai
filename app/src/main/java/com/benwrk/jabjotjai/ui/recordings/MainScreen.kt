@@ -83,6 +83,7 @@ import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -260,8 +261,15 @@ fun MainScreen(
                         is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
                         Recovery.None -> Unit
                     }
+                    // While the offer shows, it is answered first (`docs/spec.md` 0.11 item 6): New
+                    // recording is unavailable, and a tap on it says so.
+                    val answerFirst = if (offer is Recovery.Found) {
+                        unavailableBecause(stringResource(R.string.main_start_after_offer)) { reason -> noticeScope.launch { snackbar.showSnackbar(reason) } }
+                    } else {
+                        null
+                    }
                     // Only once the list is read: until then the sensor to start with is not known.
-                    if (loaded) StartButtons(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
+                    if (loaded) StartButtons(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found, unavailable = answerFirst)
                 }
             }
         }

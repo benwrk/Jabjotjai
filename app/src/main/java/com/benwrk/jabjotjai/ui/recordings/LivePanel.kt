@@ -81,7 +81,10 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.Tooltipped
+import com.benwrk.jabjotjai.ui.components.Unavailable
 import com.benwrk.jabjotjai.ui.components.appendSensor
+import com.benwrk.jabjotjai.ui.components.greyedIf
+import com.benwrk.jabjotjai.ui.components.heardAs
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
@@ -177,15 +180,16 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
  * icon and id ("New recording with ⦿ 600D732D"); its narrow part opens the picker to choose another,
  * drawn as the sensor's mark with a cog, the setting of which sensor to use, at the size of an icon
  * beside text, and named "Use another sensor" when held and to a screen reader. Both take the app's
- * own button shape, rounded as every other button is. New recording is filled as the [main] action,
- * and tonal while the offer to resume is; the narrow part is always tonal, as choosing a sensor is
- * never the main action. Where they meet, the corners are the theme's extra small, so the two read
- * as one control. With no sensor known there is none to name, so New recording alone opens the
- * picker.
+ * own button shape, rounded as every other button is. New recording is filled as the [main] action;
+ * while it is [unavailable], as it is while the offer to resume shows (0.11 item 6), it is greyed and
+ * its tap explains why. The narrow part is always tonal and available, as choosing a sensor is never
+ * the main action and starts nothing. Where they meet, the corners are the theme's extra small, so
+ * the two read as one control. With no sensor known there is none to name, so New recording alone
+ * opens the picker, tonal unless it is the [main] action.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
+internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean, unavailable: Unavailable? = null) {
     val height = ButtonDefaults.LargeContainerHeight
     // Material's large button height, with the title style and the app's own padding rather than the
     // large button's: its larger type wrapped "New recording with ⦿ 600D732D" past the button's edge.
@@ -210,10 +214,10 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
     val trailing = outer.copy(topStart = inner.topStart, bottomStart = inner.bottomStart)
     Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         Button(
-            onClick = { onStartWith(lastSensor) },
+            onClick = unavailable?.explain ?: { onStartWith(lastSensor) },
             shapes = ButtonShapes(leading, leading),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            colors = colors,
+            modifier = Modifier.weight(1f).fillMaxHeight().heardAs(unavailable),
+            colors = colors.greyedIf(unavailable),
             contentPadding = padding,
         ) { Text(start, style = textStyle, inlineContent = sensorInlineContent(), textAlign = TextAlign.Center) }
         val another = stringResource(R.string.main_another_sensor)
