@@ -731,6 +731,23 @@ not say that heart rate and RR leave the notification while the screen is off
 (`NotificationContent.of`). Done when the owner has chosen, and the spec, the code and its
 comments agree.
 
+## Check the battery request against Google Play's policy before publishing there
+
+The app asks the operating system to let it run unrestricted with
+`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, under the `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
+permission (decisions `0017` and `0040`). Android's page on Doze states Google Play's rule: "Google
+Play policies prohibit apps from requesting direct exemption from Power Management features ...
+unless the core function of the app is adversely affected" (developer.android.com/training/
+monitoring-device-state/doze-standby, "Support for other use cases", read 2026-12-01). Its table of
+acceptable uses has no row for recording health data; the nearest, a companion app keeping a
+connection to a device, is for "providing the peripheral device internet access". No Play policy
+page of its own was found. On the test phone a night held with battery optimisation on
+(`docs/spec.md` 0.1), which argues against Doze breaking the app's core function there. The other
+way in, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, opens the list of apps and needs no
+permission, and the page does not restrict it. Done when the app is published on Google Play with
+either that list in place of the request and the permission dropped, or the request accepted by
+Play's review; nothing is needed while it is released only on GitHub.
+
 ## Decide whether releases carry the debug APK
 
 Each release carries `jabjotjai-<version>-debug.apk` beside the release build, signed with the
