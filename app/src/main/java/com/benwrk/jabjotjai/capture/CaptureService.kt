@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
+import android.text.format.Formatter
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
@@ -453,9 +454,17 @@ class CaptureService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
         var shown: NotificationContent? = null
+        // The space left is looked at every DiskSpace.CHECK_EVERY_MS, as the platform asks, and
+        // published for Main's card too.
+        var spaceLookedAtMonoNs: Long? = null
         while (true) {
             val live = Capture.live.value
-            val content = NotificationContent.of(live.snapshot, SystemDeviceClock.monoNs(), live.readError != null, power.isInteractive)
+            val nowMonoNs = SystemDeviceClock.monoNs()
+            if (spaceLookedAtMonoNs == null || nowMonoNs - spaceLookedAtMonoNs >= DiskSpace.CHECK_EVERY_MS * 1_000_000) {
+                Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
+                spaceLookedAtMonoNs = nowMonoNs
+            }
+            val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
             if (content != shown && running) {
                 manager.notify(NOTIFICATION_ID, notification(content))
                 shown = content
@@ -521,7 +530,9 @@ class CaptureService : Service() {
             },
         )
         val heartRate = content.bpm?.let { getString(R.string.capture_notification_hr, it) } ?: getString(R.string.capture_notification_hr_none)
-        val details = if (content.readFailed) {
+        // Space running out comes first, as what most needs doing (`docs/spec.md` 0.12 item 6).
+        val spaceLeft = content.spaceLeftBytes?.let { getString(R.string.capture_space_left, Formatter.formatShortFileSize(this, it)) }
+        val readings = if (content.readFailed) {
             getString(R.string.capture_notification_read_error)
         } else {
             listOfNotNull(
@@ -539,6 +550,7 @@ class CaptureService : Service() {
                 ),
             ).joinToString(" · ")
         }
+        val details = listOfNotNull(spaceLeft, readings).joinToString(" · ")
         val icon = content.bpm?.takeUnless { content.readFailed }?.let { HeartRateIcon.create(this, it) }
             ?: Icon.createWithResource(this, R.drawable.ic_stat_capture)
         return Notification.Builder(this, CHANNEL_ID)

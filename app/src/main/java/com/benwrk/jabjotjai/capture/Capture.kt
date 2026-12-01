@@ -91,6 +91,18 @@ object Capture {
         mutableLive.value = reading
     }
 
+    private val mutableFreeSpace = MutableStateFlow<Long?>(null)
+
+    /**
+     * The bytes left where recordings are kept, as the capture service last looked during a
+     * recording, every [DiskSpace.CHECK_EVERY_MS]; null before it has, or if it could not tell.
+     */
+    val freeSpace: StateFlow<Long?> = mutableFreeSpace.asStateFlow()
+
+    internal fun publishFreeSpace(bytes: Long?) {
+        mutableFreeSpace.value = bytes
+    }
+
     internal fun publishBeepError(message: String?) {
         mutableBeepError.value = message
     }

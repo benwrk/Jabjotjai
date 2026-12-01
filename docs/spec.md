@@ -636,6 +636,15 @@ The current scope.
 5. **Amber marks a technical fault as it marks a warning** (decision `0043`), in place of 0.9's
    light blue, which no one could be expected to read as a fault: a scan or a start that failed, a
    file or an ending note that cannot be read, and the recovery failure's title.
+6. **The app warns before the device runs out of space**, a warning that stops nothing, with the
+   owner's thresholds, wide because the device writes other things meanwhile. The space is what
+   the app can still write, which stops short of a full disk: "attempts to allocate disk space
+   beyond the returned value will fail" (`StorageManager.getAllocatableBytes`); on the emulator it
+   was 866 MB where `df` showed 1.5 GB. With under 2 GB left, Main says how much, about how many
+   hours of recording that holds, at about 37 MB an hour, and what emptying the bin would free,
+   with Free up space opening the operating system's own screen for it. During a recording, under
+   1 GB left is said in amber on the running recording's card and first in its notification,
+   looked at once a minute. Before, running out of space ended a recording with an error.
 
 ## Later
 

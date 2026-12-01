@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.capture.NotificationContent
@@ -117,7 +119,9 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     // Read here, so the card is composed again each second: the length, the size and the readings.
     val nowMonoNs by rememberSecondsClock()
-    val content = NotificationContent.of(live.snapshot, nowMonoNs, readFailed = live.readError != null, screenOn = true)
+    // The space left as the capture service last looked, so the card and the notification agree.
+    val freeSpace by Capture.freeSpace.collectAsState()
+    val content = NotificationContent.of(live.snapshot, nowMonoNs, readFailed = live.readError != null, screenOn = true, freeBytes = freeSpace)
     val tail = rememberRunningTail(running.file)
     val frameClock = rememberFrameClock()
     // The strip runs from edge to edge of the card, and only the text and readings are inset.
@@ -263,11 +267,12 @@ private fun runningDetails(
         RecordingText.size(context, earlier.sumOf { segment -> segment.bytes } + (runningBytes ?: runningSegment.sumOf { segment -> segment.bytes }))
     }
 
-    // What it lost, and a file that cannot be read, a technical fault, in amber, a warning
-    // (docs/rules/ui.md, decision `0043`).
+    // What it lost, a file that cannot be read, a technical fault, and the space left once it runs
+    // low (`docs/spec.md` 0.12 item 6): each in amber, a warning (docs/rules/ui.md, decision `0043`).
     fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
         if (recording != null) addAll(lostParts(resources, recording, length).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
+        content.spaceLeftBytes?.let { add(resources.getString(R.string.capture_space_left, RecordingText.size(context, it)) to clinical.warning) }
     }
 
     val sensor = SensorName.of(running.sensorName)

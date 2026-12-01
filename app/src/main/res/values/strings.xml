@@ -226,6 +226,7 @@
     <string name="capture_notification_rr">RR %1$d ms</string>
     <string name="capture_notification_contact">Contact %1$s</string>
     <string name="capture_notification_chip">HR %1$d</string>
+    <string name="capture_space_left">%1$s left on this device</string>
     <string name="capture_notification_read_error">Cannot read the recording</string>
 
     <!-- How long something lasted, written the same way everywhere (docs/rules/ui.md): days,

@@ -39,7 +39,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +69,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.capture.DiskSpace
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.raw.Sensor
@@ -91,7 +94,9 @@ import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Main: the start, or the running recording's card, above the list of recordings by day, newest
@@ -163,6 +168,14 @@ fun MainScreen(
     val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
     val batteryInOffer = offered != null && batteryOptimised && offered.unclean.cause.batteryMayBeWhy
     val batterySuggestion = if (loaded && offered == null) BatterySuggestion.of(list.recordings, batteryOptimised, batteryAnsweredWallMs) else null
+    // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
+    // with nothing recording, as the list is read again, and on coming back from freeing space.
+    // During a recording the card says it, from what the capture service looks at.
+    var spaceLooks by remember { mutableIntStateOf(0) }
+    val freeBytes by produceState<Long?>(null, running == null, list, spaceLooks) {
+        value = if (running == null) withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(context) } else null
+    }
+    val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, inBin.sumOf { binned -> binned.contents.recordings.sumOf { it.bytes } }) else null
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
@@ -224,11 +237,13 @@ fun MainScreen(
                 }
             }
         }
-        // What goes above the list: a failure to start, the suggestion about battery optimisation,
-        // then the running recording's card, or the offer to resume and the buttons to start one.
+        // What goes above the list: a failure to start, the warning that space is running out, the
+        // suggestion about battery optimisation, then the running recording's card, or the offer to
+        // resume and the buttons to start one.
         val top: @Composable () -> Unit = {
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
+                spaceWarning?.let { SpaceWarningPanel(it, onReturned = { spaceLooks++ }) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,

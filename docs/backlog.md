@@ -27,17 +27,6 @@ every build, the test phone's installed build has updated to it without an unins
 device, with the date), CI's secrets and expected certificate digest name the new key, and a
 decision records it.
 
-## Warn before the disk fills
-
-Nothing checks free space before or during a recording. A full disk now fails the recording
-loudly: the failed write's fragment is ended before the next record (`RawWriter`), and recovery
-reports what it could not read or write instead of throwing (`CaptureRecovery.inspect`). An hour
-of recording takes about 36 MB on the test phone (a 36 MB recording of about an hour, 2026-11-27).
-A deleted recording keeps its space for 30 days in the bin (decision `0020`), so the warning
-should say when emptying the bin would free enough. Done when the app warns before starting with
-too little space for a night, and during a recording when space runs low, with the thresholds
-chosen by the owner.
-
 ## Say what the stored times measure
 
 - ECG, accelerometer and heart-rate frames are stamped on the intake thread as the SDK's flow

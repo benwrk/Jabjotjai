@@ -107,4 +107,26 @@ class NotificationContentTest {
             content,
         )
     }
+
+    private fun spaceLeft(freeBytes: Long?) =
+        NotificationContent.of(MonitorSnapshot.EMPTY, nowMonoNs = 5 * second, readFailed = false, screenOn = true, freeBytes = freeBytes).spaceLeftBytes
+
+    @Test
+    fun theSpaceLeftIsSaidOnlyUnderAGigabyteAndOnlyToTheMegabyte() {
+        assertEquals(null, spaceLeft(1_000_000_000))
+        assertEquals(999_000_000L, spaceLeft(999_999_999))
+        assertEquals(0L, spaceLeft(999_999))
+        assertEquals(null, spaceLeft(null))
+    }
+
+    @Test
+    fun theSpaceShrinkingWithinAMegabyteLeavesTheNotificationAsItIs() {
+        // As a recording writes, the space falls by kilobytes a second; the content, and so the
+        // notification, changes only once a megabyte is gone.
+        val before = NotificationContent.of(MonitorSnapshot.EMPTY, 5 * second, readFailed = false, screenOn = true, freeBytes = 500_900_000)
+        val after = NotificationContent.of(MonitorSnapshot.EMPTY, 6 * second, readFailed = false, screenOn = true, freeBytes = 500_010_000)
+        val next = NotificationContent.of(MonitorSnapshot.EMPTY, 7 * second, readFailed = false, screenOn = true, freeBytes = 499_990_000)
+        assertEquals(before, after)
+        assertEquals(499_000_000L, next.spaceLeftBytes)
+    }
 }
