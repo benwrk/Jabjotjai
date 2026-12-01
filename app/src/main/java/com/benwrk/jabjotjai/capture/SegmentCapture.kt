@@ -96,11 +96,18 @@ class SegmentCapture(private val writer: RawWriter) {
     /**
      * Writes `stream_silent` for each watched stream that has delivered nothing for [SILENCE_NS] by
      * [now], once, as soon as that runs out (decision `0028`). The owner calls it every second or so.
+     *
+     * Delivered means arrived, as [arrivedNs] gives it for a stream, not written: frames that
+     * arrived while a slow write or sync held the capture thread are still waiting to be written,
+     * and a stream that kept delivering would otherwise read as silent, then heard again at a time
+     * before that.
      */
-    fun checkSilence(now: Stamp) {
+    fun checkSilence(now: Stamp, arrivedNs: (String) -> Long?) {
         if (ended) return
-        for ((stream, sinceNs) in heardSince) {
-            if (stream in silent || now.monoNs - sinceNs < SILENCE_NS) continue
+        for ((stream, heardNs) in heardSince) {
+            if (stream in silent) continue
+            val sinceNs = maxOf(heardNs, arrivedNs(stream) ?: heardNs)
+            if (now.monoNs - sinceNs < SILENCE_NS) continue
             write(EventRecord(wallMs = now.wallMs, monoNs = now.monoNs, event = RawEvents.STREAM_SILENT, stream = stream, sinceMonoNs = sinceNs))
             silent += stream
         }

@@ -1,6 +1,8 @@
 package com.benwrk.jabjotjai.capture
 
+import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -131,6 +133,44 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
+    @Test
+    fun framesTakenBeforeAStopAreWrittenBeforeTheEnd() {
+        val file = File(temp.root, "segment.jsonl")
+        val writer = RawWriter.createWithSync(file, monoNs = clock::monoNs, syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})
+        val sensor = SdkLikeSensor()
+        val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), clock, scope, intakeExecutor.asCoroutineDispatcher())
+        scope.launch { link.connect() }
+        assertTrue("the ECG stream was never collected", sensor.collected.await(5, TimeUnit.SECONDS))
+        assertTrue("the accelerometer stream was never collected", sensor.accCollected.await(5, TimeUnit.SECONDS))
+
+        // The capture thread is held, as by a slow write, and Stop comes while it is: the frames
+        // that arrive after it are taken and stamped, and wait behind the stop to be written. Both
+        // streams deliver, so whichever a stop ends first has frames waiting: the one ended later
+        // could write its own while the stop waits for the first.
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        captureExecutor.execute {
+            holding.countDown()
+            release.await()
+        }
+        assertTrue("the capture thread was never held", holding.await(5, TimeUnit.SECONDS))
+        val stopping = scope.launch { link.stop("test") }
+        val sent = (0 until 20).map { listOf(it.toLong()) }
+        sent.indices.forEach {
+            sensor.deliver(ecgFrame(it))
+            sensor.deliver(accFrame(it))
+        }
+        assertTrue("the intake did not take every frame", clock.awaitIntakeStamps(2 * sent.size, timeoutMs = 5_000))
+        release.countDown()
+        runBlocking { stopping.join() }
+
+        val records = written(file)
+        assertEquals("frames dropped by the SDK's buffer: ${sensor.dropped.get()}", sent, records.filterIsInstance<EcgRecord>().map { it.tNs })
+        assertEquals(sent, records.filterIsInstance<AccRecord>().map { it.tNs })
+        assertTrue("the end is not last: ${records.last()}", records.last() is EndRecord)
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
     /**
      * The SDK reports a feature ready more than once on one connection, and starting heart rate again
      * on each report once lost it for a whole recording (see `PolarH10Link.startStream`), so a stream
@@ -235,6 +275,7 @@ class PolarH10LinkTest {
     private fun linked(): Linked = Linked().also { runBlocking { withContext(captureDispatcher) { it.link.connect() } } }
 
     private fun ecgFrame(index: Int) = PolarEcgData(listOf(EcgSample(index.toLong(), 100)))
+    private fun accFrame(index: Int) = PolarAccelerometerData(listOf(PolarAccelerometerData.PolarAccelerometerDataSample(index.toLong(), 1, 2, 3)))
 
     private fun written(file: File): List<RawRecord> =
         file.readLines().filter { it.isNotBlank() }.map { (RawCodec.decode(it) as RawLine.Record).record }
@@ -283,6 +324,7 @@ class PolarH10LinkTest {
      */
     private class SdkLikeSensor : SensorApi {
         private val ecgBuffers = CopyOnWriteArraySet<Channel<PolarEcgData>>()
+        private val accBuffers = CopyOnWriteArraySet<Channel<PolarAccelerometerData>>()
 
         @Volatile
         private var callback: PolarBleApiCallbackProvider? = null
@@ -290,10 +332,16 @@ class PolarH10LinkTest {
         private val taken = AtomicInteger()
         val dropped = AtomicInteger()
         val collected = CountDownLatch(1)
+        val accCollected = CountDownLatch(1)
 
         /** What the SDK does with each frame the sensor sends: offers it to every collector's buffer. */
-        fun deliver(frame: PolarEcgData) {
-            for (buffer in ecgBuffers) {
+        fun deliver(frame: PolarEcgData) = offer(ecgBuffers, frame)
+
+        /** As [deliver], for the accelerometer. */
+        fun deliver(frame: PolarAccelerometerData) = offer(accBuffers, frame)
+
+        private fun <T> offer(buffers: Set<Channel<T>>, frame: T) {
+            for (buffer in buffers) {
                 if (buffer.trySend(frame).isSuccess) accepted.incrementAndGet() else dropped.incrementAndGet()
             }
         }
@@ -322,9 +370,15 @@ class PolarH10LinkTest {
 
         override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = settingsFor(feature)
 
-        override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = callbackFlow {
-            val buffer = Channel<PolarEcgData>(Channel.BUFFERED)
-            ecgBuffers += buffer
+        override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = sdkLike(ecgBuffers, collected)
+
+        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
+            sdkLike(accBuffers, accCollected)
+
+        /** A stream whose collector gets its own buffer in [buffers], as the SDK gives one; [collected] counts down once it has. */
+        private fun <T> sdkLike(buffers: MutableSet<Channel<T>>, collected: CountDownLatch): Flow<T> = callbackFlow {
+            val buffer = Channel<T>(Channel.BUFFERED)
+            buffers += buffer
             launch {
                 for (frame in buffer) {
                     taken.incrementAndGet()
@@ -333,13 +387,10 @@ class PolarH10LinkTest {
             }
             collected.countDown()
             awaitClose {
-                ecgBuffers -= buffer
+                buffers -= buffer
                 buffer.cancel()
             }
         }
-
-        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
-            flow { awaitCancellation() }
 
         override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow { awaitCancellation() }
 

@@ -24,9 +24,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Connects to one H10 and turns everything the SDK reports into records in [segment]: connection
@@ -69,10 +71,31 @@ class PolarH10Link(
         api.connectToDevice(address)
     }
 
-    /** Stops every stream, disconnects, and ends the segment. Call it on [scope]. */
+    /**
+     * Completed by [stop]: every stream stops taking frames from the SDK, and writes those it took
+     * (see [stampedOnArrival]).
+     */
+    private val closing = Job()
+
+    /** When each stream's latest frame arrived, on the device's monotonic clock, set on [intake]. */
+    private val arrivedNs = ConcurrentHashMap<String, Long>()
+
+    /** When [stream]'s latest frame arrived, on the device's monotonic clock; null if none has. */
+    fun lastArrivalNs(stream: String): Long? = arrivedNs[stream]
+
+    /**
+     * Stops every stream, disconnects, and ends the segment. Call it on [scope].
+     *
+     * Each stream first stops taking frames from the SDK and writes those it already took, stamped
+     * when they arrived, before the end: cancelling it would drop them, and the file would read as
+     * if the sensor had sent nothing in its last moments. A stream still being set up, or one whose
+     * writes keep the capture thread longer, is given [DRAIN_MS], then cancelled.
+     */
     suspend fun stop(reason: String) {
         if (stopped) return
         stopped = true
+        closing.complete()
+        withTimeoutOrNull(DRAIN_MS.milliseconds) { streams.values.forEach { it.job.join() } }
         streams.values.forEach { it.job.cancelAndJoin() }
         streams.clear()
         api.setApiCallback(SilentCallback)
@@ -107,10 +130,26 @@ class PolarH10Link(
      * writes and syncs the file, any wait of 64 frames there, about 11 s of accelerometer frames at
      * the pace the test sensor sent them, would lose frames and leave no gap to show for it.
      * [intake] does nothing else, so it keeps that buffer empty. A frame kept waiting here costs
-     * memory until it is written; one dropped in the SDK is gone.
+     * memory until it is written; one dropped in the SDK is gone. The arrival is also kept for
+     * [lastArrivalNs], so a stream is judged silent by when it delivered, not when it was written.
      */
-    private fun <T> Flow<T>.stampedOnArrival(): Flow<Arrival<T>> =
-        map { Arrival(clock.stamp(), it) }.flowOn(intake).buffer(Channel.UNLIMITED)
+    private fun <T> Flow<T>.stampedOnArrival(stream: String): Flow<Arrival<T>> = channelFlow {
+        val taking = launch(intake) {
+            this@stampedOnArrival.collect { frame ->
+                val stamp = clock.stamp()
+                arrivedNs[stream] = stamp.monoNs
+                send(Arrival(stamp, frame))
+            }
+        }
+        // [stop] ends the taking, not the stream: the channel then closes once what was taken is
+        // collected, where a cancelled collector would drop it.
+        val closer = launch {
+            closing.join()
+            taking.cancel()
+        }
+        taking.join()
+        closer.cancel()
+    }.buffer(Channel.UNLIMITED)
 
     private fun event(stamp: Stamp, event: String) = EventRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, event = event)
 
@@ -246,7 +285,7 @@ class PolarH10Link(
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ECG)
         val selected = StreamSettings.choose(available.settings, preferred = emptyMap())
         recordSettings(RawStreams.ECG, available, selected)
-        api.startEcgStreaming(address, PolarSensorSetting(selected)).stampedOnArrival().collect { (stamp, data) ->
+        api.startEcgStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ECG).collect { (stamp, data) ->
             val samples = data.samples.map {
                 it as? EcgSample ?: throw IllegalStateException("unexpected ECG sample type ${it::class.simpleName}")
             }
@@ -258,7 +297,7 @@ class PolarH10Link(
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ACC)
         val selected = StreamSettings.choose(available.settings, preferred = ACC_PREFERRED)
         recordSettings(RawStreams.ACC, available, selected)
-        api.startAccStreaming(address, PolarSensorSetting(selected)).stampedOnArrival().collect { (stamp, data) ->
+        api.startAccStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ACC).collect { (stamp, data) ->
             val samples = data.samples
             stored {
                 segment.frame(
@@ -277,7 +316,7 @@ class PolarH10Link(
 
     private suspend fun streamHr() {
         stored { segment.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
-        api.startHrStreaming(address).stampedOnArrival().collect { (stamp, data) ->
+        api.startHrStreaming(address).stampedOnArrival(RawStreams.HR).collect { (stamp, data) ->
             // Each field by name, not destructured, though the IDE's DestructuringDeclaration
             // inspection offers to: destructuring goes by the SDK's field order, and its sample holds
             // three Ints and three Booleans in a row, so a reordering would still compile and write
@@ -332,6 +371,9 @@ class PolarH10Link(
     }
 
     companion object {
+        /** How long [stop] waits for the streams to write what they took before cancelling them. */
+        private const val DRAIN_MS = 1_000L
+
         /**
          * 200 Hz and 8 G: the highest rate and range the H10 offers, "sample rates of 25Hz, 50Hz, 100Hz
          * and 200Hz and range of 2G, 4G and 8G" (polar-ble-sdk `documentation/products/PolarH10.md`,

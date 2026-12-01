@@ -196,8 +196,24 @@ class SegmentCaptureTest {
 
     @Suppress("SameParameterValue") // Its stream named, as started and silentSince name theirs.
     private fun heard(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_HEARD, stream = stream)
-    private fun checkSilenceAt(monoNs: Long) = segment.checkSilence(Stamp(monoNs / 1_000_000, monoNs))
+    private fun checkSilenceAt(monoNs: Long, arrivedNs: (String) -> Long? = { null }) = segment.checkSilence(Stamp(monoNs / 1_000_000, monoNs), arrivedNs)
     private fun end(monoNs: Long) = segment.end(Stamp(monoNs / 1_000_000, monoNs), "user_stop")
+
+    @Test
+    fun aStreamWhoseFramesArrivedButWaitToBeWrittenIsNotSilent() {
+        segment.start(header)
+        segment.event(started(1 * second, RawStreams.ECG))
+        segment.frame(ecg(2 * second, 10))
+        // The capture thread was held from 2 s to 13 s; frames kept arriving, the last at 12.5 s.
+        checkSilenceAt(13 * second) { stream -> if (stream == RawStreams.ECG) 12 * second + second / 2 else null }
+        segment.frame(ecg(3 * second, 11))
+        // Once it truly delivers nothing for 10 s, it is silent since its last arrival.
+        checkSilenceAt(23 * second) { 12 * second + second / 2 }
+        end(24 * second)
+
+        val events = written().filterIsInstance<EventRecord>().filter { it.event != RawEvents.STREAM_STARTED }
+        assertEquals(listOf(silentSince(23 * second, RawStreams.ECG, sinceMonoNs = 12 * second + second / 2)), events)
+    }
 
     @Test
     fun aStreamThatNeverDeliversIsWrittenSilentOnceWhenTenSecondsRunOut() {
