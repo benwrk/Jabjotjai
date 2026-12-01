@@ -39,14 +39,14 @@ because uninstalling deletes them.
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/main.png" alt="Main titled Jabjotjai with its version: the running recording's card, a strip of its ECG over its start, length, heart rate, size, interruption in amber and the sensor's readings, then Past recordings, each on a row with when it started and ended, a raised +1 for one that ran past midnight, how long it ran, its size and a menu" width="260"></td>
+    <td><img src="docs/screenshots/main.png" alt="Main titled Jabjotjai with its version: the running recording's card, its start, length, sensor and size over its interruption in amber, then a strip of its ECG, then the sensor's readings and its heart rate; then Past recordings, each on a row with when it started and ended, a raised +1 for one that ran past midnight, how long it ran and a menu, a line under it for its sensor and size, and one in amber for what it lost" width="260"></td>
     <td><img src="docs/screenshots/fast-scroller.gif" alt="Dragging the thumb at the edge of Main's list, its bubble naming each day it reaches" width="260"></td>
     <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, its sensor, its interruptions, how it ended and its size, with Open in the monitor and Move to bin as icons on its top bar" width="260"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed and gain" width="260"></td>
-    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped and why, above New recording, greyed until the offer is answered" width="260"></td>
-    <td></td>
+    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped and why, above New recording, greyed until the offer is answered, and the stopped recording's row, Stopped unexpectedly (cause unknown) in amber" width="260"></td>
+    <td><img src="docs/screenshots/restricted-warning.png" alt="Main's warning, in amber, that recordings stop when you leave the app, since the battery settings restrict it in the background, with Let it run unrestricted, above the running recording's card" width="260"></td>
   </tr>
 </table>
 
@@ -82,7 +82,7 @@ because uninstalling deletes them.
 - **Lock it against stray touches**, for exercise: locked, the monitor takes no touch until the
   lock is slid down, keeps the screen upright or sideways as it was, and can dim it.
 - **An optional beep at each beat**, with its own volume, in the foreground or in the background
-  too.
+  too, every beep alike on Bluetooth headphones as well.
 - **Nothing is hidden by the display**: a peak that runs off the edge of its row is drawn on the
   edge and marked as clipped.
 - **Landscape or portrait**, filling the screen either way, and under the camera too if you
@@ -98,14 +98,17 @@ because uninstalling deletes them.
 
 **Your recordings, kept and listed**
 
-- **The running recording, live on Main**: a strip of its ECG across its card, its heart rate
-  beside the monitor's heart, lit at each beat, how long it has run, its size as it grows, and the
-  sensor's connection, gaps, battery and skin contact. A tap opens the monitor.
+- **The running recording, live on Main**: its card gives when it started, how long it has run, its
+  sensor and its size as it grows, and in amber the time not recorded; then a strip of its ECG from
+  edge to edge; then the sensor's connection, gaps, battery and skin contact, and its heart rate
+  beside the monitor's heart, lit at each beat. A tap opens the monitor.
 - **Every recording in one list**, newest first: one row from start to stop however often it was
-  interrupted, with when it started and ended, how long it ran, its size, and in amber the time not
-  recorded. A thumb at the list's edge scrolls it fast, naming the day it reaches.
+  interrupted, with when it started and ended and how long it ran, then a line each for its sensor
+  and size, how it ended when that was not by Stop, and the time not recorded, those two in amber. A
+  thumb at the list's edge scrolls it fast, naming the day it reaches.
 - **One button to start**: New recording names the sensor it connects to, the one you used last or
-  chose, without a scan. Beside it, the sensor's mark with a cog chooses another.
+  chose, without a scan. Beside it, the sensor's mark with a cog chooses another from those in
+  range.
 - **A tap plays a recording** in the monitor from its start, with your traces and the same playback
   controls, even while another is recording. Its ⋮ menu holds its details and Move to bin.
 - **Move to the bin**, which keeps a recording for 30 days, with Undo and Restore. Hold a row to
@@ -118,12 +121,21 @@ because uninstalling deletes them.
   interval, connection, gaps, the sensor's battery and skin contact. It is shown on the lock
   screen, and the app asks for it to be shown as a Live Update where the device supports one.
 - **Swiping the app away does not stop a recording.** After an app update the recording usually
-  resumes by itself; when it does not, or if the app is stopped any other way, it offers to resume
-  the recording the next time it is opened, saying why it stopped, and the time in between is kept
-  as a gap.
+  resumes by itself, at the latest when the app is next opened, and after a restart of the device
+  once it is unlocked. If the app is stopped any other way, it offers to resume the recording the
+  next time it is opened, saying why it stopped, and the time in between is kept as a gap.
+- **Tells you when a recording stops** other than by Stop or a force-stop, even with nothing of the
+  app running: within minutes, a notification says why and when, with Resume. Where the app runs
+  unrestricted, it resumes a recording the operating system or an update stopped instead, and says
+  so.
+- **Warns before a recording is lost**: Main says while the battery settings would stop a recording
+  soon after you leave the app, while notifications are off, and when the device has under 2 GB
+  left, with how many hours of recording that holds. During a recording, under 1 GB left is said on
+  its card and in its notification.
 - **Suggests letting it run unrestricted** while battery optimisation is on, which can end an
   overnight recording: once, when the app is first opened, and again after the operating system
-  stops it during a recording. Not now puts the suggestion away.
+  stops it during a recording. Running unrestricted also lets the app resume, by itself, more of the
+  recordings that stop unexpectedly. Not now puts the suggestion away.
 
 **Honest data**
 
@@ -142,19 +154,27 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **The app opens where you left it**, and the monitor opens only when you tap the running
-  recording's card. Back from the monitor goes to Main, and Back can no longer reach the sensor
-  picker while a recording runs.
-- **One way to start**: New recording, a large button at the top of Main, names its sensor; the
-  sensor's mark with a cog beside it chooses another, and the picker now only chooses, then
-  returns to Main. A new recording's card comes in where the button was, with "Recording started".
-- **Battery optimisation is suggested, not warned of**: once, when the app is first opened, and
-  again after the operating system stops the app during a recording, in place of the monitor's
-  amber battery icon.
-- **A stopped recording is answered first**: while the offer to resume it shows, New recording
-  waits, and says so when tapped.
-- **Losing Bluetooth no longer crashes the app**: Resume asks for it again, and a recording ended
-  by a permission being changed says so, rather than that the cause is unknown.
+- **A recording that stops is said, even with the app gone**: within minutes of a stop other than
+  Stop or a force-stop, a notification, "Recording stopped", says why and when, with Resume. Where
+  the app runs unrestricted, a recording the operating system or an update stopped is resumed
+  instead, and one a restart of the device stopped resumes once it is unlocked.
+- **Warnings before a recording is lost**, in amber on Main: while the battery settings would stop
+  a recording soon after you leave the app, as Restricted and Samsung's Sleeping apps and Deep
+  sleeping apps do; while notifications are off; and when the device runs low on space, with Free up
+  space. Notifications are now asked for on their own, saying what is lost without them, and
+  turning them on during a recording brings its notification back.
+- **The running recording's card reads from the top down**: its start, length, sensor and size
+  first, then its ECG strip, then the sensor's readings and heart rate. It holds still as the
+  recording grows.
+- **A row gives a recording's details a line each**, as its card does: its sensor and size; how it
+  ended, only when that was not by Stop, as "Stopped unexpectedly (an update)"; and what it lost,
+  those two in amber. A recording's page words its end the same way.
+- **An update resumes the recording more often**: when the operating system does not tell the app
+  it was updated, the app resumes the recording once opened, where it offered to before.
+- **Every beep sounds alike on Bluetooth headphones**, without the crackle at its end.
+- **The sensor picker lists only the sensors in range**, so an H10 asleep or out of range no
+  longer shows there.
+- **A fault, such as a scan that failed, is in amber**, as a warning is, in place of light blue.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
@@ -187,8 +207,9 @@ your recordings.
 | Permission                                    | Why                                                                           |
 |-----------------------------------------------|-------------------------------------------------------------------------------|
 | Nearby devices (Bluetooth)                    | Finding and connecting to the sensor. Never used for location.                |
-| Notifications                                 | The recording's notification, shown while it runs.                            |
+| Notifications                                 | The recording's notification while it runs, and saying when one stops.        |
 | Foreground service, wake lock                 | Keeping the recording running with the screen off.                            |
+| Run at startup                                | Resuming a recording the device's restart stopped, once it is unlocked.       |
 | Ignore battery optimisations                  | Asking, when you choose it on Main, to let recordings run unrestricted.       |
 | Companion device presence, background running | Declared by a library the app includes; the app's own code does not use them. |
 
@@ -196,8 +217,9 @@ your recordings.
 
 - **No export or sharing.** Recordings are kept in the app's private storage, and the app has no
   way to get them off the device yet.
-- **No guided setup beyond the operating system's own battery optimisation.** Battery management
-  a device's maker adds on top of it is not covered.
+- **No guided setup beyond the operating system's own battery optimisation.** Main warns while the
+  battery settings restrict the app, as far as the operating system reports them, but does not walk
+  you through the battery management a device's maker adds on top of it.
 - **No beat detection of its own.** The flash and the beep follow the beats the sensor reports.
 
 What each version does is in [`docs/spec.md`](docs/spec.md).
