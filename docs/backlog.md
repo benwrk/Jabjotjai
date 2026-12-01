@@ -53,41 +53,6 @@ measured, that frames from builds before the intake thread may be stamped late, 
 different streams need not be in `mono_ns` order, in a note that leaves the 1.0 section as written
 (`docs/rules/raw-format.md`).
 
-## Record frames lost before the app takes them
-
-The SDK hands each stream's frames to the app through a buffer of 64 per collector, filled with
-`trySend` whose result it discards, so a frame that finds the buffer full is dropped and nothing
-reports it (`BlePMDClient.safeParseAndEmit`, `BleHrClient`, `ChannelUtils.monitorNotifications`,
-SDK 9.0.0, read from its bytecode on 2026-11-30). The job that empties that buffer runs where the
-stream is collected. That was the capture thread, which also writes and syncs the file, so any
-wait there of 64 frames, about 11 s of accelerometer frames at the 5.6 a second of raw file
-`20261127T152036Z-31fd`, lost frames. The intake thread now collects the streams and does nothing
-else. A test with a fake sensor that hands frames on the same way loses 135 of 200 frames the old
-way and none now (`PolarH10LinkTest`), and so does the real SDK: on the test phone with the strap
-worn (2026-11-30, `StrapStallTest`, installed with `install -r` and run with `am instrument`), a
-write held for 15 s left one hole of 3,230 ms in the accelerometer's `t_ns` with the streams
-collected on the capture thread, and none with the intake thread; ECG, whose 64 frames last
-about 35 s, lost nothing either way, and neither run disconnected or recorded a stream error.
-
-Frames the app had already taken when Stop came are now written before the `end` record (since
-bed5607). In the files, ordinary stops cannot tell that build from earlier ones. Read on the test
-phone on 2026-12-01, as the `end` record's `mono_ns` minus each stream's last frame's:
-
-- Two stops with that build, the monitor's at 18:59:48 and the notification's at 19:01:21, came
-  within about one frame interval of each stream's last frame: at most 0.545 s for ECG, 0.046 s for
-  accelerometer and 0.887 s for heart rate, against intervals of about 0.54, 0.18 and 1.0 s.
-- So did all 48 earlier stops on the phone, builds 0.1.0 to 0.11.0, apart from one: ECG at most
-  0.579 s and heart rate 0.996 s. The exception is the accelerometer's 0.237 s in
-  `20261128T165511Z-657e`, 1.3 intervals.
-
-So what earlier builds lost on a stop does not show in ordinary stops: it needs frames waiting at
-Stop, which only a test that holds them back would produce.
-
-Still open: an intake thread starved of the CPU for that long would still lose frames, and a hole
-in a stream's `t_ns` with no gap record is a missing stretch, which `AGENTS.md` rules out. Done when
-a frame lost before the app takes it shows in the raw file as a gap or an event, or a decision
-records why the sensor's own times are enough to find one.
-
 ## Test interrupted recordings in CI, without a sensor
 
 The stop-and-resume paths of decision `0013` (an update, Force stop, a kill that the operating

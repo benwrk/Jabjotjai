@@ -43,3 +43,18 @@ by the owner on 2026-12-01.
 so. Left because the app cannot write one: a segment id is its start time plus a random suffix.
 Would change once the app reads files it did not write itself, such as from an import or a sync.
 Found by the same review, traced from the code; closed by the owner on 2026-12-01.
+
+## A frame the sensor's SDK drops before the app takes it leaves no gap record
+
+The SDK hands each stream's frames over through a buffer of 64, filled with `trySend` whose result
+it discards, so a frame that finds it full is dropped without a word (`BlePMDClient.safeParseAndEmit`,
+`BleHrClient`, `ChannelUtils.monitorNotifications`, SDK 9.0.0, read from its bytecode on
+2026-11-30). A thread of the app's own takes them and does nothing else, so a loss now needs that
+thread kept from the CPU for about 11 s of accelerometer frames, 35 s of ECG or 64 s of heart rate;
+with it, a write held for 15 s on the test phone lost nothing (2026-11-30, `StrapStallTest`). Left
+because the loss stays visible: each ECG and accelerometer sample carries the sensor's own time,
+so a hole shows as a jump in it, and finding one is analysis, not the writer's to decide (decisions
+`0004` and `0028`). Heart rate has no sensor time, but the silence check counts from each frame's
+arrival on that same thread, so a stream it has not heard from for 10 s is written as
+`stream_silent` while the capture thread runs. Would change if frames are ever found lost this way.
+Closed by the owner on 2026-12-01.
