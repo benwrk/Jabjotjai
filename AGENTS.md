@@ -45,7 +45,7 @@ same paths and a one-line pointer to the rule, which appears when a matching fil
 
 ## Decisions — search, do not load
 
-`docs/decisions/` is an append-only archive, so it is not imported. **Before changing anything
+`docs/decisions/` is an archive, so it is not imported. **Before changing anything
 non-obvious, search it for a prior decision**, and check `status: Open` entries before assuming
 an answer to a question they record. When you make a decision that earns an entry, write one.
 

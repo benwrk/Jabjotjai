@@ -79,16 +79,19 @@ in whichever direction is convenient today.
 
 Write it when the decision is made, not at the end of the task.
 
-## Entries are append-only
+## Edit an entry, or keep it and write a new one
 
-Once pushed, that is. An entry that has not been pushed yet is still a draft: edit it, or fold a
-later change into it, rather than writing a second entry against it (the owner's rule,
-2026-12-01). Check with `git branch -r --contains <commit>` that the commit adding it is on no
-remote branch.
+**Edit an entry in place where that makes sense, pushed or not** (the owner's rule, 2026-12-01):
+when the decision still stands and the edit makes it clearer or more complete, such as its wording,
+a detail of it, a consequence it has since had, or a fact it did not rest on. An entry not yet
+pushed is still a draft: fold a later change into it rather than write a second entry against it.
 
-Never rewrite a pushed entry to change its meaning. To change a decision, write a **new** numbered
-entry and add a single pointer line to the old one's header. That pointer is the only edit ever
-made to an existing entry's text:
+**Keep the entry, and write a new one, where keeping it makes more sense**: when the decision is
+reversed or replaced, part of it changes, a fact it rested on proves wrong, or an open question it
+records is answered. What was decided then, and why, is history worth keeping, and "why we changed
+our mind" is often the most useful thing in the log. Never edit an entry so that it no longer says
+what was decided at the time. The new entry points at the old, and the old gains one pointer line in
+its header:
 
 | Relationship             | New entry says | Old entry gains  |
 | ------------------------ | -------------- | ---------------- |
@@ -100,8 +103,7 @@ made to an existing entry's text:
 The old entry's `status` also changes, to `Superseded` or `Resolved`: that is metadata about
 whether the entry is still current, not a change to what it says. Write both pointers every
 time: a missing back-pointer makes a superseded entry look current at the place someone reads it.
-Superseded entries are kept, not deleted, because "why we changed our mind" is often the most
-useful thing in the log.
+Superseded entries are kept, not deleted.
 
 ## Every entry needs frontmatter
 
