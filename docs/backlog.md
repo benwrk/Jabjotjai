@@ -245,21 +245,21 @@ The other mechanism this entry used to track, the path-scoped pointer, was seen 
 
 ## Make scrubbing hold up when interrupted
 
-Found by reading `MonitorViewModel`, not yet tried on the phone:
+Found by reading `MonitorViewModel`, then tried on the test phone on 2026-12-01
+(`docs/observations/scrubbing-the-monitor-on-the-test-phone.md`):
 
-- A drag that starts and never finishes, such as one cut short by rotating the device mid-drag
-  (the activity is recreated and the view model kept), leaves `beforeScrub` and `scrubTarget`
-  set. After that, LIVE, the jumps and seeking all return to a paused moment, and playing on
-  moves the playhead over a frozen trace, until another drag finishes. Whether Material 3's
-  `Slider` skips `onValueChangeFinished` when it leaves the screen is unverified.
-- `readMoment` waits for the first line after the target, so a scrub near "now" while the sensor
-  is disconnected never ends; the scrub targets are collected one after another, so every later
-  one waits behind it until the finger lifts.
-- A drag from live does not clear the earlier picture the way leaving live does, so a quick
-  release shows a moment from an earlier visit until the past reader catches up.
+- **A drag cut short by rotating the device leaves the monitor stuck in the past**, as read: LIVE
+  stayed paused and Play moved the cursor over a frozen trace until another drag finished. The
+  activity is recreated and the view model kept, with `beforeScrub` and `scrubTarget` still set;
+  whether Material 3's `Slider` skips `onValueChangeFinished` when it leaves the screen is
+  unverified.
+- **A drag held near "now" with the sensor disconnected froze the screen**, and a later position
+  showed only once the finger lifted, as read: `readMoment` waits for the first line after the
+  target, and the scrub targets are collected one after another.
+- **A quick drag from live** showed live's readouts beside empty traces for under 0.4 s, not an
+  earlier visit's moment as read.
 
-Done when each has a test or has been tried on the phone, and none leaves the monitor stuck or
-showing another moment.
+Done when each is fixed, with a test, and none leaves the monitor stuck or showing another moment.
 
 ## Make scrubbing finer as the finger moves up from the timeline
 
@@ -339,14 +339,23 @@ outside the app and recorded here with the evidence.
 
 ## Keep the monitor's indicators current
 
-- `StopQuestion` is process-wide and cleared only when answered, so a question opened from the
-  notification and left unanswered can greet the next recording's monitor (not tried).
-- The clock's 12- or 24-hour format is remembered, so changing it, or the time zone, shows only
-  after the screen is rebuilt.
+Both seen on the test phone on 2026-12-01
+(`docs/observations/the-monitors-indicators-on-the-test-phone.md`):
+
+- **A stop question opened from the notification and left unanswered greets the next recording's
+  monitor**: `StopQuestion` is process-wide and cleared only when answered.
+- **Changing the clock's 12- or 24-hour format, or the time zone, shows only after the screen is
+  rebuilt**: the format is remembered.
 
 Done when each follows its source while the monitor is open, tried on the test phone.
 
 ## Fix smaller inconsistencies in the monitor
+
+- **A waveform row playing through a gap holds a sweep and shows nothing that says so**, seen on
+  the test phone on 2026-12-01 at 18:56: at 1× through the restart's gap (18:51:02 to 18:52:32),
+  the ECG and accelerometer rows held a whole sweep, unchanged for 26 s, while heart rate, contact
+  and the last RR showed "—". Whether the sweep held was the last before the gap, or one left from
+  the moment shown before, was not told apart.
 
 Found by reading, not yet tried on the phone:
 
@@ -357,12 +366,6 @@ Found by reading, not yet tried on the phone:
   10 KB/s, less than the 40 s a slow sweep shows.
 - The past reader is not restarted when the number of sweeps kept changes, and a scrub reads 10 s
   ahead, less than one sweep at 6.25 mm/s.
-
-Seen on the test phone on 2026-12-01 at 18:56, playing the running recording at 1× through the
-restart's gap (18:51:02 to 18:52:32), reached by tapping the timeline: the ECG and accelerometer
-rows held a whole sweep, unchanged for 26 s. Heart rate, contact and the last RR showed "—". A
-waveform row playing through a gap shows nothing that says so. Whether the sweep held is the last
-one before the gap, or one left from the moment shown before the tap, was not told apart.
 
 Done when each is fixed or shown not to happen.
 
@@ -377,12 +380,18 @@ large text and icons).
 
 ## Smaller fixes on the picker and resume screens
 
-- `BluetoothPermissionGate` checks again only after Allow is tapped, so permission granted in
-  Settings still shows the gate on return.
-- The picker restarts scanning, and empties its list, every time the device rotates.
-- Times and the elapsed time are formatted for the default locale, so a locale with other digits
-  leaves the monospaced font; with `supportsRtl` on, a right-to-left locale mirrors the playback
-  bar while the waveforms still run left to right.
+Each seen on the test phone on 2026-12-01
+(`docs/observations/the-picker-and-a-right-to-left-locale-on-the-test-phone.md`):
+
+- **Bluetooth granted in Settings still shows the gate on return**: `BluetoothPermissionGate`
+  checks again only after Allow is tapped.
+- **Turning the device restarts the picker's scan.** Whether its list empties meanwhile was not
+  caught.
+- **A right-to-left locale with other digits** (Arabic, Egypt): times, the batteries and the
+  playback bar's times are formatted for the locale and leave the monospaced font, while the heart
+  rate, the RR and the gap count stay in Western digits; the top bar, the playback bar and the
+  timeline are mirrored while the waveforms still run left to right; and the heart-rate row's label
+  gains a stray mark.
 
 Done when each is fixed and tried on the test phone.
 
@@ -523,8 +532,10 @@ The channel is `IMPORTANCE_LOW`, which Android documents as showing "potentially
 bar (see shouldHideSilentStatusBarIcons())" (`NotificationManager.java`, SDK 37 source, read
 2026-11-28), so a user who hides silent notifications' icons does not get the status-bar heart
 that `docs/spec.md` 0.1 item 4 promises. A higher importance may make a sound or a heads-up
-notification. Done when both have been seen on the test phone with silent icons hidden, and the
-owner has chosen.
+notification. One UI 9 on the test phone has no setting to hide only silent notifications' icons,
+so there the heart showed all day
+(`docs/observations/the-recordings-status-bar-icon-on-one-ui-9.md`); on a device that has one,
+neither importance has been seen. Done when the owner has chosen.
 
 ## Replace the placeholder launcher icon with a designed one
 
