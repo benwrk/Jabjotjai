@@ -89,6 +89,9 @@ class ReadmeScreenshots {
 
             click(await("the offer to resume") { find("Resume") })
             await("a recording running") { Capture.state.value as? CaptureState.Running }
+            // Resuming stays on Main (`docs/spec.md` 0.11 item 1); the running recording's card,
+            // found by its red mark, opens the monitor.
+            click(await("the running recording") { find(RECORDING_NOW) })
             // Long enough for the heart-rate and RR rows to show the live side of the break, short
             // enough that they still show the night before it.
             SystemClock.sleep(LIVE_BEFORE_SHOTS_MS)
