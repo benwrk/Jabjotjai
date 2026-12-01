@@ -10,6 +10,7 @@ date: 2026-11-28
 # 0021 — Recording is tested on an emulator in CI with a fake sensor behind the app's own interface
 
 Amends: `0011`
+Amended by: `0048`
 
 ## Context
 
