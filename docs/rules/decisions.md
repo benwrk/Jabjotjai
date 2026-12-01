@@ -81,21 +81,25 @@ Write it when the decision is made, not at the end of the task.
 
 ## Edit an entry, or keep it and write a new one
 
-It is a trade-off, weighed each time (the owner's rule, 2026-12-01).
+The owner's rule, 2026-12-01: false information is corrected, a changed decision is a new entry.
 
 **An entry not yet pushed is a draft: edit it.** Fold a later change into it rather than write a
 second entry against it.
 
-**Once pushed, leave it as it is and write a new entry.** Others may have read it, and nothing tells
-them it has changed since; a new entry is where they see that it has. This holds above all when the
-decision is reversed or replaced, part of it changes, a fact it rested on proves wrong, or an open
-question it records is answered. What was decided then, and why, is history worth keeping, and "why
-we changed our mind" is often the most useful thing in the log.
+**Correct a fact that was wrong in the entry itself**, pushed or not, and say so under its header
+in one dated line: what was wrong, what is right, and the source, such as `Corrected 2026-12-01:
+a transfer is limited to 2 GB, not unlimited (developer.android.com/…, read 2026-12-01).` Anyone
+who read the entry before then sees that it changed, and git keeps the old wording. If the right
+fact would have changed what was decided, it is not only a correction: write a new entry as well.
 
-**Edit a pushed entry only where a new one would cost more than it tells**: a trivial change, such
-as a wording, a broken link or a detail no one would decide differently for, that would otherwise
-take an entry of its own, or a chain of them, each amending the last. Never edit an entry so that it
-no longer says what was decided at the time.
+**When the decision itself changes, keep the entry and write a new one**: reversed or replaced
+because circumstances changed, changed in part, or an open question it records answered. What was
+decided then, and why, is history worth keeping, and "why we changed our mind" is often the most
+useful thing in the log. Never edit an entry so that it no longer says what was decided at the
+time.
+
+**A trivial edit to a pushed entry is fine**: a wording, a broken link, a detail no one would
+decide differently for.
 
 A new entry points at the old, and the old gains one pointer line in its header:
 
@@ -103,8 +107,10 @@ A new entry points at the old, and the old gains one pointer line in its header:
 | ------------------------ | -------------- | ---------------- |
 | Replaces it entirely     | `Supersedes:`  | `Superseded by:` |
 | Changes part of it       | `Amends:`      | `Amended by:`    |
-| Fixes a factual error    | `Corrects:`    | `Corrected by:`  |
 | Answers an open question | `Resolves:`    | `Resolved by:`   |
+
+Entries written before this rule corrected one another with `Corrects:` and `Corrected by:`; they
+stay as they are.
 
 The old entry's `status` also changes, to `Superseded` or `Resolved`: that is metadata about
 whether the entry is still current, not a change to what it says. Write both pointers every
