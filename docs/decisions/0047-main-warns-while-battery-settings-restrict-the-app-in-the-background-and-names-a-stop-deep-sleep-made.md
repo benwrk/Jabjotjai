@@ -11,8 +11,8 @@ date: 2026-12-01
 
 ## Context
 
-On the test phone (Galaxy S25, Android 17, One UI 9) on 2026-12-01, two of One UI's battery
-settings ended a recording, both by setting the app op `RUN_ANY_IN_BACKGROUND` to `ignore`:
+On the test phone (Galaxy S25, Android 17, One UI 9) on 2026-12-01, three of One UI's battery
+settings ended a recording, each by setting the app op `RUN_ANY_IN_BACKGROUND` to `ignore`:
 
 - **Deep sleeping apps** (Settings, Battery, Background usage limits), with the app in the
   background: within 0.4 s the foreground service was stopped and the process killed, exit reason
@@ -33,6 +33,11 @@ settings ended a recording, both by setting the app op `RUN_ANY_IN_BACKGROUND` t
   60 s later, writing its `end` record with `service_destroyed` and saying "Stopped unexpectedly
   (the app's service ended)". With the app in front a recording started and ran; leaving the app,
   or turning the screen off with it in front, ended it the same way about 61 s later.
+- **Sleeping apps** (the same page as Deep sleeping apps), with the app in the background: the
+  foreground service was demoted at once and the process frozen 10 s later, so capture stopped
+  there; the operating system stopped the service as idle 60 s after the demotion, but the app
+  wrote its `end` record and said "the app's service ended" only when One UI thawed it, 87 s after
+  the freeze. The app's Battery page showed Restricted meanwhile.
 
 `ActivityManager.isBackgroundRestricted` tells an app that "the user has enabled background
 restrictions" for it, in which case "jobs and alarms will not execute and foreground services
