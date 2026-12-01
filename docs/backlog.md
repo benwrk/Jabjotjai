@@ -145,25 +145,6 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## See "Recording resumed" after a restart
-
-`docs/spec.md` 0.12 item 7 (decision `0044`) resumes a recording a restart of the device stopped,
-once it is unlocked. Seen on the test phone on 2026-12-01, restarted by the owner during a
-recording, with build 63dac9d: logcat had "BootReceiver: resuming 20261201T103654Z-fc44, stopped by
-a restart" (the tag is now `CaptureBoot`), and segment `20261201T104045Z-1ef7` started at
-17:40:45.99, 133.79 s of `mono_ns` after boot, continuing `fc44`, whose last line was at 17:38:19.6.
-The restart left no record of the process's exit, so `fc44`'s ending note has no `exit`. The resume
-comes from `ACTION_BOOT_COMPLETED`, which waits for the user: "If you want to access
-credential-protected storage, you need to wait for the user to be unlocked (typically by entering
-their lock pattern or PIN for the first time), after which the ACTION_USER_UNLOCKED and
-ACTION_BOOT_COMPLETED broadcasts are sent" (`Intent.ACTION_LOCKED_BOOT_COMPLETED`, SDK 37 source,
-read 2026-12-01). So the phone was unlocked by 17:40:46; when exactly was not measured.
-
-No "Recording resumed" notice was left: the capture service's start cancelled every stopped notice,
-the one just posted included. It is now posted once the new segment has started (decision `0045`).
-Done when a restart of the test phone during a recording, with a build that posts it so, has left
-"Recording resumed" once unlocked, with the date. It needs the owner to unlock the phone.
-
 ## See "No H10 found" on the test phone
 
 `docs/spec.md` 0.10 item 17: with no sensor in range, the picker says "No H10 found" in the middle
