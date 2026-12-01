@@ -645,15 +645,18 @@ The current scope.
    with Free up space opening the operating system's own screen for it. During a recording, under
    1 GB left is said in amber on the running recording's card and first in its notification,
    looked at once a minute. Before, running out of space ended a recording with an error.
-7. **A recording that stops is said, even with nothing of the app running** (decision `0044`). A
-   watchdog alarm, kept 5 minutes ahead while a recording runs, goes off only once the app has
-   gone, 5 to about 9 minutes after, later in Doze. A stop the app resumes by itself, by the
-   operating system or an update, it resumes and says so, where the app runs unrestricted and has
-   Bluetooth; any other stop but Stop it says as "Recording stopped", why and when, with Resume.
-   An end the app sees itself, other than Stop, is said at once. A restart of the device during a
-   recording cancels every alarm, so the recording is resumed once the device is unlocked after
-   it, and said, or said with Resume without Bluetooth. The notice has a channel of its own,
-   heard, though Do Not Disturb holds it back.
+7. **A recording that stops is said, even with nothing of the app running** (decisions `0044` and
+   `0045`). A watchdog alarm, kept 5 minutes ahead while a recording runs, goes off only once the
+   app has gone: exact where the app runs unrestricted, otherwise inexact and later, 4 to about 9
+   minutes after the stop on the test phone, later in Doze. A stop the app resumes by itself, by
+   the operating system or an update, it resumes where the app runs unrestricted and has
+   Bluetooth; any other stop but Stop, and a resume that could not start, it says as "Recording
+   stopped", why and when, with Resume for that recording. A resume is said once it has started.
+   An end the app sees itself, other than Stop, is said at once. A force-stop cancels the alarm and
+   is offered when the app is next opened. A restart of the device cancels every alarm; a
+   recording it stopped, whose stop left no record of the process's exit, is resumed once the
+   device is unlocked, and any other stop found then is said once. The notice has a channel of its
+   own, heard, though Do Not Disturb holds it back.
 
 ## Later
 

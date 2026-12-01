@@ -8,32 +8,44 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * What to do, once the device is unlocked after starting up, about a recording the restart stopped
- * (`docs/spec.md` 0.12 item 7, decision `0044`), decided apart from Android so it can be tested.
+ * What to do, once the device is unlocked after starting up, about a recording found stopped
+ * (`docs/spec.md` 0.12 item 7, decisions `0044` and `0045`), decided apart from Android so it can be
+ * tested.
  */
 sealed interface BootAction {
-    /** No recording was running when the device went down. */
+    /** Nothing new to say: no recording stopped, or its stop was noticed before this start-up, or came after it. */
     data object None : BootAction
 
-    /** Resume [unclean], and say so. */
+    /** Resume [unclean], which the restart stopped, and say so. */
     data class Resume(val unclean: UncleanEnd) : BootAction
 
-    /** Say that [unclean] stopped when the device restarted, with Resume. */
+    /** Say that the restart stopped [unclean], with Resume: it could not be resumed. */
+    data class NotifyRestart(val unclean: UncleanEnd) : BootAction
+
+    /** Say that [unclean] stopped, for a reason of its own, before the device started up, with Resume. */
     data class Notify(val unclean: UncleanEnd) : BootAction
 
     companion object {
         /**
-         * The restart stopped a recording only if its last line came before the device started up
-         * at [bootWallMs], and within [SHUTDOWN_MS] of it. The broadcast also comes when the app
-         * is first opened after a force-stop (see [BootReceiver]), and then the last line is after
-         * the start-up; a recording stopped longer before is left to the offer to resume, as are
-         * the ones whose last line is unknown.
+         * A stop noticed before the device started up at [bootWallMs], whose note was written then,
+         * was said then or offered since, and a stop whose last line came after the start-up was
+         * made since: the boot broadcast also comes on first opening the app after a force-stop (see
+         * [BootReceiver]), and the offer to resume says that. Otherwise the stop is new, and is said
+         * once. The restart made it only if its last line came within [SHUTDOWN_MS] before the
+         * start-up and the operating system kept no record of the process's exit, as it kept none
+         * for a restart on the test phone on 2026-12-01; then it is resumed where [mayStart].
          */
         fun of(recovery: Recovery, bootWallMs: Long, mayStart: Boolean): BootAction {
             val unclean = (recovery as? Recovery.Found)?.unclean ?: return None
-            val lastWallMs = unclean.note.lastLine?.wallMs ?: return None
-            if (lastWallMs > bootWallMs || bootWallMs - lastWallMs > SHUTDOWN_MS) return None
-            return if (mayStart) Resume(unclean) else Notify(unclean)
+            if (unclean.note.notedWallMs < bootWallMs) return None
+            val lastWallMs = unclean.note.lastLine?.wallMs
+            if (lastWallMs != null && lastWallMs > bootWallMs) return None
+            val byRestart = lastWallMs != null && bootWallMs - lastWallMs <= SHUTDOWN_MS && unclean.note.exit == null
+            return when {
+                byRestart && mayStart -> Resume(unclean)
+                byRestart -> NotifyRestart(unclean)
+                else -> Notify(unclean)
+            }
         }
 
         /** How long before starting up the device may have stopped the recording to go down. */
@@ -60,20 +72,26 @@ class BootReceiver : BroadcastReceiver() {
         val bootWallMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val mayStart = CapturePermissions.REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         when (val action = BootAction.of(CaptureRecovery.find(context), bootWallMs, mayStart)) {
-            BootAction.None -> Log.i(TAG, "no recording was stopped by a restart")
+            BootAction.None -> Log.i(TAG, "nothing new stopped before this start-up")
             is BootAction.Resume -> {
                 Log.i(TAG, "resuming ${action.unclean.running.segment}, stopped by a restart")
-                Capture.resume(context, action.unclean.running)
-                StoppedNotification.resumedAfterRestart(context, action.unclean)
+                // Said by the capture service once the new segment has started (decision `0045`).
+                val notice = StoppedNotification.resumedAfterRestartText(context, action.unclean)
+                if (!Capture.resume(context, action.unclean.running, resumedNotice = notice)) StoppedNotification.stoppedByRestart(context, action.unclean)
             }
-            is BootAction.Notify -> {
+            is BootAction.NotifyRestart -> {
                 Log.i(TAG, "${action.unclean.running.segment} stopped by a restart; cannot resume it without Bluetooth")
                 StoppedNotification.stoppedByRestart(context, action.unclean)
+            }
+            is BootAction.Notify -> {
+                Log.i(TAG, "${action.unclean.running.segment} stopped before this start-up: ${action.unclean.cause}")
+                StoppedNotification.stopped(context, action.unclean)
             }
         }
     }
 
     private companion object {
-        const val TAG = "BootReceiver"
+        // Not "BootReceiver", which the device maker's own boot receiver logs under.
+        const val TAG = "CaptureBoot"
     }
 }

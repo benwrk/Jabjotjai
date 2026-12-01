@@ -235,6 +235,7 @@
     <string name="stopped_unknown_title">Recording may have stopped</string>
     <string name="stopped_unknown_text">Whether the last recording stopped cannot be told. Open the app to see.</string>
     <string name="stopped_ended_text">%1$s.</string>
+    <string name="stopped_not_resumed_text">It could not be resumed. Open the app to resume it.</string>
     <string name="stopped_restart_resumed_text">The device restarted during the recording %1$s, and it resumed once the device was unlocked.</string>
     <string name="stopped_restart_text">The device restarted during the recording %1$s.</string>
     <string name="capture_space_left">%1$s left on this device</string>

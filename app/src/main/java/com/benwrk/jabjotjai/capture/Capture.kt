@@ -143,24 +143,44 @@ object Capture {
 
     /**
      * Starts a new segment with [previous]'s sensor, whose file names [previous] as the segment it
-     * continues, unless the app no longer holds what capturing needs, as [start].
+     * continues, unless the app no longer holds what capturing needs, as [start]. With
+     * [resumedNotice], the capture service says it once the new segment has started (decision
+     * `0045`). Returns whether the start went ahead; false if the app lacks Bluetooth, or if the
+     * operating system refused a start from the background.
      */
-    fun resume(context: Context, previous: RunningCapture) {
-        startIfPermitted(
+    fun resume(context: Context, previous: RunningCapture, resumedNotice: String? = null): Boolean = startIfPermitted(
+        context,
+        CaptureService.startIntent(
             context,
-            CaptureService.startIntent(context, previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment),
-        )
-    }
+            previous.sensorId,
+            previous.sensorName,
+            previous.sensorAddress,
+            continues = previous.segment,
+            resumedNotice = resumedNotice,
+        ),
+    )
 
-    private fun startIfPermitted(context: Context, intent: Intent) {
+    private fun startIfPermitted(context: Context, intent: Intent): Boolean {
+        var started = false
         CapturePermissions.ifPermitted(
             granted = { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED },
-            start = { context.startForegroundService(intent) },
+            start = {
+                started = try {
+                    context.startForegroundService(intent)
+                    true
+                } catch (e: IllegalStateException) {
+                    // ForegroundServiceStartNotAllowedException, an IllegalStateException: the
+                    // operating system refused a start from the background.
+                    Log.w(TAG, "the operating system refused to start the capture service", e)
+                    false
+                }
+            },
             refuse = { missing ->
                 Log.w(TAG, "not starting the capture service: missing $missing")
                 publish(CaptureState.Failed(context.getString(R.string.capture_failed_no_bluetooth)))
             },
         )
+        return started
     }
 
     fun stop(context: Context) {

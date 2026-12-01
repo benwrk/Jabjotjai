@@ -12,6 +12,7 @@ import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCaptureStore
+import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.recordings.Recording
@@ -220,6 +221,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     /** Declines the offer to resume: the app forgets that the recording was running, and it stays listed. */
     fun dismissRecovery() = launchIo {
         RunningCaptureStore.clear(getApplication())
+        // Its notice, if the watchdog or a restart posted one, goes with it: its Resume would find nothing.
+        StoppedNotification.cancel(getApplication())
         mutableRecovery.value = Recovery.None
     }
 

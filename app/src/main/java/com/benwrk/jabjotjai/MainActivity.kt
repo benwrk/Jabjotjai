@@ -35,6 +35,7 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
@@ -95,14 +96,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         askToStopIf(intent)
-        resumeIf(intent)
+        // Not when recreated: the intent it was started with comes back, already acted on.
+        resumeIf(intent, recreated = savedInstanceState != null)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         askToStopIf(intent)
-        resumeIf(intent)
+        resumeIf(intent, recreated = false)
     }
 
     /**
@@ -115,11 +117,19 @@ class MainActivity : ComponentActivity() {
         if (Capture.state.value is CaptureState.Running) StopQuestion.ask()
     }
 
-    /** The stopped recording's notification's Resume opens the app with [EXTRA_RESUME] (decision `0044`). */
-    private fun resumeIf(intent: Intent?) {
-        if (intent?.getBooleanExtra(EXTRA_RESUME, false) != true) return
+    /**
+     * The stopped recording's notification's Resume opens the app with [EXTRA_RESUME], naming the
+     * segment whose recording to resume (decisions `0044` and `0045`). Taken only from the tap
+     * itself: not when the activity is [recreated], nor when it is reopened from Recents, which hands
+     * it the intent its task was started with ("set for you by the system if this activity is being
+     * launched from history", `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, SDK 37 source, read
+     * 2026-12-01), so an old tap can never resume a later recording.
+     */
+    private fun resumeIf(intent: Intent?, recreated: Boolean) {
+        val segment = intent?.getStringExtra(EXTRA_RESUME) ?: return
         intent.removeExtra(EXTRA_RESUME)
-        ResumeRequest.ask()
+        if (recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        ResumeRequest.ask(segment)
     }
 
     companion object {
@@ -131,19 +141,20 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Resume asked for from the stopped recording's notification, until the app has read its recordings
- * and acted on it, whether there was still a recording to resume or not.
+ * The segment whose recording Resume in the stopped recording's notification asked to resume, until
+ * the app has read its recordings and acted on it, whether that recording could still be resumed or
+ * not.
  */
 internal object ResumeRequest {
-    private val mutableAsked = MutableStateFlow(false)
-    val asked: StateFlow<Boolean> = mutableAsked.asStateFlow()
+    private val mutableAsked = MutableStateFlow<String?>(null)
+    val asked: StateFlow<String?> = mutableAsked.asStateFlow()
 
-    fun ask() {
-        mutableAsked.value = true
+    fun ask(segment: String) {
+        mutableAsked.value = segment
     }
 
     fun done() {
-        mutableAsked.value = false
+        mutableAsked.value = null
     }
 }
 
@@ -244,20 +255,24 @@ private fun App(
             }
         }
     }
-    // Resume from the stopped recording's notification (decision `0044`): once the recordings are
-    // read, and recovery with them, the stopped recording is resumed as Resume would; the request
-    // goes either way, so it can never resume a later one.
+    // Resume from the stopped recording's notification (decisions `0044` and `0045`): once the
+    // recordings are read, and recovery with them, the recording of the segment it names is resumed,
+    // as Resume would; if that is no longer the one to resume, the notice goes. The request goes
+    // either way.
     val resumeAsked by ResumeRequest.asked.collectAsState()
     val loaded by recordingsViewModel.loaded.collectAsState()
     LaunchedEffect(resumeAsked, loaded, recovery) {
-        if (!resumeAsked || !loaded) return@LaunchedEffect
+        val asked = resumeAsked ?: return@LaunchedEffect
+        if (!loaded) return@LaunchedEffect
         ResumeRequest.done()
-        val found = recovery as? Recovery.Found ?: return@LaunchedEffect
-        if (running == null) {
-            withBluetooth {
-                Capture.resume(context, found.unclean.running)
-                justStarted = true
-            }
+        val found = (recovery as? Recovery.Found)?.takeIf { it.unclean.running.segment == asked }
+        if (found == null || running != null) {
+            StoppedNotification.cancel(context)
+            return@LaunchedEffect
+        }
+        withBluetooth {
+            Capture.resume(context, found.unclean.running)
+            justStarted = true
         }
     }
 

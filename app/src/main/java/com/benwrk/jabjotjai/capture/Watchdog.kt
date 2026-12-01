@@ -1,38 +1,77 @@
 package com.benwrk.jabjotjai.capture
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 
 /**
  * Notices a recording that stopped while nothing of the app was running to notice (`docs/spec.md`
- * 0.12 item 7, decision `0044`). While a segment is captured, an alarm is kept [ARM_AHEAD_MS] ahead,
- * moved on every minute; Stop cancels it. If it ever goes off, the process that kept moving it is
- * gone, and [WatchdogReceiver] looks at what recovery finds.
+ * 0.12 item 7, decisions `0044` and `0045`). While a segment is captured, an alarm is kept
+ * [ARM_AHEAD_MS] ahead, moved on every [MOVE_EVERY_MS] by the capture loop; any end the capture
+ * service sees cancels it, and so does a force-stop: "the system also cancels all pending intents
+ * when the app enters the stopped state" (developer.android.com/about/versions/15/
+ * behavior-changes-all, read 2026-12-01). If it goes off, the process that kept moving it is gone,
+ * and [WatchdogReceiver] looks at what recovery finds.
  *
- * The alarm is inexact and allowed while idle, so it needs no permission and goes off in Doze, but
- * late: the system "will not dispatch these alarms more than about every minute", and "when in
- * low-power idle modes this duration may be significantly longer, such as 15 minutes"
- * (`AlarmManager.setAndAllowWhileIdle`, SDK 37 source, read 2026-12-01).
+ * Where the app may schedule exact alarms, which it may when the user let it run unrestricted, the
+ * alarm is exact: it goes off "at a nearly precise time in the future, even if battery-saving
+ * measures are in effect" (developer.android.com/develop/background-work/services/alarms/schedule),
+ * and alarms set so "will be allowed to start a foreground service even if the app is in the
+ * background" (`AlarmManager.setExactAndAllowWhileIdle`, SDK 37 source); exact alarms need the
+ * permission "unless the app is exempt from battery restrictions" (same). Otherwise it is inexact,
+ * which needs no permission and goes off in Doze, but later: within the window the system gives it,
+ * 3m45s on the test phone on 2026-12-01, and later still while idle. All read 2026-12-01.
  */
 object Watchdog {
-    /** How far ahead the alarm is kept: well past the minute between moves, so a busy minute does not set it off. */
+    /** How far ahead the alarm is kept: well past the time between moves, so a busy minute does not set it off. */
     const val ARM_AHEAD_MS = 5 * 60_000L
 
+    /** How often the capture loop moves it on. */
+    const val MOVE_EVERY_MS = 60_000L
+
+    // Lint's MissingPermission assumes SCHEDULE_EXACT_ALARM, which the app does not declare: the exact
+    // alarm is set only where canScheduleExactAlarms() says it may, which an app on the power-save
+    // exemption list may without it ("only if they have the SCHEDULE_EXACT_ALARM permission or they
+    // are on the device's power-save exemption list", AlarmManager.canScheduleExactAlarms, SDK 37
+    // source, read 2026-12-01), and a SecurityException falls back to the inexact alarm.
+    @SuppressLint("MissingPermission")
     fun arm(context: Context) {
-        context.getSystemService(AlarmManager::class.java)
-            .setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + ARM_AHEAD_MS, alarm(context))
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val at = SystemClock.elapsedRealtime() + ARM_AHEAD_MS
+        if (alarms.canScheduleExactAlarms()) {
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarm(context))
+                return
+            } catch (e: SecurityException) {
+                // The right to it went between asking and setting: the inexact alarm below.
+                Log.w(TAG, "cannot set an exact alarm", e)
+            }
+        }
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarm(context))
     }
 
     fun disarm(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(alarm(context))
     }
+
+    /**
+     * Whether the app may start the capture service from the background when the alarm goes off: as
+     * an app that may schedule exact alarms, whose alarm is then exact, or one the user let run
+     * unrestricted, which "The user turns off battery optimizations for your app" exempts
+     * (developer.android.com/develop/background-work/services/fgs/restrictions-bg-start, read
+     * 2026-12-01); either way also holding Bluetooth, which the service needs.
+     */
+    fun mayStartCapture(context: Context): Boolean =
+        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() &&
+            CapturePermissions.REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    private const val TAG = "CaptureWatchdog"
 
     private fun alarm(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context,
@@ -72,22 +111,18 @@ sealed interface WatchdogAction {
 }
 
 /**
- * Where the watchdog's alarm arrives. It may start the capture service from the background only as
- * an app the user let run unrestricted: "The user turns off battery optimizations for your app" is
- * an exemption from the restriction (developer.android.com/develop/background-work/services/fgs/
- * restrictions-bg-start, read 2026-12-01). With Bluetooth too, which the service needs.
+ * Where the watchdog's alarm arrives (decision `0044`). A resume it makes is said by the capture
+ * service once the new segment has started; one the operating system refused is said as stopped,
+ * with Resume (decision `0045`).
  */
 class WatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val power = context.getSystemService(PowerManager::class.java)
-        val mayStart = power.isIgnoringBatteryOptimizations(context.packageName) &&
-            CapturePermissions.REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        when (val action = WatchdogAction.of(CaptureRecovery.find(context), mayStart)) {
+        when (val action = WatchdogAction.of(CaptureRecovery.find(context), Watchdog.mayStartCapture(context))) {
             WatchdogAction.None -> Log.i(TAG, "nothing stopped")
             is WatchdogAction.Resume -> {
                 Log.i(TAG, "resuming ${action.unclean.running.segment}, stopped: ${action.unclean.cause}")
-                Capture.resume(context, action.unclean.running)
-                StoppedNotification.resumed(context, action.unclean)
+                val started = Capture.resume(context, action.unclean.running, resumedNotice = StoppedNotification.resumedText(context, action.unclean))
+                if (!started) StoppedNotification.stopped(context, action.unclean)
             }
             is WatchdogAction.Notify -> {
                 Log.i(TAG, "${action.unclean.running.segment} stopped: ${action.unclean.cause}")
@@ -101,6 +136,7 @@ class WatchdogReceiver : BroadcastReceiver() {
     }
 
     private companion object {
-        const val TAG = "Watchdog"
+        // Not "Watchdog", which the operating system's own watchdog logs under.
+        const val TAG = "CaptureWatchdog"
     }
 }

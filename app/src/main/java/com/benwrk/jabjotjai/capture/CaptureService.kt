@@ -122,6 +122,7 @@ class CaptureService : Service() {
                 sensorName = requireNotNull(intent.getStringExtra(EXTRA_SENSOR_NAME)),
                 sensorAddress = requireNotNull(intent.getStringExtra(EXTRA_SENSOR_ADDRESS)),
                 continues = intent.getStringExtra(EXTRA_CONTINUES),
+                resumedNotice = intent.getStringExtra(EXTRA_RESUMED_NOTICE),
             )
 
             ACTION_STOP -> stop(STOP_BY_USER)
@@ -146,8 +147,13 @@ class CaptureService : Service() {
         start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment)
     }
 
-    /** @param continues the segment this one continues, if it resumes a recording */
-    private fun start(sensorId: String, sensorName: String, sensorAddress: String, continues: String? = null) {
+    /**
+     * @param continues the segment this one continues, if it resumes a recording
+     * @param resumedNotice what to say once the segment has started, for a resume the watchdog or
+     *   the boot receiver made (decision `0045`); if the start does not go ahead, the notice says the
+     *   recording could not be resumed instead
+     */
+    private fun start(sensorId: String, sensorName: String, sensorAddress: String, continues: String? = null, resumedNotice: String? = null) {
         if (running) return
         // Without Bluetooth, starting in the foreground as a connected device throws a
         // SecurityException, which crashed the app on the test phone on 2026-12-01. Capture.start
@@ -158,6 +164,7 @@ class CaptureService : Service() {
         if (missing.isNotEmpty()) {
             Log.w(TAG, "cannot start without $missing")
             Capture.publish(CaptureState.Failed(getString(R.string.capture_failed_no_bluetooth)))
+            if (resumedNotice != null && continues != null) StoppedNotification.couldNotResume(this, continues)
             stopSelf()
             return
         }
@@ -182,6 +189,7 @@ class CaptureService : Service() {
             Log.w(TAG, "could not start in the foreground", e)
             running = false
             if (holdingRecovery.getAndSet(false)) CaptureRecovery.release(this, ended = false)
+            if (resumedNotice != null && continues != null) StoppedNotification.couldNotResume(this, continues)
             stopSelf()
             return
         }
@@ -204,10 +212,9 @@ class CaptureService : Service() {
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
         RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress, pid = Process.myPid()))
-        // Kept ahead while this segment is captured, so that its stopping with nothing of the app
-        // left to notice is noticed (decision `0044`); and a notice of an earlier stop goes.
+        // Kept ahead while this segment is captured, moved on by the capture loop below, so that its
+        // stopping with nothing of the app left to notice is noticed (decision `0044`).
         Watchdog.arm(this)
-        StoppedNotification.cancel(this)
 
         scope.launch {
             val newSegment = SegmentCapture(RawWriter.create(file, clock::monoNs))
@@ -220,7 +227,11 @@ class CaptureService : Service() {
             segment = newSegment
             link = PolarH10Link(api, sensorId, sensorAddress, newSegment, clock, scope, intakeDispatcher).also { it.connect() }
             Capture.publish(CaptureState.Running(file, sensorId, sensorName))
+            // Started: a notice of an earlier stop goes, or, for a resume the watchdog or the boot
+            // receiver made, says it resumed, now that it has (decision `0045`).
+            if (resumedNotice != null) StoppedNotification.resumed(this@CaptureService, resumedNotice) else StoppedNotification.cancel(this@CaptureService)
             var sinceRenewalMs = 0L
+            var sinceWatchdogMs = 0L
             while (isActive && !newSegment.ended) {
                 delay(SYNC_TICK_MS.milliseconds)
                 newSegment.syncIfDue()
@@ -232,6 +243,13 @@ class CaptureService : Service() {
                 if (sinceRenewalMs >= WAKE_LOCK_RENEW_MS && ending == null) {
                     lock.acquire(WAKE_LOCK_TIMEOUT_MS)
                     sinceRenewalMs = 0L
+                }
+                // Moved on here, with the segment, under the same rule: never after it has started
+                // ending, which cancels it.
+                sinceWatchdogMs += SYNC_TICK_MS
+                if (sinceWatchdogMs >= Watchdog.MOVE_EVERY_MS && ending == null) {
+                    Watchdog.arm(this@CaptureService)
+                    sinceWatchdogMs = 0L
                 }
             }
         }
@@ -298,9 +316,10 @@ class CaptureService : Service() {
                 CaptureRecovery.release(this, ended = currentSegment?.ended == true)
                 if (currentSegment?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said
-                // here, as the watchdog would say it (decision `0044`).
+                // here, as the watchdog would say it, a start that failed before its segment was made
+                // among them (decision `0045`).
                 Watchdog.disarm(this)
-                if (currentSegment != null && reason != STOP_BY_USER) StoppedNotification.ended(this, reason)
+                if (reason != STOP_BY_USER) StoppedNotification.ended(this, reason)
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // segment to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
@@ -463,14 +482,13 @@ class CaptureService : Service() {
         val power = getSystemService(PowerManager::class.java)
         var shown: NotificationContent? = null
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
-        // Main's card too, and the watchdog's alarm is moved on.
+        // Main's card too.
         var spaceLookedAtMonoNs: Long? = null
         while (true) {
             val live = Capture.live.value
             val nowMonoNs = SystemDeviceClock.monoNs()
             if (spaceLookedAtMonoNs == null || nowMonoNs - spaceLookedAtMonoNs >= DiskSpace.CHECK_EVERY_MS * 1_000_000) {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
-                Watchdog.arm(this@CaptureService)
                 spaceLookedAtMonoNs = nowMonoNs
             }
             val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
@@ -614,6 +632,7 @@ class CaptureService : Service() {
         private const val EXTRA_SENSOR_NAME = "sensor_name"
         private const val EXTRA_SENSOR_ADDRESS = "sensor_address"
         private const val EXTRA_CONTINUES = "continues"
+        private const val EXTRA_RESUMED_NOTICE = "resumed_notice"
         private const val CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 1
         private const val SYNC_TICK_MS = 1_000L
@@ -634,13 +653,21 @@ class CaptureService : Service() {
         const val STOP_ON_ERROR = "error"
         const val STOP_SERVICE_DESTROYED = "service_destroyed"
 
-        fun startIntent(context: Context, sensorId: String, sensorName: String, sensorAddress: String, continues: String? = null): Intent =
+        fun startIntent(
+            context: Context,
+            sensorId: String,
+            sensorName: String,
+            sensorAddress: String,
+            continues: String? = null,
+            resumedNotice: String? = null,
+        ): Intent =
             Intent(context, CaptureService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_SENSOR_ID, sensorId)
                 .putExtra(EXTRA_SENSOR_NAME, sensorName)
                 .putExtra(EXTRA_SENSOR_ADDRESS, sensorAddress)
                 .putExtra(EXTRA_CONTINUES, continues)
+                .putExtra(EXTRA_RESUMED_NOTICE, resumedNotice)
 
         fun stopIntent(context: Context): Intent = Intent(context, CaptureService::class.java).setAction(ACTION_STOP)
     }
