@@ -52,24 +52,6 @@ measured, that frames from builds before the intake thread may be stamped late, 
 different streams need not be in `mono_ns` order, in a note that leaves the 1.0 section as written
 (`docs/rules/raw-format.md`).
 
-## Test interrupted recordings in CI, without a sensor
-
-The stop-and-resume paths of decision `0013` (an update, Force stop, a kill that the operating
-system restarts, swiping the app away) have only been checked by hand, on the test phone with a
-sensor on. Before a release, that check on a real device with a real sensor is recommended but
-must not be required, so the paths that matter need a test that runs on every push.
-
-Done when instrumented tests on an emulator in CI drive a recording fed by a fake sensor,
-interrupt it each of those ways, and check the raw files (ending note and reason, the resumed
-segment's `continues`, frames after the resume); the fake sensor exists only in the test source
-set, never as a switch in a shipped build (`AGENTS.md`); and a decision records the approach.
-Decision `0021` is that approach: in-app tests with a fake sensor, an `adb` script in CI for the
-interruptions that end the app's process, and the test phone at times.
-
-`scripts/interruptions.sh` is that script. On an emulator it updates a recording, force-stops it
-and resumes it from the offer, kills it, swipes it away, stops it, then checks the files with the
-app's own decoders; it passed on the API 37 emulator on 2026-11-29. Nothing runs it in CI yet.
-
 ## Find why an update sometimes leaves a recording stopped with the app not in front
 
 An update during a recording is meant to resume it by itself (decision `0013`). With the app in
