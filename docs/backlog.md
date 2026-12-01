@@ -235,11 +235,32 @@ Receipts: the testing guide (developer.android.com/identity/data/testingbackup, 
 `BackupEligibilityRules.appIsStopped`, `ActivityManagerService.isAppForeground`), read
 2026-11-28.
 
-Not yet seen: a transfer to a second device, and whether Samsung's Smart Switch goes through
-Android's transfer at all. Done when a transfer to a second device has carried a recording across,
-checked byte for byte against the old device, and the settings with it, and `README.md`'s Data
-safety section says that a transfer moves recordings.
+**A transfer to a second device, on 2026-12-01**, on two emulators (Android 17, userdebug, rooted):
+the local transport flagged as a transfer on the first; its backup set copied to the second, which
+was set up from it with a whole-set restore before the app was installed, as a new device is
+(`bmgr restore`, then `Ancestral: 2`); then the app installed there, its data arriving by the
+restore at install. Both segment files arrived with the same SHA-256, `display.xml` too, and no
+`capture.xml`; the app listed both recordings as on the first device. Controls, each a fresh
+install from the same set: without the transfer flag at the whole-set restore, only `display.xml`
+came; with it, both segments came whether or not the flag was set at install; and a reboot between
+the setup and the install brought only `display.xml`. The platform keeps where the device was set
+up from in memory only (`writeRestoreTokens` and `initPackageTracking` persist the token and
+packages but not the destination, AOSP `frameworks/base` main, read 2026-12-01), so a reboot loses
+it. Two more findings:
 
+- **A transfer carries at most 2 GB of an app's data** (decision `0042`), about six nights, and the
+  local transport refuses more than 25 MB for an app, so a real night, or the limit, could not be
+  tried this way.
+- **Restored files' modification times are wrong**: 1796115.809 s, in January 1970, for a file
+  last modified at 1796115809 s. `FullBackup.restoreFile` passes the tar header's time, in seconds,
+  to `setLastModified`, which takes milliseconds (same source). The contents are untouched, and
+  the app reads a file's modification time only as the bin's fallback for when a recording was
+  binned, which a transfer does not carry.
+
+Not yet seen: Google's own transfer between two devices, what a transfer does with more than 2 GB,
+and whether Samsung's Smart Switch goes through Android's transfer at all. Done when a real move to
+a new phone, by Smart Switch or Google's transfer, has been tried with recordings over and under
+the limit, and `README.md`'s Data safety section says what a transfer does and does not carry.
 ## Walk the user through exempting the app from battery management
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so
