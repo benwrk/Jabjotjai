@@ -673,9 +673,10 @@ The current scope.
     now; either starts the recording. Main shows "Notifications are off", in amber, with what is
     lost and Turn on, for as long as they are.
 11. **Main warns while battery settings restrict the app in the background** (decision `0047`), as
-    One UI's Deep sleeping apps and a Restricted battery setting do, each of which ended a recording
-    on the test phone: about a minute after the app left the screen or the screen went off, and deep
-    sleep, when set during a recording, at once and without a word. For as long as the operating
+    One UI's Sleeping apps, Deep sleeping apps and a Restricted battery setting do, each of which
+    ended a recording on the test phone: Restricted and deep sleep about a minute after the app left
+    the screen or the screen went off, Sleeping apps within about 10 s, and deep sleep, when set
+    during a recording, at once and without a word. For as long as the operating
     system says the app is restricted, recording or not, Main shows "Recordings stop when you leave
     the app", in amber, first among its warnings: what the restriction does, that running
     unrestricted or an Optimised battery setting lifts it, and Let it run unrestricted, the
