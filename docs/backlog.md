@@ -291,6 +291,15 @@ services cannot be started unless an app activity is in the foreground"
 neither resume nor report a deep-sleeping app's recording. By the same rule, a restart's resume
 could not start the capture service either; that has not been tried.
 
+The alarm was held, not lost. About 10 s after the app was taken out of Deep sleeping apps, at about
+18:50, the alarm went off:
+
+- the ending note was written at 18:50:03.9, with that exit;
+- "Recording stopped" was posted: "Stopped unexpectedly (cause unknown) today at 18:38".
+
+Main's card, opened at 18:50, worded the same stop differently: "stopped today at 18:38: the app was
+stopped", offering Resume and the battery suggestion.
+
 Not tried: Sleeping apps, Restricted, and how long unused puts an app to sleep. Done when each has
 been tried during a recording, and the app either keeps the user from putting it where a recording
 ends, walks them out of it, or says so when it opens.
