@@ -483,9 +483,12 @@ Play's review; nothing is needed while it is released only on GitHub.
 
 A review on 2026-12-01 noted that Android 17, for an app targeting it, hardens audio played in the
 background, which may need a foreground service with while-in-use capabilities or the exact-alarm
-permission; the beat beep can play in the background (`docs/spec.md` 0.7). Not read at the source,
-and not tried. Done when the rule has been read with a receipt, and the beep in the background has
-been heard on the test phone, or the gap is fixed.
+permission; the beat beep can play in the background (`docs/spec.md` 0.7). Since decision `0050`
+the beep keeps one track playing for as long as it is on, in the background too where the user
+keeps it going there, rather than starting a short track at each beat, so whatever the rule asks
+applies to a track that plays throughout. Not read at the source, and not tried. Done when the rule
+has been read with a receipt, and the beep in the background has been heard on the test phone, or
+the gap is fixed.
 
 ## Decide whether releases carry the debug APK
 
