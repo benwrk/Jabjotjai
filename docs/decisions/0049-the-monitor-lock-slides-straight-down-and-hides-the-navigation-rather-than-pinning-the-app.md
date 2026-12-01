@@ -62,4 +62,5 @@ notice, "To exit, swipe down from the top of your screen", over the top of the m
 navigation is hidden; until it is dismissed with "Got it", a slide from the lock lands on the notice
 (an API 37 emulator, 2026-11-30; its window is `ImmersiveModeConfirmation` in `dumpsys window`).
 One UI 9 did not show it on the test phone. Whether to explain it, or keep the lock clear of it, is
-open (`docs/backlog.md`, "Try the monitor lock through a session of exercise").
+open (`docs/backlog.md`, "Decide what the monitor lock does about stock Android's "Viewing full
+screen" notice").
