@@ -288,21 +288,6 @@ live, though that overrides each row's own choice; and the timeline shading the 
 knob to live. Done when the owner has chosen, a glance tells past from live on the test phone, and
 `docs/spec.md` says what each part of the monitor shows in the past.
 
-## Decide what the monitor lock does about stock Android's "Viewing full screen" notice
-
-The lock against stray touches (`docs/spec.md` 0.8 item 10, decision `0049`) hides the
-navigation, and on stock Android the first lock brings up the operating system's one-time "Viewing
-full screen" notice, "To exit, swipe down from the top of your screen", over the top of the monitor;
-until it is dismissed with "Got it", a slide from the lock lands on the notice (an API 37 emulator,
-2026-11-30). One UI 9 did not show it on the test phone. Done when the owner has chosen to explain
-it or to keep the lock clear of it, and that is built.
-
-In use the lock holds up: in the owner's exercise on the test phone, a sweaty finger slides it
-reliably, the ring and the slide are the right size, and a tenth of full brightness, with dimming
-chosen, is readable (said on 2026-12-01). As drawn there in portrait (`uiautomator dump` and a
-screenshot, 420 dpi), the lock is about 40 dp across with a touch area of 48 by 47 dp, and the ring
-about 61 dp across, its centre about 160 dp below the lock's.
-
 ## Keep the monitor's indicators current
 
 Both seen on the test phone on 2026-12-01

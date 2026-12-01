@@ -61,6 +61,5 @@ On stock Android the first lock brings up the operating system's one-time "Viewi
 notice, "To exit, swipe down from the top of your screen", over the top of the monitor, since the
 navigation is hidden; until it is dismissed with "Got it", a slide from the lock lands on the notice
 (an API 37 emulator, 2026-11-30; its window is `ImmersiveModeConfirmation` in `dumpsys window`).
-One UI 9 did not show it on the test phone. Whether to explain it, or keep the lock clear of it, is
-open (`docs/backlog.md`, "Decide what the monitor lock does about stock Android's "Viewing full
-screen" notice").
+One UI 9 did not show it on the test phone. Whether to explain it, or keep the lock clear of it, was
+left open; the owner closed it as won't fix on 2026-12-01 (`docs/wont-fix.md`).

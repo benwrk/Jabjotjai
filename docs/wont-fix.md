@@ -44,6 +44,16 @@ so. Left because the app cannot write one: a segment id is its start time plus a
 Would change once the app reads files it did not write itself, such as from an import or a sync.
 Found by the same review, traced from the code; closed by the owner on 2026-12-01.
 
+## Stock Android's one-time "Viewing full screen" notice covers the monitor's lock
+
+The monitor's lock hides the navigation (decision `0049`), and on stock Android the first lock
+brings up the operating system's notice over the top of the monitor, where the lock is: "Viewing
+full screen", "To exit, swipe down from the top of your screen", and "Got it" (an API 37 emulator,
+2026-11-30, `ImmersiveModeConfirmation` in `dumpsys window`). Until "Got it" is tapped, a slide from
+the lock lands on the notice. One UI 9 did not show it on the test phone. Left because it is one tap
+on a notice shown once, and not on the phone in use. Would change if someone on stock Android finds
+it in the way. Closed by the owner on 2026-12-01.
+
 ## On the Sudio C8 a beep lowered by the beep slider sounds uneven
 
 The beep slider lowers the tone's own level, the track's gain being the slider's value squared,
