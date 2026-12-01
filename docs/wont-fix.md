@@ -44,6 +44,18 @@ so. Left because the app cannot write one: a segment id is its start time plus a
 Would change once the app reads files it did not write itself, such as from an import or a sync.
 Found by the same review, traced from the code; closed by the owner on 2026-12-01.
 
+## A move of recordings to a new phone has been tried only between emulators
+
+Decision `0019` lets a device-to-device transfer take the recordings and backs up only the display
+settings. Two emulators have shown each part of that, a transfer carrying both segments byte for
+byte (`docs/observations/backup-and-transfer.md`), but not a real move: Google's own transfer
+between two devices, what a transfer does with more than 2 GB of recordings (decision `0042`), and
+whether Samsung's Smart Switch goes through Android's transfer at all are not seen, so
+`README.md`'s Data safety section does not say what a move carries. Left for now at the owner's
+word; it needs a second phone to move to. Would change when one is at hand, and then means trying
+a real move with recordings over and under 2 GB and saying in the README what it carries. Closed by
+the owner on 2026-12-01.
+
 ## A frame the sensor's SDK drops before the app takes it leaves no gap record
 
 The SDK hands each stream's frames over through a buffer of 64, filled with `trySend` whose result

@@ -121,18 +121,6 @@ the folded custom view.
 Done when the folded and open views of a custom layout have been seen on the test phone beside
 the current notification, and the owner has chosen one.
 
-## See a backup and a transfer do what decision 0019 says, on a second device
-
-Decision `0019` backs up the display settings, lets a device-to-device transfer take the
-recordings, and keeps a backup from running while a recording does. Emulators have shown each
-part of that, and what a test must not do on a phone holding recordings
-(`docs/observations/backup-and-transfer.md`).
-
-Not yet seen: Google's own transfer between two devices, what a transfer does with more than 2 GB,
-and whether Samsung's Smart Switch goes through Android's transfer at all. Done when a real move to
-a new phone, by Smart Switch or Google's transfer, has been tried with recordings over and under
-the limit, and `README.md`'s Data safety section says what a transfer does and does not carry.
-
 ## Walk the user through exempting the app from battery management
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so
