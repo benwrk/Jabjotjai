@@ -69,7 +69,8 @@ reopened. `<segment>` is the segment's start time in UTC plus a random suffix, s
 `20261127T091530Z-3f9a`, so a directory listing sorts by time; schema 1.x calls it `session`.
 
 Each record is written through to the operating system as one write as soon as it exists, so a
-reader tailing the file sees it at once. A sync to storage follows within a second.
+reader tailing the file sees it at once. A sync to storage follows within about two seconds: at
+most one a second, checked as each record is written and every second besides.
 
 A segment the app did not end itself, because the operating system stopped its process, has no
 `end` record. From schema 1.2, the next time the app starts it writes

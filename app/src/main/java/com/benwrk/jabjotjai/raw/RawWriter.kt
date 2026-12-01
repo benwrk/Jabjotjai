@@ -8,7 +8,9 @@ import java.io.IOException
 /**
  * Appends records to a new raw file, one line each. Each record is written through to the OS
  * with one write call and no buffer in the app, so a reader tailing the file sees it at once. A
- * sync to storage follows at most [syncIntervalNs] later, which bounds what a power cut can lose.
+ * sync to storage follows once [syncIntervalNs] has passed since the last one, checked as each
+ * record is written and whenever the owner calls [syncIfDue]: with the owner calling it every
+ * interval, a record waits at most about twice the interval, which bounds what a power cut can lose.
  *
  * Not thread-safe: the owner serialises calls.
  */
@@ -74,7 +76,7 @@ class RawWriter private constructor(
     companion object {
         private const val NEWLINE = '\n'.code.toByte()
 
-        /** One second: the most a power cut may lose. */
+        /** One second between syncs: checked every second as well, a record is synced within about two. */
         const val DEFAULT_SYNC_INTERVAL_NS: Long = 1_000_000_000L
 
         /**
