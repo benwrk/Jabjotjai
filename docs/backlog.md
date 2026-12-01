@@ -264,14 +264,13 @@ notifications may be delayed."). What followed:
 - The 87 s between are in the file only as that silence, and the recording's end is the thaw's
   time, not the freeze's.
 
-While the app was in Sleeping apps, its Battery page showed Restricted, Main's warning showed (its
-text names Restricted and Deep sleeping apps, and "about a minute"), and Optimised took it out of
-the list.
+While the app was in Sleeping apps, its Battery page showed Restricted and Main's warning showed.
+Optimised took it out of the list, and so did the warning's "Let it run unrestricted", allowed
+with OK at 20:00:44. Since 02157d4 the warning names Sleeping apps and says a recording stops "soon
+after" leaving the app.
 
 Still open:
 
-- **The warning's wording against Sleeping apps.** It does not name Sleeping apps, and "about a
-  minute" is longer than the 10 s seen.
 - **How long unused puts an app to sleep or deep sleep by itself** has not been tried.
 - **A restart is blamed on battery optimisation.** After the owner restarted the phone during a
   recording at 18:51, Main showed at 18:55, and still at 19:06: "The app was stopped during a
@@ -280,7 +279,7 @@ Still open:
 - **A stop of unknown cause is worded two ways**: "Stopped unexpectedly (cause unknown)" in the
   notice and on its row, "the app was stopped" in the offer to resume (seen 18:50 on 2026-12-01).
 
-Done when the warning says what Sleeping apps does, and the restart and the wording are fixed.
+Done when the restart and the wording are fixed.
 
 ## Fit the monitor at the default text size and larger
 
