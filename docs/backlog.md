@@ -274,13 +274,45 @@ the app has to guide the user through exempting it, with the settings paths veri
 actual device. The operating system's own request to stop battery optimisation (decision `0017`)
 sets One UI's battery setting for the app to Unrestricted (seen 2026-11-28). `docs/spec.md` 0.11
 item 5 suggests it once on Main, and again after the operating system stops the app during a
-recording, in place of the monitor's amber icon (decisions `0040` and `0041`). One UI's other
-battery management (sleeping apps, adaptive battery) is not covered. On 2026-12-01 a recording of
-7h01m held on the test phone with battery optimisation at its default (`docs/spec.md` 0.1), so
-there the exemption was not needed that night; whether other devices or One UI's other managers
-end a recording is not known. Done when each of One UI's settings that can end a recording has
-been found, its path checked on the test phone (Galaxy S25, Android 17, One UI 9.0) with the date,
-and the app either walks the user through it or a recording has been seen to survive it.
+recording, in place of the monitor's amber icon (decisions `0040` and `0041`). On 2026-12-01 a
+recording of 7h01m held on the test phone with battery optimisation at its default (`docs/spec.md`
+0.1), so there the exemption was not needed that night.
+
+One UI 9.0's battery settings that touch the app, found on the test phone (Galaxy S25, Android 17)
+on 2026-12-01 at 18:30 to 18:36, read with `uiautomator dump` and screenshots. The app was at
+Optimised, as installed:
+
+- **Settings > Apps > Jabjotjai > Battery**: Unrestricted, Optimised or Restricted.
+- **Settings > Battery > Background usage limits**:
+  - Put unused apps to sleep, on.
+  - Never auto sleeping apps, none.
+  - Sleeping apps, none.
+  - Deep sleeping apps: 150, some "Automatically added". The app was not among them. "Deep
+    sleeping apps are inactive in the background and may not receive updates or notifications.
+    They will become active when opened."
+- **Adaptive battery**, on: the same page's More options menu.
+- **Settings > Apps > Jabjotjai > Manage app if unused > Remove permissions if app is unused**, on.
+- **Settings > Battery, "App issue detected"**: offers "Put app in deep sleep" for an app it finds
+  using much CPU. That day it was Files by Google, for "High CPU usage".
+
+**Deep sleep ends a recording at once, and nothing says so.** At 18:38:19, during a recording with
+the app in the background, the app was added to Deep sleeping apps. Within 0.4 s:
+
+- `RUN_ANY_IN_BACKGROUND` became `ignore`, and the event log has the foreground service stopped;
+- the process was killed: exit reason 15, `REASON_PACKAGE_STATE_CHANGE`, "change
+  com.benwrk.jabjotjai", which the app counts as an unknown cause;
+- the recording's notification was cancelled, with nothing in its place.
+
+The watchdog's alarm stayed pending and had not gone off at 18:45:42, 3 minutes past its time. For
+an app the user has restricted in the background, "jobs and alarms will not execute and foreground
+services cannot be started unless an app activity is in the foreground"
+(`ActivityManager.isBackgroundRestricted`, SDK 37 source, read 2026-12-01). So the watchdog can
+neither resume nor report a deep-sleeping app's recording. By the same rule, a restart's resume
+could not start the capture service either; that has not been tried.
+
+Not tried: Sleeping apps, Restricted, and how long unused puts an app to sleep. Done when each has
+been tried during a recording, and the app either keeps the user from putting it where a recording
+ends, walks them out of it, or says so when it opens.
 
 ## Fit the monitor at the default text size and larger
 
