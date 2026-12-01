@@ -321,6 +321,25 @@ Found by reading, not yet tried on the phone:
 
 Done when each is fixed or shown not to happen.
 
+## Give every control on the monitor's playback bar a 48 dp target
+
+`docs/rules/ui.md` asks for every target to be at least 48 dp. In the viewer on the test phone, in
+portrait at a font scale of 0.8 (411 dp across), five of the playback bar's controls take taps over
+less than 48 dp of width (`uiautomator dump`, the clickable nodes' bounds at 420 dpi, 2026-12-01):
+
+| Control            | Target          |
+| ------------------ | --------------- |
+| Back 15 seconds    | 34.7 by 48.0 dp |
+| Pause              | 36.2 by 48.0 dp |
+| Forward 15 seconds | 41.9 by 48.0 dp |
+| The speed, "1×"    | 40.4 by 48.0 dp |
+| Display settings   | 46.1 by 48.0 dp |
+
+Mid-workout these are the controls a finger reaches for. Contact and the sensor's battery on the top
+bar take 48 by 43 dp. Done when every control on the monitor's and the viewer's bars takes at least
+48 by 48 dp in portrait and landscape at the default and the largest font scale, read the same way
+on the test phone.
+
 ## Make the monitor usable with TalkBack and readable in low light
 
 The timeline has no description (TalkBack reads "slider, 100 percent"), Stop and the speed, time
