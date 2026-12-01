@@ -116,15 +116,24 @@ and at 21:01:42, with the launcher in front, the phone unlocked and awake, the e
 until the app was opened, 90 s and 71 s. Since `docs/spec.md` 0.12 item 7 the watchdog resumes such
 a recording where the app runs unrestricted, or says it stopped, 5 to about 9 minutes later.
 Mechanism unconfirmed: what makes the operating system skip the broadcast is decided in its
-broadcast queue, whose source is not among the SDK sources. Twenty other installs resumed by
+broadcast queue, whose source is not among the SDK sources. Twenty-two other installs resumed by
 themselves, the broadcast delivered: 2026-11-28 at 19:45:59 and 20:56:49, and on 2026-12-01 ten
-between 00:09 and 02:12, five between 04:08 and 04:37, and three between 15:56 and 16:23.
+between 00:09 and 02:12, five between 04:08 and 04:37, three between 15:56 and 16:23, and two at
+18:28:24 and 18:29:35.
+
+Those last two reinstalled the installed build over itself (`adb install -r`), to try the state of
+21:01:42 again: the phone unlocked and awake, with the launcher in front and Main's task behind it,
+then with Settings in front. Each time the broadcast reached `UpdateReceiver` about 220 ms after it
+was queued, and the new segment started within 0.8 s of the install finishing. So that state alone
+does not skip the broadcast. One UI's `CorePackageUpdate` logged "Found activity ... MainActivity
+for the process" and "Going ahead with stop and kill" the first time, and "no process with
+activities in it" the second.
 
 To tell the next occurrence apart, record for each install during a recording: the time; whether
 the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; `dumpsys power`,
 `mWakefulness`); whether the app was in front; `dumpsys activity broadcasts history` around
-`MY_PACKAGE_REPLACED`; and the event log (`logcat -b events`) for the package's `am_kill` and
-`am_proc_start`. Done when the cause is known, and either every update resumes the recording, by
+`MY_PACKAGE_REPLACED`; the event log (`logcat -b events`) for the package's `am_kill` and
+`am_proc_start`; and logcat's `CorePackageUpdate` lines. Done when the cause is known, and either every update resumes the recording, by
 the broadcast or another way, such as the watchdog in "Tell the user when the operating system ends
 a recording", or the app and README say when it does not.
 
