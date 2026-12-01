@@ -23,8 +23,8 @@ the local transport flagged as a transfer on one, its backup set moved to the ot
 set up from it, and the app installed there. Both segment files arrived byte for byte, with the
 display settings and without `capture.xml`, and the app listed both recordings as on the first
 device. Only 57 kB was moved: the local transport refuses more than 25 MB for an app whatever the
-flag, so a real night, or the limit, could not be tried that way. `docs/backlog.md` ("See a backup
-and a transfer do what decision 0019 says, on a second device") has the details.
+flag, so a real night, or the limit, could not be tried that way. The details are in
+`docs/observations/backup-and-transfer.md`.
 
 ## Decision
 
