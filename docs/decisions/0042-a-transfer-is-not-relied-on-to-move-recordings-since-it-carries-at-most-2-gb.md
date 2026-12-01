@@ -1,37 +1,34 @@
 ---
 number: 0042
-title: 'A transfer carries at most 2 GB of the app''s data, so it moves only a few nights'
+title: 'A transfer is not relied on to move recordings, since it carries at most 2 GB'
 status: Accepted
 component: app
 area: storage
 date: 2026-12-01
 ---
 
-# 0042 — A transfer carries at most 2 GB of the app's data, so it moves only a few nights
+# 0042 — A transfer is not relied on to move recordings, since it carries at most 2 GB
 
-Corrects: `0019`
+Amends: `0019`
 
 ## Context
 
-Decision `0019` lets a device-to-device transfer take the recordings, and rested in part on a
-transfer having "no stated limit". Android's backup testing guide states one: "transfer has a much
-larger data size limit of 2 GB, compared with 2 MB for cloud backup"
-(developer.android.com/identity/data/testingbackup, last updated 2026-02-26, read 2026-12-01). The
-Auto Backup page `0019` quotes gives cloud backup 25 MB; the two pages disagree there, which does
-not matter to the app, whose cloud backup is the display settings, a few hundred bytes.
-
-A night recorded is about 310 MB, so 2 GB is about six nights.
+Decision `0019` lets a device-to-device transfer take the recordings, so that they "move to a new
+phone", on the understanding that a transfer had no stated limit. It has one: 2 GB of an app's data
+(developer.android.com/identity/data/testingbackup, last updated 2026-02-26, read 2026-12-01), now
+corrected in `0019`. A night recorded is about 310 MB, so 2 GB is about six nights.
 
 On 2026-12-01 a transfer to a second device was tried on two emulators (Android 17, userdebug):
 the local transport flagged as a transfer on one, its backup set moved to the other, which was then
 set up from it, and the app installed there. Both segment files arrived byte for byte, with the
 display settings and without `capture.xml`, and the app listed both recordings as on the first
 device. Only 57 kB was moved: the local transport refuses more than 25 MB for an app whatever the
-flag, so a real night, or the 2 GB limit, could not be tried that way.
+flag, so a real night, or the limit, could not be tried that way. `docs/backlog.md` ("See a backup
+and a transfer do what decision 0019 says, on a second device") has the details.
 
 ## Decision
 
-- What `0019` decided stands: a transfer takes the recordings and the display settings, and never
+- What `0019` decided a transfer takes stands: the recordings and the display settings, never
   `capture.xml`.
 - A transfer is not relied on to move a user's recordings. Past about six nights they exceed the
   limit, and what Android then does with the app's data, whether it moves part of it or none, is

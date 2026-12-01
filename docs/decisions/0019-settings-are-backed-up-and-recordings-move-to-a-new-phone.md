@@ -11,7 +11,11 @@ date: 2026-11-28
 
 Amends: `0008`
 Resolves: `0008`
-Corrected by: `0042`
+Amended by: `0042`
+
+Corrected 2026-12-01: a device-to-device transfer is limited to 2 GB of an app's data, about six
+nights of recordings, where this entry said it had no stated limit (developer.android.com/identity/
+data/testingbackup, read 2026-12-01). What that changes is in `0042`.
 
 ## Context
 
@@ -32,9 +36,11 @@ Android's documentation, read 2026-11-28:
 - Cloud backup: "Every app can allocate up to 25 MB of backup data per app user", and "If the
   amount of data is over 25 MB, the system calls onQuotaExceeded() and doesn't back up data to
   the cloud" (autobackup page). A night recorded is about 310 MB.
-- Device-to-device transfer has no stated limit; the page describes the split between the two as
-  useful for "files that are too large to back up to the cloud but can be transferred between
-  devices without issue".
+- Device-to-device transfer is limited to 2 GB of an app's data: "transfer has a much larger data
+  size limit of 2 GB, compared with 2 MB for cloud backup" (developer.android.com/identity/data/
+  testingbackup, last updated 2026-02-26, read 2026-12-01). The autobackup page describes the split
+  between the two as useful for "files that are too large to back up to the cloud but can be
+  transferred between devices without issue".
 - "If you specify an `<include>` element, the system no longer includes any files by default and
   backs up only the files specified" (autobackup page).
 
