@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -32,10 +33,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import com.benwrk.jabjotjai.capture.Capture
+import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.capture.StoppedNotification
+import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
@@ -50,9 +53,11 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * The only screen host. It shows Main, the list of recordings, and the pages reached from it
@@ -249,29 +254,36 @@ private fun App(
     LaunchedEffect(recovery, running == null) {
         val found = recovery as? Recovery.Found ?: return@LaunchedEffect
         if (running == null && found.unclean.cause == StopCause.UPDATED) {
+            // Looked for again, as [recovery] is only what a screen last read: one that resumed it
+            // from another page, then was stopped, would otherwise resume it again.
+            val now = stoppedNow(context, found.unclean.running.segment)
+            if (now == null) {
+                recordingsViewModel.refresh()
+                return@LaunchedEffect
+            }
             withBluetooth {
-                Capture.resume(context, found.unclean.running)
+                Capture.resume(context, now.running)
                 justStarted = true
             }
         }
     }
     // Resume from the stopped recording's notification (decisions `0044` and `0045`): once the
-    // recordings are read, and recovery with them, the recording of the segment it names is resumed,
-    // as Resume would; if that is no longer the one to resume, the notice goes. The request goes
+    // recordings are read, the recording of the segment it names is resumed, as Resume would, if it
+    // is still the one stopped when looked for again; otherwise the notice goes. The request goes
     // either way.
     val resumeAsked by ResumeRequest.asked.collectAsState()
     val loaded by recordingsViewModel.loaded.collectAsState()
-    LaunchedEffect(resumeAsked, loaded, recovery) {
+    LaunchedEffect(resumeAsked, loaded) {
         val asked = resumeAsked ?: return@LaunchedEffect
         if (!loaded) return@LaunchedEffect
         ResumeRequest.done()
-        val found = (recovery as? Recovery.Found)?.takeIf { it.unclean.running.segment == asked }
-        if (found == null || running != null) {
+        val now = if (running == null) stoppedNow(context, asked) else null
+        if (now == null) {
             StoppedNotification.cancel(context)
             return@LaunchedEffect
         }
         withBluetooth {
-            Capture.resume(context, found.unclean.running)
+            Capture.resume(context, now.running)
             justStarted = true
         }
     }
@@ -382,4 +394,12 @@ private fun App(
             }
         }
     }
+}
+
+/**
+ * The stopped recording's segment [segment], if it is still the one to resume as recovery finds it
+ * now, read off the main thread; null otherwise.
+ */
+private suspend fun stoppedNow(context: Context, segment: String): UncleanEnd? = withContext(Dispatchers.IO) {
+    (CaptureRecovery.find(context) as? Recovery.Found)?.unclean?.takeIf { it.running.segment == segment }
 }
