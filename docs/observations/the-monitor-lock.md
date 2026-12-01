@@ -3,6 +3,7 @@
 How the lock against stray touches (`docs/spec.md` 0.8 item 10) behaved, and the device makers'
 gestures and notices that shaped it. Moved here from the backlog on 2026-12-01; what is written
 below was seen on the dates it gives.
+
 The lock against stray touches (`docs/spec.md` 0.8 item 10) was tried on the test phone over adb
 on 2026-11-28, in both orientations: locked, taps on Stop and the cog, Back, slides in from either
 side edge and a single slide up from the bottom edge all did nothing; two slides up in quick

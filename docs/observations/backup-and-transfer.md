@@ -4,6 +4,7 @@ What Android's backup and device-to-device transfer did with the app's data, tri
 against decision `0019`: what a backup takes, what a transfer carries, and what to avoid when
 testing either on a device that holds recordings. Moved here from the backlog on 2026-12-01; what
 is written below was seen on the dates it gives.
+
 Decision `0019` backs up the display settings, lets a device-to-device transfer take the
 recordings, and keeps a backup from running while a recording does. Tried on 2026-11-28 on an
 emulator (Android 17, API 37, Google Play image), with two real segment files, the display
