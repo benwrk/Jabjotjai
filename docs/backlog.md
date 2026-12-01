@@ -561,14 +561,13 @@ Done when each is fixed and tried on the test phone.
 
 ## Have the offer to resume answered before a new recording starts
 
-While Main offers to resume a stopped recording, its card's New recording, tonal while the offer
-shows, still starts a new one, and doing so withdraws the offer without saying so: on the test
-phone on 2026-12-01 at 02:23, Main no longer showed the offer after Start, as the button was then
-called. The spec says when the offer appears (0.3 items 2 and 3) and
-that deleting the recording withdraws it, but not what Start does while it shows. The owner's
-view is that a new recording should not start while the offer stands; it is answered first, by
-Resume or Dismiss. Done when the spec says so, Main offers no Start while the offer shows, and a
-test covers it.
+While Main offers to resume a stopped recording, its New recording, tonal while the offer shows,
+still starts a new one, and doing so withdraws the offer without saying so: on the test phone on
+2026-12-01 at 02:23, Main no longer showed the offer after Start, as the button was then called.
+The spec says when the offer appears (0.3 items 2 and 3) and that deleting the recording withdraws
+it, but not what New recording does while it shows. The owner's view is that a new recording
+should not start while the offer stands; it is answered first, by Resume or Dismiss. Done when
+the spec says so, Main offers no New recording while it shows, and a test covers it.
 
 ## Measure the monitor's work and take it off the main thread
 
@@ -791,12 +790,14 @@ that `docs/spec.md` 0.1 item 4 promises. A higher importance may make a sound or
 notification. Done when both have been seen on the test phone with silent icons hidden, and the
 owner has chosen.
 
-## Give the app a launcher icon of its own
+## Replace the placeholder launcher icon with a designed one
 
-The launcher icon is still the one Android Studio's new-project template made, and its licence is
-not checked. Every other drawable is either the app's own drawing or credited in
-`THIRD_PARTY_NOTICES.md` as Material Icons. Done when the app has its own launcher icon, or the
-template's is credited under its licence.
+Since 0.10 the launcher icon is the app's own drawing, but a placeholder: a lowercase j drawn as a
+heartbeat, its dot the live mark (`ic_launcher_foreground.xml`, also its themed, single-colour
+layer). The template's bitmap icons are still in `res/mipmap-*dpi`, their licence not checked: with
+a minimum SDK of 33 the adaptive icon in `mipmap-anydpi` is the one drawn, so they look unused, but
+they are still packaged. Done when the owner has chosen a designed icon, it reads at the launcher's
+small sizes and in a themed launcher, and the template's bitmaps are gone.
 
 ## Take the past reader out of the monitor's view model and test it
 
