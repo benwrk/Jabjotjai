@@ -21,6 +21,12 @@ In each, R waves go on at the usual rate through the whole interval, and the sen
 with them again once it counts. Why its detection takes 3 to 6 s to recover is not known: it is the
 sensor's firmware, and Polar does not document its beat detection; mechanism unconfirmed.
 
+Running, it misses single beats instead. In the treadmill run of 2026-11-28, recording
+`20261128T151143Z-88c6`, 64 intervals were about twice their neighbours, and at every one the ECG
+shows a beat in the middle, in a noisy stretch: 64 missed of about 16,400, 99.6% counted, close
+to the 99.4% published for the H10 in hard exercise (read 2026-11-30; the backlog entry on keeping
+that run as a reference has the details and sources).
+
 So:
 
 - Treat an RR interval of a few seconds next to movement as missed beats, never as a pause, until
