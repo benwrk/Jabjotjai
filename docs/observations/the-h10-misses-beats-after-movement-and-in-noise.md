@@ -1,4 +1,4 @@
-# The H10's RR intervals miss beats for seconds after movement
+# The H10's RR intervals miss beats after movement and in noise
 
 The heart-rate stream's RR intervals come from the sensor's own beat detection, and it stops
 counting beats for a few seconds after movement disturbs the ECG. Each such stretch reads as one
@@ -33,10 +33,9 @@ Placed on the sensor's own clock instead, the ECG by its `t_ns` and the sensor's
 the weakest QRS of its window at 55 of the 64 (the bottom quarter by steepest slope, against 16 by
 chance), which a wrong placement could not give; it sat in the noisiest quarter at 29 (against
 16). Only 8 of the 64 placements are decisive on their own, the next beat's fit 1.5 times worse.
-64 missed of about 16,400 is 99.6% counted,
-close to the 99.4% published for the H10 in hard exercise (read 2026-11-30; the backlog entry on
-keeping that run as a reference has the details and sources). The misses grew through the run: 2
-in its first 20 minutes, 62 after.
+64 missed of about 16,400 is 99.6% counted, close to the 99.4% published for the H10 in hard
+exercise (read 2026-11-30; `the-treadmill-run-of-28-november.md` has the details and sources). The
+misses grew through the run: 2 in its first 20 minutes, 62 after.
 
 So:
 

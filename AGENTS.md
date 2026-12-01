@@ -21,6 +21,7 @@ Everything else lives where it loads on demand:
 | Decisions and their rejected options     | `docs/decisions/`    | Searched, never loaded                               |
 | Work that is known to be outstanding     | `docs/backlog.md`    | Read when choosing what to do next; curated, so true |
 | Faults left as they are, and why         | `docs/wont-fix.md`   | Read before reporting or fixing a finding; curated   |
+| Findings about the sensor, devices, data | `docs/observations/` | Searched, never loaded; dated, corrected in place    |
 
 **Nothing durable goes in a private agent memory store** — no agent memory directory, no
 per-user notes file, nothing outside the tree that only one tool can see. Facts about the
