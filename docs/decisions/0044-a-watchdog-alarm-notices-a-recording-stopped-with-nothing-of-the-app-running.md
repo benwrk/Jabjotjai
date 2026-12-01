@@ -9,6 +9,21 @@ date: 2026-12-01
 
 # 0044 — A watchdog alarm notices a recording stopped with nothing of the app running
 
+Amended by: `0045`
+
+Corrected 2026-12-01: three things this entry said of the platform were wrong. An exact alarm is
+quicker in Doze ("at a nearly precise time in the future, even if battery-saving measures are in
+effect", developer.android.com/develop/background-work/services/alarms/schedule) and needs no
+permission for an app exempt from battery restrictions. The platform does say what happens to an
+alarm: it outlives the app's process ("even if its owning application's process is killed, the
+PendingIntent itself will remain usable", `PendingIntent`, SDK 37 source), and a force-stop cancels
+it ("the system also cancels all pending intents when the app enters the stopped state",
+developer.android.com/about/versions/15/behavior-changes-all); only an update is not covered. And
+"5 to about 9 minutes" was one window seen on the test phone, not a promise: counted from the stop
+it was 4 to about 9 minutes, and the platform promises only "within one hour of the supplied
+trigger time, unless any battery-saving restrictions are in effect". All read 2026-12-01; what
+changed as a result is in `0045`.
+
 ## Context
 
 A recording can stop with nothing of the app left to notice: the operating system ends the process
@@ -23,7 +38,7 @@ What the platform offers, read 2026-12-01:
   "will not dispatch these alarms more than about every minute", and "when in low-power idle modes
   this duration may be significantly longer, such as 15 minutes" (`AlarmManager.setAndAllowWhileIdle`,
   SDK 37 source).
-- An exact alarm is no quicker in Doze, and needs `SCHEDULE_EXACT_ALARM`, "no longer being pre-granted
+- An exact alarm needs `SCHEDULE_EXACT_ALARM`, "no longer being pre-granted
   to most newly installed apps" (developer.android.com/about/versions/14/changes/schedule-exact-alarms),
   "unless the app is exempt from battery restrictions" (`setExactAndAllowWhileIdle`, SDK 37 source).
 - From the background, an app may start a foreground service when "The user turns off battery
@@ -31,8 +46,8 @@ What the platform offers, read 2026-12-01:
   restrictions-bg-start), which Main's suggestion asks for (decision `0040`). Otherwise the pages
   give no exemption a watchdog clearly meets, and a tap on a notification is one.
 - "By default, all alarms are canceled when a device shuts down" (developer.android.com/develop/
-  background-work/services/alarms/schedule). Whether an alarm outlives the app's process being
-  killed, an update or a force-stop, the pages do not say.
+  background-work/services/alarms/schedule). An alarm outlives the app's process being killed, and a
+  force-stop cancels it; whether it outlives an update, the pages do not say.
 
 ## Decision
 
@@ -41,7 +56,7 @@ The owner's choices, 2026-12-01:
 - While a segment is captured, the capture service keeps an inexact alarm allowed while idle 5
   minutes ahead, moving it every minute; any end the service sees cancels it. If it goes off, the
   process that kept moving it is gone. On the test phone the system gave it a window of 3m45s, so
-  a stop is noticed 5 to about 9 minutes later awake, later in Doze.
+  a stop was noticed 4 to about 9 minutes later awake, later in Doze.
 - It acts on every stop but Stop. A stop the app would resume by itself, by the operating system or
   an update, it resumes, and says so, where the app runs unrestricted and has Bluetooth; otherwise,
   and for any other stop, it says "Recording stopped" with why and when, and Resume. A crash, Force
@@ -63,7 +78,8 @@ The owner's choices, 2026-12-01:
 
 ## Rejected
 
-**An exact alarm.** No quicker in Doze, and it needs a permission a new install does not have.
+**An exact alarm.** Needs a permission a new install does not have, unless the app runs
+unrestricted, where `0045` uses one.
 
 **Only saying, never resuming.** Spec 0.3 item 2 has a stop nobody chose resume by itself where it
 can; the watchdog keeps to that where the platform lets it.
