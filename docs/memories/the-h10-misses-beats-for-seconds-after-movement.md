@@ -7,25 +7,31 @@ long RR interval, which looks like a pause in the heart but is not one.
 Seen in every case on the first night, segment `20261127T215128Z-68c3` (2026-11-28, 04:51 to
 13:23, an H10 with firmware 5.0.0, the firmware revision its `device_info` events give). All five
 RR intervals over 2 s were checked against the ECG and the accelerometer around them, on
-2026-12-01:
+2026-12-01, with the sensor's beats aligned to the ECG as below:
 
-| Time (UTC+7) | RR interval | What the raw file shows                                                                                   |
-| ------------ | ----------- | --------------------------------------------------------------------------------------------------------- |
-| 06:56:49     | 2,833 ms    | Movement, the ECG at its limits just before; inside, three R waves on the recovering baseline, uncounted |
-| 07:36:01     | 3,489 ms    | Movement, the ECG at its limits just before; inside, five clear R waves, uncounted                       |
-| 10:46:21     | 6,150 ms    | Turning over, the ECG at its limits for six seconds; R waves on the recovering baseline, uncounted       |
-| 11:13:54     | 6,179 ms    | Movement, the ECG in large swings just before; inside, about ten regular R waves on a clean ECG, uncounted |
-| 11:42:42     | 3,024 ms    | Movement, the ECG at both limits just before; inside, four R waves on the recovering baseline, uncounted  |
+| Time (UTC+7) | RR interval | Fit of the beats after it | QRS uncounted inside | What the ECG shows                                   |
+| ------------ | ----------- | ------------------------- | -------------------- | ---------------------------------------------------- |
+| 06:56:49     | 2,833 ms    | 14 of 14, next best 10    | 4, 3 expected        | Movement, the ECG at its limits just before          |
+| 07:36:01     | 3,489 ms    | 12 of 16, next best 11    | 4, 4 expected        | Movement, the ECG at its limits just before          |
+| 10:46:21     | 6,150 ms    | 13 of 13, next best 6     | 8, 8 expected        | Turning over, the ECG at its limits for six seconds  |
+| 11:13:54     | 6,179 ms    | 12 of 13, next best 5     | 9, 9 expected        | Movement, then a clean ECG through the whole interval |
+| 11:42:42     | 3,024 ms    | 15 of 16, next best 9     | 5, 4 expected        | Movement, the ECG at both limits just before         |
 
-In each, R waves go on at the usual rate through the whole interval, and the sensor's beats line up
-with them again once it counts. Why its detection takes 3 to 6 s to recover is not known: it is the
-sensor's firmware, and Polar does not document its beat detection; mechanism unconfirmed.
+Each starts at the movement and ends on a QRS, with R waves at the usual rate between. The fit at
+07:36 does not tell one placement from the next a beat away, and the one extra QRS at 06:56 and at
+11:42 is likely an artifact counted as one. Why the sensor's detection takes 3 to 6 s to recover
+is not known: it is the sensor's firmware, and Polar does not document its beat detection;
+mechanism unconfirmed.
 
 Running, it misses single beats instead. In the treadmill run of 2026-11-28, recording
-`20261128T151143Z-88c6`, 64 intervals were about twice their neighbours, and at every one the ECG
-shows a beat in the middle, in a noisy stretch: 64 missed of about 16,400, 99.6% counted, close
-to the 99.4% published for the H10 in hard exercise (read 2026-11-30; the backlog entry on keeping
-that run as a reference has the details and sources).
+`20261128T151143Z-88c6`, 64 intervals were 2.0 times the median of the five on each side, and the
+ECG around each, 8 s either side with 38 to 41 QRS, has no two QRS more than 1.34 beats apart: the
+heart did not skip, so each is a beat the sensor missed. Which beat cannot be told: the run's
+rhythm is too regular to align the sensor's beats by timing, every one of the 64 fits matching
+the placement a beat away within two beats of 45. 64 missed of about 16,400 is 99.6% counted,
+close to the 99.4% published for the H10 in hard exercise (read 2026-11-30; the backlog entry on
+keeping that run as a reference has the details and sources). The misses grew through the run: 2
+in its first 20 minutes, 62 after.
 
 So:
 
@@ -34,7 +40,10 @@ So:
 - Anything derived from RR intervals (heart-rate variability, pauses, arrhythmia) should find beats
   in the ECG itself, or at least check long intervals against it; the ECG keeps the beats the
   sensor missed.
-- How it was checked: the ECG and accelerometer magnitude cut from 6 s before to 4 s after each
-  interval, placed by receive time (`mono_ns`), with the sensor's beats chained from the RR
-  intervals; the ticks after each interval sat on the R waves to within about 50 ms. The strips
-  were drawn for the check and not kept.
+- The heart-rate frames carry no sensor time, and arrive on the sensor's own schedule, so beats
+  chained from their RR intervals and placed by a frame's receive time (`mono_ns`) are off from
+  the ECG, placed the same way, by an unknown shift: 1.5 to 2.1 s in these five. A first look at
+  the strips placed that way put the sensor's beats far from the R waves. Here the shift was
+  found per interval by sliding the chain of beats after it, up to 11 s, to fit the steepest slope
+  of each QRS found in the ECG, counting the beats that land within 30 ms of one. The strips were
+  drawn for the check and not kept.
