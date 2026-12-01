@@ -9,6 +9,9 @@ date: 2026-11-28
 
 # 0017 — Ask to be let off battery optimisation with Android's request dialog
 
+Amended by: `0040`
+Resolved by: `0040`
+
 ## Context
 
 While battery optimisation is on for the app, Android may stop a long capture, or refuse the
