@@ -304,6 +304,22 @@ Deep sleep also killed the process 5 s after it left the screen (19:19:58.6, rea
 being set, without a recording, at 19:18:04.6. Behind the keyguard the process stayed alive. So
 under either setting, a recording outlives leaving the app by about 60 s.
 
+**The app's Battery page shows deep sleep as Restricted, and three ways take the app out of it.**
+While the app was in Deep sleeping apps, Settings > Apps > Jabjotjai > Battery had Restricted
+chosen (19:27 and 19:29). Each of these took the app out of the list and set
+`RUN_ANY_IN_BACKGROUND` to `allow`:
+
+- the operating system's request to stop battery optimisation, which the app sends, allowed with
+  OK at 19:25. It asked "Stop optimising battery usage?", "Jabjotjai will be able to run in the
+  background. Its battery usage won't be restricted.", and put the app on the power-save
+  exemption list;
+- Unrestricted chosen on that page (19:27:34);
+- Optimised chosen on that page (19:29:50).
+
+Opening an app takes it out only if One UI put it there itself. Opened at 19:31:07, AfterShip,
+which was among the "Automatically added", went to `allow` and left the list. Jabjotjai, added by
+hand, stayed in it when opened at 19:18.
+
 Not tried: Sleeping apps, and how long unused puts an app to sleep. Done when each has
 been tried during a recording, and the app either keeps the user from putting it where a recording
 ends, walks them out of it, or says so when it opens.
