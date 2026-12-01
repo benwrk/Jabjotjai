@@ -69,6 +69,20 @@ write held for 15 s left one hole of 3,230 ms in the accelerometer's `t_ns` with
 collected on the capture thread, and none with the intake thread; ECG, whose 64 frames last
 about 35 s, lost nothing either way, and neither run disconnected or recorded a stream error.
 
+Frames the app had already taken when Stop came are now written before the `end` record (since
+bed5607). In the files, ordinary stops cannot tell that build from earlier ones. Read on the test
+phone on 2026-12-01, as the `end` record's `mono_ns` minus each stream's last frame's:
+
+- Two stops with that build, the monitor's at 18:59:48 and the notification's at 19:01:21, came
+  within one frame interval of each stream's last frame: at most 0.545 s for ECG, 0.046 s for
+  accelerometer and 0.887 s for heart rate, against intervals of about 0.54, 0.18 and 1.0 s.
+- So did all 48 earlier stops on the phone, builds 0.1.0 to 0.11.0, apart from one: ECG at most
+  0.579 s and heart rate 0.996 s. The exception is the accelerometer's 0.237 s in
+  `20261128T165511Z-657e`, 1.3 intervals.
+
+So what earlier builds lost on a stop does not show in ordinary stops: it needs frames waiting at
+Stop, which only a test that holds them back would produce.
+
 Still open: an intake thread starved of the CPU for that long would still lose frames, and a hole
 in a stream's `t_ns` with no gap record is a missing stretch, which `AGENTS.md` rules out. Done when
 a frame lost before the app takes it shows in the raw file as a gap or an event, or a decision
