@@ -89,6 +89,7 @@
     <string name="ending_force_stopped">force-stopped or removed from recent apps</string>
     <string name="ending_device_user_stopped">its device user was stopped</string>
     <string name="ending_permission_changed">a permission changed</string>
+    <string name="ending_put_to_sleep">put to sleep or disabled</string>
     <string name="ending_crashed">the app stopped working</string>
     <string name="ending_unknown">cause unknown</string>
     <string name="ending_open">no record of how</string>
@@ -178,4 +179,8 @@
     <string name="notifications_turn_on">Turn on</string>
     <string name="notifications_allow">Allow</string>
     <string name="notifications_not_now">Not now</string>
+    <!-- The warning that the battery settings restrict the app in the background, as One UI's Deep
+         sleeping apps and a Restricted battery setting do (docs/spec.md 0.12 item 11). -->
+    <string name="restricted_title">Recordings stop when you leave the app</string>
+    <string name="restricted_body">The battery settings restrict this app in the background, as Restricted and, on Samsung devices, Deep sleeping apps do. A recording then stops about a minute after you leave the app or turn the screen off. Letting it run unrestricted lifts this, and so does setting its battery to Optimised.</string>
 </resources>

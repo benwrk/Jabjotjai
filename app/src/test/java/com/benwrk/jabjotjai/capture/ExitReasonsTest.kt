@@ -30,13 +30,15 @@ class ExitReasonsTest {
     @Test
     fun everyReasonHasTheCauseTheOfferExplains() {
         // A changed permission (8) was UNKNOWN until 2026-12-01: the offer then said "the app was
-        // stopped" and, with battery optimisation on, blamed it, though the reason was recorded.
+        // stopped" and, with battery optimisation on, blamed it, though the reason was recorded. A
+        // changed package state (15) was UNKNOWN until 2026-12-01 too, though One UI's deep sleep
+        // gives it: the notice said "cause unknown" for a recording deep sleep ended (decision 0047).
         val causes = mapOf(
             0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.OPERATING_SYSTEM, 3 to StopCause.OPERATING_SYSTEM,
             4 to StopCause.CRASHED, 5 to StopCause.CRASHED, 6 to StopCause.CRASHED, 7 to StopCause.UNKNOWN,
             8 to StopCause.PERMISSION_CHANGED, 9 to StopCause.OPERATING_SYSTEM, 10 to StopCause.FORCE_STOPPED,
             11 to StopCause.DEVICE_USER_STOPPED, 12 to StopCause.UNKNOWN, 13 to StopCause.UNKNOWN,
-            14 to StopCause.OPERATING_SYSTEM, 15 to StopCause.UNKNOWN, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
+            14 to StopCause.OPERATING_SYSTEM, 15 to StopCause.PUT_TO_SLEEP, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
         )
         for ((code, cause) in causes) assertEquals(ExitReasons.name(code), cause, StopCause.of(exit(code)))
         assertEquals(StopCause.UNKNOWN, StopCause.of(null))
@@ -54,7 +56,8 @@ class ExitReasonsTest {
 
     @Test
     fun aStopSomeoneChoseACrashOrNoRecordIsOfferedInstead() {
-        // Force stop or removal from Recents, a stopped device user, crashes, a changed permission, and anything unknown.
+        // Force stop or removal from Recents, a stopped device user, crashes, a changed permission,
+        // being put to sleep, which lasts until the app is opened, and anything unknown.
         for (code in listOf(0, 1, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17)) {
             assertFalse(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
         }

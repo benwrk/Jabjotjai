@@ -672,6 +672,20 @@ The current scope.
     Allow, which opens Android's dialog while it still shows and the settings otherwise, and Not
     now; either starts the recording. Main shows "Notifications are off", in amber, with what is
     lost and Turn on, for as long as they are.
+11. **Main warns while battery settings restrict the app in the background** (decision `0047`), as
+    One UI's Deep sleeping apps and a Restricted battery setting do, each of which ended a recording
+    on the test phone: about a minute after the app left the screen or the screen went off, and deep
+    sleep, when set during a recording, at once and without a word. For as long as the operating
+    system says the app is restricted, recording or not, Main shows "Recordings stop when you leave
+    the app", in amber, first among its warnings: what the restriction does, that running
+    unrestricted or an Optimised battery setting lifts it, and Let it run unrestricted, the
+    operating system's request, which on the test phone took the app out of deep sleep too, with no
+    Not now. Meanwhile the battery suggestion (0.11 item 5) is not shown. A stop the operating
+    system records as a change of the app's state, which deep sleep gives, is named "put to sleep or
+    disabled", in place of "cause unknown", and offered rather than resumed by itself. Seen on the
+    test phone on 2026-12-01: the warning under Restricted and under deep sleep and none under
+    Optimised, gone once the request was allowed, and a deep-sleep stop named so in its notice, the
+    offer and its row.
 
 ## Later
 

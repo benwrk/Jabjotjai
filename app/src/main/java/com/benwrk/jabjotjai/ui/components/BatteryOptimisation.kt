@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.ui.components
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,25 @@ fun rememberBatteryOptimised(): Boolean {
         onPauseOrDispose {}
     }
     return optimised
+}
+
+/**
+ * Whether the user's battery settings restrict the app in the background
+ * (`ActivityManager.isBackgroundRestricted`): "jobs and alarms will not execute and foreground
+ * services cannot be started unless an app activity is in the foreground" (SDK 37 source, read
+ * 2026-12-01). A recording then ends once the app leaves the screen (decision `0047`). Looked at
+ * again whenever the screen comes back, so a setting changed meanwhile shows at once.
+ */
+@Composable
+fun rememberBackgroundRestricted(): Boolean {
+    val context = LocalContext.current
+    val activities = remember(context) { context.getSystemService(ActivityManager::class.java) }
+    var restricted by remember { mutableStateOf(activities.isBackgroundRestricted) }
+    LifecycleResumeEffect(activities) {
+        restricted = activities.isBackgroundRestricted
+        onPauseOrDispose {}
+    }
+    return restricted
 }
 
 /**

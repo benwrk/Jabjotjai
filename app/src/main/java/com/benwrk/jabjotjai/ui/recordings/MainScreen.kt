@@ -86,6 +86,7 @@ import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
+import com.benwrk.jabjotjai.ui.components.rememberBackgroundRestricted
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
 import com.benwrk.jabjotjai.ui.components.rememberNotificationsOff
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
@@ -161,14 +162,18 @@ fun MainScreen(
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
     val lastSensor = chosenSensor ?: list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    // A restriction in the background (`docs/spec.md` 0.12 item 11): said for as long as it lasts,
+    // recording or not, since it ends every recording once the app leaves the screen.
+    val backgroundRestricted = rememberBackgroundRestricted()
     // Battery optimisation (`docs/spec.md` 0.11 item 5): said in the offer to resume when it may be
     // why that recording stopped, and otherwise suggested in a panel of its own, once the list is
-    // read, since a stop it follows is found there.
-    val batteryOptimised = rememberBatteryOptimised()
+    // read, since a stop it follows is found there. Neither while the warning about a restriction
+    // shows, which already says what the battery settings must be.
+    val batterySaid = rememberBatteryOptimised() && !backgroundRestricted
     val batteryAnsweredWallMs by viewModel.batteryAnsweredWallMs.collectAsState()
     val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
-    val batteryInOffer = offered != null && batteryOptimised && offered.unclean.cause.batteryMayBeWhy
-    val batterySuggestion = if (loaded && offered == null) BatterySuggestion.of(list.recordings, batteryOptimised, batteryAnsweredWallMs) else null
+    val batteryInOffer = offered != null && batterySaid && offered.unclean.cause.batteryMayBeWhy
+    val batterySuggestion = if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs) else null
     // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
     // with nothing recording, as the list is read again, and on coming back from freeing space.
     // During a recording the card says it, from what the capture service looks at.
@@ -240,12 +245,14 @@ fun MainScreen(
                 }
             }
         }
-        // What goes above the list: a failure to start, the warning that space is running out, the
-        // warning that notifications are off, the suggestion about battery optimisation, then the
-        // running recording's card, or the offer to resume and the buttons to start one.
+        // What goes above the list: a failure to start, the warning that the app is restricted in the
+        // background, the warning that space is running out, the warning that notifications are
+        // off, the suggestion about battery optimisation, then the running recording's card, or the
+        // offer to resume and the buttons to start one.
         val top: @Composable () -> Unit = {
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
+                if (backgroundRestricted) BackgroundRestrictedPanel()
                 spaceWarning?.let { SpaceWarningPanel(it, onReturned = { spaceLooks++ }) }
                 notificationsOff?.let { NotificationsOffPanel(it) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }

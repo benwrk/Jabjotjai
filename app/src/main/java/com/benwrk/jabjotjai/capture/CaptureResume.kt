@@ -138,6 +138,16 @@ enum class StopCause(val resumesByItself: Boolean) {
      */
     PERMISSION_CHANGED(false),
 
+    /**
+     * The app was put to sleep or disabled (`PACKAGE_STATE_CHANGE`): "killed because the app was
+     * disabled, or any of its component states have changed without DONT_KILL_APP"
+     * (`ApplicationExitInfo`, SDK 37 source, read 2026-12-01). One UI 9 gave this reason, described
+     * as "change com.benwrk.jabjotjai", when the app was put in Deep sleeping apps during a recording
+     * on the test phone on 2026-12-01; the app changes no component state of its own. Not resumed:
+     * the app stays asleep until it is opened (decision `0047`).
+     */
+    PUT_TO_SLEEP(false),
+
     /** A crash, a native crash or an ANR. */
     CRASHED(false),
 
@@ -158,6 +168,7 @@ enum class StopCause(val resumesByItself: Boolean) {
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
             ApplicationExitInfo.REASON_USER_STOPPED -> DEVICE_USER_STOPPED
             ApplicationExitInfo.REASON_PERMISSION_CHANGE -> PERMISSION_CHANGED
+            ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> PUT_TO_SLEEP
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> CRASHED
             else -> UNKNOWN
         }
