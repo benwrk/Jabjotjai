@@ -793,15 +793,6 @@ permission, and the page does not restrict it. Done when the app is published on
 either that list in place of the request and the permission dropped, or the request accepted by
 Play's review; nothing is needed while it is released only on GitHub.
 
-## Ask for the notification permission on its own
-
-Bluetooth and notifications are asked for together, and only while Bluetooth is missing
-(`PermissionGate`): someone who allowed Nearby devices but refused notifications is never asked
-again. The recording's notification and the stopped recording's notices (decisions `0044` and
-`0045`) are then not shown, which reads as nothing having stopped; `StoppedNotification` logs it.
-Found by a review on 2026-12-01. Done when starting a recording without the permission asks for it
-on its own, with why, and the stopped notices' channel being turned off is said too.
-
 ## Check the beat beep in the background against Android 17's audio rules
 
 A review on 2026-12-01 noted that Android 17, for an app targeting it, hardens audio played in the
