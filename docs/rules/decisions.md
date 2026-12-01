@@ -81,17 +81,23 @@ Write it when the decision is made, not at the end of the task.
 
 ## Edit an entry, or keep it and write a new one
 
-**Edit an entry in place where that makes sense, pushed or not** (the owner's rule, 2026-12-01):
-when the decision still stands and the edit makes it clearer or more complete, such as its wording,
-a detail of it, a consequence it has since had, or a fact it did not rest on. An entry not yet
-pushed is still a draft: fold a later change into it rather than write a second entry against it.
+It is a trade-off, weighed each time (the owner's rule, 2026-12-01).
 
-**Keep the entry, and write a new one, where keeping it makes more sense**: when the decision is
-reversed or replaced, part of it changes, a fact it rested on proves wrong, or an open question it
-records is answered. What was decided then, and why, is history worth keeping, and "why we changed
-our mind" is often the most useful thing in the log. Never edit an entry so that it no longer says
-what was decided at the time. The new entry points at the old, and the old gains one pointer line in
-its header:
+**An entry not yet pushed is a draft: edit it.** Fold a later change into it rather than write a
+second entry against it.
+
+**Once pushed, leave it as it is and write a new entry.** Others may have read it, and nothing tells
+them it has changed since; a new entry is where they see that it has. This holds above all when the
+decision is reversed or replaced, part of it changes, a fact it rested on proves wrong, or an open
+question it records is answered. What was decided then, and why, is history worth keeping, and "why
+we changed our mind" is often the most useful thing in the log.
+
+**Edit a pushed entry only where a new one would cost more than it tells**: a trivial change, such
+as a wording, a broken link or a detail no one would decide differently for, that would otherwise
+take an entry of its own, or a chain of them, each amending the last. Never edit an entry so that it
+no longer says what was decided at the time.
+
+A new entry points at the old, and the old gains one pointer line in its header:
 
 | Relationship             | New entry says | Old entry gains  |
 | ------------------------ | -------------- | ---------------- |
