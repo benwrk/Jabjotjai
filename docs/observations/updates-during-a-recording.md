@@ -1,0 +1,46 @@
+# Updates during a recording
+
+What happened to a running recording when the app was updated on the test phone, and what the
+operating system logged. The reference for the backlog's "Find why an update sometimes leaves a
+recording stopped with the app not in front", from which it moved on 2026-12-01.
+
+An update is meant to resume the recording by itself: the operating system sends the updated app
+`ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes it (decision `0013`). Read from
+`adb shell dumpsys activity broadcasts history`, the event log (`logcat -b events`, the package's
+`am_kill` and `am_proc_start`) and logcat, on the test phone (Galaxy S25, Android 17, One UI 9).
+
+## The broadcast skipped with the app in front
+
+Sometimes the broadcast history lists the broadcast to `UpdateReceiver` as SKIPPED, reason
+`mBroadcastConsumerSkip`. On 2026-12-01, two installs over one recording compared: at 15:56, with
+the app's task behind, the broadcast was delivered and started the app for `UpdateReceiver` 331 ms
+after the kill; at 16:15, with Main in front, One UI's `CorePackageUpdate` handled the update
+itself, started the app for `MainActivity` (`top-activity`) 288 ms after the kill, and the
+broadcast was skipped. The app then took a cut-short start's exit, `OTHER` "[INVALID START]", for
+the stop and offered to resume. Since `docs/spec.md` 0.12 item 3 the app names the stop by the
+capturing process's own exit and, opened, resumes a stop an update made: at 16:23:54 an install
+with Main in front was skipped the same way and the recording resumed by itself within 15 s. The
+cases on 2026-11-27 (twice), 2026-11-28 at 19:12:29 and 2026-12-01 at 02:22:28, each with the app
+on screen, fit this.
+
+## The broadcast missing with the app not in front
+
+On 2026-11-28 at 00:54, after pressing Home, and at 21:01:42, with the launcher in front, the phone
+unlocked and awake, the event log has `am_kill` for the update and no `am_proc_start` for the app
+after it; the recording stayed stopped until the app was opened, 90 s and 71 s later. Mechanism
+unconfirmed: what makes the operating system skip the broadcast is decided in its broadcast queue,
+whose source is not among the SDK sources.
+
+## Updates that resumed by themselves
+
+Twenty-two installs resumed the recording by themselves, the broadcast delivered: 2026-11-28 at
+19:45:59 and 20:56:49; on 2026-12-01 ten between 00:09 and 02:12, five between 04:08 and 04:37,
+three between 15:56 and 16:23, and two at 18:28:24 and 18:29:35.
+
+Those last two reinstalled the installed build over itself (`adb install -r`), to try the state of
+21:01:42 again: the phone unlocked and awake, with the launcher in front and Main's task behind it,
+then with Settings in front. Each time the broadcast reached `UpdateReceiver` about 220 ms after it
+was queued, and the new segment started within 0.8 s of the install finishing. So that state alone
+does not skip the broadcast. One UI's `CorePackageUpdate` logged "Found activity ... MainActivity
+for the process" and "Going ahead with stop and kill" the first time, and "no process with
+activities in it" the second.

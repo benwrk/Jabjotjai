@@ -72,48 +72,22 @@ app's own decoders; it passed on the API 37 emulator on 2026-11-29. Nothing runs
 
 ## Find why an update sometimes leaves a recording stopped with the app not in front
 
-An update during a recording is meant to resume it by itself: the operating system sends the
-updated app `ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes the recording (decision
-`0013`). Sometimes `adb shell dumpsys activity broadcasts history` lists that broadcast to
-`UpdateReceiver` as SKIPPED, reason `mBroadcastConsumerSkip`.
-
-**With the app in front, this is handled since `docs/spec.md` 0.12 item 3.** On the test phone on
-2026-12-01, two installs over one recording compared: at 15:56, with the app's task behind, the
-broadcast was delivered and started the app for `UpdateReceiver` 331 ms after the kill; at 16:15,
-with Main in front, One UI's `CorePackageUpdate` handled the update itself, started the app for
-`MainActivity` (`top-activity`) 288 ms after the kill, and the broadcast was skipped. The app then
-took a cut-short start's exit, `OTHER` "[INVALID START]", for the stop and offered to resume. It
-now names the stop by the capturing process's own exit and, opened, resumes a stop an update made:
-at 16:23:54 an install with Main in front was skipped the same way and the recording resumed by
-itself within 15 s. The cases on 2026-11-27 (twice), 2026-11-28 at 19:12:29 and 2026-12-01 at
-02:22:28, each with the app on screen, fit this.
-
-**Not handled by the broadcast: the app not in front.** On 2026-11-28 at 00:54, after pressing Home,
-and at 21:01:42, with the launcher in front, the phone unlocked and awake, the event log has
-`am_kill` for the update and no `am_proc_start` for the app after it; the recording stayed stopped
-until the app was opened, 90 s and 71 s. Since `docs/spec.md` 0.12 item 7 the watchdog resumes such
-a recording where the app runs unrestricted, or says it stopped, 5 to about 9 minutes later.
-Mechanism unconfirmed: what makes the operating system skip the broadcast is decided in its
-broadcast queue, whose source is not among the SDK sources. Twenty-two other installs resumed by
-themselves, the broadcast delivered: 2026-11-28 at 19:45:59 and 20:56:49, and on 2026-12-01 ten
-between 00:09 and 02:12, five between 04:08 and 04:37, three between 15:56 and 16:23, and two at
-18:28:24 and 18:29:35.
-
-Those last two reinstalled the installed build over itself (`adb install -r`), to try the state of
-21:01:42 again: the phone unlocked and awake, with the launcher in front and Main's task behind it,
-then with Settings in front. Each time the broadcast reached `UpdateReceiver` about 220 ms after it
-was queued, and the new segment started within 0.8 s of the install finishing. So that state alone
-does not skip the broadcast. One UI's `CorePackageUpdate` logged "Found activity ... MainActivity
-for the process" and "Going ahead with stop and kill" the first time, and "no process with
-activities in it" the second.
+An update during a recording is meant to resume it by itself (decision `0013`). With the app in
+front, One UI sometimes skips telling the updated app, which `docs/spec.md` 0.12 item 3 handles.
+With the app not in front, twice on 2026-11-28 the operating system started nothing after the
+update, and the recording stayed stopped until the app was opened. Since `docs/spec.md` 0.12 item 7
+the watchdog resumes such a recording where the app runs unrestricted, or says it stopped, 5 to
+about 9 minutes later. Why the app was not told is unconfirmed, and reinstalling with the launcher
+or Settings in front did not do it again. The cases and their logs:
+`docs/observations/updates-during-a-recording.md`.
 
 To tell the next occurrence apart, record for each install during a recording: the time; whether
 the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; `dumpsys power`,
 `mWakefulness`); whether the app was in front; `dumpsys activity broadcasts history` around
 `MY_PACKAGE_REPLACED`; the event log (`logcat -b events`) for the package's `am_kill` and
-`am_proc_start`; and logcat's `CorePackageUpdate` lines. Done when the cause is known, and either every update resumes the recording, by
-the broadcast or another way, such as the watchdog in "Tell the user when the operating system ends
-a recording", or the app and README say when it does not.
+`am_proc_start`; and logcat's `CorePackageUpdate` lines. Done when the cause is known, and either
+every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
+app and README say when it does not.
 
 ## See "No H10 found" on the test phone
 
