@@ -102,6 +102,7 @@ internal object RecordingText {
                 StopCause.UPDATED -> R.string.ending_updated
                 StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
                 StopCause.TASK_MANAGER -> R.string.ending_task_manager
+                StopCause.PERMISSION_CHANGED -> R.string.ending_permission_changed
                 StopCause.CRASHED -> R.string.ending_crashed
                 StopCause.UNKNOWN -> R.string.ending_unknown
             },

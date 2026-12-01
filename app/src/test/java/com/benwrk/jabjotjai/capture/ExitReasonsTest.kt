@@ -29,10 +29,12 @@ class ExitReasonsTest {
 
     @Test
     fun everyReasonHasTheCauseTheOfferExplains() {
+        // A changed permission (8) was UNKNOWN until 2026-12-01: the offer then said "the app was
+        // stopped" and, with battery optimisation on, blamed it, though the reason was recorded.
         val causes = mapOf(
             0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.OPERATING_SYSTEM, 3 to StopCause.OPERATING_SYSTEM,
             4 to StopCause.CRASHED, 5 to StopCause.CRASHED, 6 to StopCause.CRASHED, 7 to StopCause.UNKNOWN,
-            8 to StopCause.UNKNOWN, 9 to StopCause.OPERATING_SYSTEM, 10 to StopCause.FORCE_STOPPED,
+            8 to StopCause.PERMISSION_CHANGED, 9 to StopCause.OPERATING_SYSTEM, 10 to StopCause.FORCE_STOPPED,
             11 to StopCause.TASK_MANAGER, 12 to StopCause.UNKNOWN, 13 to StopCause.UNKNOWN,
             14 to StopCause.OPERATING_SYSTEM, 15 to StopCause.UNKNOWN, 16 to StopCause.UPDATED, 17 to StopCause.UNKNOWN,
         )

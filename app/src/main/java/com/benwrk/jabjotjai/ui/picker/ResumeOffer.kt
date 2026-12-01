@@ -49,6 +49,7 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
             StopCause.UPDATED -> R.string.resume_why_updated
             StopCause.FORCE_STOPPED -> R.string.resume_why_force_stopped
             StopCause.TASK_MANAGER -> R.string.resume_why_task_manager
+            StopCause.PERMISSION_CHANGED -> R.string.resume_why_permission_changed
             StopCause.CRASHED -> R.string.resume_why_crashed
             StopCause.UNKNOWN -> R.string.resume_why_unknown
         },

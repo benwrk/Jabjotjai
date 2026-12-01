@@ -81,6 +81,7 @@
     <string name="ending_updated">Stopped by an update</string>
     <string name="ending_force_stopped">Force-stopped</string>
     <string name="ending_task_manager">Stopped from the task manager</string>
+    <string name="ending_permission_changed">Stopped when a permission changed</string>
     <string name="ending_crashed">The app stopped working</string>
     <string name="ending_unknown">Stopped, cause unknown</string>
     <string name="ending_open">Ended without a record of how</string>

@@ -147,6 +147,18 @@ class CaptureService : Service() {
     /** @param continues the segment this one continues, if it resumes a recording */
     private fun start(sensorId: String, sensorName: String, sensorAddress: String, continues: String? = null) {
         if (running) return
+        // Without Bluetooth, starting in the foreground as a connected device throws a
+        // SecurityException, which crashed the app on the test phone on 2026-12-01. Capture.start
+        // and Capture.resume refuse first; this covers the operating system re-creating the service
+        // to resume a recording once the app no longer has it. The segment stays remembered, so the
+        // app offers to resume it, and Resume asks for Bluetooth.
+        val missing = CapturePermissions.REQUIRED.filterNot { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            Log.w(TAG, "cannot start without $missing")
+            Capture.publish(CaptureState.Failed(getString(R.string.capture_failed_no_bluetooth)))
+            stopSelf()
+            return
+        }
         running = true
         // Until this segment has ended, recovery must not take it, or the one it continues, for a
         // segment the app did not end.

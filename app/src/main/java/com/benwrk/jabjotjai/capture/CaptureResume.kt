@@ -111,6 +111,13 @@ enum class StopCause(val resumesByItself: Boolean) {
     /** The task manager (`USER_STOPPED`). */
     TASK_MANAGER(false),
 
+    /**
+     * One of the app's runtime permissions changed (`PERMISSION_CHANGE`): "killed due to a runtime
+     * permission change" (`ApplicationExitInfo`, SDK 37 source, read 2026-12-01). Seen on the test
+     * phone on 2026-12-01 when Bluetooth was revoked during a recording.
+     */
+    PERMISSION_CHANGED(false),
+
     /** A crash, a native crash or an ANR. */
     CRASHED(false),
 
@@ -130,6 +137,7 @@ enum class StopCause(val resumesByItself: Boolean) {
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
             ApplicationExitInfo.REASON_USER_STOPPED -> TASK_MANAGER
+            ApplicationExitInfo.REASON_PERMISSION_CHANGE -> PERMISSION_CHANGED
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> CRASHED
             else -> UNKNOWN
         }

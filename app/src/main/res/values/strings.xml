@@ -35,6 +35,7 @@
     <string name="resume_why_updated">the app was updated</string>
     <string name="resume_why_force_stopped">the app was force-stopped</string>
     <string name="resume_why_task_manager">it was stopped from the task manager</string>
+    <string name="resume_why_permission_changed">the operating system stopped the app when one of its permissions changed</string>
     <string name="resume_why_crashed">the app stopped working</string>
     <string name="resume_why_unknown">the app was stopped</string>
     <string name="moment_today">today at %1$s</string>

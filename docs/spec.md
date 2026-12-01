@@ -572,6 +572,10 @@ The current scope.
    a recording before.
 4. **Resume asks for Bluetooth when the app no longer has it**, as New recording does. Without it
    the capture service could not start, and the app crashed (seen on the test phone, 2026-12-01).
+   Taking Bluetooth away during a recording ends it: the operating system stops the app, and the
+   offer to resume says one of its permissions changed, rather than that the cause is unknown, and
+   does not blame battery optimisation. The capture service, when the operating system re-creates
+   it, does not start without Bluetooth.
 5. **Battery optimisation is suggested once, and again after the app is stopped during a
    recording**, in place of 0.3 item 2's warning during every recording and 0.7 item 3's amber
    icon on the monitor (decisions `0040` and `0041`). While battery optimisation is on, Main

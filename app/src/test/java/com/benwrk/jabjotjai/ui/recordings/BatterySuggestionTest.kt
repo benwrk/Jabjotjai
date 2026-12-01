@@ -71,6 +71,14 @@ class BatterySuggestionTest {
     }
 
     @Test
+    fun aChangedPermissionIsNotBlamedOnBatteryOptimisation() {
+        val revoked = Recording(
+            listOf(segment("f", lastWallMs = 3000, ending = noted("f", notedWallMs = 4000, reasonCode = ApplicationExitInfo.REASON_PERMISSION_CHANGE))),
+        )
+        assertNull(BatterySuggestion.of(listOf(revoked), optimised = true, answeredWallMs = 0))
+    }
+
+    @Test
     fun theLatestStopIsTheOneNamed() {
         val later = Recording(
             listOf(segment("e", lastWallMs = 8000, ending = noted("e", notedWallMs = 9000, reasonCode = ApplicationExitInfo.REASON_SIGNALED))),

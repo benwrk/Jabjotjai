@@ -173,21 +173,6 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## Keep the capture service from crashing when its Bluetooth permission is gone
-
-On the test phone on 2026-12-01, with `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` revoked (`pm revoke`,
-then their user-set flags cleared, as Android's reset of an unused app's permissions leaves them),
-Resume started the capture service, whose `startForeground` threw a `SecurityException`: "Starting
-FGS with type connectedDevice ... requires permissions". The app crashed, the system restarted the
-service, and it crashed again (`crashCount=2` in `dumpsys activity services`). `Capture.start` and
-`Capture.resume` now refuse without them and say so (`CapturePermissions`), and Resume asks for them
-as New recording does. Still unguarded is the service's own restart after its process is killed:
-revoking a permission kills the app, so taking Bluetooth away in Settings during a recording would
-restart the service into the same exception. Done when the service checks before `startForeground`
-and ends the segment with a note rather than crashing, written from the platform's rule for a
-service started with `startForegroundService` that stops before calling `startForeground`, read
-with a receipt, and seen on the test phone.
-
 ## Tell the user when the operating system ends a recording
 
 Asked for by the owner on 2026-12-01: a notification when a recording is killed, besides the offer
