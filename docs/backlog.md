@@ -85,11 +85,25 @@ started before the strap is on, or with the sensor out of range, can wait all ni
 nothing, with only a small icon to say so.
 
 Refusing New recording while the sensor is not heard, which the owner raised, is rejected in
-decision `0051`. Proposed instead: while a recording has never connected, its card and its
-notification say so in words, such as "Waiting for the sensor: put the strap on", and if it still
-has not after a few minutes, that is said as a stop is (decisions `0044` and `0045`). Done when the
-owner has chosen what is said and when, and it has been seen on the test phone with the sensor
-asleep.
+decision `0051`. The owner chose this instead on 2026-12-01, to be built later:
+
+- **Waiting means no frame yet**: no ECG, accelerometer or heart-rate frame since the recording
+  started or resumed, rather than the connection's state, so a connected sensor that sends nothing
+  is not taken for one that records.
+- **Said in words while it lasts**: Main's card, in place of its readings, "Waiting for the sensor:
+  put the strap on, electrodes moistened", in amber; the notification titled "Waiting for the
+  sensor", "Put the strap on to start recording", in place of "— bpm · Connecting"; and the same
+  across the monitor's waveforms. The start and the length stay as they are.
+- **Said once, heard, after 5 minutes of it**, on the channel the stopped notices use (decisions
+  `0044` and `0045`), such as "Nothing recorded since 21:02: the sensor has not connected. Put the
+  strap on, or stop the recording."
+- **The same notice after 5 minutes with nothing received during a recording** that had been
+  receiving, as when the strap slips off at night.
+- **The recording is never stopped by it**: the SDK keeps waiting with no limit and connects when
+  the sensor wakes.
+
+Done when that is built, a decision records it, and it has been seen on the test phone with the
+sensor asleep from the start and taken off during a recording.
 
 ## Word the notification from the content Main's card reads
 
