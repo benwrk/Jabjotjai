@@ -171,4 +171,11 @@
     <string name="battery_in_offer">Battery optimisation is on for this app, which may have caused it. Running unrestricted also lets the app resume, by itself, more of the recordings that stop unexpectedly.</string>
     <string name="battery_run_unrestricted">Let it run unrestricted</string>
     <string name="battery_not_now">Not now</string>
+    <string name="notifications_off_title">Notifications are off</string>
+    <string name="notifications_off_both">You won\'t see a recording while it runs, or be told if one stops.</string>
+    <string name="notifications_off_running">You won\'t see a recording while it runs.</string>
+    <string name="notifications_off_stopped">You won\'t be told if a recording stops.</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_allow">Allow</string>
+    <string name="notifications_not_now">Not now</string>
 </resources>

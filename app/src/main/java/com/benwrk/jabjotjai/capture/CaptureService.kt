@@ -633,7 +633,9 @@ class CaptureService : Service() {
         private const val EXTRA_SENSOR_ADDRESS = "sensor_address"
         private const val EXTRA_CONTINUES = "continues"
         private const val EXTRA_RESUMED_NOTICE = "resumed_notice"
-        private const val CHANNEL_ID = "capture"
+
+        /** The running recording's notification channel, which Main says is off when it is. */
+        const val CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 1
         private const val SYNC_TICK_MS = 1_000L
 

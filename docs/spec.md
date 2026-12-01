@@ -666,6 +666,12 @@ The current scope.
    the app resume, by itself, more of the recordings that stop unexpectedly" (the owner's wording),
    as item 7's watchdog may resume only for an app running unrestricted. When it shows is as 0.11
    item 5 has it.
+10. **Notifications are asked for on their own, and Main says while they are off** (decision
+    `0046`). Bluetooth is asked for alone. Before New recording or Resume starts a recording, while
+    notifications are refused or either channel is turned off, a dialog says what is lost, with
+    Allow, which opens Android's dialog while it still shows and the settings otherwise, and Not
+    now; either starts the recording. Main shows "Notifications are off", in amber, with what is
+    lost and Turn on, for as long as they are.
 
 ## Later
 

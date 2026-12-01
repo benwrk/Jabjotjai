@@ -41,7 +41,9 @@ import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
+import com.benwrk.jabjotjai.ui.components.NotificationsAskDialog
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.rememberNotificationsAsk
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
 import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
@@ -245,6 +247,10 @@ private fun App(
 
     // Main needs no Bluetooth; Start asks for it, and a refusal leads to the picker's explanation.
     val withBluetooth = rememberBluetoothRequest(onRefused = { page = Page.Picker })
+    // Before a recording the user starts, notifications that are off are asked about (decision
+    // `0046`); the automatic resumes and the notice's own Resume start without asking.
+    val notificationsAsk = rememberNotificationsAsk()
+    NotificationsAskDialog(notificationsAsk)
 
     // An update resumes the recording it stopped by itself (`docs/spec.md` 0.3 item 2, 0.12 item 3),
     // through UpdateReceiver. When the operating system skipped telling the updated app, as One UI
@@ -314,8 +320,10 @@ private fun App(
                         val address = sensor.address
                         if (address != null) {
                             withBluetooth {
-                                Capture.start(context, sensor.id, sensor.name, address)
-                                justStarted = true
+                                notificationsAsk.beforeStarting {
+                                    Capture.start(context, sensor.id, sensor.name, address)
+                                    justStarted = true
+                                }
                             }
                         }
                     },
@@ -328,8 +336,10 @@ private fun App(
                     // an app left unused, and without it the capture service cannot start.
                     onResume = { stopped ->
                         withBluetooth {
-                            Capture.resume(context, stopped)
-                            justStarted = true
+                            notificationsAsk.beforeStarting {
+                                Capture.resume(context, stopped)
+                                justStarted = true
+                            }
                         }
                     },
                     justStarted = justStarted,

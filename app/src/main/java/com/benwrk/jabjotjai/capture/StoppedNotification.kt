@@ -111,7 +111,8 @@ object StoppedNotification {
         manager.notify(NOTIFICATION_ID, builder.build())
     }
 
-    private const val CHANNEL_ID = "stopped"
+    /** The channel of the notices that a recording stopped, which Main says is off when it is. */
+    const val CHANNEL_ID = "stopped"
     private const val NOTIFICATION_ID = 2
     private const val OPEN_REQUEST_CODE = 10
     private const val RESUME_REQUEST_CODE = 11

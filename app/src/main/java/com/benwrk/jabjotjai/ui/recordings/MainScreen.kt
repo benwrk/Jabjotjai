@@ -87,6 +87,7 @@ import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
+import com.benwrk.jabjotjai.ui.components.rememberNotificationsOff
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
@@ -175,6 +176,8 @@ fun MainScreen(
     val freeBytes by produceState<Long?>(null, running == null, list, spaceLooks) {
         value = if (running == null) withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(context) } else null
     }
+    // Notifications off (`docs/spec.md` 0.12 item 10): said for as long as they are, recording or not.
+    val notificationsOff = rememberNotificationsOff()
     val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, inBin.sumOf { binned -> binned.contents.recordings.sumOf { it.bytes } }) else null
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
@@ -238,12 +241,13 @@ fun MainScreen(
             }
         }
         // What goes above the list: a failure to start, the warning that space is running out, the
-        // suggestion about battery optimisation, then the running recording's card, or the offer to
-        // resume and the buttons to start one.
+        // warning that notifications are off, the suggestion about battery optimisation, then the
+        // running recording's card, or the offer to resume and the buttons to start one.
         val top: @Composable () -> Unit = {
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
                 spaceWarning?.let { SpaceWarningPanel(it, onReturned = { spaceLooks++ }) }
+                notificationsOff?.let { NotificationsOffPanel(it) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,

@@ -1,6 +1,5 @@
 package com.benwrk.jabjotjai.ui
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,11 +36,11 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.theme.spacing
 
-/** Needed to find and connect to the sensor, as capturing checks before it starts ([CapturePermissions]). */
+/**
+ * Needed to find and connect to the sensor, as capturing checks before it starts ([CapturePermissions]).
+ * Notifications are asked for on their own, with why, before a recording starts (decision `0046`).
+ */
 private val REQUIRED = CapturePermissions.REQUIRED.toTypedArray()
-
-/** Asked for together with [REQUIRED], but not required: without it the recording's notification is hidden. */
-private val REQUESTED = REQUIRED + Manifest.permission.POST_NOTIFICATIONS
 
 private fun hasRequired(context: Context): Boolean =
     REQUIRED.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
@@ -67,7 +66,7 @@ fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit 
             then()
         } else {
             pending = then
-            launcher.launch(REQUESTED)
+            launcher.launch(REQUIRED)
         }
     }
 }
@@ -106,7 +105,7 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = spacing.small, bottom = spacing.large),
             )
-            CardMainAction(AnnotatedString(stringResource(R.string.permission_grant)), onClick = { launcher.launch(REQUESTED) })
+            CardMainAction(AnnotatedString(stringResource(R.string.permission_grant)), onClick = { launcher.launch(REQUIRED) })
             // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it:
             // after Deny "more than once", "the user will no longer see the system permissions dialog"
             // (developer.android.com/training/permissions/requesting, read 2026-12-01).
