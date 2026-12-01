@@ -38,9 +38,8 @@ decision records it.
   the wait is not measured).
 - Each stream's frames wait in a buffer of their own and are written in turn, so after a wait on
   the capture thread, lines of different streams can be out of `mono_ns` order by up to that wait.
-  After a wait of over 10 s, the silence check, which runs on the capture thread, can write a
-  stream silent while its frames, stamped inside that silence, are still waiting (decision
-  `0028`); the old way had the same race. Nothing in `docs/raw-format.md` promises lines in time
+  The silence check counts from each frame's arrival, not its write, so such a wait does not
+  write a stream silent (decision `0028`). Nothing in `docs/raw-format.md` promises lines in time
   order, and `CaptureTimeline` already allows for it.
 - In SDK 9.0.0 only the last sample of a frame carries the sensor's own time; the others are
   computed from it in `double` and rounded, and on the first frame of a stream from the nominal
@@ -150,70 +149,9 @@ the current notification, and the owner has chosen one.
 ## See a backup and a transfer do what decision 0019 says, on a second device
 
 Decision `0019` backs up the display settings, lets a device-to-device transfer take the
-recordings, and keeps a backup from running while a recording does. Tried on 2026-11-28 on an
-emulator (Android 17, API 37, Google Play image), with two real segment files, the display
-settings and `capture.xml` planted through `run-as`:
-
-- **Cloud backup and restore** (the local transport, as Android's testing guide does it, then an
-  uninstall and a reinstall): only the display settings came back. No recordings, no
-  `capture.xml`.
-- **Transfer**: with the local transport reporting itself as a transfer
-  (`backup_local_transport_parameters` set to `is_device_transfer=true`), the backup took both
-  segment files and the settings, and a restore session (`bmgr restore`) wrote both segments back
-  with the same SHA-256, the settings, and no `capture.xml`. Google's own transfer transport, in
-  the guide's test mode, also took both segment files. An uninstall and reinstall on the same
-  device restores under the cloud rules whatever the backup took, so the guide's own transfer
-  script (`backup_enable_d2d_test_mode`) brought back only the settings: a restore at install uses
-  the transfer rules only from the set a new device was set up from.
-- **A backup waits for the app**: the emulator cannot record without a sensor, so the app stood
-  in the foreground by being on screen. With it there and first in the scheduled backup's
-  queue (its interval cut to 60 s through `backup_manager_constants`), a forced run of that job
-  (`cmd jobscheduler run -f android 52418896`) left the app's process alone, backed up the next
-  app instead, and put this one back in the queue 72 minutes ahead. Only the platform's branch for
-  an app in the foreground queues an app ahead of now.
-- **A recording counts as in the foreground**: on the test phone, with a recording running and the
-  launcher in front, the app's process was in state 4, a foreground service, and the scheduled
-  backup puts off any app in state 6 or below.
-
-Three findings for anyone testing this, from the platform source:
-
-- **`bmgr backupnow` ignores `backupInForeground`.** Only the scheduled backup checks it, so a
-  forced backup during a recording would shut the app down. Never force one on a device that is
-  recording.
-- **A restore first clears all the app's data**, for an app without its own backup agent, as this
-  one is. A new device has nothing to lose, but `bmgr restore` on the test phone would delete its
-  recordings. The emulator's log showed it: "Clearing app data preparatory to full restore".
-- **A stopped app is not backed up**: one never opened, or force-stopped. Its settings wait until
-  it is opened again.
-
-Receipts: the testing guide (developer.android.com/identity/data/testingbackup, read
-2026-11-28); the platform source from the archived AOSP mirror of `frameworks/base`, last pushed
-2025-11-12 and so older than Android 17 (`UserBackupManagerService.beginFullBackup`,
-`requestBackup` and `getEligibilityRulesForRestoreAtInstall`, `FullRestoreEngine`,
-`BackupEligibilityRules.appIsStopped`, `ActivityManagerService.isAppForeground`), read
-2026-11-28.
-
-**A transfer to a second device, on 2026-12-01**, on two emulators (Android 17, userdebug, rooted):
-the local transport flagged as a transfer on the first; its backup set copied to the second, which
-was set up from it with a whole-set restore before the app was installed, as a new device is
-(`bmgr restore`, then `Ancestral: 2`); then the app installed there, its data arriving by the
-restore at install. Both segment files arrived with the same SHA-256, `display.xml` too, and no
-`capture.xml`; the app listed both recordings as on the first device. Controls, each a fresh
-install from the same set: without the transfer flag at the whole-set restore, only `display.xml`
-came; with it, both segments came whether or not the flag was set at install; and a reboot between
-the setup and the install brought only `display.xml`. The platform keeps where the device was set
-up from in memory only (`writeRestoreTokens` and `initPackageTracking` persist the token and
-packages but not the destination, AOSP `frameworks/base` main, read 2026-12-01), so a reboot loses
-it. Two more findings:
-
-- **A transfer carries at most 2 GB of an app's data** (decision `0042`), about six nights, and the
-  local transport refuses more than 25 MB for an app, so a real night, or the limit, could not be
-  tried this way.
-- **Restored files' modification times are wrong**: 1796115.809 s, in January 1970, for a file
-  last modified at 1796115809 s. `FullBackup.restoreFile` passes the tar header's time, in seconds,
-  to `setLastModified`, which takes milliseconds (same source). The contents are untouched, and
-  the app reads a file's modification time only as the bin's fallback for when a recording was
-  binned, which a transfer does not carry.
+recordings, and keeps a backup from running while a recording does. Emulators have shown each
+part of that, and what a test must not do on a phone holding recordings
+(`docs/observations/backup-and-transfer.md`).
 
 Not yet seen: Google's own transfer between two devices, what a transfer does with more than 2 GB,
 and whether Samsung's Smart Switch goes through Android's transfer at all. Done when a real move to
@@ -448,29 +386,10 @@ knob to live. Done when the owner has chosen, a glance tells past from live on t
 
 ## Try the monitor lock through a session of exercise
 
-The lock against stray touches (`docs/spec.md` 0.8 item 10) was tried on the test phone over adb
-on 2026-11-28, in both orientations: locked, taps on Stop and the cog, Back, slides in from either
-side edge and a single slide up from the bottom edge all did nothing; two slides up in quick
-succession went home and the monitor was still locked on return; a touch darkened the monitor and
-showed the track, the ring and the hint for three seconds; a slide let go short sprang back; a
-slide down from the lock, or from just below it, into the ring unlocked; and with dimming chosen
-the display went to a tenth of full brightness (`dumpsys display`, `Display Brightness=0.1`) and
-back on unlocking.
-
-Three findings shaped it, as the code's comments record. A slide from the top bar's corner towards
-the middle opened the app as a pop-up window instead, a device maker's corner gesture that
-excluding the spot from the back gesture did not stop (One UI 9), while slides straight down did
-not, so the lock slides straight down. A slide starting in the top edge's gesture area was once
-taken to show the status bar, so a finger may take the lock just below it. App pinning worked (the
-operating system asked "App is pinned", and unlocking unpinned it), but the owner chose hiding the
-navigation instead, as games do, so leaving takes two slides and no question.
-
-On stock Android the first lock brings up the operating system's one-time "Viewing full screen"
-notice, "To exit, swipe down from the top of your screen", over the top of the monitor, since the
-navigation is hidden; until it is dismissed with "Got it", a slide from the lock lands on the
-notice (an API 37 emulator, 2026-11-30; its window is `ImmersiveModeConfirmation` in
-`dumpsys window`). One UI 9 did not show it on the test phone. Whether to explain it, or keep the
-lock clear of it, is open.
+The lock against stray touches (`docs/spec.md` 0.8 item 10) has been tried over adb, and what
+shaped it is in `docs/observations/the-monitor-lock.md`. Open from those trials: on stock Android
+the first lock brings up the operating system's one-time "Viewing full screen" notice over the
+monitor, which One UI 9 did not show; whether to explain it, or keep the lock clear of it.
 
 What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
