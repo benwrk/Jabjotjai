@@ -45,7 +45,7 @@ because uninstalling deletes them.
   </tr>
   <tr>
     <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed and gain" width="260"></td>
-    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped, above the card to start a new recording with the same sensor" width="260"></td>
+    <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped and why, above New recording, greyed until the offer is answered" width="260"></td>
     <td></td>
   </tr>
 </table>
@@ -103,8 +103,9 @@ because uninstalling deletes them.
   sensor's connection, gaps, battery and skin contact. A tap opens the monitor.
 - **Every recording in one list**, newest first: one row from start to stop however often it was
   interrupted, with when it started and ended, how long it ran, its size, and in amber the time not
-  recorded. A thumb at the list's edge scrolls it fast, naming the day it reaches. New recording
-  connects to the sensor you used last, without a scan.
+  recorded. A thumb at the list's edge scrolls it fast, naming the day it reaches.
+- **One button to start**: New recording names the sensor it connects to, the one you used last or
+  chose, without a scan. Beside it, the sensor's mark with a cog chooses another.
 - **A tap plays a recording** in the monitor from its start, with your traces and the same playback
   controls, even while another is recording. Its ⋮ menu holds its details and Move to bin.
 - **Move to the bin**, which keeps a recording for 30 days, with Undo and Restore. Hold a row to
@@ -118,10 +119,11 @@ because uninstalling deletes them.
   screen, and the app asks for it to be shown as a Live Update where the device supports one.
 - **Swiping the app away does not stop a recording.** After an app update the recording usually
   resumes by itself; when it does not, or if the app is stopped any other way, it offers to resume
-  the recording the next time it is opened, and the time in between is kept as a gap.
-- **Warns you about battery optimisation**, which can end an overnight recording, while it is
-  switched on, and a tap on the warning asks the operating system to let the app run
-  unrestricted.
+  the recording the next time it is opened, saying why it stopped, and the time in between is kept
+  as a gap.
+- **Suggests letting it run unrestricted** while battery optimisation is on, which can end an
+  overnight recording: once, when the app is first opened, and again after the operating system
+  stops it during a recording. Not now puts the suggestion away.
 
 **Honest data**
 
@@ -140,22 +142,19 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **The running recording is live on Main**: its card shows a strip of its ECG, its heart rate
-  with the monitor's heart lit at each beat, how long it has run, its size as it grows, and the
-  sensor's connection, gaps, battery and skin contact.
-- **Main is titled Jabjotjai**, with the version running, and lists "Past recordings" under the
-  card. With nothing recorded yet, the card stands in the middle of the screen.
-- **New recording** fills the card while nothing records, naming the sensor you used last, with
-  Use another sensor under it. The sensor picker is laid out the same way.
-- **A tap on a recording plays it** in the monitor from its start. Its details and Move to bin are
-  in its ⋮ menu, and holding a row selects it, to move several to the bin at once.
-- **The bin works like Main**: select several to restore or delete permanently, Restore with Undo,
-  and Empty the bin. Only what cannot be undone asks first. Its icon shows only while it holds a
-  recording.
-- **What a recording lost is in amber**: the times it was interrupted and how long went unrecorded.
-- **Icons in Material 3's style**, filled, each naming what it does when held.
-- **Durations are written without a space**, such as "14h04m" or "1m05s".
-- **A placeholder app icon**: a lowercase j drawn as a heartbeat, its dot the red live mark.
+- **The app opens where you left it**, and the monitor opens only when you tap the running
+  recording's card. Back from the monitor goes to Main, and Back can no longer reach the sensor
+  picker while a recording runs.
+- **One way to start**: New recording, a large button at the top of Main, names its sensor; the
+  sensor's mark with a cog beside it chooses another, and the picker now only chooses, then
+  returns to Main. A new recording's card comes in where the button was, with "Recording started".
+- **Battery optimisation is suggested, not warned of**: once, when the app is first opened, and
+  again after the operating system stops the app during a recording, in place of the monitor's
+  amber battery icon.
+- **A stopped recording is answered first**: while the offer to resume it shows, New recording
+  waits, and says so when tapped.
+- **Losing Bluetooth no longer crashes the app**: Resume asks for it again, and a recording ended
+  by a permission being changed says so, rather than that the cause is unknown.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
@@ -190,7 +189,7 @@ your recordings.
 | Nearby devices (Bluetooth)                    | Finding and connecting to the sensor. Never used for location.                |
 | Notifications                                 | The recording's notification, shown while it runs.                            |
 | Foreground service, wake lock                 | Keeping the recording running with the screen off.                            |
-| Ignore battery optimisations                  | Asking, when you tap the amber battery icon, to let recordings run.           |
+| Ignore battery optimisations                  | Asking, when you choose it on Main, to let recordings run unrestricted.       |
 | Companion device presence, background running | Declared by a library the app includes; the app's own code does not use them. |
 
 **Not there yet**
