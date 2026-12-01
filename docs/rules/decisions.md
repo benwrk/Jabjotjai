@@ -20,8 +20,8 @@ Which home depends on what the fact is **about**:
 - **About the project**: how it behaves, why something is the way it is. Into the repository:
   an always-in-force constraint into `AGENTS.md`, an area-specific one into `docs/rules/`, a
   durable fact into `docs/memories/`, a decision into `docs/decisions/`, outstanding work into
-  `docs/backlog.md`. It is then corrected by the same commit that invalidates it, and everyone
-  who clones the repo sees it.
+  `docs/backlog.md`, a fault left as it is into `docs/wont-fix.md`. It is then corrected by the
+  same commit that invalidates it, and everyone who clones the repo sees it.
 - **About one machine or operator**: SDK locations, which device is attached, personal
   preferences. Into the config file that already owns it (`local.properties`, the user-level
   agent settings), **not** into the repository, which would make it state something untrue of
