@@ -627,6 +627,9 @@ The current scope.
    "cause unknown"; and the app, once opened, resumes a recording an update stopped, where it
    offered to. On the test phone on 2026-12-01, One UI handled an update of the app while it was
    in front itself and skipped telling the updated app, and the recording stayed stopped.
+4. **A row's details take a line each**, as the running recording's card has them: its sensor and
+   size; how it ended; and what it lost, in amber, when it lost anything; in place of one line
+   that ran them together and wrapped wherever it reached the edge. On Main and in the bin.
 
 ## Later
 

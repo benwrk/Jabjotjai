@@ -457,15 +457,20 @@ internal fun RecordingRow(
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }
-            val (shown, spoken) = details(recording, nothingRecorded)
+            val lines = details(recording, nothingRecorded)
             val detailsColor = MaterialTheme.colorScheme.onSurfaceVariant
+            val detailsStyle = MaterialTheme.typography.bodySmall
             Text(
-                shown,
+                lines.first,
                 color = detailsColor,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.semantics { contentDescription = spoken },
+                style = detailsStyle,
+                modifier = Modifier.semantics { contentDescription = lines.firstSpoken },
                 inlineContent = sensorInlineContent(detailsColor),
             )
+            Text(lines.ending, color = detailsColor, style = detailsStyle)
+            lines.lost?.let { lost ->
+                Text(lost, style = detailsStyle, modifier = Modifier.semantics { lines.lostSpoken?.let { contentDescription = it } })
+            }
         }
         trailing?.invoke(this)
     }
@@ -512,36 +517,39 @@ private fun TimeRange(recording: Recording, started: String) {
 }
 
 /**
- * A recording's details under its time, as shown, and as a screen reader says them: the same
- * parts, each length in words (see [Durations.spoken]), separated by commas rather than dots.
+ * A recording's details under its time, a line each (`docs/spec.md` 0.12 item 4), as the running
+ * recording's card has them: its sensor and size; how it ended; and what it lost, in amber, a
+ * warning (docs/rules/ui.md): what [lostParts] names, and nothing recorded, or no line while there
+ * is nothing to say. Each line as shown and as a screen reader says it, a length in words (see
+ * [Durations.spoken]) and parts separated by commas rather than dots.
  */
+private class RowDetails(val first: AnnotatedString, val firstSpoken: String, val ending: String, val lost: AnnotatedString?, val lostSpoken: String?)
+
 @Composable
-private fun details(recording: Recording, nothingRecorded: Boolean): Pair<AnnotatedString, String> {
+private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails {
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
+    val size = RecordingText.size(context, recording.bytes)
 
-    // Each part, and whether it tells of something lost, which is a warning and so in amber
-    // (docs/rules/ui.md): what [lostParts] names, and nothing recorded.
-    fun parts(length: (Long) -> String): List<Pair<String, Boolean>> = buildList {
-        add(recording.sensor.name to false)
-        add(RecordingText.ending(context, recording.ending) to false)
-        add(RecordingText.size(context, recording.bytes) to false)
-        addAll(lostParts(resources, recording, length).map { it to true })
-        if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded) to true)
+    fun lost(length: (Long) -> String): List<String> = buildList {
+        addAll(lostParts(resources, recording, length))
+        if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
 
     val sensor = SensorName.of(recording.sensor.name)
-    val spokenKind = sensor.spokenKind(resources.getString(R.string.sensor_spoken))
-    val shown = buildAnnotatedString {
-        // The sensor, the first part, as its icon and id.
-        appendSensor(sensor, spokenKind)
-        for ((text, lost) in parts { Durations.short(resources, it) }.drop(1)) {
-            append(" · ")
-            if (lost) withStyle(SpanStyle(color = warning)) { append(text) } else append(text)
-        }
+    val first = buildAnnotatedString {
+        appendSensor(sensor, sensor.spokenKind(resources.getString(R.string.sensor_spoken)))
+        append(" · $size")
     }
-    return shown to parts { Durations.spoken(resources, it) }.joinToString(", ") { it.first }
+    val lostShown = lost { Durations.short(resources, it) }
+    return RowDetails(
+        first = first,
+        firstSpoken = "${recording.sensor.name}, $size",
+        ending = RecordingText.ending(context, recording.ending),
+        lost = lostShown.takeIf { it.isNotEmpty() }?.let { AnnotatedString(it.joinToString(" · "), SpanStyle(color = warning)) },
+        lostSpoken = lost { Durations.spoken(resources, it) }.takeIf { it.isNotEmpty() }?.joinToString(", "),
+    )
 }
 
 /**
