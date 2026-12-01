@@ -316,9 +316,9 @@ chosen (19:27 and 19:29). Each of these took the app out of the list and set
 - Unrestricted chosen on that page (19:27:34);
 - Optimised chosen on that page (19:29:50).
 
-Opening an app takes it out only if One UI put it there itself. Opened at 19:31:07, AfterShip,
-which was among the "Automatically added", went to `allow` and left the list. Jabjotjai, added by
-hand, stayed in it when opened at 19:18.
+Opening an app took it out when One UI had put it there itself, and not when it was added by hand,
+one app of each seen. Opened at 19:31:07, AfterShip, among the "Automatically added", went to
+`allow` and left the list. Jabjotjai, added by hand, stayed in it when opened at 19:18.
 
 Not tried: Sleeping apps, and how long unused puts an app to sleep. Done when each has
 been tried during a recording, and the app either keeps the user from putting it where a recording
