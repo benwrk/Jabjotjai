@@ -570,6 +570,8 @@ The current scope.
 3. **New recording is the one way to start**: the picker only chooses the sensor, kept between
    runs, and returns to Main, whose New recording then names it, where a tap in the picker started
    a recording before.
+4. **Resume asks for Bluetooth when the app no longer has it**, as New recording does. Without it
+   the capture service could not start, and the app crashed (seen on the test phone, 2026-12-01).
 
 ## Later
 
