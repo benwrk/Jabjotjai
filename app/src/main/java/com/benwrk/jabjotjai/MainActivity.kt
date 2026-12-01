@@ -49,9 +49,9 @@ import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 
 /**
- * The only screen host. It shows the monitor while a recording runs, until Back leaves it for
- * Main, and otherwise Main, the list of recordings, and the pages reached from it (`docs/spec.md`
- * 0.8 items 3 to 7), one of which plays a finished recording back in the monitor (item 11).
+ * The only screen host. It shows Main, the list of recordings, and the pages reached from it
+ * (`docs/spec.md` 0.8 items 3 to 7), one of which plays a finished recording back in the monitor
+ * (item 11), and over them the running recording's monitor once it is asked for (0.11 item 1).
  * Capturing itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and does not depend on
  * this activity existing.
  */
@@ -165,20 +165,21 @@ private fun App(
     val stopAsked by StopQuestion.asked.collectAsState()
     var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf(Page.Main) }
 
-    // The monitor opens for each segment as it starts, and when the app is opened while one runs;
-    // Back leaves it for Main, and the running recording's row there opens it again. [monitorFor]
-    // is the segment it last opened for, so a segment not yet seen shows it from the first frame.
-    var monitorFor by rememberSaveable { mutableStateOf<String?>(null) }
+    // The running recording's monitor shows only when asked for: by a tap on its card on Main, or by
+    // the notification's Stop, which asks there. Starting a recording stays on Main, where the card
+    // to start one becomes the running one's, and the app comes back as it was left, the monitor
+    // included, which `rememberSaveable` keeps across a rotation and the activity being recreated
+    // (decision `0039`). [wasRunning] lets the recording's end be seen once.
     var monitorOpen by rememberSaveable { mutableStateOf(false) }
+    var wasRunning by rememberSaveable { mutableStateOf(false) }
     val runningPath = running?.file?.path
     LaunchedEffect(runningPath) {
-        if (runningPath != null && runningPath != monitorFor) {
-            monitorFor = runningPath
-            monitorOpen = true
-        } else if (runningPath == null && monitorFor != null) {
+        if (runningPath != null) {
+            wasRunning = true
+        } else if (wasRunning) {
             // The recording ended: back to Main, whichever page it was started from, unless another
             // recording is being viewed, which goes on (`docs/spec.md` 0.8 item 11).
-            monitorFor = null
+            wasRunning = false
             monitorOpen = false
             if (page !is Page.View) page = Page.Main
         }
@@ -188,7 +189,7 @@ private fun App(
     LaunchedEffect(page) { if (page !is Page.View) viewerViewModel.close() }
     // The notification's Stop asks on the monitor.
     LaunchedEffect(stopAsked) { if (stopAsked) monitorOpen = true }
-    val monitored = running?.takeIf { monitorOpen || runningPath != monitorFor || stopAsked }
+    val monitored = running?.takeIf { monitorOpen || stopAsked }
 
     // Main needs no Bluetooth; Start asks for it, and a refusal leads to the picker's explanation.
     val withBluetooth = rememberBluetoothRequest(onRefused = { page = Page.Picker })
@@ -200,7 +201,12 @@ private fun App(
         // [frame] is only what the Scaffold's own bars take, none so far.
         Box(Modifier.fillMaxSize().padding(frame).then(insets)) {
             if (monitored != null) {
-                BackHandler { monitorOpen = false }
+                // Back goes to Main, where the running recording's card is, so never to the page the
+                // monitor was opened over; a recording being viewed goes on (`docs/spec.md` 0.8 item 11).
+                BackHandler {
+                    monitorOpen = false
+                    if (page !is Page.View) page = Page.Main
+                }
                 MonitorScreen(viewModel = monitorViewModel, running = monitored, onStop = { Capture.stop(context) })
                 return@Box
             }
@@ -235,6 +241,8 @@ private fun App(
                                 onPick = { sensor ->
                                     scanViewModel.stopScan()
                                     Capture.start(context, sensor.id, sensor.name, sensor.address)
+                                    // On to Main, where the new recording's card shows it live.
+                                    page = Page.Main
                                 },
                             )
                         }

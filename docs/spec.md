@@ -546,6 +546,18 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
     Scan again there, and how to wake a sensor under it; under the card, "Sensors in range" heads a
     row for each, and with none a quiet "No H10 found" stands in the middle of the space left.
 
+## 0.11: the next version
+
+The current scope.
+
+1. **The app comes back as it was left, and the monitor opens only when asked for**, in place of
+   0.8 item 5's opening on the monitor whenever a recording runs (decision `0039`). Starting a
+   recording, from Main or the picker, stays on or returns to Main, where the card to start one
+   becomes the running one's; a tap on that card opens the monitor, and Back from it goes to Main,
+   never to the page it was opened over. Opening the app, however it is opened, shows the screen it
+   was left on, or Main when the operating system had let that go; the notification's Stop still
+   asks on the monitor.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:
