@@ -139,8 +139,8 @@ the app has to guide the user through exempting it, with the settings paths veri
 actual device. Main suggests running unrestricted (`docs/spec.md` 0.11 item 5, decisions `0040`
 and `0041`), and warns while Restricted, Sleeping apps or Deep sleeping apps would end a recording,
 naming a stop deep sleep made (`docs/spec.md` 0.12 item 11, decision `0047`). What each of One UI
-9's battery settings did to a recording on the test phone, and the ways out of each:
-`docs/observations/one-ui-battery-settings-and-recordings.md`.
+9's battery settings did to a recording on the test phone, where each is and the ways out of each
+are in decision `0047`'s Evidence.
 
 Still open:
 
