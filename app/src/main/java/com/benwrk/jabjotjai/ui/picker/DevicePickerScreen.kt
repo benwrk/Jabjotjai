@@ -41,14 +41,14 @@ import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
- * The H10 sensors in range, under the top app bar the activity gives it, laid out as Main is
- * (`docs/spec.md` 0.10). A card at the top holds the scan, as Main's holds New recording: while it
- * scans, a spinner with Scanning… in the main action's place, and once it has, Scan again there,
- * filled while no sensor was found, tonal once one was, when picking it is the main action; under
+ * The H10 sensors in range, to choose the one New recording on Main starts with (`docs/spec.md`
+ * 0.11 item 3), under the top app bar the activity gives it. A card at the top holds the scan: while
+ * it scans, a spinner with Scanning… in its main action's place, and once it has, Scan again there,
+ * filled while no sensor was found, tonal once one was, when choosing one is the main action; under
  * it, centred, how to wake a sensor. Why the last recording stopped and why the scan failed follow
- * in the card, as technical faults, in light blue. Under the card, "Sensors in range" heads a row for
- * each sensor, as "Past recordings" heads Main's, and a tap on one starts a recording with it; with
- * none found, a quiet "No H10 found" stands in the middle of the space left.
+ * in the card, as technical faults, in light blue. Under the card, "Sensors in range" heads a row
+ * for each sensor, as "Past recordings" heads Main's, and a tap on one chooses it and returns to
+ * Main; with none found, a quiet "No H10 found" stands in the middle of the space left.
  */
 @Composable
 fun DevicePickerScreen(

@@ -12,12 +12,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -68,12 +75,12 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
-import com.benwrk.jabjotjai.ui.components.CardMainAction
+import com.benwrk.jabjotjai.ui.components.ChooseSensorIcon
 import com.benwrk.jabjotjai.ui.components.LOW_BATTERY_PERCENTAGE
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
-import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
@@ -165,32 +172,62 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 }
 
 /**
- * Main's card while nothing records (`docs/spec.md` 0.10), the size of the running recording's.
- * Starting fills the strip's place, as tall as the strip: pressed, that place becomes the live
- * ECG. It names the newest recording's sensor by its icon and id ("New recording with ⦿ 600D732D"),
- * or with no recording yet finds a sensor; it is filled as the [main] action, and tonal while the
- * offer to resume is. Under it, centred, Use another sensor.
+ * Main's start while nothing records (`docs/spec.md` 0.11 item 2): a connected button group, large,
+ * in place of a card. Its wide part starts a recording with the sensor to start with, named by its
+ * icon and id ("New recording with ⦿ 600D732D"); its narrow part opens the picker to choose another,
+ * drawn as the sensor's mark with a cog, the setting of which sensor to use, at the size of an icon
+ * beside text, and named "Use another sensor" when held and to a screen reader. Both take the app's
+ * own button shape, rounded as every other button is. New recording is filled as the [main] action,
+ * and tonal while the offer to resume is; the narrow part is always tonal, as choosing a sensor is
+ * never the main action. Where they meet, the corners are the theme's extra small, so the two read
+ * as one control. With no sensor known there is none to name, so New recording alone opens the
+ * picker.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun StartPanel(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
-    val spacing = MaterialTheme.spacing
-    Panel(Modifier.fillMaxWidth()) {
-        val icons = sensorInlineContent()
-        val start = if (lastSensor != null) {
-            val name = SensorName.of(lastSensor.name)
-            withSensor(stringResource(R.string.main_start_with, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))
-        } else {
-            AnnotatedString(stringResource(R.string.main_start))
-        }
-        val onStart = { if (lastSensor != null) onStartWith(lastSensor) else onScan() }
-        // In the strip's place, as tall as the strip: pressed, that place becomes the live ECG.
-        CardMainAction(start, onStart, main, inlineContent = icons)
-        if (lastSensor != null) {
-            TextActionButton(
-                stringResource(R.string.main_another_sensor),
+internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean) {
+    val height = ButtonDefaults.LargeContainerHeight
+    // Material's large button height, with the title style and the app's own padding rather than the
+    // large button's: its larger type wrapped "New recording with ⦿ 600D732D" past the button's edge.
+    val textStyle = MaterialTheme.typography.titleMedium
+    val padding = PaddingValues(horizontal = MaterialTheme.spacing.large)
+    val colors = if (main) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors()
+    val outer = MaterialTheme.shapes.small
+    val inner = MaterialTheme.shapes.extraSmall
+    if (lastSensor == null) {
+        Button(
+            onClick = onScan,
+            shapes = ButtonShapes(outer, outer),
+            modifier = Modifier.fillMaxWidth().height(height),
+            colors = colors,
+            contentPadding = padding,
+        ) { Text(stringResource(R.string.main_start), style = textStyle) }
+        return
+    }
+    val name = SensorName.of(lastSensor.name)
+    val start = withSensor(stringResource(R.string.main_start_with, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken)))
+    val leading = outer.copy(topEnd = inner.topEnd, bottomEnd = inner.bottomEnd)
+    val trailing = outer.copy(topStart = inner.topStart, bottomStart = inner.bottomStart)
+    Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        Button(
+            onClick = { onStartWith(lastSensor) },
+            shapes = ButtonShapes(leading, leading),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            colors = colors,
+            contentPadding = padding,
+        ) { Text(start, style = textStyle, inlineContent = sensorInlineContent(), textAlign = TextAlign.Center) }
+        val another = stringResource(R.string.main_another_sensor)
+        // Tonal whatever New recording is: choosing a sensor is never the main action.
+        val anotherColors = ButtonDefaults.filledTonalButtonColors()
+        Tooltipped(another) {
+            Button(
                 onClick = onScan,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = spacing.small),
-            )
+                shapes = ButtonShapes(trailing, trailing),
+                // A square, so the split between its two parts is plainly unequal.
+                modifier = Modifier.fillMaxHeight().width(height).semantics { contentDescription = another },
+                colors = anotherColors,
+                contentPadding = padding,
+            ) { ChooseSensorIcon(behind = anotherColors.containerColor, modifier = Modifier.size(ButtonDefaults.MediumIconSize)) }
         }
     }
 }

@@ -2,6 +2,11 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +61,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
@@ -78,20 +85,24 @@ import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
+import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
+import kotlinx.coroutines.launch
 
 /**
- * Main: Start, or the running recording, above the list of recordings by day, newest first, each
- * with its details, View and Delete on its row (`docs/spec.md` 0.8 items 3 to 5, 0.9 item 5).
- * Nothing here needs Bluetooth, which Start asks for.
+ * Main: the start, or the running recording's card, above the list of recordings by day, newest
+ * first (`docs/spec.md` 0.8 items 3 to 5, 0.9 item 5, 0.10, 0.11). Nothing here needs Bluetooth,
+ * which the start asks for.
  *
- * Its one filled button is its main action (`docs/rules/ui.md`): Start, or Resume while the offer to
- * resume shows, or Open the monitor while a recording runs.
+ * Its one filled button is its main action (`docs/rules/ui.md`): New recording, or Resume while the
+ * offer to resume shows.
  *
  * @param onStartWith starts a recording with the sensor of the newest recording, without a scan
  * @param onScan opens the scan, to start with another sensor or the first one
  * @param onOpenRecording opens a recording's page, by its id
  * @param onViewRecording opens a recording in the monitor, by its id
+ * @param justStarted that a recording was just started, here or in the picker, so its card comes in
+ *   where the start was and says so; [onStartShown] once it has
  */
 @Composable
 fun MainScreen(
@@ -105,6 +116,8 @@ fun MainScreen(
     onViewRecording: (String) -> Unit,
     onOpenBin: () -> Unit,
     onResume: (RunningCapture) -> Unit,
+    justStarted: Boolean,
+    onStartShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -121,9 +134,23 @@ fun MainScreen(
     LaunchedEffect(running?.file) { viewModel.refresh() }
 
     ShowNotices(viewModel, snackbar)
+    // A recording just started says so once its card is there; a screen reader reads the snackbar out.
+    // Shown in a scope of its own: letting the mark go changes this effect's key, which cancels the
+    // effect, and with it a snackbar shown from inside it.
+    val started = stringResource(R.string.main_recording_started)
+    val noticeScope = rememberCoroutineScope()
+    LaunchedEffect(justStarted, running != null) {
+        if (justStarted && running != null) {
+            noticeScope.launch { snackbar.showSnackbar(started) }
+            onStartShown()
+        }
+    }
 
     val recordings = list.recordings.filter { running == null || !it.holds(running.file) }
-    val lastSensor = list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    // The sensor New recording starts with: the one chosen in the picker, or else the newest
+    // recording's, when its address is known.
+    val chosenSensor by viewModel.chosenSensor.collectAsState()
+    val lastSensor = chosenSensor ?: list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
@@ -191,7 +218,16 @@ fun MainScreen(
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
                 if (running != null) {
-                    RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
+                    // Just started, here or in the picker, the card comes in where the start was,
+                    // growing down from the top; one already running when Main opens is simply there.
+                    val shown = remember { MutableTransitionState(!justStarted) }.apply { targetState = true }
+                    val enter = tween<IntSize>(MaterialTheme.liveStyle.enterMs)
+                    AnimatedVisibility(
+                        visibleState = shown,
+                        enter = fadeIn(tween(MaterialTheme.liveStyle.enterMs)) + expandVertically(enter, expandFrom = Alignment.Top),
+                    ) {
+                        RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
+                    }
                 } else {
                     // The offer to resume comes first, as the main action while it shows.
                     val offer = recovery
@@ -204,7 +240,7 @@ fun MainScreen(
                         Recovery.None -> Unit
                     }
                     // Only once the list is read: until then the sensor to start with is not known.
-                    if (loaded) StartPanel(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
+                    if (loaded) StartButtons(lastSensor, onStartWith, onScan, main = offer !is Recovery.Found)
                 }
             }
         }

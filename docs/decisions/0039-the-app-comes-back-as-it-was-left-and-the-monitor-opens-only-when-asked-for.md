@@ -26,8 +26,9 @@ the monitor, to show that a recording is running, is met there.
 
 - The running recording's monitor shows only when asked for: a tap on its card on Main, or the
   notification's Stop, which asks there before stopping.
-- Starting a recording does not open it. From Main the start button's place becomes the running
-  recording's card; from the picker the app returns to Main.
+- Starting a recording does not open it: the start's place on Main becomes the running recording's
+  card. New recording on Main is the one way to start one; the picker only chooses its sensor
+  (`docs/spec.md` 0.11 item 3).
 - Opening the app, from the launcher, Recents, the notification or another app, shows the screen
   it was left on, the monitor included, or Main when the operating system had let that go.
 - Back from the monitor goes to Main, never to the page it was opened over; a finished recording

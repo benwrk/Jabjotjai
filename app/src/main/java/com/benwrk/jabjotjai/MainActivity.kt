@@ -172,6 +172,10 @@ private fun App(
     // (decision `0039`). [wasRunning] lets the recording's end be seen once.
     var monitorOpen by rememberSaveable { mutableStateOf(false) }
     var wasRunning by rememberSaveable { mutableStateOf(false) }
+    // A recording just started, by New recording or by Resume, until Main has shown its card coming in
+    // and said so; let go if the start fails instead.
+    var justStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state) { if (state is CaptureState.Failed) justStarted = false }
     val runningPath = running?.file?.path
     LaunchedEffect(runningPath) {
         if (runningPath != null) {
@@ -218,7 +222,12 @@ private fun App(
                     onStartWith = { sensor ->
                         // Main offers a sensor to start with only if its address is known.
                         val address = sensor.address
-                        if (address != null) withBluetooth { Capture.start(context, sensor.id, sensor.name, address) }
+                        if (address != null) {
+                            withBluetooth {
+                                Capture.start(context, sensor.id, sensor.name, address)
+                                justStarted = true
+                            }
+                        }
                     },
                     onScan = { page = Page.Picker },
                     onOpenMonitor = { monitorOpen = true },
@@ -227,7 +236,14 @@ private fun App(
                     onOpenBin = { page = Page.Bin },
                     // Resume asks for Bluetooth as New recording does: Android can take it back from
                     // an app left unused, and without it the capture service cannot start.
-                    onResume = { stopped -> withBluetooth { Capture.resume(context, stopped) } },
+                    onResume = { stopped ->
+                        withBluetooth {
+                            Capture.resume(context, stopped)
+                            justStarted = true
+                        }
+                    },
+                    justStarted = justStarted,
+                    onStartShown = { justStarted = false },
                 )
 
                 Page.Picker -> {
@@ -241,9 +257,10 @@ private fun App(
                                 viewModel = scanViewModel,
                                 failure = (state as? CaptureState.Failed)?.message,
                                 onPick = { sensor ->
+                                    // The picker chooses the sensor; New recording on Main starts with it, the
+                                    // one way to start (`docs/spec.md` 0.11 item 3).
                                     scanViewModel.stopScan()
-                                    Capture.start(context, sensor.id, sensor.name, sensor.address)
-                                    // On to Main, where the new recording's card shows it live.
+                                    recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
                                     page = Page.Main
                                 },
                             )

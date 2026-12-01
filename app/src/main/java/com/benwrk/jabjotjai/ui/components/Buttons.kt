@@ -257,9 +257,8 @@ fun Tooltipped(tooltip: String, content: @Composable () -> Unit) {
 
 /**
  * A card's main action, across the card and as tall as the running recording's ECG strip, so a
- * card's main action has the same size wherever it is: New recording on Main, where the strip runs
- * once it is pressed, and Allow and Scan again in the picker. Filled as the screen's [main] action,
- * and tonal while something else is.
+ * card's main action has the same size wherever it is: Allow and Scan again in the picker. Filled
+ * as the screen's [main] action, and tonal while something else is.
  */
 @Composable
 fun CardMainAction(

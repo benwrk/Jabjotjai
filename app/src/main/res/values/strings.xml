@@ -14,7 +14,7 @@
     <string name="permission_grant">Allow</string>
     <string name="permission_settings">Open app settings</string>
 
-    <string name="picker_title">Connect a Polar H10</string>
+    <string name="picker_title">Choose a sensor</string>
     <string name="picker_hint">Put the strap on with its electrodes moistened: an H10 wakes when it touches skin.</string>
     <string name="picker_scan">Scan again</string>
     <string name="picker_scanning">Scanning…</string>

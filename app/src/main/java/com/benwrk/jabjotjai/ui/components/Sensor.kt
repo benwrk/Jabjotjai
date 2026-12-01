@@ -1,10 +1,15 @@
 package com.benwrk.jabjotjai.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
@@ -100,3 +105,22 @@ fun sensorInlineContent(tint: Color = Color.Unspecified): Map<String, InlineText
         )
     },
 )
+
+/**
+ * The sensor's mark with a cog on a disc at its foot: the sensor's choice, on the button that opens
+ * the picker to choose it. Tinted with the content colour where it is drawn; the disc is [behind],
+ * the colour it sits on, so the cog reads apart from the waves it covers.
+ */
+@Composable
+fun ChooseSensorIcon(behind: Color, modifier: Modifier = Modifier) {
+    Box(modifier) {
+        Icon(painterResource(R.drawable.ic_sensor), contentDescription = null, modifier = Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize(CHOOSE_SENSOR_BADGE_SHARE).align(Alignment.BottomEnd).background(behind, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ic_settings), contentDescription = null, modifier = Modifier.fillMaxSize()) }
+    }
+}
+
+/** The cog's disc, as a share of the sensor's mark it sits on. */
+private const val CHOOSE_SENSOR_BADGE_SHARE = 0.55f

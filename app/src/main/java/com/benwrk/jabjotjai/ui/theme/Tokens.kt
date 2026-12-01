@@ -73,6 +73,8 @@ class LiveStyle(
     val stripStroke: Dp,
     /** A reading's icon beside its value, such as the sensor's battery and skin contact. */
     val readingIcon: Dp,
+    /** How long the running recording's card takes to come in on Main once one is started, in ms. */
+    val enterMs: Int,
 )
 
 internal val AppClinicalColors = ClinicalColors(
@@ -110,6 +112,7 @@ internal val AppLiveStyle = LiveStyle(
     stripHeight = 64.dp,
     stripStroke = 1.5.dp,
     readingIcon = 18.dp,
+    enterMs = 450,
 )
 
 // The tokens travel down the composition as Material's own do. "Static" because they never change

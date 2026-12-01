@@ -555,11 +555,21 @@ The current scope.
 
 1. **The app comes back as it was left, and the monitor opens only when asked for**, in place of
    0.8 item 5's opening on the monitor whenever a recording runs (decision `0039`). Starting a
-   recording, from Main or the picker, stays on or returns to Main, where the card to start one
-   becomes the running one's; a tap on that card opens the monitor, and Back from it goes to Main,
-   never to the page it was opened over. Opening the app, however it is opened, shows the screen it
-   was left on, or Main when the operating system had let that go; the notification's Stop still
-   asks on the monitor.
+   recording stays on Main, where the start becomes the running recording's card; a tap on that
+   card opens the monitor, and Back from it goes to Main, never to the page it was opened over.
+   Opening the app, however it is opened, shows the screen it was left on, or Main when the
+   operating system had let that go; the notification's Stop still asks on the monitor.
+2. **The start is one large button group, not a card**: two buttons joined as Material 3's
+   connected button group, in place of 0.10 item 15's card, with the app's button corners outside
+   and tighter ones where they meet. Its wide part, "New recording with ⦿ 600D732D", starts a
+   recording, filled as Main's main action and tonal while the offer to resume shows; its narrow
+   part, always tonal, the sensor's mark with a cog, named "Use another sensor" when held, opens
+   the picker. With no sensor known, "New recording" alone opens it. Once a recording has started,
+   its card comes in where the start was, growing down from the top, and "Recording started"
+   shows, as it does after Resume; a recording already running when Main opens is simply there.
+3. **New recording is the one way to start**: the picker only chooses the sensor, kept between
+   runs, and returns to Main, whose New recording then names it, where a tap in the picker started
+   a recording before.
 
 ## Later
 

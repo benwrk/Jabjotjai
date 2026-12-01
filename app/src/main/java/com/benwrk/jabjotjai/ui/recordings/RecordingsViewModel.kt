@@ -1,8 +1,10 @@
 package com.benwrk.jabjotjai.ui.recordings
 
 import android.app.Application
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.benwrk.jabjotjai.capture.Capture
@@ -10,6 +12,7 @@ import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCaptureStore
+import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingIndex
@@ -57,6 +60,29 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private val mutableList = MutableStateFlow(RecordingList.EMPTY)
     val list: StateFlow<RecordingList> = mutableList.asStateFlow()
+
+    // The sensor chosen in the picker, which New recording starts with until another is chosen,
+    // kept between runs (`docs/spec.md` 0.11 item 3). Until one is, Main names the newest recording's.
+    private val sensorPreferences = application.getSharedPreferences(SENSOR_PREFERENCES, Context.MODE_PRIVATE)
+    private val mutableChosenSensor = MutableStateFlow(readChosenSensor())
+    val chosenSensor: StateFlow<Sensor?> = mutableChosenSensor.asStateFlow()
+
+    /** Chooses the sensor with [id], named [name], seen advertising from [address], to start with. */
+    fun chooseSensor(id: String, name: String, address: String) {
+        sensorPreferences.edit(commit = true) {
+            putString(KEY_ID, id)
+            putString(KEY_NAME, name)
+            putString(KEY_ADDRESS, address)
+        }
+        mutableChosenSensor.value = Sensor(id = id, name = name, address = address)
+    }
+
+    private fun readChosenSensor(): Sensor? {
+        val id = sensorPreferences.getString(KEY_ID, null) ?: return null
+        val name = sensorPreferences.getString(KEY_NAME, null) ?: return null
+        val address = sensorPreferences.getString(KEY_ADDRESS, null) ?: return null
+        return Sensor(id = id, name = name, address = address)
+    }
 
     private val mutableLoaded = MutableStateFlow(false)
 
@@ -222,5 +248,9 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private companion object {
         const val TAG = "Recordings"
+        const val SENSOR_PREFERENCES = "sensor"
+        const val KEY_ID = "id"
+        const val KEY_NAME = "name"
+        const val KEY_ADDRESS = "address"
     }
 }
