@@ -225,7 +225,9 @@ private fun App(
                     onOpenRecording = { page = Page.Recording(it) },
                     onViewRecording = { page = Page.View(it, fromMain = true) },
                     onOpenBin = { page = Page.Bin },
-                    onResume = { stopped -> Capture.resume(context, stopped) },
+                    // Resume asks for Bluetooth as New recording does: Android can take it back from
+                    // an app left unused, and without it the capture service cannot start.
+                    onResume = { stopped -> withBluetooth { Capture.resume(context, stopped) } },
                 )
 
                 Page.Picker -> {

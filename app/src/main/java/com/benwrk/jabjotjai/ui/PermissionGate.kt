@@ -31,13 +31,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.CapturePermissions
 import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.theme.spacing
 
-/** Needed to find and connect to the sensor; without them nothing else can work. */
-private val REQUIRED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+/** Needed to find and connect to the sensor, as capturing checks before it starts ([CapturePermissions]). */
+private val REQUIRED = CapturePermissions.REQUIRED.toTypedArray()
 
 /** Asked for together with [REQUIRED], but not required: without it the recording's notification is hidden. */
 private val REQUESTED = REQUIRED + Manifest.permission.POST_NOTIFICATIONS

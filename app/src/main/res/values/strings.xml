@@ -22,6 +22,9 @@
     <!-- Heads the sensors found by a scan, as Past recordings heads Main's list. -->
     <string name="picker_in_range">Sensors in range</string>
     <string name="picker_failed">The last recording stopped: %1$s</string>
+    <!-- After "The last recording stopped:", when it could not start or resume because the app no
+         longer has Bluetooth access, as Android can take it back from an app left unused. -->
+    <string name="capture_failed_no_bluetooth">the app has no Bluetooth access. Allow it, then start again.</string>
     <string name="picker_rssi">Signal %1$d dBm</string>
 
     <string name="resume_title">The last recording stopped</string>

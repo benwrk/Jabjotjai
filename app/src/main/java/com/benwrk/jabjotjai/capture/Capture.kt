@@ -1,6 +1,11 @@
 package com.benwrk.jabjotjai.capture
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
@@ -114,19 +119,41 @@ object Capture {
         mutableMonitorVisible.value = visible
     }
 
-    /** @param sensorAddress the Bluetooth address the sensor was seen advertising from in the scan */
+    /**
+     * Starts a recording, unless the app no longer holds what capturing needs ([CapturePermissions]),
+     * when it reports that as the reason instead.
+     *
+     * @param sensorAddress the Bluetooth address the sensor was seen advertising from in the scan
+     */
     fun start(context: Context, sensorId: String, sensorName: String, sensorAddress: String) {
-        context.startForegroundService(CaptureService.startIntent(context, sensorId, sensorName, sensorAddress))
+        startIfPermitted(context, CaptureService.startIntent(context, sensorId, sensorName, sensorAddress))
     }
 
-    /** Starts a new segment with [previous]'s sensor, whose file names [previous] as the segment it continues. */
+    /**
+     * Starts a new segment with [previous]'s sensor, whose file names [previous] as the segment it
+     * continues, unless the app no longer holds what capturing needs, as [start].
+     */
     fun resume(context: Context, previous: RunningCapture) {
-        context.startForegroundService(
+        startIfPermitted(
+            context,
             CaptureService.startIntent(context, previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment),
+        )
+    }
+
+    private fun startIfPermitted(context: Context, intent: Intent) {
+        CapturePermissions.ifPermitted(
+            granted = { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED },
+            start = { context.startForegroundService(intent) },
+            refuse = { missing ->
+                Log.w(TAG, "not starting the capture service: missing $missing")
+                publish(CaptureState.Failed(context.getString(R.string.capture_failed_no_bluetooth)))
+            },
         )
     }
 
     fun stop(context: Context) {
         context.startService(CaptureService.stopIntent(context))
     }
+
+    private const val TAG = "Capture"
 }
