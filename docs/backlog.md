@@ -803,46 +803,6 @@ permission; the beat beep can play in the background (`docs/spec.md` 0.7). Not r
 and not tried. Done when the rule has been read with a receipt, and the beep in the background has
 been heard on the test phone, or the gap is fixed.
 
-## Write the frames already received when a stream stops
-
-A review of the capture code on 2026-12-01 found that Stop, a disconnect and a stream being
-restarted cancel each stream's collector (`PolarH10Link`, `cancelAndJoin`), dropping any frames
-stamped on arrival but still waiting in its unlimited buffer for the capture thread. Their receive
-times come before the `end` or the gap, so the file reads as continuous with nothing missing.
-Usually under a second of one stream; after a stall of the capture thread, such as a slow sync,
-whatever arrived during it. Traced from the code, not seen. Done when the stream's upstream is
-ended and its collector joined, so every stamped frame is written, with a test that stops with
-frames buffered and finds them in the file.
-
-## Judge a stream silent by when it delivered, not when it was written
-
-The same review found that `SegmentCapture` moves a stream's last-heard time only when a frame is
-written, and the silence check runs on the capture thread after the sync. A capture thread held
-for 10 seconds or more writes `stream_silent` for streams whose frames arrived on time and were
-waiting, and the next frame writes `stream_heard` with a `mono_ns` earlier than the silence's.
-Decision `0028` defines silence by delivery. Traced from the code, not seen. Done when the last
-arrival is recorded on the intake thread and the check uses it, with a test that holds the
-capture thread.
-
-## Smaller findings of the capture review
-
-From the same review, each traced from the code and none seen; each is done when fixed with a
-test that fails without it, or found not to happen:
-
-- A recording binned while the device's clock was wrong, such as set back before network time
-  arrived, gets a `deleted_wall_ms` in the past, and is deleted permanently the next time the app
-  opens with the right clock.
-- The ending note is written with a plain `writeText`, so a cut-short write leaves a torn note,
-  which is never written again: that segment stays "cannot tell" for good.
-- A record written just after a sync, before a quiet stretch, is synced up to about 2 seconds
-  later, as the capture loop's tick every second only checks for a second passed;
-  `docs/raw-format.md` says within a second.
-- Resuming saves the new segment as the running one before its file exists; if the file is never
-  made, recovery clears it, and the segment it continued is no longer offered, though the failure
-  is said.
-- `RecordingIndex.join` drops a second file whose header has the same segment id, without saying
-  so. The app cannot make one.
-
 ## Decide whether releases carry the debug APK
 
 Each release carries `jabjotjai-<version>-debug.apk` beside the release build, signed with the
