@@ -78,7 +78,8 @@ With the app not in front, twice on 2026-11-28 the operating system started noth
 update, and the recording stayed stopped until the app was opened. Since `docs/spec.md` 0.12 item 7
 the watchdog resumes such a recording where the app runs unrestricted, or says it stopped, 5 to
 about 9 minutes later. Why the app was not told is unconfirmed, and reinstalling with the launcher
-or Settings in front did not do it again. The cases and their logs:
+or Settings in front, or with the phone locked and its screen off, did not do it again. The cases
+and their logs:
 `docs/observations/updates-during-a-recording.md`.
 
 To tell the next occurrence apart, record for each install during a recording: the time; whether

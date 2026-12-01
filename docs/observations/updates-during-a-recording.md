@@ -33,9 +33,9 @@ whose source is not among the SDK sources.
 
 ## Updates that resumed by themselves
 
-Twenty-two installs resumed the recording by themselves, the broadcast delivered: 2026-11-28 at
+Twenty-three installs resumed the recording by themselves, the broadcast delivered: 2026-11-28 at
 19:45:59 and 20:56:49; on 2026-12-01 ten between 00:09 and 02:12, five between 04:08 and 04:37,
-three between 15:56 and 16:23, and two at 18:28:24 and 18:29:35.
+three between 15:56 and 16:23, and three at 18:28:24, 18:29:35 and 20:27:47.
 
 Those last two reinstalled the installed build over itself (`adb install -r`), to try the state of
 21:01:42 again: the phone unlocked and awake, with the launcher in front and Main's task behind it,
@@ -44,3 +44,21 @@ was queued, and the new segment started within 0.8 s of the install finishing. S
 does not skip the broadcast. One UI's `CorePackageUpdate` logged "Found activity ... MainActivity
 for the process" and "Going ahead with stop and kill" the first time, and "no process with
 activities in it" the second.
+
+## With the phone locked and its screen off
+
+At 20:27 on 2026-12-01 the installed build (HEAD 5f9c8ef plus the deep-sleep warning) was
+reinstalled over itself during a recording, the launcher sent to the back and the screen turned off
+(`input keyevent SLEEP`) 12 s before. At 20:27:29 `isKeyguardShowing=true` and `mWakefulness`
+Dozing, the capture service running in the background.
+
+- The install took 19 s, to 20:27:48; `lastUpdateTime` became 20:27:47.
+- One UI's `CorePackageUpdate`, at 20:27:47.777, logged "Found activity ... MainActivity for the
+  process" and "Going ahead with stop and kill"; `am_kill` (`killDueToPackageUpdate`) followed at
+  20:27:47.778.
+- `MY_PACKAGE_REPLACED` was delivered: queued at 20:27:48.113, `am_proc_start` for it at
+  20:27:48.236, dispatched to `UpdateReceiver` at 20:27:48.409.
+- `UpdateReceiver` logged "updated; recording to resume: 20261201T132452Z-1d16, by itself: true",
+  and segment `20261201T132748Z-2b22` started at 20:27:48.656, continuing 1d16, whose ending note
+  has the exit `PACKAGE_UPDATED` and its last line at 20:27:47.675: about 1 s not recorded.
+- At 20:28:18 the phone was still locked and dozing, the new capture service running.
