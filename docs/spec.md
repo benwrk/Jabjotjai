@@ -693,7 +693,9 @@ The current scope.
     Bluetooth headphones. Writes keep 60 ms ahead of what plays. On Bluetooth headphones the beep
     still sounds after the heart's flash, by the link's own latency, about 350 ms on the test phone,
     left as it is for now. Heard on the test phone with a Sudio C8 on 2026-12-01: even and clean,
-    following the media volume and the beep-volume slider.
+    following the media volume and the beep-volume slider; but lowered by the slider by 10 dB or
+    more, uneven again, as a file at those levels was too, which lies after the app and is left as
+    it is (`docs/wont-fix.md`).
 13. **The picker lists only the sensors a scan hears** (decision `0051`), in place of every sensor
     Polar's search reported, which included the paired H10 at -100 dBm while it was asleep, so that
     "No H10 found" never showed. A sensor counts as heard from the second report of one of its

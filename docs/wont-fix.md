@@ -44,6 +44,18 @@ so. Left because the app cannot write one: a segment id is its start time plus a
 Would change once the app reads files it did not write itself, such as from an import or a sync.
 Found by the same review, traced from the code; closed by the owner on 2026-12-01.
 
+## On the Sudio C8 a beep lowered by the beep slider sounds uneven
+
+The beep slider lowers the tone's own level, the track's gain being the slider's value squared,
+while the media volume, on headphones that take Bluetooth's absolute volume, is applied in the
+headphones (`DEVICE_VOLUME_BEHAVIOR_ABSOLUTE` for the C8, `dumpsys audio`, 2026-12-01). On the test
+phone with a Sudio C8 on 2026-12-01, at one media volume, the owner heard the app's tone at full
+level even, and the same tone 10, 20, 25 and 31 dB lower uneven, every few beats a little louder or
+quieter: played by the app, the slider at 0.169 (31 dB lower), and by Files by Google from WAV
+files at each level. So it lies after the app, in the phone's Bluetooth path or the headphones;
+which is unconfirmed. Left at the owner's word, with nothing said in the app. Would change if it is
+heard on other headphones too. Closed by the owner on 2026-12-01.
+
 ## On Bluetooth headphones the beat beep sounds well after the heart flashes
 
 The beep is sounded when a beat comes due, and the output plays it once it has passed through the
