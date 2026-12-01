@@ -608,6 +608,16 @@ offer showed, saying why when tapped (item 6). Not seen on a device:
    first. Before, it started a new recording and withdrew the offer without saying so. Use another
    sensor stays available, since choosing one starts nothing.
 
+## 0.12: the next version
+
+The current scope.
+
+1. **The running recording's card reads from the top down**, in place of 0.10 item 11's strip
+   across its top: its start time after the live mark, its length, and its sensor, size and what it
+   lost come first, with a chevron at the top right for the monitor a tap opens; then the strip of
+   its ECG from edge to edge; then the sensor's readings, with the heart rate and the monitor's
+   heart at the end of their row.
+
 ## Later
 
 Not scheduled. Each becomes a version when it is specified:

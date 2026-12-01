@@ -147,6 +147,7 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_add`: add
 - `ic_arrow_back`: arrow_back
 - `ic_check`: check
+- `ic_chevron_right`: chevron_right
 - `ic_close`: close
 - `ic_clock`: schedule
 - `ic_delete`: delete

@@ -99,14 +99,14 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * The running recording on Main (`docs/spec.md` 0.10): a strip of the last seconds of ECG from edge
- * to edge across its top; then, as a list row has it, when it started, with a red mark that flashes
- * before it, and for how long, and its sensor, size and what it lost, with the heart rate at the
- * row's end and the monitor's heart after it, lit at each beat; and under them the
- * connection, the gap count, the sensor's battery and skin contact as the monitor shows them,
- * judged stale as the notification's are ([NotificationContent]). A tap opens the monitor, as a
- * row's does. It is there to be glanced at: it shows what is current or nothing, so a heart rate
- * gone stale is a dash, never the last number.
+ * The running recording on Main (`docs/spec.md` 0.10, laid out as 0.12 item 1 has it): as a list row
+ * has it, when it started, with a red mark that flashes before it, and for how long, and its sensor,
+ * size and what it lost, with a chevron at the top right for the monitor a tap opens; then a strip
+ * of the last seconds of ECG from edge to edge; and under it the connection, the gap count, the
+ * sensor's battery and skin contact as the monitor shows them, judged stale as the notification's
+ * are ([NotificationContent]), with the heart rate at the row's end and the monitor's heart after
+ * it, lit at each beat. A tap opens the monitor, as a row's does. It is there to be glanced at: it
+ * shows what is current or nothing, so a heart rate gone stale is a dash, never the last number.
  */
 @Composable
 internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, live: LiveReading, onOpenMonitor: () -> Unit) {
@@ -119,10 +119,9 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
     val content = NotificationContent.of(live.snapshot, nowMonoNs, readFailed = live.readError != null, screenOn = true)
     val tail = rememberRunningTail(running.file)
     val frameClock = rememberFrameClock()
-    // The strip runs from edge to edge of the card, and only the text is inset.
+    // The strip runs from edge to edge of the card, and only the text and readings are inset.
     Panel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = spacing.medium), onClick = onOpenMonitor) {
         val inset = Modifier.padding(horizontal = spacing.medium)
-        LiveEcgStrip(tail, frameClock, Modifier.padding(bottom = spacing.medium))
         Row(inset, verticalAlignment = Alignment.CenterVertically) {
             // A row's title, as RecordingRow lays it out.
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
@@ -143,24 +142,8 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
                     )
                 }
             }
-            // The heart rate, then the monitor's heart, lit at each beat the beep sounds.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                // As wide as three digits, to the right, so nothing moves from 99 to 100.
-                val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
-                val spoken = content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
-                Text(
-                    content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
-                    color = if (content.bpm != null) MaterialTheme.signalColors.heartRate else secondary,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = room).semantics { contentDescription = spoken },
-                )
-                BeatHeart(
-                    beats = { live.snapshot.beats },
-                    nowMonoNs = frameClock,
-                    modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
-                    color = MaterialTheme.signalColors.heartRate,
-                )
-            }
+            // Says where a tap leads; the card itself is what is tapped, so it is not heard apart.
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = secondary)
         }
         val (shown, spoken) = runningDetails(running, recording, content, tail.bytes)
         Text(
@@ -170,7 +153,28 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             inlineContent = sensorInlineContent(secondary),
             modifier = inset.semantics { contentDescription = spoken },
         )
-        Readings(content, inset.padding(top = spacing.small))
+        LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
+        Row(inset, verticalAlignment = Alignment.CenterVertically) {
+            Readings(content, Modifier.weight(1f))
+            // The heart rate, then the monitor's heart, lit at each beat the beep sounds.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                // As wide as three digits, to the right, so nothing moves from 99 to 100.
+                val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
+                val spokenRate = content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
+                Text(
+                    content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
+                    color = if (content.bpm != null) MaterialTheme.signalColors.heartRate else secondary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
+                )
+                BeatHeart(
+                    beats = { live.snapshot.beats },
+                    nowMonoNs = frameClock,
+                    modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
+                    color = MaterialTheme.signalColors.heartRate,
+                )
+            }
+        }
     }
 }
 
@@ -300,18 +304,8 @@ private fun Readings(content: NotificationContent, modifier: Modifier = Modifier
         Reading(value = null, content.connectionText(resources), linkColour) {
             Icon(painterResource(linkIcon), contentDescription = null, tint = it, modifier = iconSize)
         }
-        Reading(
-            content.gaps.toString(),
-            resources.getString(R.string.monitor_gaps, content.gaps),
-            if (content.gaps >
-                0
-            ) {
-                warning
-            } else {
-                secondary
-            },
-            widest = WIDEST_GAPS,
-        ) {
+        val gapsColour = if (content.gaps > 0) warning else secondary
+        Reading(content.gaps.toString(), resources.getString(R.string.monitor_gaps, content.gaps), gapsColour, widest = WIDEST_GAPS) {
             Icon(painterResource(R.drawable.ic_gap), contentDescription = null, tint = it, modifier = iconSize)
         }
         val battery = content.batteryPercentage
