@@ -12,13 +12,14 @@ size or alpha picked on the spot in a screen. A value the theme lacks is added t
 first, under a name that says what it is for.
 
 **Keep colour for meaning.** A signal's colour goes only on its data and on a control that names
-that signal. Alarm red, warning amber and technical light blue go only on an alarm, a warning or
-a technical fault, and red on a destructive action. The one other red is the live mark, a dot that
-flashes wherever a recording is shown live: beside LIVE on the monitor's playback bar, and before
-the start time on Main's panel for the running recording (`MaterialTheme.liveStyle`). The one other
-use of a signal's green is the connection's icon on that panel while the sensor is connected, as the
-monitor draws it, so the icon reads the same on both (the owner's choice, 2026-12-01). Everything a
-user operates takes the scheme's own control colours.
+that signal. Alarm red goes only on an alarm and a destructive action, and warning amber only on a
+warning, a technical fault among them: the app has no third colour for faults (decision `0043`).
+The one other red is the live mark, a dot that flashes wherever a recording is shown live: beside
+LIVE on the monitor's playback bar, and before the start time on Main's panel for the running
+recording (`MaterialTheme.liveStyle`). The one other use of a signal's green is the connection's
+icon on that panel while the sensor is connected, as the monitor draws it, so the icon reads the
+same on both (the owner's choice, 2026-12-01). Everything a user operates takes the scheme's own
+control colours.
 
 **Choose a button by emphasis.** One filled button carries a screen's main action. Tonal or
 outlined buttons carry the others, and text buttons the least important ones and a dialog's

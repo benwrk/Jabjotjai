@@ -9,6 +9,8 @@ date: 2026-11-30
 
 # 0026 — Every screen but the monitor follows one design system, with colour kept for meaning
 
+Amended by: `0043`
+
 ## Context
 
 Until 0.9 the theme was Android Studio's new-project template: placeholder purple colour schemes,
