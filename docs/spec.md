@@ -549,9 +549,24 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
     Scan again there, and how to wake a sensor under it; under the card, "Sensors in range" heads a
     row for each, and with none a quiet "No H10 found" stands in the middle of the space left.
 
-## 0.11: the next version
+## 0.11: the app as it was left, one way to start, and battery optimisation suggested, not warned of
 
-The current scope.
+Seen working on the test phone on 2026-12-01: New recording and Resume staying on Main, the card
+coming in with "Recording started", a tap on it opening the monitor, and Stop there returning to
+Main (item 1); the button group in its colours, with New recording alone in a copy of the app never
+opened before (item 2); the picker choosing a sensor and returning to Main, the choice kept (item
+3); Resume asking for Bluetooth, twice, and Bluetooth revoked during a recording, twice, ending it
+with the stop named and no crash (item 4); the first-run suggestion, Not now, and the suggestion
+again after the app was stopped and resumed the recording by itself (item 5); and New recording
+unavailable while the offer showed, saying why when tapped (item 6). Not seen on a device:
+
+- opening the app on the monitor it was left on, and Back from the monitor to Main (item 1);
+- the request to run unrestricted opened from Main's suggestion or from the offer (item 5), seen
+  only from the monitor's icon, on 2026-11-28;
+- the offer's line about battery optimisation after a stop the operating system made and did not
+  resume (item 5), seen only on a stop wrongly counted as one, before item 4's fix;
+- the capture service declining to start without Bluetooth when it is re-created to resume (item
+  4), which nothing seen today reached.
 
 1. **The app comes back as it was left, and the monitor opens only when asked for**, in place of
    0.8 item 5's opening on the monitor whenever a recording runs (decision `0039`). Starting a
