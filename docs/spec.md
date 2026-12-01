@@ -558,13 +558,13 @@ left, Back from the monitor going to Main and Back from Main leaving the app (it
 group in its colours, with New recording alone in a copy of the app never opened before (item 2);
 the picker choosing a sensor and returning to Main, the choice kept (item 3); Resume asking for
 Bluetooth, twice, and Bluetooth revoked during a recording, twice, ending it with the stop named
-and no crash (item 4); the first-run suggestion, Not now, and the suggestion again after the app
-was stopped and resumed the recording by itself (item 5); and New recording unavailable while the
-offer showed, saying why when tapped (item 6). Not seen on a device:
+and no crash (item 4); the first-run suggestion, Not now, the suggestion again after the app was
+stopped and resumed the recording by itself, and Let it run unrestricted opening the operating
+system's request from it (item 5); and New recording unavailable while the offer showed, saying
+why when tapped (item 6). Not seen on a device:
 
 - the app reopened on Main after the operating system had let the monitor's screen go (item 1);
-- the request to run unrestricted opened from Main's suggestion or from the offer (item 5), seen
-  only from the monitor's icon, on 2026-11-28;
+- the request opened from the offer to resume (item 5);
 - the offer's line about battery optimisation after a stop the operating system made and did not
   resume (item 5), seen only on a stop wrongly counted as one, before item 4's fix;
 - the capture service declining to start without Bluetooth when it is re-created to resume (item
