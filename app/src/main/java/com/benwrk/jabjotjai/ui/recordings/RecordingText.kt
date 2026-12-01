@@ -87,28 +87,35 @@ internal object RecordingText {
 
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
-    /** How a segment, or the recording it ends, ended. */
-    fun ending(context: Context, ending: SegmentEnding): String = when (ending) {
-        is SegmentEnding.Ended -> when (ending.reason) {
-            CaptureService.STOP_BY_USER -> context.getString(R.string.ending_stopped)
-            CaptureService.STOP_ON_ERROR -> context.getString(R.string.ending_error)
-            CaptureService.STOP_SERVICE_DESTROYED -> context.getString(R.string.ending_service)
-            else -> context.getString(R.string.ending_other, ending.reason)
-        }
-        // No else branch: a new cause does not compile until it is given its wording here.
-        is SegmentEnding.Noted -> context.getString(
-            when (StopCause.of(ending.note.exit)) {
-                StopCause.OPERATING_SYSTEM -> R.string.ending_operating_system
-                StopCause.UPDATED -> R.string.ending_updated
-                StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
-                StopCause.TASK_MANAGER -> R.string.ending_task_manager
-                StopCause.PERMISSION_CHANGED -> R.string.ending_permission_changed
-                StopCause.CRASHED -> R.string.ending_crashed
-                StopCause.UNKNOWN -> R.string.ending_unknown
-            },
-        )
+    /**
+     * How a segment, or the recording it ends, ended: "Stopped" for Stop, and anything else as
+     * "Stopped unexpectedly (an update)", the reason in brackets.
+     */
+    fun ending(context: Context, ending: SegmentEnding): String {
+        val reason = when (ending) {
+            is SegmentEnding.Ended -> when (ending.reason) {
+                CaptureService.STOP_BY_USER -> return context.getString(R.string.ending_stopped)
+                CaptureService.STOP_ON_ERROR -> context.getString(R.string.ending_error)
+                CaptureService.STOP_SERVICE_DESTROYED -> context.getString(R.string.ending_service)
+                // A reason this build does not know, as stored.
+                else -> ending.reason
+            }
+            // No else branch: a new cause does not compile until it is given its wording here.
+            is SegmentEnding.Noted -> context.getString(
+                when (StopCause.of(ending.note.exit)) {
+                    StopCause.OPERATING_SYSTEM -> R.string.ending_operating_system
+                    StopCause.UPDATED -> R.string.ending_updated
+                    StopCause.FORCE_STOPPED -> R.string.ending_force_stopped
+                    StopCause.TASK_MANAGER -> R.string.ending_task_manager
+                    StopCause.PERMISSION_CHANGED -> R.string.ending_permission_changed
+                    StopCause.CRASHED -> R.string.ending_crashed
+                    StopCause.UNKNOWN -> R.string.ending_unknown
+                },
+            )
 
-        SegmentEnding.Open -> context.getString(R.string.ending_open)
-        is SegmentEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
+            SegmentEnding.Open -> context.getString(R.string.ending_open)
+            is SegmentEnding.NoteUnreadable -> context.getString(R.string.ending_note_unreadable)
+        }
+        return context.getString(R.string.ending_unexpected, reason)
     }
 }

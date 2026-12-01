@@ -65,11 +65,13 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
+import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
@@ -467,7 +469,7 @@ internal fun RecordingRow(
                 modifier = Modifier.semantics { contentDescription = lines.firstSpoken },
                 inlineContent = sensorInlineContent(detailsColor),
             )
-            Text(lines.ending, color = detailsColor, style = detailsStyle)
+            lines.ending?.let { Text(it, style = detailsStyle) }
             lines.lost?.let { lost ->
                 Text(lost, style = detailsStyle, modifier = Modifier.semantics { lines.lostSpoken?.let { contentDescription = it } })
             }
@@ -518,18 +520,27 @@ private fun TimeRange(recording: Recording, started: String) {
 
 /**
  * A recording's details under its time, a line each (`docs/spec.md` 0.12 item 4), as the running
- * recording's card has them: its sensor and size; how it ended; and what it lost, in amber, a
- * warning (docs/rules/ui.md): what [lostParts] names, and nothing recorded, or no line while there
- * is nothing to say. Each line as shown and as a screen reader says it, a length in words (see
- * [Durations.spoken]) and parts separated by commas rather than dots.
+ * recording's card has them: its sensor and size; how it ended, only when it was not stopped as a
+ * recording usually is, by Stop, in amber as a warning, or in light blue where its ending note cannot
+ * be read, a technical fault (docs/rules/ui.md); and what it lost, in amber: what [lostParts] names,
+ * and nothing recorded. A line with nothing to say is not drawn. Each line as shown and as a screen
+ * reader says it, a length in words (see [Durations.spoken]) and parts separated by commas rather
+ * than dots.
  */
-private class RowDetails(val first: AnnotatedString, val firstSpoken: String, val ending: String, val lost: AnnotatedString?, val lostSpoken: String?)
+private class RowDetails(
+    val first: AnnotatedString,
+    val firstSpoken: String,
+    val ending: AnnotatedString?,
+    val lost: AnnotatedString?,
+    val lostSpoken: String?,
+)
 
 @Composable
 private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails {
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
+    val technical = MaterialTheme.clinicalColors.technical
     val size = RecordingText.size(context, recording.bytes)
 
     fun lost(length: (Long) -> String): List<String> = buildList {
@@ -542,11 +553,14 @@ private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails 
         appendSensor(sensor, sensor.spokenKind(resources.getString(R.string.sensor_spoken)))
         append(" · $size")
     }
+    val ending = recording.ending
+    val stoppedAsUsual = ending is SegmentEnding.Ended && ending.reason == CaptureService.STOP_BY_USER
+    val endingColour = if (ending is SegmentEnding.NoteUnreadable) technical else warning
     val lostShown = lost { Durations.short(resources, it) }
     return RowDetails(
         first = first,
         firstSpoken = "${recording.sensor.name}, $size",
-        ending = RecordingText.ending(context, recording.ending),
+        ending = if (stoppedAsUsual) null else AnnotatedString(RecordingText.ending(context, ending), SpanStyle(color = endingColour)),
         lost = lostShown.takeIf { it.isNotEmpty() }?.let { AnnotatedString(it.joinToString(" · "), SpanStyle(color = warning)) },
         lostSpoken = lost { Durations.spoken(resources, it) }.takeIf { it.isNotEmpty() }?.joinToString(", "),
     )

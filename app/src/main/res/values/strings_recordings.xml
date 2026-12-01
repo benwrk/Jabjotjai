@@ -75,18 +75,19 @@
 
     <!-- How a recording ended. -->
     <string name="ending_stopped">Stopped</string>
-    <string name="ending_error">Stopped by an error</string>
-    <string name="ending_service">Ended with the app\'s service</string>
-    <string name="ending_other">Ended: %1$s</string>
-    <string name="ending_operating_system">Stopped by the operating system</string>
-    <string name="ending_updated">Stopped by an update</string>
-    <string name="ending_force_stopped">Force-stopped</string>
-    <string name="ending_task_manager">Stopped from the task manager</string>
-    <string name="ending_permission_changed">Stopped when a permission changed</string>
-    <string name="ending_crashed">The app stopped working</string>
-    <string name="ending_unknown">Stopped, cause unknown</string>
-    <string name="ending_open">Ended without a record of how</string>
-    <string name="ending_note_unreadable">Its ending note cannot be read</string>
+    <!-- Any other end, as "Stopped unexpectedly (an update)": the reasons below, each fitting the brackets. -->
+    <string name="ending_unexpected">Stopped unexpectedly (%1$s)</string>
+    <string name="ending_error">an error</string>
+    <string name="ending_service">the app\'s service ended</string>
+    <string name="ending_operating_system">the operating system</string>
+    <string name="ending_updated">an update</string>
+    <string name="ending_force_stopped">force-stopped</string>
+    <string name="ending_task_manager">the task manager</string>
+    <string name="ending_permission_changed">a permission changed</string>
+    <string name="ending_crashed">the app stopped working</string>
+    <string name="ending_unknown">cause unknown</string>
+    <string name="ending_open">no record of how</string>
+    <string name="ending_note_unreadable">its note cannot be read</string>
     <string name="ending_running">Recording now</string>
 
     <string name="back">Back</string>

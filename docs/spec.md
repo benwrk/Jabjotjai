@@ -628,8 +628,11 @@ The current scope.
    offered to. On the test phone on 2026-12-01, One UI handled an update of the app while it was
    in front itself and skipped telling the updated app, and the recording stayed stopped.
 4. **A row's details take a line each**, as the running recording's card has them: its sensor and
-   size; how it ended; and what it lost, in amber, when it lost anything; in place of one line
-   that ran them together and wrapped wherever it reached the edge. On Main and in the bin.
+   size; how it ended, only when it did not end by Stop, as a recording usually does, worded as
+   "Stopped unexpectedly (an update)" with the reason in brackets, in amber, or in light blue where
+   its ending note cannot be read; and what it lost, in amber, when it lost anything. In place of
+   one line that ran them together, a usual "Stopped" among them, and wrapped wherever it reached
+   the edge. On Main and in the bin; a recording's page words its ends the same way.
 
 ## Later
 
