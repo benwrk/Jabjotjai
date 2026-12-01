@@ -74,7 +74,7 @@ bed5607). In the files, ordinary stops cannot tell that build from earlier ones.
 phone on 2026-12-01, as the `end` record's `mono_ns` minus each stream's last frame's:
 
 - Two stops with that build, the monitor's at 18:59:48 and the notification's at 19:01:21, came
-  within one frame interval of each stream's last frame: at most 0.545 s for ECG, 0.046 s for
+  within about one frame interval of each stream's last frame: at most 0.545 s for ECG, 0.046 s for
   accelerometer and 0.887 s for heart rate, against intervals of about 0.54, 0.18 and 1.0 s.
 - So did all 48 earlier stops on the phone, builds 0.1.0 to 0.11.0, apart from one: ECG at most
   0.579 s and heart rate 0.996 s. The exception is the accelerometer's 0.237 s in
