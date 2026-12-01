@@ -136,27 +136,24 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## See the restart's resume on the test phone
+## See "Recording resumed" after a restart
 
 `docs/spec.md` 0.12 item 7 (decision `0044`) resumes a recording a restart of the device stopped,
-once it is unlocked, and keeps a watchdog alarm while a recording runs. The watchdog was seen on
-the test phone on 2026-12-01, read from `dumpsys alarm`, `dumpsys notification` and logcat:
+once it is unlocked. Seen on the test phone on 2026-12-01, restarted by the owner during a
+recording, with build 63dac9d: logcat had "BootReceiver: resuming 20261201T103654Z-fc44, stopped by
+a restart" (the tag is now `CaptureBoot`), and segment `20261201T104045Z-1ef7` started at
+17:40:45.99, 133.79 s of `mono_ns` after boot, continuing `fc44`, whose last line was at 17:38:19.6.
+The restart left no record of the process's exit, so `fc44`'s ending note has no `exit`. The resume
+comes from `ACTION_BOOT_COMPLETED`, which waits for the user: "If you want to access
+credential-protected storage, you need to wait for the user to be unlocked (typically by entering
+their lock pattern or PIN for the first time), after which the ACTION_USER_UNLOCKED and
+ACTION_BOOT_COMPLETED broadcasts are sent" (`Intent.ACTION_LOCKED_BOOT_COMPLETED`, SDK 37 source,
+read 2026-12-01). So the phone was unlocked by 17:40:46; when exactly was not measured.
 
-- The alarm outlives the app's process: Bluetooth revoked during a recording at 17:26:33 killed
-  the app, whose restart did not resume, and the alarm stayed pending. It went off at 17:34:37,
-  8m04s later, at the end of its 3m45s window; "Recording stopped", "Stopped unexpectedly (a
-  permission changed) today at 17:26", with Resume, was posted at the default importance, held
-  silent by Do Not Disturb. With Bluetooth given back, its Resume resumed the recording, the new
-  segment continuing the stopped one, and the notice went.
-- A force-stop cancels the alarm (one pending before, none after), so a force-stop is not said; it
-  is offered when the app is next opened, as before. Opening the app after it delivered the boot
-  broadcast, as Android 15 does, and the boot receiver left it alone ("no recording was stopped by
-  a restart").
-- After an update, the new process armed the alarm again within 6 s; whether the alarm itself
-  outlived the update could not be told, the broadcast having restarted the app at once.
-
-Done when a restart of the test phone during a recording has resumed it once unlocked, with the
-date.
+No "Recording resumed" notice was left: the capture service's start cancelled every stopped notice,
+the one just posted included. It is now posted once the new segment has started (decision `0045`).
+Done when a restart of the test phone during a recording, with a build that posts it so, has left
+"Recording resumed" once unlocked, with the date. It needs the owner to unlock the phone.
 
 ## See "No H10 found" on the test phone
 
