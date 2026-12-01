@@ -349,15 +349,6 @@ Done when the monitor and the viewer have been seen in portrait and landscape on
 the default and the largest font scale, and in US English, with the beep failing and battery
 optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole.
 
-## Check the first night's other long RR intervals against the ECG
-
-The segment `20261127T215128Z-68c3` (2026-11-28, 04:51 to 13:23) holds five RR intervals over 2 s,
-of 2.8 to 6.2 s, at 06:56, 07:36, 10:46, 11:13 and 11:42, with the sensor's heart rate at 76 to 87
-around each. The one at 10:46, 6,150 ms, was movement: the accelerometer shows the wearer turning
-over, and the ECG is at its limit for six seconds, so the sensor's beat detection had nothing to go
-on. Done when the other four have been checked the same way, from the ECG and the accelerometer
-around each, and what they were is written here.
-
 ## Decide what the gap count counts
 
 The gap count on the monitor's top bar, in the notification and on Main's card for the running
