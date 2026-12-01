@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 /** These read back the file the segment wrote, because the file is what has to be right. */
 class SegmentCaptureTest {
@@ -105,6 +106,32 @@ class SegmentCaptureTest {
                 GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 8_200, fromTNs = 10, toTNs = 812),
             ),
             gaps,
+        )
+    }
+
+    @Test
+    fun aGapWhoseRecordCannotBeWrittenIsStillListedOpenAtTheEnd() {
+        var failGap = true
+        val failing = SegmentCapture(
+            RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = 0, writeBytes = { out, bytes ->
+                if (failGap && bytes.decodeToString().contains("\"type\":\"gap\"")) {
+                    failGap = false
+                    throw IOException("no space left")
+                }
+                out.write(bytes)
+            }) {},
+        )
+        failing.start(header)
+        failing.frame(ecg(1_000, 10))
+        failing.disconnected(disconnect(2_000))
+        assertThrows(IOException::class.java) { failing.frame(ecg(8_000, 800)) }
+        failing.end(Stamp(10, 10_000), "write_failed")
+
+        val records = written()
+        assertTrue(records.none { it is GapRecord })
+        assertEquals(
+            listOf(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)),
+            (records.last() as EndRecord).openGaps,
         )
     }
 

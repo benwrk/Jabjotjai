@@ -107,8 +107,16 @@ class SegmentCapture(private val writer: RawWriter) {
     }
 
     private fun frame(stream: String, wallMs: Long, monoNs: Long, firstTNs: Long?, lastTNs: Long?, record: RawRecord) {
-        openGaps.remove(stream)?.let { write(it.copy(toMonoNs = monoNs, toTNs = firstTNs)) }
-        if (silent.remove(stream)) write(EventRecord(wallMs = wallMs, monoNs = monoNs, event = RawEvents.STREAM_HEARD, stream = stream))
+        // Forgotten only once written: if the write fails, `end` still lists the gap as open, and
+        // the stream is still silent, rather than the stretch going unrecorded.
+        openGaps[stream]?.let { gap ->
+            write(gap.copy(toMonoNs = monoNs, toTNs = firstTNs))
+            openGaps.remove(stream)
+        }
+        if (stream in silent) {
+            write(EventRecord(wallMs = wallMs, monoNs = monoNs, event = RawEvents.STREAM_HEARD, stream = stream))
+            silent -= stream
+        }
         write(record)
         lastFrames[stream] = LastFrame(monoNs, lastTNs)
         if (stream in heardSince) heardSince[stream] = monoNs
