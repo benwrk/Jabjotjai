@@ -606,9 +606,14 @@ it outside the repository. Read together on 2026-11-30:
   against the phone's monotonic clock.
 - The watch took its heart rate from the same H10 over ANT+: the two agree within 0.19 bpm on
   average, with no offset between the clocks.
-- The H10 reported 64 intervals about twice their neighbours. At every one the ECG shows a beat in
-  the middle, in a noisy stretch, so the H10 missed it. The watch's intervals have those 64 and
-  about 70 more that the app's Bluetooth stream has whole.
+- The H10 reported 64 intervals about twice their neighbours. Around every one the ECG has no two
+  QRS more than 1.34 beats apart, so the heart did not skip and the H10 missed a beat. With its
+  beats placed on its own clock, by fitting about 660 of them around each to the ECG's QRS, the
+  beat it missed had one of the weakest QRS of its window at 55 of the 64 (the bottom quarter by
+  steepest slope, against 16 by chance), and sat in the noisiest quarter at 29 (against 16).
+  Checked again on 2026-12-01; "in a noisy stretch" at every one, written here before, did not
+  reproduce. The watch's intervals have those 64 and about 70 more that the app's Bluetooth stream
+  has whole.
 - No interval showed an early beat followed by a pause.
 - Through the steady run, DFA alpha1 over two-minute windows stayed between 0.22 and 0.35, with
   RMSSD 4 to 5 ms, at 163 to 170 bpm. Heart rate fell from 175 to 154 in the first minute after

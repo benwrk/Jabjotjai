@@ -26,9 +26,14 @@ mechanism unconfirmed.
 Running, it misses single beats instead. In the treadmill run of 2026-11-28, recording
 `20261128T151143Z-88c6`, 64 intervals were 2.0 times the median of the five on each side, and the
 ECG around each, 8 s either side with 38 to 41 QRS, has no two QRS more than 1.34 beats apart: the
-heart did not skip, so each is a beat the sensor missed. Which beat cannot be told: the run's
-rhythm is too regular to align the sensor's beats by timing, every one of the 64 fits matching
-the placement a beat away within two beats of 45. 64 missed of about 16,400 is 99.6% counted,
+heart did not skip, so each is a beat the sensor missed. Placed by receive time, the run's rhythm
+was too regular to say which beat: about 45 beats fit the placement one beat away nearly as well.
+Placed on the sensor's own clock instead, the ECG by its `t_ns` and the sensor's beats chained from
+`rr_1024`, about 660 beats around each fit the QRS to 3 to 4 ms, and the beat it missed had one of
+the weakest QRS of its window at 55 of the 64 (the bottom quarter by steepest slope, against 16 by
+chance), which a wrong placement could not give; it sat in the noisiest quarter at 29 (against
+16). Only 8 of the 64 placements are decisive on their own, the next beat's fit 1.5 times worse.
+64 missed of about 16,400 is 99.6% counted,
 close to the 99.4% published for the H10 in hard exercise (read 2026-11-30; the backlog entry on
 keeping that run as a reference has the details and sources). The misses grew through the run: 2
 in its first 20 minutes, 62 after.
