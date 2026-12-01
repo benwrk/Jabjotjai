@@ -149,7 +149,7 @@ jobs:
         run: ./gradlew build assembleDebugAndroidTest
 
       # Gradle reports a failed download the same way as a missing plugin, and only --debug shows
-      # which request failed and why (docs/memories/ci-plugin-not-found-can-be-a-network-failure.md).
+      # which request failed and why (docs/observations/ci-plugin-not-found-was-a-failed-download.md).
       # So when the build fails, this records what each repository answers this runner, and the
       # lines of a --debug attempt that name a failed request. Only those lines are printed, into
       # the masked job log; the --debug log itself is never uploaded.
