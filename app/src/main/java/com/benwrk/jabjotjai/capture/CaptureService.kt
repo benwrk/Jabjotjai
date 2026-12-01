@@ -481,6 +481,7 @@ class CaptureService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
         var shown: NotificationContent? = null
+        var couldShow = true
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
         // Main's card too.
         var spaceLookedAtMonoNs: Long? = null
@@ -492,6 +493,12 @@ class CaptureService : Service() {
                 spaceLookedAtMonoNs = nowMonoNs
             }
             val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
+            // Posted again once notifications can show again, as after Turn on (decision `0046`):
+            // one posted while they could not was dropped, and the content may not change for a while,
+            // as while the sensor is connecting.
+            val showable = manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+            if (showable && !couldShow) shown = null
+            couldShow = showable
             if (content != shown && running) {
                 manager.notify(NOTIFICATION_ID, notification(content))
                 shown = content
