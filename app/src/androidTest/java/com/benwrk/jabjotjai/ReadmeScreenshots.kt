@@ -29,6 +29,7 @@ import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendSpan
 import com.benwrk.jabjotjai.raw.RawFiles
+import com.benwrk.jabjotjai.ui.recordings.EcgTail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -160,8 +161,16 @@ class ReadmeScreenshots {
             // 2026-11-30 showed it waiting in Instrumentation.waitForIdleSync). Unlocked first,
             // through the action a screen reader is offered, since the locked monitor takes no Back.
             click(await("the locked monitor") { find(context.getString(R.string.monitor_locked)) })
+            // Main's warning that the battery settings restrict the app in the background (`docs/spec.md`
+            // 0.12 item 11), above the running recording. Restricted while the monitor shows, so that
+            // Main reads it as it comes back, and lifted once the picture is taken.
+            restrictInBackground(true)
+            portrait()
             back()
             await("Main") { find(RECORDING_NOW) }
+            await("the warning that recordings stop") { find(context.getString(R.string.restricted_title)) }
+            shotClearOfLoopPause("restricted-warning", sweepSeconds = CARD_STRIP_SECONDS, toEdges = false)
+            restrictInBackground(false)
         }
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
@@ -353,6 +362,14 @@ class ReadmeScreenshots {
         recording.close()
     }
 
+    /**
+     * Restricts the app in the background, or lifts it, through the app op `RUN_ANY_IN_BACKGROUND`:
+     * set to `ignore` on the API 37 emulator on 2026-12-01, `ActivityManager.isBackgroundRestricted`
+     * read the app as restricted, so Main showed its warning, and the recording ran on.
+     */
+    private fun restrictInBackground(restricted: Boolean) =
+        shell("cmd appops set ${context.packageName} RUN_ANY_IN_BACKGROUND ${if (restricted) "ignore" else "allow"}")
+
     /** Runs [command] in the device's shell and waits for it to finish. */
     private fun shell(command: String) {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
@@ -462,6 +479,13 @@ class ReadmeScreenshots {
         const val RECORD_START_MS = 1_000L
         const val MARGIN_NS = 500_000_000L
         const val PAUSE_NS = 1_500_000_000L
+
+        /**
+         * How far back the ECG strip on Main's card reaches, drawn behind the newest sample, with a
+         * second to spare. A picture taken just after the fake's pause, on the API 37 emulator on
+         * 2026-12-01, showed the strip not yet across the card, its baseline sloping.
+         */
+        val CARD_STRIP_SECONDS = (EcgTail.SPAN_NS + EcgTail.DELAY_NS) / 1e9 + 1.0
 
         /**
          * How far in from the timeline's right end a drag along it starts. Under gesture navigation
