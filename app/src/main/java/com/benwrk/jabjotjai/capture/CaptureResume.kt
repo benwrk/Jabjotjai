@@ -16,8 +16,12 @@ import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
 
-/** The segment being captured, as remembered across the app's process dying (decision `0013`). */
-data class RunningCapture(val segment: String, val file: File, val sensorId: String, val sensorName: String, val sensorAddress: String)
+/**
+ * The segment being captured, as remembered across the app's process dying (decision `0013`), with
+ * the [pid] of the process capturing it, so the operating system's record of that process's own
+ * exit can be found among the app's ([exitOf]); null when it was remembered before the pid was.
+ */
+data class RunningCapture(val segment: String, val file: File, val sensorId: String, val sensorName: String, val sensorAddress: String, val pid: Int? = null)
 
 /** Remembers the segment being captured in shared preferences, from its start until it ends properly. */
 object RunningCaptureStore {
@@ -29,6 +33,9 @@ object RunningCaptureStore {
      */
     private const val SEGMENT = "session"
 
+    /** The capturing process's id; absent from what an earlier version remembered. */
+    private const val PID = "pid"
+
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
         // the point.
@@ -38,6 +45,7 @@ object RunningCaptureStore {
             putString("sensor_id", running.sensorId)
             putString("sensor_name", running.sensorName)
             putString("sensor_address", running.sensorAddress)
+            if (running.pid != null) putInt(PID, running.pid) else remove(PID)
         }
     }
 
@@ -49,6 +57,7 @@ object RunningCaptureStore {
             sensorId = preferences.getString("sensor_id", null) ?: return null,
             sensorName = preferences.getString("sensor_name", null) ?: return null,
             sensorAddress = preferences.getString("sensor_address", null) ?: return null,
+            pid = if (preferences.contains(PID)) preferences.getInt(PID, 0) else null,
         )
     }
 
@@ -227,7 +236,7 @@ object CaptureRecovery {
             RunningCaptureStore.clear(context)
             return Recovery.None
         }
-        return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it) }) {
+        return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
             Inspection.Ended -> {
                 // It ended properly after all, and only forgetting it was cut short.
                 RunningCaptureStore.clear(context)
@@ -285,11 +294,34 @@ object CaptureRecovery {
         Inspection.Failed(e.message ?: e.toString())
     }
 
-    /** The operating system's record of the app's last process exit after the segment began, if it kept one. */
-    private fun lastExit(context: Context, startWallMs: Long?): ProcessExit? {
-        val exits = context.getSystemService(ActivityManager::class.java)
-            .getHistoricalProcessExitReasons(context.packageName, 0, 10)
-        val exit = exits.firstOrNull { startWallMs == null || it.timestamp >= startWallMs } ?: return null
-        return ProcessExit(ExitReasons.name(exit.reason), exit.reason, exit.timestamp, exit.description)
+    /**
+     * The operating system's record of how the process that captured the segment ended, if it kept
+     * one: the exits it recorded for the app, chosen among by [exitOf].
+     */
+    private fun lastExit(context: Context, startWallMs: Long?, pid: Int?): ProcessExit? {
+        val recorded = context.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(context.packageName, 0, EXITS_READ)
+            .map { RecordedExit(it.pid, ProcessExit(ExitReasons.name(it.reason), it.reason, it.timestamp, it.description)) }
+        return exitOf(recorded, startWallMs, pid)
     }
+
+    /** One of the app's process exits as the operating system recorded it, and which process it was. */
+    internal data class RecordedExit(val pid: Int, val exit: ProcessExit)
+
+    /**
+     * Among [recorded], newest first as the operating system returns them
+     * (`ActivityManager.getHistoricalProcessExitReasons`, SDK 37 source, read 2026-12-01), the exit
+     * after [startWallMs] of the process [pid] that captured the segment; or, with no pid
+     * remembered, the newest exit after it. Not simply the newest: on the test phone on 2026-12-01
+     * an update killed the capturing process with `PACKAGE_UPDATED`, and 263 ms later a process
+     * start it cut short was recorded too, as `OTHER`, "[INVALID START]", which the newest-first
+     * choice took for the segment's end, so the recording was not resumed.
+     */
+    internal fun exitOf(recorded: List<RecordedExit>, startWallMs: Long?, pid: Int?): ProcessExit? {
+        val after = recorded.filter { startWallMs == null || it.exit.wallMs >= startWallMs }
+        return (if (pid == null) after.firstOrNull() else after.firstOrNull { it.pid == pid })?.exit
+    }
+
+    /** How many of the app's latest exits are read: enough to reach past the restarts after one. */
+    private const val EXITS_READ = 16
 }

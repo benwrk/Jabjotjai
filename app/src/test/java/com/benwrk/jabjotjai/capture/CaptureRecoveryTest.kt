@@ -103,4 +103,32 @@ class CaptureRecoveryTest {
         assertEquals(Inspection.Unclean(EndingNote(segment = segment, notedWallMs = 42)), found)
         assertEquals(listOf<Long?>(null), asked)
     }
+
+    /** The exits as on the test phone on 2026-12-01: the update's kill, then a start it cut short, newest first. */
+    private val afterUpdate = listOf(
+        CaptureRecovery.RecordedExit(21054, ProcessExit("OTHER", 13, wallMs = 1796116549875, description = "[INVALID START]")),
+        CaptureRecovery.RecordedExit(18403, ProcessExit("PACKAGE_UPDATED", 16, wallMs = 1796116549612)),
+        CaptureRecovery.RecordedExit(8181, ProcessExit("PACKAGE_UPDATED", 16, wallMs = 1796116047985)),
+    )
+
+    @Test
+    fun theCapturingProcesssOwnExitIsChosenNotTheNewest() {
+        val exit = CaptureRecovery.exitOf(afterUpdate, startWallMs = 1796116048000, pid = 18403)
+        assertEquals("PACKAGE_UPDATED", exit?.reason)
+        assertEquals(1796116549612, exit?.wallMs)
+        assertEquals(StopCause.UPDATED, StopCause.of(exit))
+    }
+
+    @Test
+    fun withNoPidRememberedTheNewestExitAfterTheStartIsChosen() {
+        // As an earlier version remembered a running segment: the choice it made then.
+        assertEquals("OTHER", CaptureRecovery.exitOf(afterUpdate, startWallMs = 1796116048000, pid = null)?.reason)
+    }
+
+    @Test
+    fun anExitBeforeTheSegmentStartedIsNeverItsEndAndAPidWithNoRecordHasNone() {
+        assertEquals(null, CaptureRecovery.exitOf(afterUpdate, startWallMs = 1796116048000, pid = 8181))
+        assertEquals(null, CaptureRecovery.exitOf(afterUpdate, startWallMs = 1796116048000, pid = 4242))
+        assertEquals(null, CaptureRecovery.exitOf(emptyList(), startWallMs = null, pid = 18403))
+    }
 }

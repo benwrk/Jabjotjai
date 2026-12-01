@@ -13,6 +13,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
@@ -201,7 +202,7 @@ class CaptureService : Service() {
         val segmentId = SegmentNames.newId(start.wallMs)
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
-        RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress))
+        RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress, pid = Process.myPid()))
 
         scope.launch {
             val newSegment = SegmentCapture(RawWriter.create(file, clock::monoNs))

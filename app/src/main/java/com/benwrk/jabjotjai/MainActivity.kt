@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.capture.Recovery
+import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
@@ -197,6 +199,21 @@ private fun App(
 
     // Main needs no Bluetooth; Start asks for it, and a refusal leads to the picker's explanation.
     val withBluetooth = rememberBluetoothRequest(onRefused = { page = Page.Picker })
+
+    // An update resumes the recording it stopped by itself (`docs/spec.md` 0.3 item 2, 0.12 item 3),
+    // through UpdateReceiver. When the operating system skipped telling the updated app, as One UI
+    // did with the app in front on the test phone on 2026-12-01 (`mBroadcastConsumerSkip`), the
+    // app, once opened, resumes it here, as Resume would. Any other stop is offered, not resumed.
+    val recovery by recordingsViewModel.recovery.collectAsState()
+    LaunchedEffect(recovery, running == null) {
+        val found = recovery as? Recovery.Found ?: return@LaunchedEffect
+        if (running == null && found.unclean.cause == StopCause.UPDATED) {
+            withBluetooth {
+                Capture.resume(context, found.unclean.running)
+                justStarted = true
+            }
+        }
+    }
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
     // chart can reach under the cut-out (see MonitorScreen); every other screen keeps clear of both.

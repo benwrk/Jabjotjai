@@ -621,6 +621,12 @@ The current scope.
    lost, in amber, on a line of its own under it, where the three shared one line that wrapped or
    not as the size grew, moving the card and the list under it. The card now changes height only
    when the recording first loses something.
+3. **An update resumes the recording even when the app is not told it was updated**, as 0.3 item 2
+   says it does. The stop is named by how the process that was capturing ended, where the newest
+   of the app's exits was taken, which after an update can be a start the update cut short, named
+   "cause unknown"; and the app, once opened, resumes a recording an update stopped, where it
+   offered to. On the test phone on 2026-12-01, One UI handled an update of the app while it was
+   in front itself and skipped telling the updated app, and the recording stayed stopped.
 
 ## Later
 
