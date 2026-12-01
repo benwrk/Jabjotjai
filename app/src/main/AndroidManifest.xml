@@ -30,6 +30,8 @@
     <!-- The recording's notification, and asking for it to be shown as a Live Update (a promoted
          ongoing notification) on Android 16 QPR2 and later. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Resumes a recording the device's restart stopped (decision 0044). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- Backup is on, for what data_extraction_rules.xml lets through (decision 0019). The
@@ -81,6 +83,18 @@
         <receiver
             android:name=".capture.WatchdogReceiver"
             android:exported="false" />
+
+        <!-- Resumes a recording the device's restart stopped (decision 0044). Exported so the
+             operating system's broadcast reaches it: ACTION_BOOT_COMPLETED "is a protected intent that
+             can only be sent by the system" (Intent.ACTION_BOOT_COMPLETED, SDK 37 source, read
+             2026-12-01). -->
+        <receiver
+            android:name=".capture.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

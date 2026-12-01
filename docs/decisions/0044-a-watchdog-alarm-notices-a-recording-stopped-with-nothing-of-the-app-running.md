@@ -48,8 +48,18 @@ The owner's choices, 2026-12-01:
   stop or the task manager is said, never resumed: a crash resumed could crash again, and the rest
   was usually meant.
 - An end the capture service sees itself, other than Stop, it says at once, the same way.
+- A restart of the device cancels every alarm, so a receiver of the boot broadcast resumes a
+  recording the restart stopped, and says so, or says it stopped where there is no Bluetooth: a
+  restart, such as a system update installing itself at night, is rarely meant to end a recording.
+  The broadcast comes only once the device is unlocked, where recordings are kept, and since
+  Android 15 also on first opening the app after a force-stop; a recording counts as stopped by
+  the restart only if its last line came before the device started up, within 10 minutes of it.
+  Receiving it lets the app start its foreground service ("After the device reboots and receives
+  the" `ACTION_BOOT_COMPLETED` intent, developer.android.com/develop/background-work/services/fgs/
+  restrictions-bg-start, read 2026-12-01), and Android 15's types a boot receiver may not start do
+  not include `connectedDevice` (developer.android.com/about/versions/15/behavior-changes-15).
 - The notice has a channel of its own, apart from the running recording's quiet one, so it is
-  heard.
+  heard, at the default importance, which Do Not Disturb holds back at night.
 
 ## Rejected
 

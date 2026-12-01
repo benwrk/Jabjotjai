@@ -650,8 +650,10 @@ The current scope.
    gone, 5 to about 9 minutes after, later in Doze. A stop the app resumes by itself, by the
    operating system or an update, it resumes and says so, where the app runs unrestricted and has
    Bluetooth; any other stop but Stop it says as "Recording stopped", why and when, with Resume.
-   An end the app sees itself, other than Stop, is said at once. The notice has a channel of its
-   own, so it is heard.
+   An end the app sees itself, other than Stop, is said at once. A restart of the device during a
+   recording cancels every alarm, so the recording is resumed once the device is unlocked after
+   it, and said, or said with Resume without Bluetooth. The notice has a channel of its own,
+   heard, though Do Not Disturb holds it back.
 
 ## Later
 

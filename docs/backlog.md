@@ -136,18 +136,19 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## See the watchdog go off on the test phone
+## See the watchdog and the restart's resume on the test phone
 
 `docs/spec.md` 0.12 item 7 (decision `0044`) keeps an alarm 5 minutes ahead while a recording runs,
-so that a recording stopped with nothing of the app running is said, or resumed. On the test phone
-on 2026-12-01 the alarm was seen armed and moved on (`dumpsys alarm`: `WatchdogReceiver`, due in
-4m48s, a window of 3m45s), and its choice is unit-tested; it has not been seen going off. Not
-known, since the platform's pages do not say: whether the alarm outlives the app's process being
-killed, an update, or a force-stop. A reboot cancels it. Done when, on the test phone, a stop with
-nothing restarting the app (Bluetooth revoked during a recording is one: the service restarts, does
-not resume, and leaves the alarm set) has been said within the window, its Resume has resumed the
-recording, and `dumpsys alarm` has been read after a kill, an update and a force-stop, with the
-dates.
+so that a recording stopped with nothing of the app running is said, or resumed, and resumes a
+recording a restart of the device stopped once it is unlocked. On the test phone on 2026-12-01 the
+alarm was seen armed and moved on (`dumpsys alarm`: `WatchdogReceiver`, due in 4m48s, a window of
+3m45s), and both choices are unit-tested; neither has been seen acting. Not known, since the
+platform's pages do not say: whether the alarm outlives the app's process being killed, an update,
+or a force-stop. Done when, on the test phone: a stop with nothing restarting the app (Bluetooth
+revoked during a recording is one: the service restarts, does not resume, and leaves the alarm set)
+has been said within the window, and its Resume has resumed the recording; a restart during a
+recording has resumed it once unlocked; and `dumpsys alarm` has been read after a kill, an update
+and a force-stop; each with the date.
 
 ## See "No H10 found" on the test phone
 

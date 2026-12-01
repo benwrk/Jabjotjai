@@ -31,6 +31,17 @@ object StoppedNotification {
         post(context, context.getString(R.string.stopped_resumed_title), text, resume = false)
     }
 
+    /** A recording the device's restart stopped, resumed once the device was unlocked. */
+    fun resumedAfterRestart(context: Context, unclean: UncleanEnd) {
+        val text = context.getString(R.string.stopped_restart_resumed_text, at(context, unclean))
+        post(context, context.getString(R.string.stopped_resumed_title), text, resume = false)
+    }
+
+    /** A recording the device's restart stopped, which could not be resumed, with Resume. */
+    fun stoppedByRestart(context: Context, unclean: UncleanEnd) {
+        post(context, context.getString(R.string.stopped_title), context.getString(R.string.stopped_restart_text, at(context, unclean)), resume = true)
+    }
+
     /** A recording that may have stopped: whether it did could not be read. */
     fun unknown(context: Context) {
         post(context, context.getString(R.string.stopped_unknown_title), context.getString(R.string.stopped_unknown_text), resume = false)
