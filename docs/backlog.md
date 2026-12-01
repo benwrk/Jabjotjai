@@ -247,10 +247,32 @@ on 2026-12-01, read with `uiautomator dump` and screenshots:
 - **Settings > Battery, "App issue detected"**: offers "Put app in deep sleep" for an app it finds
   using much CPU.
 
+**Sleeping apps stops recording within about 10 s of leaving the app, and says so only later.**
+At 19:49:12 on 2026-12-01, during a recording with the app in the background, the app was added to
+Sleeping apps ("Sleeping apps will run in the background only occasionally. Updates and
+notifications may be delayed."). What followed:
+
+- `RUN_ANY_IN_BACKGROUND` became `ignore`, the standby bucket 45, and the capture service lost its
+  foreground status at once.
+- At 19:49:22.9 the operating system froze the process ("freezing 12722"). Its last frames were
+  written at 19:49:22.
+- The idle service's stop came at 19:50:12.9 (`am_stop_idle_service`), but the process stayed
+  frozen until 19:50:49.6, when One UI thawed it ("FreecessController: buffer full. try google
+  freezer ufz").
+- The app then wrote `stream_silent` for all three streams, since 19:49:22, and the `end` record,
+  `service_destroyed`, at 19:50:49.7. It posted "Stopped unexpectedly (the app's service ended)".
+- The 87 s between are in the file only as that silence, and the recording's end is the thaw's
+  time, not the freeze's.
+
+While the app was in Sleeping apps, its Battery page showed Restricted, Main's warning showed (its
+text names Restricted and Deep sleeping apps, and "about a minute"), and Optimised took it out of
+the list.
+
 Still open:
 
-- **Sleeping apps** (not deep) has not been tried during a recording, nor how long unused puts an
-  app to sleep or deep sleep by itself.
+- **The warning's wording against Sleeping apps.** It does not name Sleeping apps, and "about a
+  minute" is longer than the 10 s seen.
+- **How long unused puts an app to sleep or deep sleep by itself** has not been tried.
 - **A restart is blamed on battery optimisation.** After the owner restarted the phone during a
   recording at 18:51, Main showed at 18:55, and still at 19:06: "The app was stopped during a
   recording today at 18:51, which battery optimisation may have caused". A restart leaves no record
@@ -258,8 +280,7 @@ Still open:
 - **A stop of unknown cause is worded two ways**: "Stopped unexpectedly (cause unknown)" in the
   notice and on its row, "the app was stopped" in the offer to resume (seen 18:50 on 2026-12-01).
 
-Done when Sleeping apps has been tried during a recording and the app warns of it, walks the user
-out of it, or says so when it opens, and the restart and the wording are fixed.
+Done when the warning says what Sleeping apps does, and the restart and the wording are fixed.
 
 ## Fit the monitor at the default text size and larger
 
