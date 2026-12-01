@@ -10,10 +10,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * A bedside monitor's alarm colours, which Material has no role for: red for a high-priority alarm,
- * amber for a warning, light blue for a technical fault, as the Philips IntelliVue manual quoted in
- * decision `0026` colours them. Each is used only for that, never to decorate, with its `on`
- * colour for anything drawn on it.
+ * A bedside monitor's alarm colours, which Material has no role for: red for an alarm, and amber
+ * for a warning, a technical fault among them (decision `0043`), where the Philips IntelliVue manual
+ * quoted in decision `0026` keeps light blue for faults. Each is used only for that, never to
+ * decorate, with its `on` colour for anything drawn on it.
  */
 @Immutable
 class ClinicalColors(
@@ -21,8 +21,6 @@ class ClinicalColors(
     val onAlarm: Color,
     val warning: Color,
     val onWarning: Color,
-    val technical: Color,
-    val onTechnical: Color,
 )
 
 /**
@@ -82,8 +80,6 @@ internal val AppClinicalColors = ClinicalColors(
     onAlarm = Palette.Black,
     warning = Palette.WarningAmber,
     onWarning = Palette.Black,
-    technical = Palette.TechnicalBlue,
-    onTechnical = Palette.Black,
 )
 
 internal val AppSignalColors = SignalColors(
@@ -128,7 +124,7 @@ internal val LocalLiveStyle = staticCompositionLocalOf { AppLiveStyle }
 // The receiver is there for that reading alone and is never used, which the IDE's
 // UnusedReceiverParameter inspection reports; it is suppressed for each.
 
-/** The alarm, warning and technical-fault colours. */
+/** The alarm and warning colours. */
 @Suppress("UnusedReceiverParameter")
 val MaterialTheme.clinicalColors: ClinicalColors
     @Composable @ReadOnlyComposable

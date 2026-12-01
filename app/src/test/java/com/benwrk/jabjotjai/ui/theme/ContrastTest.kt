@@ -48,13 +48,12 @@ class ContrastTest {
         // A snackbar and its action.
         add(Pair("inverseOnSurface on inverseSurface", scheme.inverseOnSurface, scheme.inverseSurface, TEXT))
         add(Pair("inversePrimary on inverseSurface", scheme.inversePrimary, scheme.inverseSurface, TEXT))
-        // Alarms, warnings and faults: on the black, and a warning or fault on a row's panel too.
+        // Alarms and warnings, a fault among them since it has no colour of its own (decision
+        // `0043`): on the black, and a warning on a row's panel too.
         addAll(on("alarm", clinical.alarm, mapOf("surface" to scheme.surface), TEXT))
         addAll(on("warning", clinical.warning, mapOf("surface" to scheme.surface) + panels, TEXT))
-        addAll(on("technical", clinical.technical, mapOf("surface" to scheme.surface) + panels, TEXT))
         add(Pair("onAlarm on alarm", clinical.onAlarm, clinical.alarm, TEXT))
         add(Pair("onWarning on warning", clinical.onWarning, clinical.warning, TEXT))
-        add(Pair("onTechnical on technical", clinical.onTechnical, clinical.technical, TEXT))
         // The signals: text on the monitor's black, and swatches on the cog menu's panels.
         val signal = mapOf(
             "ecg" to signals.ecg,

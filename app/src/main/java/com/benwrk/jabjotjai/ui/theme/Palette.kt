@@ -43,10 +43,9 @@ internal object Palette {
     val Red30 = Color(0xFF8C1D18)
     val Red90 = Color(0xFFF9DEDC)
 
-    // A bedside monitor's alarm colours (decision `0026`): high priority, lower priority, technical.
+    // A bedside monitor's alarm colours (decisions `0026` and `0043`): high and lower priority.
     val AlarmRed = Color(0xFFFF3B30)
     val WarningAmber = Color(0xFFFFB020)
-    val TechnicalBlue = Color(0xFF4FC3F7)
 
     // The signals' traces, saturated on black, one colour per signal.
     val SignalGreen = Color(0xFF00F060)

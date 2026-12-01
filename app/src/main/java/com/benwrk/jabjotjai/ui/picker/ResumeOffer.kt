@@ -92,14 +92,14 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
 
 /**
  * Says that whether the last recording ended could not be told, with [message] saying why: a
- * technical fault, titled in light blue. Dismissing forgets its last segment, as dismissing the
- * offer to resume does; until then each opening looks again.
+ * technical fault, titled in amber as the offer is (decision `0043`). Dismissing forgets its last
+ * segment, as dismissing the offer to resume does; until then each opening looks again.
  */
 @Composable
 fun RecoveryFailure(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val spacing = MaterialTheme.spacing
     Panel(modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.recovery_failed_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.technical)
+        Text(stringResource(R.string.recovery_failed_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
         Text(stringResource(R.string.recovery_failed_body, message), modifier = Modifier.padding(top = spacing.small))
         TextActionButton(stringResource(R.string.resume_dismiss), onClick = onDismiss, modifier = Modifier.padding(top = spacing.small))
     }

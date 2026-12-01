@@ -629,10 +629,13 @@ The current scope.
    in front itself and skipped telling the updated app, and the recording stayed stopped.
 4. **A row's details take a line each**, as the running recording's card has them: its sensor and
    size; how it ended, only when it did not end by Stop, as a recording usually does, worded as
-   "Stopped unexpectedly (an update)" with the reason in brackets, in amber, or in light blue where
-   its ending note cannot be read; and what it lost, in amber, when it lost anything. In place of
-   one line that ran them together, a usual "Stopped" among them, and wrapped wherever it reached
-   the edge. On Main and in the bin; a recording's page words its ends the same way.
+   "Stopped unexpectedly (an update)" with the reason in brackets, in amber; and what it lost, in
+   amber, when it lost anything. In place of one line that ran them together, a usual "Stopped"
+   among them, and wrapped wherever it reached the edge. On Main and in the bin; a recording's page
+   words its ends the same way.
+5. **Amber marks a technical fault as it marks a warning** (decision `0043`), in place of 0.9's
+   light blue, which no one could be expected to read as a fault: a scan or a start that failed, a
+   file or an ending note that cannot be read, and the recovery failure's title.
 
 ## Later
 

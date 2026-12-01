@@ -263,11 +263,11 @@ private fun runningDetails(
         RecordingText.size(context, earlier.sumOf { segment -> segment.bytes } + (runningBytes ?: runningSegment.sumOf { segment -> segment.bytes }))
     }
 
-    // What it lost in amber, a warning, and a file that cannot be read in light blue, a technical
-    // fault (docs/rules/ui.md).
+    // What it lost, and a file that cannot be read, a technical fault, in amber, a warning
+    // (docs/rules/ui.md, decision `0043`).
     fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
         if (recording != null) addAll(lostParts(resources, recording, length).map { it to clinical.warning })
-        if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.technical)
+        if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
     }
 
     val sensor = SensorName.of(running.sensorName)

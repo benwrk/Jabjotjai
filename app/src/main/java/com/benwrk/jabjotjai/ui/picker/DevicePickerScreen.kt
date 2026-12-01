@@ -46,7 +46,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * it scans, a spinner with Scanning… in its main action's place, and once it has, Scan again there,
  * filled while no sensor was found, tonal once one was, when choosing one is the main action; under
  * it, centred, how to wake a sensor. Why the last recording stopped and why the scan failed follow
- * in the card, as technical faults, in light blue. Under the card, "Sensors in range" heads a row
+ * in the card, in amber (decision `0043`). Under the card, "Sensors in range" heads a row
  * for each sensor, as "Past recordings" heads Main's, and a tap on one chooses it and returns to
  * Main; with none found, a quiet "No H10 found" stands in the middle of the space left.
  */
@@ -87,11 +87,11 @@ fun DevicePickerScreen(
             failure?.let {
                 Text(
                     stringResource(R.string.picker_failed, it),
-                    color = MaterialTheme.clinicalColors.technical,
+                    color = MaterialTheme.clinicalColors.warning,
                     modifier = Modifier.padding(top = spacing.small),
                 )
             }
-            error?.let { Text(it, color = MaterialTheme.clinicalColors.technical, modifier = Modifier.padding(top = spacing.small)) }
+            error?.let { Text(it, color = MaterialTheme.clinicalColors.warning, modifier = Modifier.padding(top = spacing.small)) }
         }
         if (found.isNotEmpty()) {
             Text(

@@ -228,7 +228,7 @@ fun MainScreen(
         // then the running recording's card, or the offer to resume and the buttons to start one.
         val top: @Composable () -> Unit = {
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
-                failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.technical) }
+                failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,
@@ -521,8 +521,8 @@ private fun TimeRange(recording: Recording, started: String) {
 /**
  * A recording's details under its time, a line each (`docs/spec.md` 0.12 item 4), as the running
  * recording's card has them: its sensor and size; how it ended, only when it was not stopped as a
- * recording usually is, by Stop, in amber as a warning, or in light blue where its ending note cannot
- * be read, a technical fault (docs/rules/ui.md); and what it lost, in amber: what [lostParts] names,
+ * recording usually is, by Stop, in amber as a warning, as a note that cannot be read, a technical
+ * fault, is too (docs/rules/ui.md); and what it lost, in amber: what [lostParts] names,
  * and nothing recorded. A line with nothing to say is not drawn. Each line as shown and as a screen
  * reader says it, a length in words (see [Durations.spoken]) and parts separated by commas rather
  * than dots.
@@ -540,7 +540,6 @@ private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails 
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
-    val technical = MaterialTheme.clinicalColors.technical
     val size = RecordingText.size(context, recording.bytes)
 
     fun lost(length: (Long) -> String): List<String> = buildList {
@@ -555,12 +554,11 @@ private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails 
     }
     val ending = recording.ending
     val stoppedAsUsual = ending is SegmentEnding.Ended && ending.reason == CaptureService.STOP_BY_USER
-    val endingColour = if (ending is SegmentEnding.NoteUnreadable) technical else warning
     val lostShown = lost { Durations.short(resources, it) }
     return RowDetails(
         first = first,
         firstSpoken = "${recording.sensor.name}, $size",
-        ending = if (stoppedAsUsual) null else AnnotatedString(RecordingText.ending(context, ending), SpanStyle(color = endingColour)),
+        ending = if (stoppedAsUsual) null else AnnotatedString(RecordingText.ending(context, ending), SpanStyle(color = warning)),
         lost = lostShown.takeIf { it.isNotEmpty() }?.let { AnnotatedString(it.joinToString(" · "), SpanStyle(color = warning)) },
         lostSpoken = lost { Durations.spoken(resources, it) }.takeIf { it.isNotEmpty() }?.joinToString(", "),
     )
