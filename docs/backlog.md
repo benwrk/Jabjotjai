@@ -296,10 +296,10 @@ knob to live. Done when the owner has chosen, a glance tells past from live on t
 
 ## Try the monitor lock through a session of exercise
 
-The lock against stray touches (`docs/spec.md` 0.8 item 10) has been tried over adb, and what
-shaped it is in `docs/observations/the-monitor-lock.md`. Open from those trials: on stock Android
-the first lock brings up the operating system's one-time "Viewing full screen" notice over the
-monitor, which One UI 9 did not show; whether to explain it, or keep the lock clear of it.
+The lock against stray touches (`docs/spec.md` 0.8 item 10) has been tried over adb, and why it
+slides straight down and hides the navigation is decision `0049`. Open from its trials: on stock
+Android the first lock brings up the operating system's one-time "Viewing full screen" notice
+over the monitor, which One UI 9 did not show; whether to explain it, or keep the lock clear of it.
 
 What adds up only in use: whether a sweaty finger slides it reliably, whether the ring and the
 slide are the right size, and whether a tenth of full brightness is readable mid-workout. Done when
