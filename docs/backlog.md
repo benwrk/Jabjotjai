@@ -110,14 +110,15 @@ at 16:23:54 an install with Main in front was skipped the same way and the recor
 itself within 15 s. The cases on 2026-11-27 (twice), 2026-11-28 at 19:12:29 and 2026-12-01 at
 02:22:28, each with the app on screen, fit this.
 
-**Not handled: the broadcast skipped with the app not in front.** On 2026-11-28 at 00:54, after
-pressing Home, and at 21:01:42, with the launcher in front, the phone unlocked and awake, the event
-log has `am_kill` for the update and no `am_proc_start` for the app after it; the recording stayed
-stopped until the app was opened, 90 s and 71 s. Mechanism unconfirmed: what makes the operating
-system skip the broadcast is decided in its broadcast queue, whose source is not among the SDK
-sources. Twenty other installs resumed by themselves, the broadcast delivered: 2026-11-28 at
-19:45:59 and 20:56:49, and on 2026-12-01 ten between 00:09 and 02:12, five between 04:08 and
-04:37, and three between 15:56 and 16:23.
+**Not handled by the broadcast: the app not in front.** On 2026-11-28 at 00:54, after pressing Home,
+and at 21:01:42, with the launcher in front, the phone unlocked and awake, the event log has
+`am_kill` for the update and no `am_proc_start` for the app after it; the recording stayed stopped
+until the app was opened, 90 s and 71 s. Since `docs/spec.md` 0.12 item 7 the watchdog resumes such
+a recording where the app runs unrestricted, or says it stopped, 5 to about 9 minutes later.
+Mechanism unconfirmed: what makes the operating system skip the broadcast is decided in its
+broadcast queue, whose source is not among the SDK sources. Twenty other installs resumed by
+themselves, the broadcast delivered: 2026-11-28 at 19:45:59 and 20:56:49, and on 2026-12-01 ten
+between 00:09 and 02:12, five between 04:08 and 04:37, and three between 15:56 and 16:23.
 
 To tell the next occurrence apart, record for each install during a recording: the time; whether
 the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; `dumpsys power`,
@@ -135,17 +136,18 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
-## Tell the user when the operating system ends a recording
+## See the watchdog go off on the test phone
 
-Asked for by the owner on 2026-12-01: a notification when a recording is killed, besides the offer
-to resume, which only shows once the app is opened. Once the operating system has ended the app,
-nothing of it runs to post one, so it needs a watchdog: while recording, an alarm set a few minutes
-ahead and moved on as the recording goes, which, if it fires and finds no recording running, posts
-"Recording stopped" with Resume. Before building it, read with receipts: how far Doze defers such an
-alarm (`AlarmManager.setAndAllowWhileIdle`), whether a force-stop clears it, whether it needs the
-exact-alarm permission, and what it costs in battery. Done when a killed recording is announced
-within a stated time, seen on the test phone with a kill, and a recording stopped by the user posts
-nothing.
+`docs/spec.md` 0.12 item 7 (decision `0044`) keeps an alarm 5 minutes ahead while a recording runs,
+so that a recording stopped with nothing of the app running is said, or resumed. On the test phone
+on 2026-12-01 the alarm was seen armed and moved on (`dumpsys alarm`: `WatchdogReceiver`, due in
+4m48s, a window of 3m45s), and its choice is unit-tested; it has not been seen going off. Not
+known, since the platform's pages do not say: whether the alarm outlives the app's process being
+killed, an update, or a force-stop. A reboot cancels it. Done when, on the test phone, a stop with
+nothing restarting the app (Bluetooth revoked during a recording is one: the service restarts, does
+not resume, and leaves the alarm set) has been said within the window, its Resume has resumed the
+recording, and `dumpsys alarm` has been read after a kill, an update and a force-stop, with the
+dates.
 
 ## See "No H10 found" on the test phone
 

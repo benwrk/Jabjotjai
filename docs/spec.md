@@ -645,6 +645,13 @@ The current scope.
    with Free up space opening the operating system's own screen for it. During a recording, under
    1 GB left is said in amber on the running recording's card and first in its notification,
    looked at once a minute. Before, running out of space ended a recording with an error.
+7. **A recording that stops is said, even with nothing of the app running** (decision `0044`). A
+   watchdog alarm, kept 5 minutes ahead while a recording runs, goes off only once the app has
+   gone, 5 to about 9 minutes after, later in Doze. A stop the app resumes by itself, by the
+   operating system or an update, it resumes and says so, where the app runs unrestricted and has
+   Bluetooth; any other stop but Stop it says as "Recording stopped", why and when, with Resume.
+   An end the app sees itself, other than Stop, is said at once. The notice has a channel of its
+   own, so it is heard.
 
 ## Later
 

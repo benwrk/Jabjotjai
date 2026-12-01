@@ -49,6 +49,9 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The only screen host. It shows Main, the list of recordings, and the pages reached from it
@@ -92,12 +95,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         askToStopIf(intent)
+        resumeIf(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         askToStopIf(intent)
+        resumeIf(intent)
     }
 
     /**
@@ -110,10 +115,35 @@ class MainActivity : ComponentActivity() {
         if (Capture.state.value is CaptureState.Running) StopQuestion.ask()
     }
 
+    /** The stopped recording's notification's Resume opens the app with [EXTRA_RESUME] (decision `0044`). */
+    private fun resumeIf(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_RESUME, false) != true) return
+        intent.removeExtra(EXTRA_RESUME)
+        ResumeRequest.ask()
+    }
+
     companion object {
         const val EXTRA_ASK_TO_STOP = "com.benwrk.jabjotjai.extra.ASK_TO_STOP"
+        const val EXTRA_RESUME = "com.benwrk.jabjotjai.extra.RESUME"
 
         private const val VIEWER_KEY = "viewer"
+    }
+}
+
+/**
+ * Resume asked for from the stopped recording's notification, until the app has read its recordings
+ * and acted on it, whether there was still a recording to resume or not.
+ */
+internal object ResumeRequest {
+    private val mutableAsked = MutableStateFlow(false)
+    val asked: StateFlow<Boolean> = mutableAsked.asStateFlow()
+
+    fun ask() {
+        mutableAsked.value = true
+    }
+
+    fun done() {
+        mutableAsked.value = false
     }
 }
 
@@ -208,6 +238,22 @@ private fun App(
     LaunchedEffect(recovery, running == null) {
         val found = recovery as? Recovery.Found ?: return@LaunchedEffect
         if (running == null && found.unclean.cause == StopCause.UPDATED) {
+            withBluetooth {
+                Capture.resume(context, found.unclean.running)
+                justStarted = true
+            }
+        }
+    }
+    // Resume from the stopped recording's notification (decision `0044`): once the recordings are
+    // read, and recovery with them, the stopped recording is resumed as Resume would; the request
+    // goes either way, so it can never resume a later one.
+    val resumeAsked by ResumeRequest.asked.collectAsState()
+    val loaded by recordingsViewModel.loaded.collectAsState()
+    LaunchedEffect(resumeAsked, loaded, recovery) {
+        if (!resumeAsked || !loaded) return@LaunchedEffect
+        ResumeRequest.done()
+        val found = recovery as? Recovery.Found ?: return@LaunchedEffect
+        if (running == null) {
             withBluetooth {
                 Capture.resume(context, found.unclean.running)
                 justStarted = true

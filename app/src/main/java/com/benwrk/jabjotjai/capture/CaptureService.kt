@@ -204,6 +204,10 @@ class CaptureService : Service() {
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
         RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress, pid = Process.myPid()))
+        // Kept ahead while this segment is captured, so that its stopping with nothing of the app
+        // left to notice is noticed (decision `0044`); and a notice of an earlier stop goes.
+        Watchdog.arm(this)
+        StoppedNotification.cancel(this)
 
         scope.launch {
             val newSegment = SegmentCapture(RawWriter.create(file, clock::monoNs))
@@ -293,6 +297,10 @@ class CaptureService : Service() {
                 // remembered, for recovery to note and offer.
                 CaptureRecovery.release(this, ended = currentSegment?.ended == true)
                 if (currentSegment?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
+                // This process saw the ending, so the watchdog need not; any end but Stop is said
+                // here, as the watchdog would say it (decision `0044`).
+                Watchdog.disarm(this)
+                if (currentSegment != null && reason != STOP_BY_USER) StoppedNotification.ended(this, reason)
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // segment to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
@@ -454,14 +462,15 @@ class CaptureService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
         var shown: NotificationContent? = null
-        // The space left is looked at every DiskSpace.CHECK_EVERY_MS, as the platform asks, and
-        // published for Main's card too.
+        // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
+        // Main's card too, and the watchdog's alarm is moved on.
         var spaceLookedAtMonoNs: Long? = null
         while (true) {
             val live = Capture.live.value
             val nowMonoNs = SystemDeviceClock.monoNs()
             if (spaceLookedAtMonoNs == null || nowMonoNs - spaceLookedAtMonoNs >= DiskSpace.CHECK_EVERY_MS * 1_000_000) {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
+                Watchdog.arm(this@CaptureService)
                 spaceLookedAtMonoNs = nowMonoNs
             }
             val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)

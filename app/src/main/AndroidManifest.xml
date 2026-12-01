@@ -76,6 +76,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- The watchdog's alarm (decision 0044), which only the app's own pending intent sends. -->
+        <receiver
+            android:name=".capture.WatchdogReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
