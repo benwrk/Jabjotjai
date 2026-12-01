@@ -144,3 +144,8 @@ on the test phone, which `0021` set out to change, and a check that cannot fail 
 - A new instrumented test that skips itself without arguments fails CI until the job's list of
   tests that may skip names it.
 - Decision `0021` gains `Amended by: 0048`.
+- The job keeps its own entry of Gradle's downloads, restored first, the build job's nearest when
+  it has none, and saved only after a master run succeeds, as decision `0030` has the build job do.
+  Added 2026-12-01: the instrumented tests download what the build job never does, the test
+  platform's JUnit artifacts among them, and fetched afresh on its second master run they met Maven
+  Central's 429 (run 46675593194).
