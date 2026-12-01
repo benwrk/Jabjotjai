@@ -13,9 +13,12 @@ that hold for every version are in `AGENTS.md`; the raw file format is in `docs/
 
 ## 0.1: live monitor
 
-Built and seen working on the test phone, except one thing: staying connected through 30 minutes
-on battery with the screen off (item 4), which is in `docs/backlog.md`. The owner chose to go on to
-0.2 before that test.
+Built and seen working on the test phone. Staying connected through 30 minutes on battery with the
+screen off (item 4) was seen last, on 2026-12-01: a recording of 7h01m, from 06:30 to 13:32
+(`20261130T233058Z-88a1`), with the phone unplugged, still and its screen off, battery optimisation
+at its default, and the app's process the same one throughout. Doze reached its deepest state,
+`IDLE`, for about 3h20m of it. The raw file holds one connection and no gap or silent stream; ECG
+came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was longer than one sample.
 
 1. **Connect to a Polar H10** that the user picks from a scan of nearby sensors.
 2. **Show live, in the style of a bedside patient monitor:**

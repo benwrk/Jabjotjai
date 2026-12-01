@@ -217,63 +217,6 @@ the folded custom view.
 Done when the folded and open views of a custom layout have been seen on the test phone beside
 the current notification, and the owner has chosen one.
 
-## Prove a recording survives 30 minutes on battery with the screen off
-
-`docs/spec.md` 0.1 item 4, staying connected in the background, is the one 0.1 requirement not
-yet seen working. Seen so far on the test phone (2026-11-27): 59 minutes with the screen on and
-the phone charging, and about 3 minutes locked on battery, both with no gaps; Doze never went
-past `INACTIVE`. Neither could test it: a device enters Doze only "If a user leaves a device
-unplugged and stationary for a period of time, with the screen off", and "connecting a charger"
-ends it (developer.android.com/training/monitoring-device-state/doze-standby, read 2026-12-01).
-
-On 2026-11-28 a recording ran overnight for 8 h 32 min, 04:51 to 13:23, in one segment with no gap
-and every line decoding, with the app by then let off battery optimisation. Whether the phone was
-unplugged and its screen off was not noted, and the raw file holds neither, so it does not settle
-this entry; nor does it test the default, with optimisation on.
-
-A run was set up on the test phone on 2026-12-01, for that night: battery optimisation back at its
-default (One UI's Battery page for the app showing Optimised), the beat beep muted so nothing plays,
-and the phone to be left unplugged, still and with its screen off. A logger on the phone,
-`/data/local/tmp/doze-log.sh`, writes a line every 30 s to `/data/local/tmp/doze-20261201-0018.tsv`:
-the time, Doze's deep and light state, screen, charging, network, battery level, the app's process
-id (empty while it is not running, a new one after a restart), its standby bucket, and whether
-wireless debugging is on. It holds no wake lock, so a longer interval between lines means the phone
-slept, and it stops if the phone restarts. Whether wireless debugging being on changes how the phone
-idles is not known; the last column records it.
-
-The night's recording was started at 02:01 and its process killed at 02:02:01 to see whether the
-operating system restarts it, which it did, so the log's process id changing from 7993 to 9478 at
-02:02 was that kill, not the night. The night's segment is `20261130T190202Z-db1c`, which
-continues `20261130T190120Z-be67`. The phone was unplugged at 02:08:37 (`ACTION_POWER_DISCONNECTED`
-in `dumpsys battery`). For a check of the status bar the battery level was faked twice: from
-02:07:16 to 02:07:26, on the charger and between two of the log's lines, and from 02:11:03 to
-02:11:13, on battery, with the screen woken from 02:11:00 to 02:11:13; the log's line at 02:11:04,
-screen on and level 16, is that check. It also shows light Doze at `IDLE`, reached since the line
-before.
-
-That run ended at 02:22:28, when a new build was installed over it with `adb install -r` for a
-strap test, so the process id's next change, from 9478 to 18433, is that install, not the operating
-system. Segment `db1c` ran about 20 minutes, 14 of them unplugged, too short for this entry; its
-ending note's reason is `OTHER` ("Find why an update sometimes does not resume the recording").
-After it came a strap-test recording of 2 min 54 s, from 02:23 to 02:26; a recording started at
-02:51 and stopped from the app at 02:53:22 (`20261130T195110Z-46b4`, `user_stop`); and a debug
-build installed at about 02:54. Each changed the app's process id. The run to judge is the night's
-fresh one, the first started after 02:54, with the same settings and into the same log.
-
-To read it: `adb pull` the log; check the fresh run's raw file for gaps, `stream_silent`, holes in
-`t_ns`, and the usual ECG and accelerometer rates; if the app's process id changed or went empty
-after that run began, read `adb shell dumpsys activity exit-info com.benwrk.jabjotjai`. Then stop
-the logger (it ignored a plain `kill`, so `adb shell pkill -9 -f doze-log.sh`), unmute the beep with
-the speaker on the playback bar, and write the result here with the date. With the phone
-connected, the two claims only the test phone can settle, in "Tidy the comments, docs and
-leftovers", can be checked too.
-
-Done when a recording has run for at least 30 minutes with the phone unplugged, still, and its
-screen off, with battery optimisation left at its default, and the raw file shows no gaps and
-the usual ECG and accelerometer rates; record the deepest state `dumpsys deviceidle` reached and
-the date. If the recording drops, exempt the app from battery optimisation and run it again: the
-difference is what the battery-management walkthrough below has to ask for.
-
 ## See a backup and a transfer do what decision 0019 says, on a second device
 
 Decision `0019` backs up the display settings, lets a device-to-device transfer take the
@@ -333,7 +276,10 @@ actual device. The monitor's amber battery icon now opens the operating system's
 stop battery optimisation (decision `0017`); allowing it there set One UI's own battery setting
 for the app to Unrestricted, and the icon went (seen 2026-11-28). There is no first-run step
 yet, and One UI's other battery management (sleeping apps, adaptive battery) is not covered.
-Done when a first-run checklist exists and each of its settings paths has been checked on the
+On 2026-12-01 a recording of 7h01m held on the test phone with battery optimisation at its
+default, unplugged with its screen off and Doze at `IDLE` for over three hours (`docs/spec.md`
+0.1), so there the exemption was not needed that night; whether other devices or One UI's other
+managers end a recording is not known. Done when a first-run checklist exists and each of its settings paths has been checked on the
 test phone (Galaxy S25, Android 17, One UI 9.0), with the date.
 
 ## Fit the monitor at the default text size and larger
