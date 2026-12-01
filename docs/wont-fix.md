@@ -44,6 +44,17 @@ so. Left because the app cannot write one: a segment id is its start time plus a
 Would change once the app reads files it did not write itself, such as from an import or a sync.
 Found by the same review, traced from the code; closed by the owner on 2026-12-01.
 
+## On Bluetooth headphones the beat beep sounds well after the heart flashes
+
+The beep is sounded when a beat comes due, and the output plays it once it has passed through the
+audio path: on the test phone with a Sudio C8 the audio server gave that path a latency of 412 ms,
+60 ms of it the beep's own lead and the rest the Bluetooth link's (`dumpsys media.audio_flinger`,
+2026-12-01, decision `0050`), and the owner saw the delay against the heart's flash. Through the
+phone's speaker the path is shorter; not measured. Left for now at the owner's word. Would change if
+the beep and the flash are to line up on Bluetooth: the latency can be measured while playing
+(`AudioTrack.getTimestamp`), and then the flash shown that much later, or the beep sounded that much
+earlier where the beat is known in time. Closed by the owner on 2026-12-01.
+
 ## A move of recordings to a new phone has been tried only between emulators
 
 Decision `0019` lets a device-to-device transfer take the recordings and backs up only the display
