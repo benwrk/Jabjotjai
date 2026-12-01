@@ -311,7 +311,35 @@ during a recording at 18:51, Main showed at 18:55, and still at 19:06: "The app 
 recording today at 18:51, which battery optimisation may have caused". The restart left no record
 of the process's exit.
 
-Not tried: Sleeping apps, Restricted, and how long unused puts an app to sleep. Done when each has
+**Restricted stops a recording 60 s after the app leaves the screen.** At 19:03:07 the app was set
+to Restricted during a recording, with the app in the background:
+
+- `RUN_ANY_IN_BACKGROUND` became `ignore`, and the capture service stopped being a foreground
+  service (`am_foreground_service_stop`) but went on recording, the process alive at state 10.
+- At 19:04:07 the operating system stopped it as an idle service (`am_stop_idle_service`). The app
+  wrote the `end` record, reason `service_destroyed`, and posted "Recording stopped", "Stopped
+  unexpectedly (the app's service ended)". Main lists the recording with the same words.
+- No record of the process's exit; the process was not killed.
+
+**With the app in front, a recording starts under either setting** (19:06:44 Restricted, 19:18:26
+deep sleep): the operating system logged "Background started FGS: Allowed [... uidState: TOP ...]".
+Opening the app does not take it out of Deep sleeping apps: `RUN_ANY_IN_BACKGROUND` stayed
+`ignore`, and the app stayed in the list. It runs only while in front. Leaving the app, or turning
+the screen off with it in front (the keyguard showing 5 s later), took away its foreground service
+within 2 s:
+
+| From | Setting | Service demoted | Stopped as idle, `service_destroyed` |
+| --- | --- | --- | --- |
+| Home, 19:07:05 | Restricted | 19:07:06.8 | 19:08:06.8 |
+| Screen off, 19:09:20 | Restricted | 19:09:21.4 | 19:10:21.4 |
+| Home, 19:18:52 | Deep sleep | 19:18:53.6 | 19:19:53.6 |
+| Screen off, 19:21:09 | Deep sleep | 19:21:09.9 | 19:22:09.9 |
+
+Deep sleep also killed the process 5 s after it left the screen (19:19:58.6, reason 15), and on
+being set, without a recording, at 19:18:04.6. Behind the keyguard the process stayed alive. So
+under either setting, a recording outlives leaving the app by about 60 s.
+
+Not tried: Sleeping apps, and how long unused puts an app to sleep. Done when each has
 been tried during a recording, and the app either keeps the user from putting it where a recording
 ends, walks them out of it, or says so when it opens.
 
