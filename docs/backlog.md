@@ -173,6 +173,33 @@ restart and fails without the shift, but it has not been seen on the test phone.
 recording resumed after restarting the test phone has been seen with the earlier segment's trend
 and timeline in the right place, with the date.
 
+## Keep the capture service from crashing when its Bluetooth permission is gone
+
+On the test phone on 2026-12-01, with `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` revoked (`pm revoke`,
+then their user-set flags cleared, as Android's reset of an unused app's permissions leaves them),
+Resume started the capture service, whose `startForeground` threw a `SecurityException`: "Starting
+FGS with type connectedDevice ... requires permissions". The app crashed, the system restarted the
+service, and it crashed again (`crashCount=2` in `dumpsys activity services`). `Capture.start` and
+`Capture.resume` now refuse without them and say so (`CapturePermissions`), and Resume asks for them
+as New recording does. Still unguarded is the service's own restart after its process is killed:
+revoking a permission kills the app, so taking Bluetooth away in Settings during a recording would
+restart the service into the same exception. Done when the service checks before `startForeground`
+and ends the segment with a note rather than crashing, written from the platform's rule for a
+service started with `startForegroundService` that stops before calling `startForeground`, read
+with a receipt, and seen on the test phone.
+
+## Tell the user when the operating system ends a recording
+
+Asked for by the owner on 2026-12-01: a notification when a recording is killed, besides the offer
+to resume, which only shows once the app is opened. Once the operating system has ended the app,
+nothing of it runs to post one, so it needs a watchdog: while recording, an alarm set a few minutes
+ahead and moved on as the recording goes, which, if it fires and finds no recording running, posts
+"Recording stopped" with Resume. Before building it, read with receipts: how far Doze defers such an
+alarm (`AlarmManager.setAndAllowWhileIdle`), whether a force-stop clears it, whether it needs the
+exact-alarm permission, and what it costs in battery. Done when a killed recording is announced
+within a stated time, seen on the test phone with a kill, and a recording stopped by the user posts
+nothing.
+
 ## See on the test phone what 0.10 was not seen doing
 
 `docs/spec.md` 0.10 lists what was built but not watched on a device. Done when each has been seen,
