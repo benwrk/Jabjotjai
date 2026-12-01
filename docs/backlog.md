@@ -219,110 +219,47 @@ Not yet seen: Google's own transfer between two devices, what a transfer does wi
 and whether Samsung's Smart Switch goes through Android's transfer at all. Done when a real move to
 a new phone, by Smart Switch or Google's transfer, has been tried with recordings over and under
 the limit, and `README.md`'s Data safety section says what a transfer does and does not carry.
+
 ## Walk the user through exempting the app from battery management
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so
 the app has to guide the user through exempting it, with the settings paths verified on the
-actual device. The operating system's own request to stop battery optimisation (decision `0017`)
-sets One UI's battery setting for the app to Unrestricted (seen 2026-11-28). `docs/spec.md` 0.11
-item 5 suggests it once on Main, and again after the operating system stops the app during a
-recording, in place of the monitor's amber icon (decisions `0040` and `0041`). On 2026-12-01 a
-recording of 7h01m held on the test phone with battery optimisation at its default (`docs/spec.md`
-0.1), so there the exemption was not needed that night.
+actual device. `docs/spec.md` 0.11 item 5 suggests running unrestricted, through the operating
+system's own request (decision `0017`), once on Main and again after a stop it may have caused
+(decisions `0040` and `0041`). On 2026-12-01 a recording of 7h01m held on the test phone with
+battery optimisation at its default (`docs/spec.md` 0.1).
+
+Deep sleep and a Restricted battery setting, both of which end a recording, are warned of on Main
+while in force, and a stop deep sleep made is named (`docs/spec.md` 0.12 item 11, decision `0047`,
+which holds what was seen of them on the test phone on 2026-12-01).
 
 One UI 9.0's battery settings that touch the app, found on the test phone (Galaxy S25, Android 17)
-on 2026-12-01 at 18:30 to 18:36, read with `uiautomator dump` and screenshots. The app was at
-Optimised, as installed:
+on 2026-12-01, read with `uiautomator dump` and screenshots:
 
-- **Settings > Apps > Jabjotjai > Battery**: Unrestricted, Optimised or Restricted.
-- **Settings > Battery > Background usage limits**:
-  - Put unused apps to sleep, on.
-  - Never auto sleeping apps, none.
-  - Sleeping apps, none.
-  - Deep sleeping apps: 150, some "Automatically added". The app was not among them. "Deep
-    sleeping apps are inactive in the background and may not receive updates or notifications.
-    They will become active when opened."
+- **Settings > Apps > Jabjotjai > Battery**: Unrestricted, Optimised or Restricted. While the app
+  is in Deep sleeping apps, this page shows Restricted.
+- **Settings > Battery > Background usage limits**: Put unused apps to sleep (on), Never auto
+  sleeping apps, Sleeping apps, and Deep sleeping apps, some of them "Automatically added".
+  Opening an app took it out of Deep sleeping apps when One UI had put it there itself
+  (AfterShip), and not when it was added by hand (Jabjotjai), one app of each seen.
 - **Adaptive battery**, on: the same page's More options menu.
 - **Settings > Apps > Jabjotjai > Manage app if unused > Remove permissions if app is unused**, on.
 - **Settings > Battery, "App issue detected"**: offers "Put app in deep sleep" for an app it finds
-  using much CPU. That day it was Files by Google, for "High CPU usage".
+  using much CPU.
 
-**Deep sleep ends a recording at once, and nothing says so.** At 18:38:19, during a recording with
-the app in the background, the app was added to Deep sleeping apps. Within 0.4 s:
+Still open:
 
-- `RUN_ANY_IN_BACKGROUND` became `ignore`, and the event log has the foreground service stopped;
-- the process was killed: exit reason 15, `REASON_PACKAGE_STATE_CHANGE`, "change
-  com.benwrk.jabjotjai", which the app counts as an unknown cause;
-- the recording's notification was cancelled, with nothing in its place.
+- **Sleeping apps** (not deep) has not been tried during a recording, nor how long unused puts an
+  app to sleep or deep sleep by itself.
+- **A restart is blamed on battery optimisation.** After the owner restarted the phone during a
+  recording at 18:51, Main showed at 18:55, and still at 19:06: "The app was stopped during a
+  recording today at 18:51, which battery optimisation may have caused". A restart leaves no record
+  of the process's exit, so its stop counts as one of unknown cause, which the suggestion follows.
+- **A stop of unknown cause is worded two ways**: "Stopped unexpectedly (cause unknown)" in the
+  notice and on its row, "the app was stopped" in the offer to resume (seen 18:50 on 2026-12-01).
 
-The watchdog's alarm stayed pending and had not gone off at 18:45:42, 3 minutes past its time. For
-an app the user has restricted in the background, "jobs and alarms will not execute and foreground
-services cannot be started unless an app activity is in the foreground"
-(`ActivityManager.isBackgroundRestricted`, SDK 37 source, read 2026-12-01). So the watchdog can
-neither resume nor report a deep-sleeping app's recording. By the same rule, a restart's resume
-could not start the capture service either; that has not been tried.
-
-The alarm was held, not lost. About 10 s after the app was taken out of Deep sleeping apps, at about
-18:50, the alarm went off:
-
-- the ending note was written at 18:50:03.9, with that exit;
-- "Recording stopped" was posted: "Stopped unexpectedly (cause unknown) today at 18:38".
-
-Main's card, opened at 18:50, worded the same stop differently: "stopped today at 18:38: the app was
-stopped", offering Resume and the battery suggestion.
-
-The suggestion also blames a restart on battery optimisation. After the owner restarted the phone
-during a recording at 18:51, Main showed at 18:55, and still at 19:06: "The app was stopped during a
-recording today at 18:51, which battery optimisation may have caused". The restart left no record
-of the process's exit.
-
-**Restricted stops a recording 60 s after the app leaves the screen.** At 19:03:07 the app was set
-to Restricted during a recording, with the app in the background:
-
-- `RUN_ANY_IN_BACKGROUND` became `ignore`, and the capture service stopped being a foreground
-  service (`am_foreground_service_stop`) but went on recording, the process alive at state 10.
-- At 19:04:07 the operating system stopped it as an idle service (`am_stop_idle_service`). The app
-  wrote the `end` record, reason `service_destroyed`, and posted "Recording stopped", "Stopped
-  unexpectedly (the app's service ended)". Main lists the recording with the same words.
-- No record of the process's exit; the process was not killed.
-
-**With the app in front, a recording starts under either setting** (19:06:44 Restricted, 19:18:26
-deep sleep): the operating system logged "Background started FGS: Allowed [... uidState: TOP ...]".
-Opening the app does not take it out of Deep sleeping apps: `RUN_ANY_IN_BACKGROUND` stayed
-`ignore`, and the app stayed in the list. It runs only while in front. Leaving the app, or turning
-the screen off with it in front (the keyguard showing 5 s later), took away its foreground service
-within 2 s:
-
-| From | Setting | Service demoted | Stopped as idle, `service_destroyed` |
-| --- | --- | --- | --- |
-| Home, 19:07:05 | Restricted | 19:07:06.8 | 19:08:06.8 |
-| Screen off, 19:09:20 | Restricted | 19:09:21.4 | 19:10:21.4 |
-| Home, 19:18:52 | Deep sleep | 19:18:53.6 | 19:19:53.6 |
-| Screen off, 19:21:09 | Deep sleep | 19:21:09.9 | 19:22:09.9 |
-
-Deep sleep also killed the process 5 s after it left the screen (19:19:58.6, reason 15), and on
-being set, without a recording, at 19:18:04.6. Behind the keyguard the process stayed alive. So
-under either setting, a recording outlives leaving the app by about 60 s.
-
-**The app's Battery page shows deep sleep as Restricted, and three ways take the app out of it.**
-While the app was in Deep sleeping apps, Settings > Apps > Jabjotjai > Battery had Restricted
-chosen (19:27 and 19:29). Each of these took the app out of the list and set
-`RUN_ANY_IN_BACKGROUND` to `allow`:
-
-- the operating system's request to stop battery optimisation, which the app sends, allowed with
-  OK at 19:25. It asked "Stop optimising battery usage?", "Jabjotjai will be able to run in the
-  background. Its battery usage won't be restricted.", and put the app on the power-save
-  exemption list;
-- Unrestricted chosen on that page (19:27:34);
-- Optimised chosen on that page (19:29:50).
-
-Opening an app took it out when One UI had put it there itself, and not when it was added by hand,
-one app of each seen. Opened at 19:31:07, AfterShip, among the "Automatically added", went to
-`allow` and left the list. Jabjotjai, added by hand, stayed in it when opened at 19:18.
-
-Not tried: Sleeping apps, and how long unused puts an app to sleep. Done when each has
-been tried during a recording, and the app either keeps the user from putting it where a recording
-ends, walks them out of it, or says so when it opens.
+Done when Sleeping apps has been tried during a recording and the app warns of it, walks the user
+out of it, or says so when it opens, and the restart and the wording are fixed.
 
 ## Fit the monitor at the default text size and larger
 
