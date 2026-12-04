@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.Samples
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,6 +45,18 @@ class CaptureStateTrackerTest {
         assertTrue(tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1)))
         assertTrue(tracker.accept(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1)))
         assertEquals(2, tracker.state.gaps)
+    }
+
+    @Test
+    fun eachSegmentStartsWithNothingOfTheOneBefore() {
+        val tracker = CaptureStateTracker()
+        tracker.accept(event(RawEvents.CONNECTED))
+        tracker.accept(event(RawEvents.BATTERY, levelPct = 80))
+        tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1))
+        assertTrue(tracker.accept(Samples.header))
+        assertEquals(CaptureStateAt.INITIAL, tracker.state)
+        // A segment's own header, its first line, changes nothing.
+        assertFalse(tracker.accept(Samples.header))
     }
 
     @Test

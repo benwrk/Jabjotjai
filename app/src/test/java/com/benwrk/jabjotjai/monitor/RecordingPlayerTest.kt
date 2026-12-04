@@ -1,12 +1,15 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.RecordingIndex
@@ -363,6 +366,30 @@ class RecordingPlayerTest {
 
         assertEquals(emptyList<String>(), wrong)
         assertTrue("each visit was seen: ${seen.size}", seen.size >= 8)
+    }
+
+    @Test
+    fun theGapCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
+        fun gapEndingAt(second: Long): RawRecord =
+            GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
+        write(header("a", startS = 100), heartRates(101L..120) + gapEndingAt(120) + gapEndingAt(140) + heartRates(141L..160))
+        write(header("b", startS = 200, continues = "a"), heartRates(201L..210) + gapEndingAt(210) + heartRates(211L..260))
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+
+        player.open(Playback.Past(158 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
+        settle()
+        assertEquals(2, player.past.gaps)
+        // Played on into the second segment, which has one of its own, 57 s later.
+        delay(57.seconds)
+        assertEquals(1, player.past.gaps)
+        // Jumped to from outside it, and from inside.
+        player.endScrub(255 * s)
+        settle()
+        assertEquals(1, player.past.gaps)
+        player.endScrub(215 * s)
+        settle()
+        assertEquals(1, player.past.gaps)
     }
 
     @Test

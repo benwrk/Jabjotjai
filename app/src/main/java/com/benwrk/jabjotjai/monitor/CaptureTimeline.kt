@@ -44,8 +44,10 @@ class CaptureStateTracker {
     }
 
     /**
-     * Takes [record]'s effect: a connection event sets the connection, a battery event the
-     * battery, and each gap counts one. Returns whether the state changed.
+     * Takes [record]'s effect: a connection event sets the connection, a battery event the battery,
+     * and each gap counts one. A header starts a segment, with none of the state the one before it
+     * ended in, so reading on from one segment into the next gives the state that starting in the
+     * next does. Returns whether the state changed.
      */
     fun accept(record: RawRecord): Boolean {
         val next = when (record) {
@@ -56,6 +58,8 @@ class CaptureStateTracker {
             }
 
             is GapRecord -> state.copy(gaps = state.gaps + 1)
+
+            is HeaderRecord -> CaptureStateAt.INITIAL
 
             else -> state
         }
