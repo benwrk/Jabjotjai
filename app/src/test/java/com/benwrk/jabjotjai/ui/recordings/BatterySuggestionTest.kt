@@ -23,10 +23,22 @@ class BatterySuggestionTest {
         ending = ending,
     )
 
-    /** Ended without its `end` record, noted at [notedWallMs], with the exit [reasonCode], or no record of the exit. */
-    private fun noted(id: String, notedWallMs: Long, reasonCode: Int?): SegmentEnding = SegmentEnding.Noted(
-        EndingNote(segment = id, notedWallMs = notedWallMs, exit = reasonCode?.let { ProcessExit(reason = "", reasonCode = it, wallMs = notedWallMs) }),
+    /**
+     * Ended without its `end` record after a last line at [lastWallMs], noted at [notedWallMs], with the
+     * exit [reasonCode], or no record of the exit.
+     */
+    private fun noted(id: String, notedWallMs: Long, reasonCode: Int?, lastWallMs: Long = notedWallMs): SegmentEnding = SegmentEnding.Noted(
+        EndingNote(
+            segment = id,
+            notedWallMs = notedWallMs,
+            lastLine = Stamp(lastWallMs, 0),
+            exit = reasonCode?.let { ProcessExit(reason = "", reasonCode = it, wallMs = notedWallMs) },
+        ),
     )
+
+    /** What is suggested on a device that started up at [bootWallMs], by default before any of these recordings. */
+    private fun suggested(recordings: List<Recording>, optimised: Boolean, answeredWallMs: Long?, bootWallMs: Long = 0): BatterySuggestion? =
+        BatterySuggestion.of(recordings, optimised, answeredWallMs, bootWallMs)
 
     private val stopped = SegmentEnding.Ended("user_stop")
 
@@ -40,24 +52,24 @@ class BatterySuggestionTest {
 
     @Test
     fun nothingIsSuggestedWhileBatteryOptimisationIsOff() {
-        assertNull(BatterySuggestion.of(listOf(stoppedBySystem), optimised = false, answeredWallMs = null))
-        assertNull(BatterySuggestion.of(listOf(stoppedBySystem), optimised = false, answeredWallMs = 0))
+        assertNull(suggested(listOf(stoppedBySystem), optimised = false, answeredWallMs = null))
+        assertNull(suggested(listOf(stoppedBySystem), optimised = false, answeredWallMs = 0))
     }
 
     @Test
     fun itIsSuggestedOnceUntilAnswered() {
-        assertEquals(BatterySuggestion.FirstRun, BatterySuggestion.of(emptyList(), optimised = true, answeredWallMs = null))
-        assertNull(BatterySuggestion.of(emptyList(), optimised = true, answeredWallMs = 100))
+        assertEquals(BatterySuggestion.FirstRun, suggested(emptyList(), optimised = true, answeredWallMs = null))
+        assertNull(suggested(emptyList(), optimised = true, answeredWallMs = 100))
     }
 
     @Test
     fun aStopNotedAfterTheAnswerBringsItBackWithWhenTheAppWasStopped() {
-        assertEquals(BatterySuggestion.AfterStop(1000), BatterySuggestion.of(listOf(stoppedBySystem), optimised = true, answeredWallMs = 1999))
+        assertEquals(BatterySuggestion.AfterStop(1000), suggested(listOf(stoppedBySystem), optimised = true, answeredWallMs = 1999))
     }
 
     @Test
     fun aStopNotedBeforeTheAnswerDoesNot() {
-        assertNull(BatterySuggestion.of(listOf(stoppedBySystem), optimised = true, answeredWallMs = 2000))
+        assertNull(suggested(listOf(stoppedBySystem), optimised = true, answeredWallMs = 2000))
     }
 
     @Test
@@ -66,8 +78,28 @@ class BatterySuggestionTest {
         val forceStopped = Recording(
             listOf(segment("d", lastWallMs = 3000, ending = noted("d", notedWallMs = 4000, reasonCode = ApplicationExitInfo.REASON_USER_REQUESTED))),
         )
-        assertEquals(BatterySuggestion.AfterStop(3000), BatterySuggestion.of(listOf(unknown), optimised = true, answeredWallMs = 0))
-        assertNull(BatterySuggestion.of(listOf(forceStopped), optimised = true, answeredWallMs = 0))
+        assertEquals(BatterySuggestion.AfterStop(3000), suggested(listOf(unknown), optimised = true, answeredWallMs = 0))
+        assertNull(suggested(listOf(forceStopped), optimised = true, answeredWallMs = 0))
+    }
+
+    // A restart leaves no record of the process's exit. Until 2026-12-05 its stop was followed by the
+    // suggestion, as any other without one is: after a restart on 2026-12-01, Main blamed battery
+    // optimisation.
+    @Test
+    fun aRestartIsNotBlamedOnBatteryOptimisation() {
+        fun stoppedAt3000(reasonCode: Int?) =
+            listOf(Recording(listOf(segment("g", lastWallMs = 3000, ending = noted("g", notedWallMs = 4000, reasonCode, lastWallMs = 3000)))))
+
+        // The device has started up since the last line: the restart that stopped it, or a later one.
+        assertNull(suggested(stoppedAt3000(null), optimised = true, answeredWallMs = 0, bootWallMs = 3001))
+        assertNull(suggested(stoppedAt3000(null), optimised = true, answeredWallMs = 0, bootWallMs = 900_000_000))
+        // It has not: something else stopped it.
+        assertEquals(BatterySuggestion.AfterStop(3000), suggested(stoppedAt3000(null), optimised = true, answeredWallMs = 0, bootWallMs = 3000))
+        // The operating system stopped it before the restart, and its record says so.
+        assertEquals(
+            BatterySuggestion.AfterStop(3000),
+            suggested(stoppedAt3000(ApplicationExitInfo.REASON_LOW_MEMORY), optimised = true, answeredWallMs = 0, bootWallMs = 3001),
+        )
     }
 
     @Test
@@ -75,7 +107,7 @@ class BatterySuggestionTest {
         val revoked = Recording(
             listOf(segment("f", lastWallMs = 3000, ending = noted("f", notedWallMs = 4000, reasonCode = ApplicationExitInfo.REASON_PERMISSION_CHANGE))),
         )
-        assertNull(BatterySuggestion.of(listOf(revoked), optimised = true, answeredWallMs = 0))
+        assertNull(suggested(listOf(revoked), optimised = true, answeredWallMs = 0))
     }
 
     @Test
@@ -83,7 +115,7 @@ class BatterySuggestionTest {
         val later = Recording(
             listOf(segment("e", lastWallMs = 8000, ending = noted("e", notedWallMs = 9000, reasonCode = ApplicationExitInfo.REASON_SIGNALED))),
         )
-        assertEquals(BatterySuggestion.AfterStop(8000), BatterySuggestion.of(listOf(later, stoppedBySystem), optimised = true, answeredWallMs = 0))
-        assertEquals(BatterySuggestion.AfterStop(8000), BatterySuggestion.of(listOf(stoppedBySystem, later), optimised = true, answeredWallMs = 0))
+        assertEquals(BatterySuggestion.AfterStop(8000), suggested(listOf(later, stoppedBySystem), optimised = true, answeredWallMs = 0))
+        assertEquals(BatterySuggestion.AfterStop(8000), suggested(listOf(stoppedBySystem, later), optimised = true, answeredWallMs = 0))
     }
 }

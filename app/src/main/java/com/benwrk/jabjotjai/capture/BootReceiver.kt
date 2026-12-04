@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -69,7 +68,7 @@ sealed interface BootAction {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val bootWallMs = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        val bootWallMs = SystemDeviceClock.bootWallMs()
         val mayStart = CapturePermissions.REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         when (val action = BootAction.of(CaptureRecovery.find(context), bootWallMs, mayStart)) {
             BootAction.None -> Log.i(TAG, "nothing new stopped before this start-up")

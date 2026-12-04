@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.ui.components.Panel
@@ -38,15 +39,15 @@ sealed interface BatterySuggestion {
         /**
          * What to suggest, if anything: nothing while battery optimisation is off ([optimised] false);
          * [FirstRun] until the user has answered once, at [answeredWallMs]; then [AfterStop] for the
-         * latest segment of [recordings] that the operating system ended, or that ended for a cause
-         * unknown, noted after that answer.
+         * latest segment of [recordings] that battery optimisation may have ended, on a device that
+         * last started up at [bootWallMs] (see [batteryMayBeWhy]), noted after that answer.
          */
-        fun of(recordings: List<Recording>, optimised: Boolean, answeredWallMs: Long?): BatterySuggestion? {
+        fun of(recordings: List<Recording>, optimised: Boolean, answeredWallMs: Long?, bootWallMs: Long): BatterySuggestion? {
             if (!optimised) return null
             if (answeredWallMs == null) return FirstRun
             val stopped = recordings.asSequence().flatMap { it.segments }.filter { segment ->
                 val ending = segment.ending
-                ending is SegmentEnding.Noted && ending.note.notedWallMs > answeredWallMs && StopCause.of(ending.note.exit).batteryMayBeWhy
+                ending is SegmentEnding.Noted && ending.note.notedWallMs > answeredWallMs && ending.note.batteryMayBeWhy(bootWallMs)
             }.maxOfOrNull { it.lastWallMs } ?: return null
             return AfterStop(stopped)
         }
@@ -54,11 +55,20 @@ sealed interface BatterySuggestion {
 }
 
 /**
- * Whether battery optimisation may be why the app was stopped: the operating system stopped it, or
- * no cause was recorded. Not when it was force-stopped or removed from Recents, its device user was
- * stopped, it was updated or it crashed.
+ * Whether battery optimisation may be why the app was stopped, as this note has it, on a device that
+ * last started up at [bootWallMs] on the wall clock: the operating system stopped it, or the cause is
+ * not known. Not when it was force-stopped or removed from Recents, its device user was stopped, it
+ * was updated or it crashed.
+ *
+ * Nor when the device restarted. A restart leaves no record of the process's exit, as seen on the test
+ * phone on 2026-12-01, so a stop without one, on a device that has started up since the segment's last
+ * line, is taken for the restart's, however many times it has started up since.
  */
-val StopCause.batteryMayBeWhy: Boolean get() = this == StopCause.OPERATING_SYSTEM || this == StopCause.UNKNOWN
+fun EndingNote.batteryMayBeWhy(bootWallMs: Long): Boolean = when (StopCause.of(exit)) {
+    StopCause.OPERATING_SYSTEM -> true
+    StopCause.UNKNOWN -> exit != null || lastLine == null || lastLine.wallMs >= bootWallMs
+    else -> false
+}
 
 /**
  * The suggestion in a panel above Main's start or running recording: what battery optimisation may

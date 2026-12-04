@@ -72,6 +72,7 @@ import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.DiskSpace
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.RunningCapture
+import com.benwrk.jabjotjai.capture.SystemDeviceClock
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.SegmentEnding
@@ -172,8 +173,10 @@ fun MainScreen(
     val batterySaid = rememberBatteryOptimised() && !backgroundRestricted
     val batteryAnsweredWallMs by viewModel.batteryAnsweredWallMs.collectAsState()
     val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
-    val batteryInOffer = offered != null && batterySaid && offered.unclean.cause.batteryMayBeWhy
-    val batterySuggestion = if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs) else null
+    val bootWallMs = remember { SystemDeviceClock.bootWallMs() }
+    val batteryInOffer = offered != null && batterySaid && offered.unclean.note.batteryMayBeWhy(bootWallMs)
+    val batterySuggestion =
+        if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs) else null
     // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
     // with nothing recording, as the list is read again, and on coming back from freeing space.
     // During a recording the card says it, from what the capture service looks at.
