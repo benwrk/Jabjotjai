@@ -275,7 +275,8 @@ private fun SensorLabel(sensorId: String, sensorName: String, connection: String
 @Composable
 private fun DeviceStatus() {
     val context = LocalContext.current
-    val clock = remember(context) { clockFormat(context) }
+    val settings = rememberTimeSettings()
+    val clock = remember(context, settings) { clockFormat(context) }
     val clockCells = remember(clock) { widestTime(clock) }
     val lifecycleOwner = LocalLifecycleOwner.current
     // The first value, read once: as an argument it was read again at every recomposition, which each

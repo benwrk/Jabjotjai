@@ -69,14 +69,15 @@ internal val READOUT_REACH = 12.dp
  * them, to the second, or with [milliseconds] to the millisecond. A skeleton that asks for fractions
  * of a second gets them after the seconds, behind the locale's own decimal separator
  * (`DateFormat.getBestDateTimePattern` hands the skeleton to ICU's `DateTimePatternGenerator`, whose
- * `setDecimal` documents this; SDK 37 source, read 2026-11-28).
+ * `setDecimal` documents this; SDK 37 source, read 2026-11-28). Every reading looks at [TimeSettings]
+ * again, so it is written as the device is set then.
  */
 @Composable
 internal fun rememberReadoutTimeFormat(milliseconds: Boolean): SimpleDateFormat {
     val context = LocalContext.current
     // From the composition's configuration, so a change of language reformats the time.
     val locale = LocalConfiguration.current.locales[0]
-    return remember(context, locale, milliseconds) {
+    return remember(context, locale, milliseconds, TimeSettings.now(context)) {
         val skeleton = (if (DateFormat.is24HourFormat(context)) "Hms" else "hms") + if (milliseconds) "SSS" else ""
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
     }

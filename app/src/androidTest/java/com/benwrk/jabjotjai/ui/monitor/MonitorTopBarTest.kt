@@ -32,7 +32,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.SimpleTimeZone
+import java.util.TimeZone
 
 /**
  * The monitor's top bar as it squeezed the lock on an emulator: a US English date and time, which
@@ -100,10 +104,12 @@ class MonitorTopBarTest {
         }
         rule.waitForIdle()
         // The clock's date and time are what made the row too long; check the bar shows the long form.
-        val clock = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock)).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString()
+        val clock = clock()
         assertTrue("the clock reads \"$clock\", not a US English date and 12-hour time", clock.contains('/') && (clock.contains("AM") || clock.contains("PM")))
     }
+
+    private fun clock(): String = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock)).fetchSemanticsNode()
+        .config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString()
 
     private fun bounds(tip: Int): DpRect = rule.onNodeWithContentDescription(context.getString(tip)).getUnclippedBoundsInRoot()
 
@@ -144,6 +150,35 @@ class MonitorTopBarTest {
         assertWhole(R.string.monitor_lock_tip)
         assertTrue("heart rate is not on the lock's row", bounds(R.string.tip_heart).isLevelWith(bounds(R.string.monitor_lock_tip)))
         assertTrue("the clock is not on the lock's row", bounds(R.string.tip_clock).isLevelWith(bounds(R.string.monitor_lock_tip)))
+    }
+
+    /** On the test phone on 2026-12-01 neither showed until the screen was rebuilt. */
+    @Test
+    fun theClockFollowsTheDevicesClockFormatAndTimeZoneWhileItShows() {
+        show(1000.dp)
+        shell("settings put system time_12_24 24")
+        assertClockBecomes("a 24-hour time") { !it.contains("AM") && !it.contains("PM") }
+
+        val before = TimeZone.getDefault()
+        // Five and a half hours ahead of the device, so the minutes tell the two zones apart too.
+        val ahead = SimpleTimeZone(before.getOffset(System.currentTimeMillis()) + 19_800_000, "ahead")
+        try {
+            TimeZone.setDefault(ahead)
+            assertClockBecomes("the time in the new zone") { text ->
+                val now = System.currentTimeMillis()
+                listOf(now, now - 60_000).any { text.contains(SimpleDateFormat("HH:mm:", Locale.US).apply { timeZone = ahead }.format(Date(it))) }
+            }
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    private fun assertClockBecomes(what: String, isIt: (String) -> Boolean) {
+        repeat(5) {
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+        }
+        assertTrue("the clock reads \"${clock()}\", not $what", isIt(clock()))
     }
 
     private companion object {

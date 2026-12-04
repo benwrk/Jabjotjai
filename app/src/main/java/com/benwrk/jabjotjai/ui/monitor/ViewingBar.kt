@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,7 +33,9 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 @Composable
 internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val title = stringResource(R.string.monitor_viewing, RecordingText.date(context, startWallMs), RecordingText.time(context, startWallMs))
+    val timeSettings = rememberTimeSettings()
+    val (date, time) = remember(context, startWallMs, timeSettings) { RecordingText.date(context, startWallMs) to RecordingText.time(context, startWallMs) }
+    val title = stringResource(R.string.monitor_viewing, date, time)
     Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = MonitorColors.Text) }
         Text(title, color = MonitorColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
