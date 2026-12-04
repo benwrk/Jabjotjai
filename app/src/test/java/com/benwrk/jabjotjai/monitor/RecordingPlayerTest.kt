@@ -1,21 +1,22 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -48,6 +49,8 @@ class RecordingPlayerTest {
     private val readErrors = mutableListOf<Exception>()
     private val passedOver = mutableListOf<String>()
 
+    private val history = MutableStateFlow(ChartHistory.of(listOf(ChartTrace(TraceSignal.ECG))))
+
     /** What the real clock read when the player started. */
     private var startedNs = 0L
 
@@ -69,14 +72,9 @@ class RecordingPlayerTest {
     /** The heart rate received [atS] seconds in, or at the last whole second before it. */
     private fun bpmAt(atS: Long): Int = 40 + (atS % 200).toInt()
 
-    private fun heartRates(seconds: LongRange): List<RawRecord> = seconds.map { second ->
-        HrRecord(
-            0, second * s,
-            bpmAt(
-                second,
-            ),
-            listOf(1024), listOf(1000), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0,
-        )
+    /** A heart rate and an ECG sample received at each of [seconds], the sample taken as it arrived. */
+    private fun received(seconds: LongRange): List<RawRecord> = seconds.flatMap { second ->
+        listOf(EcgRecord(0, second * s, tNs = listOf(second * s), uV = listOf(0)), Samples.hr.copy(monoNs = second * s, bpm = bpmAt(second)))
     }
 
     private fun write(header: HeaderRecord, records: List<RawRecord>): File =
@@ -124,7 +122,7 @@ class RecordingPlayerTest {
         startedNs = nowS * s
         val player = RecordingPlayer(
             recording = recording,
-            sweepsKept = flowOf(1),
+            history = history,
             nowNs = { nowNs() },
             dispatcher = StandardTestDispatcher(testScheduler),
             onReadError = { readErrors += it },
@@ -142,8 +140,8 @@ class RecordingPlayerTest {
 
     // Two segments, 100 to 160 s and 200 to 260 s, with 40 s between them when nothing was recorded.
     private fun writeTwoSegments() {
-        write(header("a", startS = 100), heartRates(101L..160))
-        write(header("b", startS = 200, continues = "a"), heartRates(201L..260))
+        write(header("a", startS = 100), received(101L..160))
+        write(header("b", startS = 200, continues = "a"), received(201L..260))
     }
 
     @Test
@@ -245,8 +243,8 @@ class RecordingPlayerTest {
 
     @Test
     fun theRunningRecordingIsRewoundIntoTheSegmentItContinuesAndPlaysBackIntoItsOwn() = runTest {
-        write(header("a", startS = 100), heartRates(101L..160))
-        val running = Growing(header("b", startS = 200, continues = "a"), heartRates(201L..260))
+        write(header("a", startS = 100), received(101L..160))
+        val running = Growing(header("b", startS = 200, continues = "a"), received(201L..260))
         val player = player(nowS = 260, running::recording)
         assertEquals(Playback.Live, player.playback.value)
 
@@ -266,12 +264,12 @@ class RecordingPlayerTest {
 
     @Test
     fun fasterThanLiveItCatchesUpAndGoesLive() = runTest {
-        val running = Growing(header("a", startS = 100), heartRates(101L..160))
+        val running = Growing(header("a", startS = 100), received(101L..160))
         val player = player(nowS = 160, running::recording)
         backgroundScope.launch {
             for (second in 161L..200) {
                 delay(1.seconds)
-                running.append(heartRates(second..second))
+                running.append(received(second..second))
             }
         }
         player.jump(-JUMP_NS)
@@ -293,7 +291,7 @@ class RecordingPlayerTest {
      */
     @Test
     fun withNothingArrivingEachMomentIsStillShownAsSoonAsItIsReached() = runTest {
-        val running = Growing(header("a", startS = 100), heartRates(101L..160))
+        val running = Growing(header("a", startS = 100), received(101L..160))
         val player = player(nowS = 170, running::recording)
 
         player.scrub(168 * s)
@@ -321,7 +319,7 @@ class RecordingPlayerTest {
      */
     @Test
     fun theScreenNeverShowsOneMomentsReadingsAtAnother() = runTest {
-        val running = Growing(header("a", startS = 100), heartRates(101L..300))
+        val running = Growing(header("a", startS = 100), received(101L..300))
         val player = player(nowS = 300, running::recording)
         val wrong = mutableListOf<String>()
         val seen = mutableListOf<Shown>()
@@ -372,8 +370,8 @@ class RecordingPlayerTest {
     fun theGapCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
         fun gapEndingAt(second: Long): RawRecord =
             GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
-        write(header("a", startS = 100), heartRates(101L..120) + gapEndingAt(120) + gapEndingAt(140) + heartRates(141L..160))
-        write(header("b", startS = 200, continues = "a"), heartRates(201L..210) + gapEndingAt(210) + heartRates(211L..260))
+        write(header("a", startS = 100), received(101L..120) + gapEndingAt(120) + gapEndingAt(140) + received(141L..160))
+        write(header("b", startS = 200, continues = "a"), received(201L..210) + gapEndingAt(210) + received(211L..260))
         val recording = finishedRecording()
         val player = player(nowS = 5_000) { recording }
 
@@ -390,6 +388,36 @@ class RecordingPlayerTest {
         player.endScrub(215 * s)
         settle()
         assertEquals(1, player.past.gaps)
+    }
+
+    /** How far back the ECG shown reaches, in seconds. */
+    private fun RecordingPlayer.ecgFromS(): Long = past.ecg.tNs.first() / s
+
+    @Test
+    fun aDragReadsAWholeSweepHoweverSlowAndATraceOfMoreRowsIsReadFromFurtherBack() = runTest {
+        write(header("a", startS = 100), received(101L..400))
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.Past(350 * s, 5_000 * s, speed = 1f, paused = true, endNs = 400 * s))
+        settle()
+        assertEquals("a sweep at the slowest speed", 310, player.ecgFromS())
+
+        // At 25 mm/s a drag reads the 10 s a sweep shows, and at 6.25 mm/s the 40 s it does.
+        player.scrub(300 * s)
+        settle()
+        assertEquals(290, player.ecgFromS())
+        player.endScrub(300 * s)
+        history.value = ChartHistory.of(listOf(ChartTrace(TraceSignal.ECG, speed = SweepSpeed.MM_6_25)))
+        player.scrub(301 * s)
+        settle()
+        assertEquals(261, player.ecgFromS())
+        player.endScrub(301 * s)
+        settle()
+
+        history.value = ChartHistory.of(listOf(ChartTrace(TraceSignal.ECG, rows = 3)))
+        settle()
+        assertEquals("three sweeps", 181, player.ecgFromS())
+        assertEquals(bpmAt(301), player.past.heartRate?.bpm)
     }
 
     @Test

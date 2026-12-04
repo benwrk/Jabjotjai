@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -119,16 +120,11 @@ class MonitorViewModel private constructor(application: Application, private val
 
     val displaySettings: StateFlow<DisplaySettings> = DisplaySettingsStore.settings
 
-    /**
-     * How many sweeps of history the chart needs: as many as its waveform trace of the most rows is
-     * folded across. The model keeps, and the readers read, [MonitorModel.DEFAULT_KEEP_NS] for each,
-     * which holds a whole sweep even at the slowest speed.
-     */
-    private val sweepsKept = DisplaySettingsStore.settings.map { mostWaveformRows(it.traces) }.distinctUntilChanged()
+    private val history = DisplaySettingsStore.settings.map { ChartHistory.of(it.traces) }.distinctUntilChanged()
 
     private val player = RecordingPlayer(
         recording = { if (viewer) finishedRecording() else runningRecording() },
-        sweepsKept = sweepsKept,
+        history = history,
         nowNs = ::nowNs,
         dispatcher = Dispatchers.IO,
         onReadError = ::showReadError,
@@ -154,9 +150,9 @@ class MonitorViewModel private constructor(application: Application, private val
             }
         }
         viewModelScope.launch {
-            // Read again from further back when a trace of more rows needs more sweeps kept.
-            combine(source, sweepsKept, ::Pair).collectLatest { (source, sweeps) ->
-                if (source is Source.Running) follow(source.file, sweeps)
+            // Read again from further back when a trace of more rows needs more kept.
+            combine(source, history.distinctUntilChangedBy { it.keepNs }, ::Pair).collectLatest { (source, history) ->
+                if (source is Source.Running) follow(source.file, history)
             }
         }
         viewModelScope.launch { player.run() }
@@ -255,13 +251,13 @@ class MonitorViewModel private constructor(application: Application, private val
 
     fun goLive() = player.goLive()
 
-    private suspend fun follow(file: File, sweeps: Int) {
-        val model = MonitorModel(MonitorModel.DEFAULT_KEEP_NS * sweeps)
+    private suspend fun follow(file: File, history: ChartHistory) {
+        val model = MonitorModel(history.keepNs)
         try {
             model.setHeader(awaitHeader(file))
-            RawReader(file).follow(RawReader.Start.NearEnd(TAIL_START_BYTES * sweeps)).collect { line ->
-                model.accept(line.decoded)
-                mutableSnapshot.value = model.snapshot()
+            RawReader(file).followWithEnds(RawReader.Start.NearEnd(history.keepBytes)).collect { followed ->
+                // Shown once everything written so far has been read, so the sweep fills at once.
+                if (followed is RawReader.Line) model.accept(followed.decoded) else mutableSnapshot.value = model.snapshot()
             }
         } catch (e: IOException) {
             showReadError(e)
@@ -319,8 +315,6 @@ class MonitorViewModel private constructor(application: Application, private val
 
         private const val TAG = "MonitorViewModel"
 
-        /** About 20 seconds of data at the rates 0.1 records: enough to fill a sweep at once. */
-        private const val TAIL_START_BYTES = 256L * 1024
         private const val HEADER_POLL_MS = 20L
     }
 }

@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.takeWhile
@@ -62,7 +62,8 @@ data class Shown(val playback: Playback, val past: MonitorSnapshot?)
  * @param recording what there is to play, asked for at each read and each move of the playhead,
  *   since the running recording's earlier segments take a moment to be read; null while there is
  *   nothing to play
- * @param sweepsKept how many sweeps of waveform the chart needs (see [mostWaveformRows])
+ * @param history how much waveform the chart needs read; read again when it changes, as when a trace
+ *   takes more rows
  * @param nowNs the real time, which moves the playhead; for the running recording, also where live is
  * @param dispatcher where the files are read and decoded
  * @param onReadError told why reading stopped, if a file could not be read
@@ -70,7 +71,7 @@ data class Shown(val playback: Playback, val past: MonitorSnapshot?)
  */
 class RecordingPlayer(
     private val recording: () -> PlayedRecording?,
-    private val sweepsKept: Flow<Int>,
+    private val history: Flow<ChartHistory>,
     private val nowNs: () -> Long,
     private val dispatcher: CoroutineDispatcher,
     private val onReadError: (IOException) -> Unit,
@@ -114,13 +115,13 @@ class RecordingPlayer(
     /** Reads the past up to the playhead, and keeps the playhead within the recording, until cancelled. */
     suspend fun run(): Unit = coroutineScope {
         launch {
-            restarts.collectLatest { restart ->
+            combine(restarts, history, ::Pair).collectLatest { (restart, history) ->
                 if (beforeScrub == null) {
-                    if (mutablePlayback.value is Playback.Past) play(restart)
+                    if (mutablePlayback.value is Playback.Past) play(restart, history)
                 } else {
                     // Collecting a StateFlow skips the values set while a read was running, so
                     // each read finishes and the newest moment under the finger is always read next.
-                    scrubTarget.filterNotNull().collect { showMoment(it, restart) }
+                    scrubTarget.filterNotNull().collect { showMoment(it, restart, history) }
                 }
             }
         }
@@ -233,9 +234,8 @@ class RecordingPlayer(
      * only once the playhead has reached the time it was received, so the model holds exactly what
      * had arrived by then. Lines up to the playhead are taken at once, and shown together.
      */
-    private suspend fun play(restart: Int) {
-        val sweeps = sweepsKept.first()
-        val from = readFrom(mutablePlayback.value.positionNs(nowNs()) - REPLAY_LEAD_NS * sweeps, sweeps) ?: return
+    private suspend fun play(restart: Int, history: ChartHistory) {
+        val from = readFrom(mutablePlayback.value.positionNs(nowNs()) - history.keepNs, history.keepNs) ?: return
         val model = from.model
         // Whether the model holds something not shown yet. Nothing is shown until the read reaches
         // the playhead: the screen keeps what it shows.
@@ -259,13 +259,12 @@ class RecordingPlayer(
     }
 
     /**
-     * Reads the [SCRUB_LEAD_NS] up to [targetNs], or as much of it as has been written, then shows
+     * Reads what the chart shows up to [targetNs], or as much of it as has been written, then shows
      * it: the screen and the paused playhead move there together, so what is drawn always matches
      * the moment it is drawn at.
      */
-    private suspend fun showMoment(targetNs: Long, restart: Int) {
-        val sweeps = sweepsKept.first()
-        val from = readFrom(targetNs - SCRUB_LEAD_NS * sweeps, sweeps) ?: return
+    private suspend fun showMoment(targetNs: Long, restart: Int, history: ChartHistory) {
+        val from = readFrom(targetNs - history.shownNs, history.keepNs) ?: return
         reportingReadErrors {
             readingFrom(from)
                 .takeWhile { read -> read is Read.Line && ((read.line as? RawLine.Record)?.record?.timeMonoNs() ?: Long.MIN_VALUE) <= targetNs }
@@ -282,9 +281,9 @@ class RecordingPlayer(
      * that holds it, with the state as it stood there. A moment between two segments reads from the
      * end of the earlier one. Null while there is nothing to play.
      */
-    private fun readFrom(fromNs: Long, sweeps: Int): ReadStart? {
+    private fun readFrom(fromNs: Long, keepNs: Long): ReadStart? {
         val played = recording() ?: return null
-        val model = MonitorModel(MonitorModel.DEFAULT_KEEP_NS * sweeps)
+        val model = MonitorModel(keepNs)
         model.setHeader(played.header)
         val index = played.segments.indexOfLast { it.startNs <= fromNs }.coerceAtLeast(0)
         val timeline = played.segments.getOrNull(index)?.timeline
@@ -345,12 +344,6 @@ class RecordingPlayer(
     }
 
     private companion object {
-        /** How far before the playhead the past is read from: what the model keeps, so a sweep fills. */
-        const val REPLAY_LEAD_NS = MonitorModel.DEFAULT_KEEP_NS
-
-        /** While dragging: about one sweep across a device at the slower speeds, so each step reads little. */
-        const val SCRUB_LEAD_NS = 10_000_000_000L
-
         const val MAX_WAIT_MS = 50L
         const val CATCH_UP_CHECK_MS = 200L
     }

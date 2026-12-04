@@ -7,6 +7,7 @@ import com.benwrk.jabjotjai.monitor.TraceSignal.RR
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class ChartTracesTest {
 
@@ -86,11 +87,38 @@ class ChartTracesTest {
     }
 
     @Test
-    fun theModelKeepsAsManySweepsAsTheWaveformTraceOfTheMostRows() {
+    fun theModelKeepsASlowSweepForEachRowOfTheWaveformTraceOfTheMostRows() {
+        val sweep = MonitorModel.DEFAULT_KEEP_NS
         val traces = listOf(ChartTrace(ECG, rows = 2), ChartTrace(ACC_X, rows = 3), ChartTrace(HR, rows = 5))
-        // Heart-rate and RR traces draw on the recording's whole history, so they need no sweeps kept.
-        assertEquals(3, mostWaveformRows(traces))
-        assertEquals(1, mostWaveformRows(listOf(ChartTrace(HR, rows = 4))))
+        // Heart-rate and RR traces draw on the recording's whole history, so they need nothing kept.
+        assertEquals(3 * sweep, ChartHistory.of(traces).keepNs)
+        assertEquals(sweep, ChartHistory.of(listOf(ChartTrace(HR, rows = 4))).keepNs)
+    }
+
+    @Test
+    fun aDragReadsWhatTheSlowestAndLongestTraceShows() {
+        val s = 1_000_000_000L
+        assertEquals(40 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 2), ChartTrace(ACC_X, speed = SweepSpeed.MM_6_25))).shownNs)
+        assertEquals(30 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 3), ChartTrace(HR))).shownNs)
+        // Never less than the vitals and the automatic scales need.
+        assertEquals(10 * s, ChartHistory.of(listOf(ChartTrace(ECG, speed = SweepSpeed.MM_50))).shownNs)
+        assertEquals(10 * s, ChartHistory.of(listOf(ChartTrace(RR))).shownNs)
+        assertEquals(true, 10 * s >= AutoScale.LOOKBACK_NS)
+    }
+
+    /** The live waveforms are read from that many bytes before the end of the file, so a slow sweep fills at once. */
+    @Test
+    fun theEndOfAFileReadBackHoldsTheWaveformKept() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        // Those recorded at the settings the app still asks for; the earliest hold a few seconds of ECG or none.
+        val files = reference.walk().filter { it.name.endsWith(".jsonl") && it.length() > 200_000 }.toList()
+        assertEquals(6, files.size)
+        for (file in files) {
+            val times = lineTimes(file)
+            val bytesPerSecond = file.length() * 1_000_000_000L / (times.max() - times.min())
+            assertEquals("${file.name} takes $bytesPerSecond bytes a second", true, bytesPerSecond < ChartHistory.MOST_BYTES_PER_SECOND)
+        }
+        assertEquals(40 * ChartHistory.MOST_BYTES_PER_SECOND, ChartHistory.of(listOf(ChartTrace(ECG))).keepBytes)
     }
 
     @Test

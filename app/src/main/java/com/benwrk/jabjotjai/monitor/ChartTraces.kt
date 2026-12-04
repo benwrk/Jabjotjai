@@ -166,10 +166,38 @@ fun chartRows(traces: List<ChartTrace>): Int = traces.sumOf { it.rows }
 fun ChartTrace.rowShare(traces: List<ChartTrace>): Float = height.toFloat() / traces.sumOf { it.rows * it.height }
 
 /**
- * The most rows any waveform trace of [traces] folds its strip across, so the model can keep that
- * many sweeps; heart-rate and RR traces draw on the recording's whole history instead.
+ * How much waveform a chart needs read: [keepNs], what its traces would show at the slowest speed,
+ * which the models keep, so a trace slowed down fills at once; and [shownNs], what they show at the
+ * speeds they are at, which is all that each step of a drag reads.
  */
-fun mostWaveformRows(traces: List<ChartTrace>): Int = traces.filter { !it.signal.trend }.maxOfOrNull { it.rows } ?: 1
+data class ChartHistory(val keepNs: Long, val shownNs: Long) {
+
+    /** How much of the end of a segment's file holds [keepNs]. */
+    val keepBytes: Long get() = keepNs / 1_000_000_000L * MOST_BYTES_PER_SECOND
+
+    companion object {
+        /** More than a segment's file takes: the reference recordings take up to 10.5 kB a second. */
+        const val MOST_BYTES_PER_SECOND = 12_000L
+
+        /** Read however little the traces show, since the vitals and the automatic scales are read from it too. */
+        const val LEAST_SHOWN_NS = 10_000_000_000L
+
+        /**
+         * What [traces] need: a sweep of [MonitorModel.DEFAULT_KEEP_NS] for each row of the waveform
+         * trace of the most rows, and less in proportion at a faster speed. Heart-rate and RR traces
+         * draw on the recording's whole history instead.
+         */
+        fun of(traces: List<ChartTrace>): ChartHistory {
+            val waveforms = traces.filter { !it.signal.trend }
+            val slowest = SweepSpeed.entries.minOf { it.mmPerSecond }
+            val shownNs = waveforms.maxOfOrNull { (MonitorModel.DEFAULT_KEEP_NS * it.rows * (slowest / it.speed.mmPerSecond).toDouble()).toLong() } ?: 0L
+            return ChartHistory(
+                keepNs = MonitorModel.DEFAULT_KEEP_NS * (waveforms.maxOfOrNull { it.rows } ?: 1),
+                shownNs = maxOf(shownNs, LEAST_SHOWN_NS),
+            )
+        }
+    }
+}
 
 /**
  * The traces a fresh install shows, and Restore defaults brings back: two rows of ECG as one sweep at
