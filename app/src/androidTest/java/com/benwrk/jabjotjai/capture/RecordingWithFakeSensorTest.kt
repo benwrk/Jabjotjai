@@ -1,11 +1,14 @@
 package com.benwrk.jabjotjai.capture
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
@@ -180,6 +183,32 @@ class RecordingWithFakeSensorTest {
         assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
     }
 
+    /**
+     * A sensor that is connected and sends nothing is waited for, and the notification says so until its
+     * first frame, whichever stream that comes on (decision `0052`).
+     */
+    @Test
+    fun aConnectedSensorThatSendsNothingIsWaitedForUntilItsFirstFrame() {
+        STREAMS.forEach(sensor::hold)
+        val file = startRecording()
+        await("the sensor connected") { Capture.live.value.snapshot.takeIf { it.connection == RawEvents.CONNECTED } }
+        // Long enough for the notification, posted at most once a second, to have followed the connection.
+        Thread.sleep(NOTIFICATION_WAIT_MS)
+        assertTrue("no frame was written", records(file).none { it is EcgRecord || it is AccRecord || it is HrRecord })
+        assertTrue(Capture.live.value.snapshot.waitingForSensor)
+        assertEquals("Waiting for the sensor", notificationTitle())
+
+        sensor.release(RawStreams.ECG)
+        await("the first frame read") { Capture.live.value.snapshot.takeUnless { it.waitingForSensor } }
+        assertTrue("no heart rate was written", records(file).none { it is HrRecord })
+        await("the notification of a recording that receives") { notificationTitle().takeIf { it == "— bpm · Connected" } }
+        stopAndWait(file)
+    }
+
+    /** The title of the running recording's notification as it was posted, or null if none is. */
+    private fun notificationTitle(): String? = context.getSystemService(NotificationManager::class.java).activeNotifications
+        .firstOrNull { it.notification.channelId == CaptureService.CHANNEL_ID }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
+
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
         return await("the recording to start") { (Capture.state.value as? CaptureState.Running)?.file }
@@ -214,6 +243,7 @@ class RecordingWithFakeSensorTest {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 100L
         const val DROPOUT_MS = 3_000L
+        const val NOTIFICATION_WAIT_MS = 3_000L
 
         /** How long after the 10 s a silence may be written: the check runs about once a second. */
         const val CHECK_SLACK_NS = 2_000_000_000L

@@ -222,6 +222,11 @@
     <string name="display_lock_hold_orientation">Hold the orientation while locked</string>
     <string name="display_lock_hold_orientation_hint">Locking also keeps the screen upright or sideways, as it was, however the device is turned, until it is unlocked.</string>
 
+    <!-- While a recording has received nothing from its sensor since it started (decision 0052): on
+         Main's card in place of its readings, and across the monitor's waveforms; and under "Waiting
+         for the sensor" in its notification. -->
+    <string name="waiting_for_sensor">Waiting for the sensor: put the strap on, electrodes moistened</string>
+    <string name="capture_notification_waiting">Put the strap on to start recording</string>
     <string name="capture_notification_hr">%1$d bpm</string>
     <string name="capture_notification_hr_none">— bpm</string>
     <string name="capture_notification_rr">RR %1$d ms</string>

@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -108,8 +109,10 @@ import kotlin.math.abs
  * of the last seconds of ECG from edge to edge; and under it the connection, the gap count, the
  * sensor's battery and skin contact as the monitor shows them, judged stale as the notification's
  * are ([NotificationContent]), with the heart rate at the row's end and the monitor's heart after
- * it, lit at each beat. A tap opens the monitor, as a row's does. It is there to be glanced at: it
- * shows what is current or nothing, so a heart rate gone stale is a dash, never the last number.
+ * it, lit at each beat. Until the sensor has sent anything, the strip's and the readings' place says
+ * that the recording waits for it, and what to do (decision `0052`). A tap opens the monitor, as a
+ * row's does. It is there to be glanced at: it shows what is current or nothing, so a heart rate gone
+ * stale is a dash, never the last number.
  */
 @Composable
 internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, live: LiveReading, onOpenMonitor: () -> Unit) {
@@ -156,26 +159,36 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             Text(first, color = secondary, style = MaterialTheme.typography.bodySmall, inlineContent = sensorInlineContent(secondary))
             lost?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
-        LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
-        Row(inset, verticalAlignment = Alignment.CenterVertically) {
-            Readings(content, Modifier.weight(1f))
-            // The heart rate, then the monitor's heart, lit at each beat the beep sounds.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                // As wide as three digits, to the right, so nothing moves from 99 to 100.
-                val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
-                val spokenRate = content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
-                Text(
-                    content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
-                    color = if (content.bpm != null) MaterialTheme.signalColors.heartRate else secondary,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
-                )
-                BeatHeart(
-                    beats = { live.snapshot.beats },
-                    nowMonoNs = frameClock,
-                    modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
-                    color = MaterialTheme.signalColors.heartRate,
-                )
+        Box(contentAlignment = Alignment.Center) {
+            // Kept in their place, unseen and unheard, while the recording waits for its sensor, so the
+            // card holds still as they come (`docs/spec.md` 0.12 item 2).
+            Column(if (content.waiting) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
+                Row(inset, verticalAlignment = Alignment.CenterVertically) {
+                    Readings(content, Modifier.weight(1f))
+                    // The heart rate, then the monitor's heart, lit at each beat the beep sounds.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                        // As wide as three digits, to the right, so nothing moves from 99 to 100.
+                        val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
+                        val spokenRate =
+                            content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
+                        Text(
+                            content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
+                            color = if (content.bpm != null) MaterialTheme.signalColors.heartRate else secondary,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
+                        )
+                        BeatHeart(
+                            beats = { live.snapshot.beats },
+                            nowMonoNs = frameClock,
+                            modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
+                            color = MaterialTheme.signalColors.heartRate,
+                        )
+                    }
+                }
+            }
+            if (content.waiting) {
+                Text(stringResource(R.string.waiting_for_sensor), color = MaterialTheme.clinicalColors.warning, textAlign = TextAlign.Center, modifier = inset)
             }
         }
     }

@@ -6,6 +6,7 @@ import android.text.format.Formatter
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
+import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.RawEvents
 
 /**
@@ -27,6 +28,8 @@ data class NotificationWords(val title: String, val text: String, val bpm: Int?)
  * @param spaceLeftBytes the space left where recordings are kept, down to the megabyte, so that the
  *   notification is posted again about once a megabyte rather than every second; null while there is
  *   more than [DiskSpace.WARN_WHILE_RECORDING_BYTES] left, or while it is not known
+ * @param waiting nothing has been received from the sensor since the segment started, which is said in
+ *   place of the readings (decision `0052`)
  */
 data class NotificationContent(
     val bpm: Int?,
@@ -37,6 +40,7 @@ data class NotificationContent(
     val batteryPercentage: Int?,
     val readFailed: Boolean,
     val spaceLeftBytes: Long? = null,
+    val waiting: Boolean = false,
 ) {
     /** The connection in words, which a screen reader hears for the card's icon. */
     fun connectionText(resources: Resources): String = resources.getString(
@@ -66,11 +70,18 @@ data class NotificationContent(
 
     /**
      * The notification: the heart rate, the last RR interval and the connection, then the gap count,
-     * the sensor's battery and skin contact. Space running out comes before those, as what most needs
-     * doing (`docs/spec.md` 0.12 item 6).
+     * the sensor's battery and skin contact; or, while [waiting], that and what to do about it. Space
+     * running out comes before those, as what most needs doing (`docs/spec.md` 0.12 item 6).
      */
     fun words(context: Context): NotificationWords {
         val resources = context.resources
+        if (waiting) {
+            return NotificationWords(
+                title = resources.getString(R.string.monitor_waiting),
+                text = listOfNotNull(spaceLeftText(context), resources.getString(R.string.capture_notification_waiting)).joinToString(" · "),
+                bpm = null,
+            )
+        }
         val heartRate = bpm?.let { resources.getString(R.string.capture_notification_hr, it) } ?: resources.getString(R.string.capture_notification_hr_none)
         val readings = if (readFailed) {
             listOf(resources.getString(R.string.capture_notification_read_error))
@@ -99,7 +110,7 @@ data class NotificationContent(
         private const val MEGABYTE = 1_000_000L
 
         /** Before anything has been read. */
-        val STARTING = NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = false)
+        val STARTING = of(MonitorSnapshot.EMPTY, nowMonoNs = 0, readFailed = false, screenOn = true)
 
         /**
          * While the screen is off, the heart rate and the RR interval are left out. Both change
@@ -119,6 +130,8 @@ data class NotificationContent(
                 batteryPercentage = snapshot.batteryPercentage,
                 readFailed = readFailed,
                 spaceLeftBytes = freeBytes?.takeIf { it < DiskSpace.WARN_WHILE_RECORDING_BYTES }?.let { it / MEGABYTE * MEGABYTE },
+                // A file that cannot be read does not say that nothing was received.
+                waiting = snapshot.waitingForSensor && !readFailed,
             )
         }
     }

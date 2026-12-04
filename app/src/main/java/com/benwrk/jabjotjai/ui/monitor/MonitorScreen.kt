@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -94,6 +96,7 @@ import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.monitor.trendRangeAt
+import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
@@ -284,6 +287,9 @@ private fun Monitor(
                     Waveforms(bands, traces, scales, Modifier.fillMaxSize())
                     val reading = earlier.value as? EarlierTrends.Reading
                     if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
+                    // Only at live: an earlier segment of the same recording may be on screen otherwise.
+                    val waiting = live.value.readError == null && live.value.snapshot.waitingForSensor
+                    if (!finished && showLive.value && waiting) WaitingForSensor(traces)
                 }
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                     PlaybackBar(
@@ -318,6 +324,34 @@ private fun Monitor(
             onChange = viewModel::updateDisplaySettings,
             onDismiss = { showDisplaySheet = false },
         )
+    }
+}
+
+/**
+ * Says across the waveforms, in amber, that the recording waits for its sensor, which has sent nothing
+ * since it started, and what to do about it (decision `0052`). It stands in the middle of the chart's
+ * middle row, as [Waveforms] lays [traces] out, clear of the labels at the tops of rows.
+ */
+@Composable
+private fun WaitingForSensor(traces: List<ChartTrace>) {
+    val rows = traces.flatMap { trace -> List(trace.rows) { trace.rowShare(traces) } }
+    val middle = (rows.size - 1) / 2
+    Column(Modifier.fillMaxSize()) {
+        rows.forEachIndexed { index, share ->
+            Box(Modifier.weight(share).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (index == middle) {
+                    Text(
+                        stringResource(R.string.waiting_for_sensor),
+                        color = MonitorColors.Warning,
+                        textAlign = TextAlign.Center,
+                        // Whole however low the row is, and over the monitor's black, so a trace under
+                        // it, as of heart rate from before a resume, stops clear of the words.
+                        modifier = Modifier.wrapContentHeight(unbounded = true)
+                            .padding(horizontal = 24.dp).background(MonitorColors.Background).padding(horizontal = 8.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -30,18 +30,31 @@ class RunningSegmentReader(private val file: File, private val pollIntervalMs: L
     /**
      * Reads the segment until its `end` record, calling [onReading] with what has been read after
      * each record other than a waveform frame, since nothing that shows the readings draws frames.
+     * That frames come is a reading, though ([MonitorSnapshot.lastFrameMonoNs]): so one is told of
+     * too when it is the first, and when no reading has told of any for [FRAMES_TOLD_EVERY_NS], as
+     * while heart rate has fallen silent.
      *
      * @throws com.benwrk.jabjotjai.raw.UnreadableRawFileException if the file does not start with a
      *   header this build can read
      * @throws java.io.IOException if the file cannot be read, or gets shorter
      */
     suspend fun read(onReading: (MonitorSnapshot) -> Unit) {
+        var toldOfNs: Long? = null
         RawReader(file).follow(pollIntervalMs = pollIntervalMs).collect { line ->
             val decoded = line.decoded
             model.accept(decoded)
             index.accept(line, decoded)
             val record = (decoded as? RawLine.Record)?.record ?: return@collect
-            if (record !is EcgRecord && record !is AccRecord) onReading(model.snapshot())
+            val waveform = record is EcgRecord || record is AccRecord
+            if (waveform && toldOfNs.let { it != null && record.timeMonoNs() - it < FRAMES_TOLD_EVERY_NS }) return@collect
+            val snapshot = model.snapshot()
+            toldOfNs = snapshot.lastFrameMonoNs
+            onReading(snapshot)
         }
+    }
+
+    companion object {
+        /** Well under the 5 minutes without a frame that are said aloud (decision `0052`). */
+        const val FRAMES_TOLD_EVERY_NS = 10_000_000_000L
     }
 }

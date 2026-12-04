@@ -35,7 +35,7 @@ class RunningSegmentReaderTest {
     private fun write(lines: List<String>): File = File(folder.root, "${header.segment}.jsonl").apply { writeText(lines.joinToString("") { it + "\n" }) }
 
     @Test
-    fun itPassesOnWhatWasReadAfterEachRecordButAFrameAndMapsTheFile() {
+    fun itPassesOnWhatWasReadAfterEachRecordButAWaveformFrameAndMapsTheFile() {
         val lines = listOf(
             RawCodec.encode(header),
             RawCodec.encode(EcgRecord(0, 100 * s + 500_000_000L, listOf(1), listOf(10))),
@@ -51,15 +51,29 @@ class RunningSegmentReaderTest {
 
         runBlocking { withTimeout(5.seconds) { reader.read { readings += it } } }
 
-        // The header, the heart rate, the battery and the end; not the two frames or the bad line.
-        assertEquals(4, readings.size)
-        assertEquals(62, readings[1].heartRate?.bpm)
-        assertEquals(80, readings[2].batteryPercentage)
-        assertTrue(readings[3].ended)
+        // The header, the first frame, which ends the wait for the sensor (decision 0052), the heart
+        // rate, the battery and the end; not the second frame or the bad line.
+        assertEquals(listOf(true, false, false, false, false), readings.map { it.waitingForSensor })
+        assertEquals(62, readings[2].heartRate?.bpm)
+        assertEquals(80, readings[3].batteryPercentage)
+        assertTrue(readings[4].ended)
         val offsetOfHeartRate = lines.take(3).sumOf { it.length + 1 }.toLong()
         assertEquals(CaptureTimeline.Mark(101 * s, offsetOfHeartRate), reader.timeline.markAtOrBefore(101 * s))
         assertEquals(80, reader.timeline.stateAt(102 * s).batteryPercentage)
         assertEquals(102 * s, reader.endNs)
+    }
+
+    @Test
+    fun withHeartRateSilentItStillTellsThatWaveformFramesCome() {
+        // Two frames a second for 25 s, and no heart rate.
+        val frames = (1L..50L).map { EcgRecord(0, 100 * s + it * s / 2, listOf(it), listOf(10)) }
+        val file = write(listOf(header, *frames.toTypedArray(), EndRecord(0, 126 * s, "user_stop")).map(RawCodec::encode))
+        val lastFrames = mutableListOf<Long?>()
+
+        runBlocking { withTimeout(5.seconds) { RunningSegmentReader(file, pollIntervalMs = 5).read { lastFrames += it.lastFrameMonoNs } } }
+
+        // The header, the first frame and one every 10 s after it, and the end.
+        assertEquals(listOf(null, 100 * s + s / 2, 110 * s + s / 2, 120 * s + s / 2, 125 * s), lastFrames)
     }
 
     @Test

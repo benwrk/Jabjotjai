@@ -52,6 +52,19 @@ class NotificationWordsTest {
     }
 
     @Test
+    fun whileWaitingForTheSensorItSaysSoAndWhatToDoInPlaceOfTheReadings() {
+        val waiting = NotificationWords("Waiting for the sensor", "Put the strap on to start recording", bpm = null)
+        assertEquals(waiting, content.copy(waiting = true).words(context))
+        // As the notification is posted when a recording starts.
+        assertEquals(waiting, NotificationContent.STARTING.words(context))
+        val left = Formatter.formatShortFileSize(context, 500_000_000)
+        assertEquals(
+            "$left left on this device · Put the strap on to start recording",
+            content.copy(waiting = true, spaceLeftBytes = 500_000_000).words(context).text,
+        )
+    }
+
+    @Test
     fun whatMostNeedsDoingComesFirstAndAFileThatCannotBeReadShowsNoHeartRateInItsIcon() {
         val left = Formatter.formatShortFileSize(context, 500_000_000)
         assertEquals("$left left on this device · Gaps 2 · Battery 90% · Contact OK", content.copy(spaceLeftBytes = 500_000_000).words(context).text)

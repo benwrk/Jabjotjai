@@ -42,6 +42,11 @@ data class MonitorSnapshot(
     /** The recorded gaps that reach into the ECG and accelerometer samples kept (see [SensorGaps]). */
     val ecgGaps: List<SensorGap> = emptyList(),
     val accGaps: List<SensorGap> = emptyList(),
+    /**
+     * When the latest ECG, accelerometer or heart-rate frame was received, on the device's monotonic
+     * clock; null while none has been.
+     */
+    val lastFrameMonoNs: Long? = null,
     val heartRate: HeartRate?,
     val batteryPercentage: Int?,
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
@@ -104,6 +109,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private var header: HeaderRecord? = null
     private var ecgTiming: FrameTiming? = null
     private var accTiming: FrameTiming? = null
+    private var lastFrameMonoNs: Long? = null
     private var heartRate: HeartRate? = null
     private val captureState = CaptureStateTracker()
     private var unknownLines = 0
@@ -131,6 +137,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
             is RawLine.Record -> when (val record = line.record.also(captureState::accept).also { acceptTrends(it, shiftNs = 0) }) {
                 is HeaderRecord -> header = record
                 is EcgRecord -> {
+                    received(record.monoNs)
                     ecg.append(record.tNs, record.uV, keepNs)
                     record.tNs.lastOrNull()?.let {
                         ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
@@ -139,6 +146,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is AccRecord -> {
+                    received(record.monoNs)
                     accX.append(record.tNs, record.xMg, keepNs)
                     accY.append(record.tNs, record.yMg, keepNs)
                     accZ.append(record.tNs, record.zMg, keepNs)
@@ -149,6 +157,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is HrRecord -> {
+                    received(record.monoNs)
                     heartRate = HeartRate(
                         bpm = record.bpm,
                         lastRrMs = record.rrMs.lastOrNull(),
@@ -175,6 +184,11 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 is EndRecord -> ended = true
             }
         }
+    }
+
+    /** Each stream's frames are written in order, but one stream's can be written after another's later ones. */
+    private fun received(monoNs: Long) {
+        lastFrameMonoNs = maxOf(monoNs, lastFrameMonoNs ?: monoNs)
     }
 
     /**
@@ -228,6 +242,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         accTiming = accTiming,
         ecgGaps = ecgGaps.snapshot(),
         accGaps = accGaps.snapshot(),
+        lastFrameMonoNs = lastFrameMonoNs,
         heartRate = heartRate,
         batteryPercentage = captureState.state.batteryPercentage,
         connection = captureState.state.connection,
@@ -254,6 +269,13 @@ const val HR_STALE_NS: Long = 5_000_000_000L
 /** The heart rate to show at [nowMonoNs]: the latest report, or null once it is [HR_STALE_NS] old. */
 fun MonitorSnapshot.currentHeartRate(nowMonoNs: Long): HeartRate? =
     heartRate?.takeIf { nowMonoNs - it.receivedMonoNs < HR_STALE_NS }
+
+/**
+ * Whether the segment still waits for its sensor: no ECG, accelerometer or heart-rate frame has been
+ * received since it started. Told by the frames rather than the connection, so a sensor that is
+ * connected and sends nothing is not taken for one that is recorded (decision `0052`).
+ */
+val MonitorSnapshot.waitingForSensor: Boolean get() = lastFrameMonoNs == null
 
 /** A growable window of samples, oldest first, trimmed by sensor time. */
 internal class SampleSeries(initialCapacity: Int = 1024) {

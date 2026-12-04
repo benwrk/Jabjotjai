@@ -4,6 +4,7 @@ import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
@@ -106,6 +107,24 @@ class NotificationContentTest {
             NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = true),
             content,
         )
+    }
+
+    @Test
+    fun itWaitsForTheSensorUntilAFrameComesWhateverTheConnectionSays() {
+        fun waiting(snapshot: MonitorSnapshot, readFailed: Boolean = false) =
+            NotificationContent.of(snapshot, nowMonoNs = startMonoNs + second, readFailed = readFailed, screenOn = true).waiting
+
+        val model = MonitorModel(keepNs = 0)
+        assertEquals(true, waiting(model.snapshot()))
+        for (event in listOf(RawEvents.CONNECTING, RawEvents.CONNECTED)) model.accept(RawLine.Record(EventRecord(0, startMonoNs, event)))
+        assertEquals("connected, but nothing sent", true, waiting(model.snapshot()))
+        // A file that cannot be read does not say that nothing was received.
+        assertEquals(false, waiting(model.snapshot(), readFailed = true))
+        model.accept(RawLine.Record(EcgRecord(0, startMonoNs, listOf(1), listOf(10))))
+        assertEquals(false, waiting(model.snapshot()))
+        // Lost later, it is a dropout, not the wait for the start.
+        model.accept(RawLine.Record(EventRecord(0, startMonoNs, RawEvents.DISCONNECTED)))
+        assertEquals(false, waiting(model.snapshot()))
     }
 
     private fun spaceLeft(freeBytes: Long?) =
