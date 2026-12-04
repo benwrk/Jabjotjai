@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CapturePermissions
 import com.benwrk.jabjotjai.ui.components.CardMainAction
@@ -74,7 +75,8 @@ fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit 
 /**
  * Shows [content] once the Bluetooth permissions are granted, and asks for them until then: Allow
  * across a card in the middle of the screen as its main action, and the app's settings under it,
- * for when the operating system has stopped asking.
+ * for when the operating system has stopped asking. What is granted is looked at again whenever the
+ * screen comes back, as from those settings.
  */
 @Composable
 fun BluetoothPermissionGate(content: @Composable () -> Unit) {
@@ -82,6 +84,10 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
     var granted by remember { mutableStateOf(hasRequired(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         granted = hasRequired(context)
+    }
+    LifecycleResumeEffect(context) {
+        granted = hasRequired(context)
+        onPauseOrDispose {}
     }
     if (granted) {
         content()
