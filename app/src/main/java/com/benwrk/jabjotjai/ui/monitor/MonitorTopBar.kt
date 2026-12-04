@@ -48,6 +48,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Capture
+import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -61,6 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -484,26 +487,35 @@ private fun HeartRateReadout(bpm: Int?) {
 
 /**
  * Asking whether to stop, from outside the monitor: the notification's Stop opens the app with
- * this set, and the monitor's stop icon shows the same question for it.
+ * this set, and the monitor's stop icon shows the same question for it. It is asked about the
+ * recording running then and about no other: unanswered when that one ended, it would otherwise greet
+ * the next recording's monitor.
  */
 object StopQuestion {
-    private val mutableAsked = MutableStateFlow(false)
-    val asked: StateFlow<Boolean> = mutableAsked.asStateFlow()
+    private val mutableAskedAbout = MutableStateFlow<File?>(null)
 
-    fun ask() {
-        mutableAsked.value = true
+    /** The segment being captured when the question was asked, or null once it is answered. */
+    val askedAbout: StateFlow<File?> = mutableAskedAbout.asStateFlow()
+
+    fun ask(running: CaptureState.Running) {
+        mutableAskedAbout.value = running.file
     }
 
     fun answered() {
-        mutableAsked.value = false
+        mutableAskedAbout.value = null
     }
+
+    /** Whether the question, asked about [askedAbout], is one to ask while the capture is in [state]. */
+    fun isFor(state: CaptureState, askedAbout: File?): Boolean = askedAbout != null && askedAbout == (state as? CaptureState.Running)?.file
 }
 
 /** Stop, after a question, so a stray tap does not end a night's recording. */
 @Composable
 private fun StopButton(onStop: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    val askedFromOutside by StopQuestion.asked.collectAsState()
+    val askedAbout by StopQuestion.askedAbout.collectAsState()
+    val state by Capture.state.collectAsState()
+    val askedFromOutside = StopQuestion.isFor(state, askedAbout)
     val close = {
         asking = false
         StopQuestion.answered()

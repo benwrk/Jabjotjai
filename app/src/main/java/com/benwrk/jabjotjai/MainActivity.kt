@@ -121,7 +121,7 @@ class MainActivity : ComponentActivity() {
     private fun askToStopIf(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_ASK_TO_STOP, false) != true) return
         intent.removeExtra(EXTRA_ASK_TO_STOP)
-        if (Capture.state.value is CaptureState.Running) StopQuestion.ask()
+        (Capture.state.value as? CaptureState.Running)?.let(StopQuestion::ask)
     }
 
     /**
@@ -212,7 +212,8 @@ private fun App(
     val context = LocalContext.current
     val state by Capture.state.collectAsState()
     val running = state as? CaptureState.Running
-    val stopAsked by StopQuestion.asked.collectAsState()
+    val stopAskedAbout by StopQuestion.askedAbout.collectAsState()
+    val stopAsked = StopQuestion.isFor(state, stopAskedAbout)
     var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf(Page.Main) }
 
     // The running recording's monitor shows only when asked for: by a tap on its card on Main, or by
