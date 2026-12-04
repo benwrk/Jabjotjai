@@ -244,6 +244,11 @@
     <string name="stopped_not_resumed_text">It could not be resumed. Open the app to resume it.</string>
     <string name="stopped_restart_resumed_text">The device restarted during the recording %1$s, and it resumed once the device was unlocked.</string>
     <string name="stopped_restart_text">The device restarted during the recording %1$s.</string>
+    <!-- Said, heard, after 5 minutes of a recording with nothing received from its sensor (decision
+         0052); %1$s is a time of day. -->
+    <string name="nothing_received_title">Nothing recorded since %1$s</string>
+    <string name="nothing_received_not_connected">The sensor is not connected. Put the strap on, or stop the recording.</string>
+    <string name="nothing_received_connected">The sensor is connected but sends nothing. Put the strap on, or stop the recording.</string>
     <string name="capture_space_left">%1$s left on this device</string>
     <string name="capture_notification_read_error">Cannot read the recording</string>
 

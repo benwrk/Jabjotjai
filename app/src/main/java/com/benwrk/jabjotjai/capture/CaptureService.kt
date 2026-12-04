@@ -220,6 +220,7 @@ class CaptureService : Service() {
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
             liveScope.launch { keepNotificationCurrent() }
+            liveScope.launch { sayWhenNothingIsReceived() }
             liveScope.launch { beepWhileWanted() }
             this@CaptureService.file = file
             segment = newSegment
@@ -362,6 +363,7 @@ class CaptureService : Service() {
     /** Takes down what follows the recording once it has ended: the readers, the beep and the wake lock. */
     private fun letGo() {
         liveScope.coroutineContext.cancelChildren()
+        StoppedNotification.cancelNothingReceived(this)
         Capture.publishLive(LiveReading.EMPTY)
         Capture.publishBeepError(null)
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -505,6 +507,27 @@ class CaptureService : Service() {
         }
     }
 
+    /** Says, heard, that the recording receives nothing, once that has gone on for 5 minutes (see [NothingReceived]). */
+    private suspend fun sayWhenNothingIsReceived() {
+        // One left from a segment this one resumes, whose process was killed while it showed.
+        StoppedNotification.cancelNothingReceived(this)
+        val watch = NothingReceived()
+        while (true) {
+            val nowMonoNs = SystemDeviceClock.monoNs()
+            when (val step = watch.look(Capture.live.value, nowMonoNs)) {
+                is NothingReceived.Step.Say -> {
+                    val sinceWallMs = SystemDeviceClock.wallMs() - (nowMonoNs - step.sinceMonoNs) / 1_000_000
+                    Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}")
+                    StoppedNotification.nothingReceived(this, sinceWallMs, step.connected)
+                }
+
+                NothingReceived.Step.TakeBack -> StoppedNotification.cancelNothingReceived(this)
+                null -> Unit
+            }
+            delay(NOTHING_RECEIVED_CHECK_MS.milliseconds)
+        }
+    }
+
     /**
      * Sounds the beat beep while the user wants it: with the beep on, while the monitor is on
      * screen, and also when it is not if they chose to keep it going. It lives here rather than in
@@ -618,6 +641,7 @@ class CaptureService : Service() {
         private const val WAKE_LOCK_RENEW_MS = 60_000L
 
         private const val NOTIFICATION_UPDATE_MS = 1_000L
+        private const val NOTHING_RECEIVED_CHECK_MS = 1_000L
 
         /**
          * How often the live reader looks for new lines. A beat reported after its slot is sounded

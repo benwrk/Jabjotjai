@@ -19,6 +19,9 @@ import java.time.LocalDate
  * heard. A tap opens the app; where the stopped recording can be resumed, Resume opens it and
  * resumes that recording, named by its segment, and no other. Starting a recording takes it away,
  * unless the start is the resume it announces, which the capture service says once it has started.
+ *
+ * On the same channel, and beside it, a running recording that receives nothing is said (decision
+ * `0052`, [nothingReceived]), until it receives something or ends.
  */
 object StoppedNotification {
     /** A recording the watchdog found stopped, with why and when, and Resume. */
@@ -70,6 +73,21 @@ object StoppedNotification {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 
+    /** The running recording has received nothing since [sinceWallMs], its sensor being [connected] or not. */
+    fun nothingReceived(context: Context, sinceWallMs: Long, connected: Boolean) {
+        post(
+            context,
+            context.getString(R.string.nothing_received_title, RecordingText.time(context, sinceWallMs)),
+            context.getString(if (connected) R.string.nothing_received_connected else R.string.nothing_received_not_connected),
+            resume = null,
+            id = NOTHING_RECEIVED_ID,
+        )
+    }
+
+    fun cancelNothingReceived(context: Context) {
+        context.getSystemService(NotificationManager::class.java).cancel(NOTHING_RECEIVED_ID)
+    }
+
     private fun why(context: Context, unclean: UncleanEnd): String = RecordingText.ending(context, SegmentEnding.Noted(unclean.note))
 
     /** When it stopped, with its day, as the offer to resume says it; or, with no line to date it, when it was noted. */
@@ -77,8 +95,10 @@ object StoppedNotification {
         RecordingText.moment(context, unclean.note.lastLine?.wallMs ?: unclean.note.notedWallMs, LocalDate.now())
 
     /** @param resume the segment Resume resumes the recording of, or null for no Resume */
-    private fun post(context: Context, title: String, text: String, resume: String?) {
+    private fun post(context: Context, title: String, text: String, resume: String?, id: Int = NOTIFICATION_ID) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        // One left by a process killed while it showed speaks of a recording that has since stopped.
+        if (id == NOTIFICATION_ID) manager.cancel(NOTHING_RECEIVED_ID)
         // Posted all the same, but said in the log: a notice the user has turned off is otherwise
         // silently not shown, which would read as nothing having stopped.
         if (!manager.areNotificationsEnabled()) Log.w(TAG, "notifications are off; not shown: $title")
@@ -108,12 +128,13 @@ object StoppedNotification {
             )
             builder.addAction(Notification.Action.Builder(null, context.getString(R.string.resume_resume), resumeIntent).build())
         }
-        manager.notify(NOTIFICATION_ID, builder.build())
+        manager.notify(id, builder.build())
     }
 
     /** The channel of the notices that a recording stopped, which Main says is off when it is. */
     const val CHANNEL_ID = "stopped"
     private const val NOTIFICATION_ID = 2
+    private const val NOTHING_RECEIVED_ID = 3
     private const val OPEN_REQUEST_CODE = 10
     private const val RESUME_REQUEST_CODE = 11
     private const val TAG = "CaptureStopped"
