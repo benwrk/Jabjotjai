@@ -1,13 +1,16 @@
 package com.benwrk.jabjotjai.capture
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -53,8 +56,11 @@ class RecordingWithFakeSensorTest {
 
     @After
     fun stopAnyRecording() {
-        // A test that failed while holding a stream quiet must not leave it quiet for the next.
+        // A test that failed while holding a stream quiet must not leave it quiet for the next, nor
+        // the screen off.
         for (stream in STREAMS) sensor.release(stream)
+        DisplaySettingsStore.update { it.copy(hideHeartRateOnLockScreen = false) }
+        wakeAndUnlock()
         val running = Capture.state.value as? CaptureState.Running ?: return
         stopAndWait(running.file)
     }
@@ -203,6 +209,43 @@ class RecordingWithFakeSensorTest {
         assertTrue("no heart rate was written", records(file).none { it is HrRecord })
         await("the notification of a recording that receives") { notificationTitle().takeIf { it == "— bpm · Connected" } }
         stopAndWait(file)
+    }
+
+    /**
+     * With the heart rate hidden on the lock screen, the notification says only that a recording runs from
+     * when the screen goes off until the device is unlocked.
+     */
+    @Test
+    fun aHeartRateHiddenOnTheLockScreenComesBackOnceUnlocked() {
+        wakeAndUnlock()
+        DisplaySettingsStore.init(context)
+        DisplaySettingsStore.update { it.copy(hideHeartRateOnLockScreen = true) }
+        val file = startRecording()
+        val heartRate = Regex("""\d+ bpm · .*""")
+        await("the heart rate while unlocked") { notificationTitle()?.takeIf(heartRate::matches) }
+
+        shell("input keyevent KEYCODE_SLEEP")
+        await("the heart rate hidden with the screen off") { notificationTitle()?.takeIf { it.startsWith("Recording") } }
+        shell("input keyevent KEYCODE_WAKEUP")
+        Thread.sleep(NOTIFICATION_WAIT_MS)
+        // A device set to have no lock screen is unlocked by waking.
+        if (context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            assertTrue("on the lock screen: ${notificationTitle()}", notificationTitle()?.startsWith("Recording") == true)
+        }
+
+        wakeAndUnlock()
+        await("the heart rate once unlocked") { notificationTitle()?.takeIf(heartRate::matches) }
+        stopAndWait(file)
+    }
+
+    private fun wakeAndUnlock() {
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+    }
+
+    /** Runs [command] as the shell, until it has finished. */
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
     /** The title of the running recording's notification as it was posted, or null if none is. */

@@ -26,6 +26,7 @@ class DisplaySettingsTest {
         assertEquals(true, defaults.keepScreenOn)
         assertEquals(false, defaults.dimWhenLocked)
         assertEquals(true, defaults.holdOrientationWhenLocked)
+        assertEquals(false, defaults.hideHeartRateOnLockScreen)
     }
 
     @Test
@@ -52,6 +53,7 @@ class DisplaySettingsTest {
             keepScreenOn = false,
             dimWhenLocked = true,
             holdOrientationWhenLocked = false,
+            hideHeartRateOnLockScreen = true,
         )
         val kept = DisplaySettingsForm.write(settings)
         assertEquals(settings, DisplaySettingsForm.read(kept))

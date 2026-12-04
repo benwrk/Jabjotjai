@@ -69,6 +69,8 @@ class ScaleLadder(
  * @param dimWhenLocked the screen is turned down while the monitor is locked
  * @param holdOrientationWhenLocked the screen keeps its orientation while the monitor is locked,
  *   however the device is turned
+ * @param hideHeartRateOnLockScreen on the device's lock screen the notification says only that a
+ *   recording is running, and for how long
  */
 data class DisplaySettings(
     val traces: List<ChartTrace> = DEFAULT_CHART_TRACES,
@@ -84,6 +86,7 @@ data class DisplaySettings(
     val keepScreenOn: Boolean = true,
     val dimWhenLocked: Boolean = false,
     val holdOrientationWhenLocked: Boolean = true,
+    val hideHeartRateOnLockScreen: Boolean = false,
 )
 
 /** Where a band's middle line sits, in sample units, and which step of its ladder it draws at. */

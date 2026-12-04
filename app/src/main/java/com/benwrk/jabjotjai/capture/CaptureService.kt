@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.capture
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -98,6 +99,9 @@ class CaptureService : Service() {
     // Touched only on the main thread.
     private var running = false
     private var wakeLock: PowerManager.WakeLock? = null
+
+    /** When the recording started, as Main's card counts it: its first segment's start. Null until known. */
+    private var recordingStartWallMs: Long? = null
 
     /**
      * Whether this service holds [CaptureRecovery] off the segment it is capturing: set on the main
@@ -219,6 +223,7 @@ class CaptureService : Service() {
             newSegment.start(header)
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
+            liveScope.launch { recordingStartWallMs = startOfRecording(file, header) }
             liveScope.launch { keepNotificationCurrent() }
             liveScope.launch { sayWhenNothingIsReceived() }
             liveScope.launch { beepWhileWanted() }
@@ -368,6 +373,7 @@ class CaptureService : Service() {
         Capture.publishBeepError(null)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
+        recordingStartWallMs = null
     }
 
     override fun onDestroy() {
@@ -476,10 +482,18 @@ class CaptureService : Service() {
      * (developer.android.com/develop/ui/views/notifications/build-notification, read 2026-11-27),
      * so it posts at most once a second, and only when what it says has changed;
      * see [NotificationContent.of] for what is left out while the screen is off.
+     *
+     * While the user hides the heart rate on the lock screen, what it says there is posted in place of the
+     * rest for as long as the lock screen shows, and already while the screen is off, so that it is there
+     * when the screen wakes. Marking the notification private would leave that to a setting of the
+     * device's, whether the user "has allowed notifications to be shown atop a securely locked screen in
+     * their full "private" form" (`Settings.Secure.LOCK_SCREEN_ALLOW_PRIVATE_NOTIFICATIONS`, SDK 37
+     * source, read 2026-12-05): where they are allowed, the heart rate would show.
      */
     private suspend fun keepNotificationCurrent() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
+        val keyguard = getSystemService(KeyguardManager::class.java)
         var shown: NotificationWords? = null
         var couldShow = true
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
@@ -492,7 +506,11 @@ class CaptureService : Service() {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
                 spaceLookedAtMonoNs = nowMonoNs
             }
-            val words = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value).words(this)
+            val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
+            // `isKeyguardLocked` "Returns whether the lock screen (also known as Keyguard) is showing",
+            // whether or not it asks for a PIN (`KeyguardManager`, SDK 37 source, read 2026-12-05).
+            val hidden = DisplaySettingsStore.settings.value.hideHeartRateOnLockScreen && (!power.isInteractive || keyguard.isKeyguardLocked)
+            val words = if (hidden) content.wordsOnLockScreen(this, recordingStartWallMs?.let { SystemDeviceClock.wallMs() - it }) else content.words(this)
             // Posted again once notifications can show again, as after Turn on (decision `0046`):
             // one posted while they could not was dropped, and the words may not change for a while,
             // as while the sensor is connecting.
@@ -504,6 +522,18 @@ class CaptureService : Service() {
                 shown = words
             }
             delay(NOTIFICATION_UPDATE_MS.milliseconds)
+        }
+    }
+
+    /**
+     * When the recording whose newest segment is [file], with [header], started: its first segment's
+     * start. Null if that cannot be read.
+     */
+    private suspend fun startOfRecording(file: File, header: HeaderRecord): Long? = if (header.continues == null) {
+        header.start.wallMs
+    } else {
+        withContext(Dispatchers.IO) {
+            RecordingIndex.read(RecordingStorage.rawDirectory(this@CaptureService)).recordings.firstOrNull { it.holds(file) }?.startWallMs
         }
     }
 
@@ -589,9 +619,10 @@ class CaptureService : Service() {
             // every later notification sorted ahead of this one, until its icon fell behind the
             // three the status bar shows (seen 2026-11-27).
             .setWhen(SystemDeviceClock.wallMs())
-            // The owner's choice: heart rate shows on the lock screen. PUBLIC is documented as "Show
-            // this notification in its entirety on all lockscreens" (Notification.VISIBILITY_PUBLIC,
-            // SDK 37 source, read 2026-11-27).
+            // The owner's choice: heart rate shows on the lock screen, unless the user hides it there,
+            // when what is posted leaves it out. PUBLIC is documented as "Show this notification in its
+            // entirety on all lockscreens" (Notification.VISIBILITY_PUBLIC, SDK 37 source, read
+            // 2026-11-27).
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
             .setOngoing(true)

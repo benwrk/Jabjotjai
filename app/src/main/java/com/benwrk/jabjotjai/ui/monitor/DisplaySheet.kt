@@ -140,6 +140,13 @@ fun DisplaySheet(
                     )
                     HorizontalDivider()
                     SwitchRow(
+                        title = stringResource(R.string.display_hide_heart_rate),
+                        hint = stringResource(R.string.display_hide_heart_rate_hint),
+                        checked = settings.hideHeartRateOnLockScreen,
+                        onCheckedChange = { hide -> onChange { it.copy(hideHeartRateOnLockScreen = hide) } },
+                    )
+                    HorizontalDivider()
+                    SwitchRow(
                         title = stringResource(R.string.display_keep_screen_on),
                         hint = stringResource(R.string.display_keep_screen_on_hint),
                         checked = settings.keepScreenOn,

@@ -215,6 +215,8 @@
     <string name="signal_rr">RR</string>
     <string name="display_beep_background">Keep beeping in the background</string>
     <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery.</string>
+    <string name="display_hide_heart_rate">Hide heart rate on the lock screen</string>
+    <string name="display_hide_heart_rate_hint">While the device is locked, the notification says only that a recording is running, and for how long.</string>
     <string name="display_keep_screen_on">Keep the screen on</string>
     <string name="display_keep_screen_on_hint">The screen stays on while the monitor shows. Off, it goes off after the device\'s own screen timeout.</string>
     <string name="display_lock_dim">Dim the screen while locked</string>
@@ -227,6 +229,10 @@
          for the sensor" in its notification. -->
     <string name="waiting_for_sensor">Waiting for the sensor: put the strap on, electrodes moistened</string>
     <string name="capture_notification_waiting">Put the strap on to start recording</string>
+    <!-- The whole notification on the lock screen while the heart rate is hidden there; %1$s is how long
+         the recording has run, such as "2h15m", and the second is for its first minute. -->
+    <string name="capture_notification_running_for">Recording for %1$s</string>
+    <string name="capture_notification_running">Recording</string>
     <string name="capture_notification_hr">%1$d bpm</string>
     <string name="capture_notification_hr_none">— bpm</string>
     <string name="capture_notification_rr">RR %1$d ms</string>

@@ -82,6 +82,7 @@ object DisplaySettingsForm {
     private const val KEEP_SCREEN_ON = "keep_screen_on"
     private const val DIM_WHEN_LOCKED = "dim_when_locked"
     private const val HOLD_ORIENTATION_WHEN_LOCKED = "hold_orientation_when_locked"
+    private const val HIDE_HEART_RATE_ON_LOCK_SCREEN = "hide_heart_rate_on_lock_screen"
 
     // Kept by 0.8 and earlier in place of the traces, and read only to make traces of them.
 
@@ -125,6 +126,7 @@ object DisplaySettingsForm {
             keepScreenOn = boolean(KEEP_SCREEN_ON, defaults.keepScreenOn),
             dimWhenLocked = boolean(DIM_WHEN_LOCKED, defaults.dimWhenLocked),
             holdOrientationWhenLocked = boolean(HOLD_ORIENTATION_WHEN_LOCKED, defaults.holdOrientationWhenLocked),
+            hideHeartRateOnLockScreen = boolean(HIDE_HEART_RATE_ON_LOCK_SCREEN, defaults.hideHeartRateOnLockScreen),
         )
     }
 
@@ -143,6 +145,7 @@ object DisplaySettingsForm {
         KEEP_SCREEN_ON to settings.keepScreenOn,
         DIM_WHEN_LOCKED to settings.dimWhenLocked,
         HOLD_ORIENTATION_WHEN_LOCKED to settings.holdOrientationWhenLocked,
+        HIDE_HEART_RATE_ON_LOCK_SCREEN to settings.hideHeartRateOnLockScreen,
     )
 
     /**

@@ -8,12 +8,13 @@ import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.ui.Durations
 
 /**
- * What the recording's notification is posted with: its [title] and [text], and the heart rate its
- * icon and its status-bar chip show, or null for neither. Equal ones need not be posted again.
+ * What the recording's notification is posted with: its [title] and [text], if any, and the heart rate
+ * its icon and its status-bar chip show, or null for neither. Equal ones need not be posted again.
  */
-data class NotificationWords(val title: String, val text: String, val bpm: Int?)
+data class NotificationWords(val title: String, val text: String?, val bpm: Int?)
 
 /**
  * What the recording's notification and Main's card for the running recording say, taken from the raw
@@ -105,7 +106,25 @@ data class NotificationContent(
         )
     }
 
+    /**
+     * The notification on the lock screen of a user who hides the heart rate there: only that a recording
+     * is running, and for how long, [lengthMs], in whole minutes, or null if that is not known. While
+     * [waiting] it says that instead, since nothing is being recorded then.
+     */
+    fun wordsOnLockScreen(context: Context, lengthMs: Long?): NotificationWords {
+        if (waiting) return words(context)
+        val wholeMinutesMs = (lengthMs ?: 0) / MINUTE_MS * MINUTE_MS
+        val title = if (wholeMinutesMs > 0) {
+            context.getString(R.string.capture_notification_running_for, Durations.short(context.resources, wholeMinutesMs))
+        } else {
+            context.getString(R.string.capture_notification_running)
+        }
+        return NotificationWords(title, text = null, bpm = null)
+    }
+
     companion object {
+        private const val MINUTE_MS = 60_000L
+
         /** A megabyte in SI units, as Android's formatter writes sizes (`Formatter`, SDK 37 source, read 2026-12-01). */
         private const val MEGABYTE = 1_000_000L
 

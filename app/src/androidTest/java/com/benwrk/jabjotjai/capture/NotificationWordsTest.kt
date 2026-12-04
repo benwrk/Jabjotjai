@@ -65,6 +65,19 @@ class NotificationWordsTest {
     }
 
     @Test
+    fun onALockScreenThatHidesTheHeartRateItSaysOnlyThatARecordingRunsAndForHowLong() {
+        fun onLockScreen(lengthMs: Long?) = content.copy(spaceLeftBytes = 500_000_000).wordsOnLockScreen(context, lengthMs)
+        val minuteMs = 60_000L
+        assertEquals(NotificationWords("Recording for 2h15m", text = null, bpm = null), onLockScreen(135 * minuteMs + 59_999))
+        assertEquals("Recording for 1m", onLockScreen(minuteMs).title)
+        // In its first minute, and while it is not known when the recording started.
+        assertEquals("Recording", onLockScreen(minuteMs - 1).title)
+        assertEquals("Recording", onLockScreen(null).title)
+        // Nothing is being recorded while it waits, which the lock screen says too.
+        assertEquals("Waiting for the sensor", content.copy(waiting = true).wordsOnLockScreen(context, 135 * minuteMs).title)
+    }
+
+    @Test
     fun whatMostNeedsDoingComesFirstAndAFileThatCannotBeReadShowsNoHeartRateInItsIcon() {
         val left = Formatter.formatShortFileSize(context, 500_000_000)
         assertEquals("$left left on this device · Gaps 2 · Battery 90% · Contact OK", content.copy(spaceLeftBytes = 500_000_000).words(context).text)
