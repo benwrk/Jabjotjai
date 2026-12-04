@@ -63,7 +63,7 @@ fun DevicePickerScreen(
     val spacing = MaterialTheme.spacing
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
 
-    LaunchedEffect(Unit) { viewModel.scan() }
+    LaunchedEffect(Unit) { viewModel.open() }
 
     Column(modifier.fillMaxSize().padding(horizontal = spacing.large)) {
         Panel(Modifier.fillMaxWidth()) {

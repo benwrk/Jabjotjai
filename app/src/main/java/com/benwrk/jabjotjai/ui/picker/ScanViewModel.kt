@@ -28,7 +28,16 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableError = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = mutableError.asStateFlow()
 
+    /** The picker's last scan, running or done; null while the picker is closed. */
     private var job: Job? = null
+
+    /**
+     * Scans as the picker opens. Called again while it is open, as when the device is turned and the
+     * activity is recreated, it leaves the scan and what it has found as they are.
+     */
+    fun open() {
+        if (job == null) scan()
+    }
 
     fun scan() {
         job?.cancel()
@@ -55,12 +64,13 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun stopScan() {
+    /** Ends the scan as the picker closes, rather than letting it run on until it times out. */
+    fun close() {
         job?.cancel()
         job = null
     }
 
-    override fun onCleared() = stopScan()
+    override fun onCleared() = close()
 
     private companion object {
         const val SCAN_MS = 30_000L

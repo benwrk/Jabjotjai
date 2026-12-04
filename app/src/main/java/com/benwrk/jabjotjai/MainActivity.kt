@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -242,6 +241,8 @@ private fun App(
     // What was read of a viewed recording is let go once it is no longer viewed. The page is kept
     // across the activity being recreated, so a rotation does not read it again.
     LaunchedEffect(page) { if (page !is Page.View) viewerViewModel.close() }
+    // Likewise the picker's scan ends with the picker, and goes on as the device is turned.
+    LaunchedEffect(page) { if (page != Page.Picker) scanViewModel.close() }
     // The notification's Stop asks on the monitor.
     LaunchedEffect(stopAsked) { if (stopAsked) monitorOpen = true }
     val monitored = running?.takeIf { monitorOpen || stopAsked }
@@ -349,8 +350,6 @@ private fun App(
 
                 Page.Picker -> {
                     BackHandler { page = Page.Main }
-                    // The scan ends with the picker, rather than running on behind Main until it times out.
-                    DisposableEffect(Unit) { onDispose { scanViewModel.stopScan() } }
                     Column {
                         ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { page = Page.Main })
                         BluetoothPermissionGate {
@@ -360,7 +359,6 @@ private fun App(
                                 onPick = { sensor ->
                                     // The picker chooses the sensor; New recording on Main starts with it, the
                                     // one way to start (`docs/spec.md` 0.11 item 3).
-                                    scanViewModel.stopScan()
                                     recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
                                     page = Page.Main
                                 },

@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import java.util.Collections
 import kotlin.time.Duration.Companion.milliseconds
@@ -191,7 +192,11 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             ).also { sentHr += it }
         }
 
-    override fun searchForDevice(): Flow<PolarDeviceInfo> = flowOf(info)
+    /** How many scans have looked for it. */
+    var searches = 0
+        private set
+
+    override fun searchForDevice(): Flow<PolarDeviceInfo> = flowOf(info).onStart { searches++ }
 
     /**
      * Drops out, as when the device's Bluetooth is switched off: the app is told the sensor
