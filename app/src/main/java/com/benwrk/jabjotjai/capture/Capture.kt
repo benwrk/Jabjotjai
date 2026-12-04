@@ -187,5 +187,25 @@ object Capture {
         context.startService(CaptureService.stopIntent(context))
     }
 
+    /**
+     * Starts the running capture service once more, now that the app is on screen, so that the beat
+     * beep can be heard once the app is left. Nothing about the recording changes.
+     *
+     * Android 17 silences what an app targeting it plays in the background unless it runs a
+     * foreground service "started in response to a user-initated operation or while the app is
+     * visible to the user" (developer.android.com/about/versions/17/changes/bg-audio, read
+     * 2026-12-05). The service of a recording that resumed by itself was started in the background;
+     * started again now, it counts as started on screen (decision `0056`).
+     */
+    fun appOnScreen(context: Context) {
+        try {
+            context.startService(CaptureService.onScreenIntent(context))
+        } catch (e: IllegalStateException) {
+            // Refused as a start from the background, the app having been left meanwhile. Only the
+            // beep in the background is at stake, and a crash would stop the recording.
+            Log.w(TAG, "the operating system refused to start the capture service again", e)
+        }
+    }
+
     private const val TAG = "Capture"
 }

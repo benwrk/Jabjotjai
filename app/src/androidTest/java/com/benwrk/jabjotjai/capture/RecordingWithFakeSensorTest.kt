@@ -266,6 +266,32 @@ class RecordingWithFakeSensorTest {
         context.getSystemService(NotificationManager::class.java).activeNotifications
             .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
 
+    /**
+     * The app coming on screen starts the capture service again for the beep's sake (decision
+     * `0056`), which the recording must not notice: not while it runs, and not while it ends. That
+     * the beep is then heard in the background cannot be tested here: Android lets a process under
+     * instrumentation play in the background whatever its services may
+     * (`ActivityManager.PROCESS_CAPABILITY_INSTRUMENTATION_DEFAULTS`, SDK 37 source, read 2026-12-05).
+     */
+    @Test
+    fun theAppComingOnScreenLeavesTheRecordingAlone() {
+        val file = startRecording()
+        await("frames before") { records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 } }
+        Capture.appOnScreen(context)
+        val before = records(file).count { it is EcgRecord }
+        await("more frames in the same file") { records(file).takeIf { written -> written.count { it is EcgRecord } >= before + 3 } }
+        assertEquals(file, (Capture.state.value as? CaptureState.Running)?.file)
+
+        Capture.stop(context)
+        Capture.appOnScreen(context)
+        await("the end record") { records(file).lastOrNull() as? EndRecord }
+        await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+
+        val written = records(file)
+        assertEquals(listOf(CaptureService.STOP_BY_USER), written.filterIsInstance<EndRecord>().map { it.reason })
+        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+    }
+
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
         return await("the recording to start") { (Capture.state.value as? CaptureState.Running)?.file }

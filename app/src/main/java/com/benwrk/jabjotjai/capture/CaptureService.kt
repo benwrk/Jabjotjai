@@ -130,7 +130,14 @@ class CaptureService : Service() {
             ACTION_STOP -> stop(STOP_BY_USER)
             // A null intent is the operating system re-creating the service after killing its
             // process (START_STICKY, below): resume if nobody chose that stop (decision 0013).
-            null -> if (!running) resumeAfterRestart(startId)
+            //
+            // ON_SCREEN asks a running service for nothing: the start itself was the point
+            // ([Capture.appOnScreen]). One still on its way when the process is killed comes in the
+            // null intent's place, which is sent only "if there are not any pending start commands to
+            // be delivered to the service" (Service.START_STICKY, developer.android.com/reference/
+            // android/app/Service, read 2026-12-05), so it resumes the recording too. While a segment
+            // is ending, the service is left to finish by itself.
+            null, ACTION_ON_SCREEN -> if (!running && !holdingRecovery.get()) resumeAfterRestart(startId)
             else -> if (!running) stopSelf(startId)
         }
         // Re-created if its process is killed while it is started (Service.START_STICKY).
@@ -653,6 +660,7 @@ class CaptureService : Service() {
         private const val TAG = "CaptureService"
         private const val ACTION_START = "com.benwrk.jabjotjai.action.START_CAPTURE"
         private const val ACTION_STOP = "com.benwrk.jabjotjai.action.STOP_CAPTURE"
+        private const val ACTION_ON_SCREEN = "com.benwrk.jabjotjai.action.ON_SCREEN"
         private const val STOP_REQUEST_CODE = 1
         private const val EXTRA_SENSOR_ID = "sensor_id"
         private const val EXTRA_SENSOR_NAME = "sensor_name"
@@ -699,5 +707,8 @@ class CaptureService : Service() {
                 .putExtra(EXTRA_RESUMED_NOTICE, resumedNotice)
 
         fun stopIntent(context: Context): Intent = Intent(context, CaptureService::class.java).setAction(ACTION_STOP)
+
+        /** Asks nothing of the service: [Capture.appOnScreen] says what starting it again is for. */
+        fun onScreenIntent(context: Context): Intent = Intent(context, CaptureService::class.java).setAction(ACTION_ON_SCREEN)
     }
 }

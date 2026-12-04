@@ -32,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
@@ -65,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -111,6 +115,12 @@ class MainActivity : ComponentActivity() {
         askToStopIf(intent)
         // Not when recreated: the intent it was started with comes back, already acted on.
         resumeIf(intent, recreated = savedInstanceState != null)
+        // Each time the app comes on screen during a recording, and when one starts while it is.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                Capture.state.collect { if (it is CaptureState.Running) Capture.appOnScreen(this@MainActivity) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
