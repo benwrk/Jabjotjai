@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -115,6 +115,7 @@ import kotlinx.coroutines.withContext
  * @param onViewRecording opens a recording in the monitor, by its id
  * @param justStarted that a recording was just started, here or in the picker, so its card comes in
  *   where the start was and says so; [onStartShown] once it has
+ * @param listState where the list is scrolled to, kept while another page is open
  */
 @Composable
 fun MainScreen(
@@ -130,6 +131,7 @@ fun MainScreen(
     onResume: (RunningCapture) -> Unit,
     justStarted: Boolean,
     onStartShown: () -> Unit,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -190,7 +192,6 @@ fun MainScreen(
     val today = RecordingText.day(System.currentTimeMillis())
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
-    val listState = rememberLazyListState()
     // The day of each of the list's items, in the order the list below emits them, for the fast
     // scroller's bubble: the top, then each day's heading and its recordings, then any unreadable files.
     val itemDays = buildList {

@@ -9,13 +9,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalResources
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 
 /**
  * Shows each of [viewModel]'s notices once, in [snackbar], with Undo or Restore where the notice
- * has one, and does what that action asks. Main and the bin each call it with their own snackbar.
+ * has one, and does what that action asks. Main and the bin each call it with their own snackbar, and
+ * it shows them only on the page the app is on, as the other may be composed beside it.
  */
 @Composable
 fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
+    if (!LocalPageShown.current) return
     val notice by viewModel.notice.collectAsState()
     // LocalResources, unlike LocalContext's, follows a configuration change such as the language.
     val resources = LocalResources.current

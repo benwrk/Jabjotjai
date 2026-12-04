@@ -102,6 +102,7 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import kotlinx.coroutines.delay
@@ -160,9 +161,8 @@ private fun Monitor(
     modifier: Modifier,
 ) {
     val finished = viewed != null
-    HideStatusBar()
-    // The beep follows the monitor only for the running recording.
-    if (!finished) ReportMonitorVisible()
+    // Whether this is the page the app is on, rather than one giving way to another (see PageHost).
+    val pageShown = LocalPageShown.current
     // Collected only while the screen is started, and the view model reads only while it is collected.
     val liveWaves = viewModel.snapshot.collectAsStateWithLifecycle()
     val live = viewModel.live.collectAsStateWithLifecycle()
@@ -171,8 +171,6 @@ private fun Monitor(
     val readError by viewModel.readError.collectAsStateWithLifecycle()
     val beepError by Capture.beepError.collectAsStateWithLifecycle()
     val settings = viewModel.displaySettings.collectAsStateWithLifecycle()
-    KeepScreenOnWhile(settings.value.keepScreenOn)
-    MediaVolumeKeys(enabled = settings.value.beep && !finished)
     val frameClock = rememberFrameClock()
     val secondsClock = rememberSecondsClock()
     val pxPerMm = rememberPxPerMm()
@@ -201,9 +199,8 @@ private fun Monitor(
     // Locked against stray touches, as during exercise (see LockLayer), and kept so across a rotation.
     var locked by rememberSaveable { mutableStateOf(false) }
     var lockSlot by remember { mutableStateOf(Rect.Zero) }
-    DimWhile(locked && settings.value.dimWhenLocked)
-    HoldOrientationWhile(locked && settings.value.holdOrientationWhenLocked)
-    HideNavigationWhile(locked)
+    // Not while this page gives way to another, which may be a monitor too, with the window its own.
+    if (pageShown) MonitorWindow(settings.value, locked, finished)
 
     // Heart-rate and RR rows draw on the capture service's reading, which holds their whole history.
     // A finished recording's whole history is in its earlier trends.
@@ -317,7 +314,7 @@ private fun Monitor(
         }
     }
 
-    if (showDisplaySheet) {
+    if (showDisplaySheet && pageShown) {
         DisplaySheet(
             settings = settings.value,
             stepInUse = { index -> scales.getOrNull(index)?.value?.index },
@@ -326,6 +323,22 @@ private fun Monitor(
             onDismiss = { showDisplaySheet = false },
         )
     }
+}
+
+/**
+ * What the monitor asks of its window and of the device while it is the page shown: its status bar
+ * hidden, the screen kept on if set to, and, for the running recording alone, the beep and the volume
+ * keys that set it; and while [locked], what locking asks.
+ */
+@Composable
+private fun MonitorWindow(settings: DisplaySettings, locked: Boolean, finished: Boolean) {
+    HideStatusBar()
+    if (!finished) ReportMonitorVisible()
+    KeepScreenOnWhile(settings.keepScreenOn)
+    MediaVolumeKeys(enabled = settings.beep && !finished)
+    DimWhile(locked && settings.dimWhenLocked)
+    HoldOrientationWhile(locked && settings.holdOrientationWhenLocked)
+    HideNavigationWhile(locked)
 }
 
 /**

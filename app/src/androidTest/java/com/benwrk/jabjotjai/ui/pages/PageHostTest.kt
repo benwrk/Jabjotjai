@@ -1,0 +1,174 @@
+package com.benwrk.jabjotjai.ui.pages
+
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Moving between pages, and the back gesture that previews the page it leads to, driven as the
+ * operating system drives it. Which pages are composed is read from the pages themselves, since the
+ * one previewed is kept from a screen reader. Run on a device or an emulator; CI's build runs only the
+ * unit tests.
+ */
+@RunWith(AndroidJUnit4::class)
+class PageHostTest {
+
+    /** The scale the device's settings give animations; 0 removes them. */
+    private val motion = object : MotionDurationScale {
+        override var scaleFactor = 1f
+    }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(effectContext = motion))
+
+    private var stack by mutableStateOf(PageStack().opened(Page.Bin))
+    private val composed = mutableSetOf<Page>()
+    private var backs = 0
+    private var taps = 0
+    private var binTakesBack by mutableStateOf(false)
+
+    private fun show() {
+        rule.setContent {
+            PageHost(
+                stack,
+                onBack = {
+                    backs++
+                    stack = stack.closed(stack.top)
+                },
+            ) { page ->
+                DisposableEffect(page) {
+                    composed += page
+                    onDispose { composed -= page }
+                }
+                if (page == Page.Bin) BackHandler(enabled = binTakesBack) { binTakesBack = false }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Button(onClick = {
+                        taps++
+                        stack = if (page == Page.Main) stack.opened(Page.Bin) else stack.closed(page)
+                    }) { Text(page.key) }
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun gesture(progress: Float?, end: () -> Unit = {}) {
+        rule.runOnUiThread {
+            val dispatcher = rule.activity.onBackPressedDispatcher
+            if (progress != null) {
+                dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 500f, 0f, BackEventCompat.EDGE_LEFT))
+                dispatcher.dispatchOnBackProgressed(BackEventCompat(200f, 500f, progress, BackEventCompat.EDGE_LEFT))
+            }
+            end()
+        }
+        rule.waitForIdle()
+    }
+
+    private val letGo = { rule.activity.onBackPressedDispatcher.onBackPressed() }
+    private val letGoEarly = { rule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+
+    @Test
+    fun theGestureShowsThePageUnderAndLetGoEarlyPutsItBack() {
+        show()
+        assertEquals(setOf<Page>(Page.Bin), composed)
+
+        gesture(0.5f)
+        assertEquals(setOf(Page.Bin, Page.Main), composed)
+
+        gesture(null, letGoEarly)
+        assertEquals(setOf<Page>(Page.Bin), composed)
+        assertEquals(0, backs)
+    }
+
+    @Test
+    fun theGestureLetGoLaterClosesThePage() {
+        show()
+        gesture(0.5f)
+        gesture(null, letGo)
+        assertEquals(1, backs)
+        assertEquals(PageStack(), stack)
+        assertEquals(setOf<Page>(Page.Main), composed)
+    }
+
+    @Test
+    fun aPageThatTakesBackItselfIsNotDrawnAway() {
+        binTakesBack = true
+        show()
+        gesture(0.5f)
+        assertEquals(setOf<Page>(Page.Bin), composed)
+        gesture(null, letGo)
+        assertEquals(0, backs)
+        assertEquals(false, binTakesBack)
+    }
+
+    @Test
+    fun withAnimationsRemovedThePageChangesAtOnceAndStillFollowsTheFinger() {
+        motion.scaleFactor = 0f
+        show()
+        gesture(0.5f)
+        assertEquals(setOf(Page.Bin, Page.Main), composed)
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { letGo() }
+        // A frame to compose the change, one to end the move, and one to let the page left go.
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals(1, backs)
+        assertEquals(setOf<Page>(Page.Main), composed)
+    }
+
+    @Test
+    fun aGestureOutlivingItsPageClosesNothing() {
+        stack = PageStack().opened(Page.Recording("a")).opened(Page.View("a"))
+        show()
+        gesture(0.5f)
+        // As when the recording ends while its monitor is being drawn away.
+        stack = PageStack().opened(Page.Recording("a"))
+        rule.waitForIdle()
+        gesture(null, letGo)
+        assertEquals(0, backs)
+        assertEquals(setOf<Page>(Page.Recording("a")), composed)
+    }
+
+    @Test
+    fun aPageOnItsWayOutTakesNoTouch() {
+        stack = PageStack()
+        show()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals(1, taps)
+        assertEquals(setOf(Page.Main, Page.Bin), composed)
+
+        // Back at once: the bin is drawn over Main until it has gone, and a second tap would reach it.
+        rule.runOnUiThread { stack = PageStack() }
+        rule.mainClock.advanceTimeBy(50)
+        rule.onRoot().performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals(1, taps)
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(setOf<Page>(Page.Main), composed)
+    }
+}

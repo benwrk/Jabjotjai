@@ -6,24 +6,26 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +48,10 @@ import com.benwrk.jabjotjai.ui.components.rememberNotificationsAsk
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
 import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
+import com.benwrk.jabjotjai.ui.pages.Page
+import com.benwrk.jabjotjai.ui.pages.PageHost
+import com.benwrk.jabjotjai.ui.pages.PageStack
 import com.benwrk.jabjotjai.ui.picker.DevicePickerScreen
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
 import com.benwrk.jabjotjai.ui.recordings.BinScreen
@@ -164,42 +170,8 @@ internal object ResumeRequest {
     }
 }
 
-/** What the app shows when the running recording's monitor is not on screen. */
-private sealed interface Page {
-    data object Main : Page
-    data object Picker : Page
-    data object Bin : Page
-    data class Recording(val recordingId: String) : Page
-
-    /**
-     * A finished recording, played back in the monitor; Back returns to its page, or to Main when
-     * it was opened [fromMain], by the View on its row there.
-     */
-    data class View(val recordingId: String, val fromMain: Boolean = false) : Page
-}
-
-/** Keeps the page across the activity being recreated, as one string. */
-private val PageSaver = Saver<Page, String>(
-    save = { page ->
-        when (page) {
-            Page.Main -> "main"
-            Page.Picker -> "picker"
-            Page.Bin -> "bin"
-            is Page.Recording -> "recording:" + page.recordingId
-            is Page.View -> (if (page.fromMain) "view-from-main:" else "view:") + page.recordingId
-        }
-    },
-    restore = { saved ->
-        when {
-            saved == "picker" -> Page.Picker
-            saved == "bin" -> Page.Bin
-            saved.startsWith("recording:") -> Page.Recording(saved.removePrefix("recording:"))
-            saved.startsWith("view:") -> Page.View(saved.removePrefix("view:"))
-            saved.startsWith("view-from-main:") -> Page.View(saved.removePrefix("view-from-main:"), fromMain = true)
-            else -> Page.Main
-        }
-    },
-)
+/** Keeps where the app is across the activity being recreated, as one string. */
+private val PageStackSaver = Saver<PageStack, String>(save = { it.save() }, restore = PageStack::restore)
 
 @Composable
 private fun App(
@@ -213,15 +185,16 @@ private fun App(
     val running = state as? CaptureState.Running
     val stopAskedAbout by StopQuestion.askedAbout.collectAsState()
     val stopAsked = StopQuestion.isFor(state, stopAskedAbout)
-    var page by rememberSaveable(stateSaver = PageSaver) { mutableStateOf(Page.Main) }
 
     // The running recording's monitor shows only when asked for: by a tap on its card on Main, or by
     // the notification's Stop, which asks there. Starting a recording stays on Main, where the card
     // to start one becomes the running one's, and the app comes back as it was left, the monitor
     // included, which `rememberSaveable` keeps across a rotation and the activity being recreated
     // (decision `0039`). [wasRunning] lets the recording's end be seen once.
-    var monitorOpen by rememberSaveable { mutableStateOf(false) }
+    var stack by rememberSaveable(stateSaver = PageStackSaver) { mutableStateOf(PageStack()) }
     var wasRunning by rememberSaveable { mutableStateOf(false) }
+    // Kept here, so that Main comes back, and is previewed by a back gesture, where it was left.
+    val mainList = rememberLazyListState()
     // A recording just started, by New recording or by Resume, until Main has shown its card coming in
     // and said so; let go if the start fails instead.
     var justStarted by rememberSaveable { mutableStateOf(false) }
@@ -234,21 +207,19 @@ private fun App(
             // The recording ended: back to Main, whichever page it was started from, unless another
             // recording is being viewed, which goes on (`docs/spec.md` 0.8 item 11).
             wasRunning = false
-            monitorOpen = false
-            if (page !is Page.View) page = Page.Main
+            stack = stack.afterRecording()
         }
     }
-    // What was read of a viewed recording is let go once it is no longer viewed. The page is kept
-    // across the activity being recreated, so a rotation does not read it again.
-    LaunchedEffect(page) { if (page !is Page.View) viewerViewModel.close() }
-    // Likewise the picker's scan ends with the picker, and goes on as the device is turned.
-    LaunchedEffect(page) { if (page != Page.Picker) scanViewModel.close() }
     // The notification's Stop asks on the monitor.
-    LaunchedEffect(stopAsked) { if (stopAsked) monitorOpen = true }
-    val monitored = running?.takeIf { monitorOpen || stopAsked }
+    LaunchedEffect(stopAsked) { if (stopAsked) stack = stack.withMonitor() }
+    val shown = when {
+        running == null -> stack.closed(Page.Monitor)
+        stopAsked -> stack.withMonitor()
+        else -> stack
+    }
 
     // Main needs no Bluetooth; Start asks for it, and a refusal leads to the picker's explanation.
-    val withBluetooth = rememberBluetoothRequest(onRefused = { page = Page.Picker })
+    val withBluetooth = rememberBluetoothRequest(onRefused = { stack = PageStack().opened(Page.Picker) })
     // Before a recording the user starts, notifications that are off are asked about (decision
     // `0046`); the automatic resumes and the notice's own Resume start without asking.
     val notificationsAsk = rememberNotificationsAsk()
@@ -297,22 +268,14 @@ private fun App(
     }
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
-    // chart can reach under the cut-out (see MonitorScreen); every other screen keeps clear of both.
+    // chart can reach under the cut-out (see MonitorScreen); every other page keeps clear of both. It
+    // keeps clear of the system bars even while they are hidden, so that one shown behind the monitor,
+    // which hides them, does not move as they come back.
+    val clearOfBars = Modifier.windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
     Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0)) { frame ->
-        val insets = if (monitored != null || page is Page.View) Modifier else Modifier.windowInsetsPadding(ScaffoldDefaults.contentWindowInsets)
         // [frame] is only what the Scaffold's own bars take, none so far.
-        Box(Modifier.fillMaxSize().padding(frame).then(insets)) {
-            if (monitored != null) {
-                // Back goes to Main, where the running recording's card is, so never to the page the
-                // monitor was opened over; a recording being viewed goes on (`docs/spec.md` 0.8 item 11).
-                BackHandler {
-                    monitorOpen = false
-                    if (page !is Page.View) page = Page.Main
-                }
-                MonitorScreen(viewModel = monitorViewModel, running = monitored, onStop = { Capture.stop(context) })
-                return@Box
-            }
-            when (val current = page) {
+        PageHost(shown, onBack = { stack = shown.closed(shown.top) }, modifier = Modifier.padding(frame)) { page ->
+            when (page) {
                 Page.Main -> MainScreen(
                     viewModel = recordingsViewModel,
                     running = running,
@@ -329,11 +292,11 @@ private fun App(
                             }
                         }
                     },
-                    onScan = { page = Page.Picker },
-                    onOpenMonitor = { monitorOpen = true },
-                    onOpenRecording = { page = Page.Recording(it) },
-                    onViewRecording = { page = Page.View(it, fromMain = true) },
-                    onOpenBin = { page = Page.Bin },
+                    onScan = { stack = stack.opened(Page.Picker) },
+                    onOpenMonitor = { stack = stack.withMonitor() },
+                    onOpenRecording = { stack = stack.opened(Page.Recording(it)) },
+                    onViewRecording = { stack = stack.opened(Page.View(it)) },
+                    onOpenBin = { stack = stack.opened(Page.Bin) },
                     // Resume asks for Bluetooth as New recording does: Android can take it back from
                     // an app left unused, and without it the capture service cannot start.
                     onResume = { stopped ->
@@ -346,12 +309,15 @@ private fun App(
                     },
                     justStarted = justStarted,
                     onStartShown = { justStarted = false },
+                    listState = mainList,
+                    modifier = clearOfBars,
                 )
 
                 Page.Picker -> {
-                    BackHandler { page = Page.Main }
-                    Column {
-                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { page = Page.Main })
+                    // The scan ends with the picker, not with the activity as the device is turned.
+                    DisposableEffect(Unit) { onDispose { if (Page.Picker !in stack.pages) scanViewModel.close() } }
+                    Column(clearOfBars) {
+                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) })
                         BluetoothPermissionGate {
                             DevicePickerScreen(
                                 viewModel = scanViewModel,
@@ -360,45 +326,49 @@ private fun App(
                                     // The picker chooses the sensor; New recording on Main starts with it, the
                                     // one way to start (`docs/spec.md` 0.11 item 3).
                                     recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
-                                    page = Page.Main
+                                    stack = stack.closed(page)
                                 },
                             )
                         }
                     }
                 }
 
-                is Page.Recording -> {
-                    BackHandler { page = Page.Main }
-                    RecordingScreen(
-                        viewModel = recordingsViewModel,
-                        recordingId = current.recordingId,
-                        running = running,
-                        onBack = { page = Page.Main },
-                        onOpenMonitor = { monitorOpen = true },
-                        onView = { page = Page.View(current.recordingId) },
-                    )
-                }
+                is Page.Recording -> RecordingScreen(
+                    viewModel = recordingsViewModel,
+                    recordingId = page.recordingId,
+                    running = running,
+                    onBack = { stack = stack.closed(page) },
+                    onOpenMonitor = { stack = stack.withMonitor() },
+                    onView = { stack = stack.opened(Page.View(page.recordingId)) },
+                    modifier = clearOfBars,
+                )
 
                 is Page.View -> {
-                    val back = { page = if (current.fromMain) Page.Main else Page.Recording(current.recordingId) }
-                    BackHandler(onBack = back)
+                    val back = { stack = stack.closed(page) }
+                    // What was read of the recording is let go once none is viewed, rather than as the
+                    // activity is recreated, so a rotation does not read it again.
+                    DisposableEffect(Unit) { onDispose { if (stack.pages.none { it is Page.View }) viewerViewModel.close() } }
                     val list by recordingsViewModel.list.collectAsState()
                     val loaded by recordingsViewModel.loaded.collectAsState()
                     // Opened straight into the viewer after the operating system ended the app, the
                     // list has not been read yet.
                     LaunchedEffect(Unit) { if (!loaded) recordingsViewModel.refresh() }
-                    val recording = list.recordings.firstOrNull { it.id == current.recordingId }
+                    val recording = list.recordings.firstOrNull { it.id == page.recordingId }
                     if (recording != null) {
                         ViewerScreen(viewModel = viewerViewModel, recording = recording, onBack = back)
-                    } else if (loaded) {
-                        // Gone meanwhile: its page says so.
+                    } else if (loaded && LocalPageShown.current) {
+                        // Gone meanwhile: its page says so. Not while a back gesture only previews this one.
                         LaunchedEffect(Unit) { back() }
                     }
                 }
 
-                Page.Bin -> {
-                    BackHandler { page = Page.Main }
-                    BinScreen(viewModel = recordingsViewModel, onBack = { page = Page.Main })
+                Page.Bin -> BinScreen(viewModel = recordingsViewModel, onBack = { stack = stack.closed(page) }, modifier = clearOfBars)
+
+                Page.Monitor -> {
+                    // Once its recording has ended, the monitor still shows it as the page leaves.
+                    var last by remember { mutableStateOf(running) }
+                    if (running != null) last = running
+                    last?.let { MonitorScreen(viewModel = monitorViewModel, running = it, onStop = { Capture.stop(context) }) }
                 }
             }
         }

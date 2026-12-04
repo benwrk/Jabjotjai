@@ -144,6 +144,8 @@ class ReadmeScreenshots {
             back()
             back()
 
+            // Main is where it was left, with the viewed recording's row in view.
+            scrollToTop()
             click(await("the running recording") { find(RECORDING_NOW) })
             showTraces(HERO_TRACES)
             // Back to live from where the rewinding clip left the timeline, then long enough for

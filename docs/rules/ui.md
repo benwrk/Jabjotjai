@@ -38,6 +38,11 @@ a duration never breaks across two lines. Give a screen reader its spoken form
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.
 
+**Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
+while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as
+asking something of the window, showing a notice or opening a page by itself, checks
+`LocalPageShown` first.
+
 ## Icons, lists, selecting and asking first
 
 These follow Material 3's guidelines, read on 2026-12-01 (decision `0037`, which quotes them).
