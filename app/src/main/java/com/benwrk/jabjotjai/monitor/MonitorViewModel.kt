@@ -135,10 +135,9 @@ class MonitorViewModel private constructor(application: Application, private val
         onPassedOver = { file, e -> Log.w(TAG, "passing over ${file.name}, which cannot be read", e) },
     )
 
-    /** See [RecordingPlayer.playback], [RecordingPlayer.replay] and [RecordingPlayer.replayReady]. */
+    /** See [RecordingPlayer.playback] and [RecordingPlayer.shown]. */
     val playback: StateFlow<Playback> = player.playback
-    val replay: StateFlow<MonitorSnapshot> = player.replay
-    val replayReady: StateFlow<Boolean> = player.replayReady
+    val shown: StateFlow<Shown> = player.shown
 
     fun updateDisplaySettings(change: (DisplaySettings) -> DisplaySettings) = DisplaySettingsStore.update(change)
 
@@ -164,8 +163,7 @@ class MonitorViewModel private constructor(application: Application, private val
         // The beep follows the running recording only, never a finished one being viewed.
         if (!viewer) {
             viewModelScope.launch {
-                combine(player.replay, player.playback) { replay, playback -> replayBeatsOnRealClock(replay.beats, playback) }
-                    .collect(Capture::setReplayBeats)
+                player.shown.collect { shown -> Capture.setReplayBeats(replayBeatsOnRealClock(shown.past?.beats.orEmpty(), shown.playback)) }
             }
         }
     }

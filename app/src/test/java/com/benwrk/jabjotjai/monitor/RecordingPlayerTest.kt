@@ -131,6 +131,9 @@ class RecordingPlayerTest {
         return player
     }
 
+    /** Everything received by the moment shown; fails if the live readings are on the screen. */
+    private val RecordingPlayer.past: MonitorSnapshot get() = checkNotNull(shown.value.past) { "the live readings are shown" }
+
     /** Long enough for what a control asked for to be read and shown, short of the next heart rate. */
     private suspend fun settle() = delay(100.milliseconds)
 
@@ -150,20 +153,20 @@ class RecordingPlayerTest {
 
         player.open(Playback.Past(155 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
         settle()
-        assertEquals(bpmAt(155), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(155), player.past.heartRate?.bpm)
         delay(3.seconds)
-        assertEquals(bpmAt(158), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(158), player.past.heartRate?.bpm)
 
         // 10 s into the interruption nothing has arrived since the first segment's last line.
         delay(12.seconds)
         assertEquals(170.1, playheadNs() / 1e9, 1e-3)
-        assertEquals(160 * s, player.replay.value.heartRate?.receivedMonoNs)
-        assertNull(player.replay.value.currentHeartRate(playheadNs()))
+        assertEquals(160 * s, player.past.heartRate?.receivedMonoNs)
+        assertNull(player.past.currentHeartRate(playheadNs()))
 
         // 5 s into the second segment its own heart rates are there.
         delay(35.seconds)
         assertEquals(205.1, playheadNs() / 1e9, 1e-3)
-        assertEquals(bpmAt(205), player.replay.value.currentHeartRate(playheadNs())?.bpm)
+        assertEquals(bpmAt(205), player.past.currentHeartRate(playheadNs())?.bpm)
         assertEquals(emptyList<Exception>(), readErrors)
     }
 
@@ -177,12 +180,12 @@ class RecordingPlayerTest {
         delay(2.seconds)
         settle()
         assertEquals(false, player.playback.value.paused)
-        assertEquals(bpmAt(258), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(258), player.past.heartRate?.bpm)
 
         delay(2.seconds)
         assertEquals(true, player.playback.value.paused)
         assertEquals(260 * s, player.playback.value.positionNs(nowNs()))
-        assertEquals(bpmAt(260), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(260), player.past.heartRate?.bpm)
 
         // There is nothing after it to play, and no live to go to.
         player.togglePause()
@@ -196,7 +199,7 @@ class RecordingPlayerTest {
         player.togglePause()
         delay(1.seconds)
         settle()
-        assertEquals(bpmAt(249), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(249), player.past.heartRate?.bpm)
         assertEquals(false, player.playback.value.paused)
     }
 
@@ -210,7 +213,7 @@ class RecordingPlayerTest {
 
         player.scrub(130 * s)
         settle()
-        assertEquals(bpmAt(130), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(130), player.past.heartRate?.bpm)
         assertEquals(130 * s, player.playback.value.positionNs(nowNs()))
         delay(5.seconds)
         assertEquals("held still under the finger", 130 * s, player.playback.value.positionNs(nowNs()))
@@ -218,14 +221,14 @@ class RecordingPlayerTest {
         // Into the other segment, within one drag.
         player.scrub(240 * s)
         settle()
-        assertEquals(bpmAt(240), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(240), player.past.heartRate?.bpm)
         assertEquals(240 * s, player.playback.value.positionNs(nowNs()))
 
         player.endScrub(220 * s)
         settle()
-        assertEquals(bpmAt(220), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(220), player.past.heartRate?.bpm)
         delay(3.seconds)
-        assertEquals(bpmAt(223), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(223), player.past.heartRate?.bpm)
 
         // Paused before the drag, it stays paused after it.
         player.togglePause()
@@ -233,7 +236,7 @@ class RecordingPlayerTest {
         settle()
         player.endScrub(150 * s)
         delay(3.seconds)
-        assertEquals(bpmAt(150), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(150), player.past.heartRate?.bpm)
         assertEquals(150 * s, player.playback.value.positionNs(nowNs()))
     }
 
@@ -248,14 +251,13 @@ class RecordingPlayerTest {
         settle()
         player.endScrub(158 * s)
         settle()
-        assertEquals(bpmAt(158), player.replay.value.heartRate?.bpm)
-        assertTrue(player.replayReady.value)
+        assertEquals(bpmAt(158), player.past.heartRate?.bpm)
 
         // Through the 40 s between the segments, into the one still being written.
         player.setSpeed(4f)
         delay(11.seconds)
         val playheadNs = player.playback.value.positionNs(nowNs())
-        assertEquals(bpmAt(playheadNs / s), player.replay.value.currentHeartRate(playheadNs)?.bpm)
+        assertEquals(bpmAt(playheadNs / s), player.past.currentHeartRate(playheadNs)?.bpm)
         assertTrue("past the second segment's start: ${playheadNs / s} s", playheadNs > 202 * s)
     }
 
@@ -273,13 +275,94 @@ class RecordingPlayerTest {
         delay(3.seconds)
         settle()
         // Fifteen seconds behind, it reads what was written since it began, as far as the playhead.
-        assertEquals(bpmAt(148), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(148), player.past.heartRate?.bpm)
         // At 4x it gains 3 s a second: 15 s behind, it is within a second of live after 5 s.
         player.setSpeed(4f)
         delay(4.seconds)
         assertTrue(player.playback.value is Playback.Past)
         delay(1.seconds)
         assertEquals(Playback.Live, player.playback.value)
+    }
+
+    /**
+     * With the sensor out of reach nothing more is written, so waiting for the line after a moment
+     * near now froze the screen until the finger lifted (the test phone, 2026-12-01).
+     */
+    @Test
+    fun withNothingArrivingEachMomentIsStillShownAsSoonAsItIsReached() = runTest {
+        val running = Growing(header("a", startS = 100), heartRates(101L..160))
+        val player = player(nowS = 170, running::recording)
+
+        player.scrub(168 * s)
+        settle()
+        assertEquals(168 * s, player.shown.value.playback.positionNs(nowNs()))
+        assertEquals(bpmAt(160), player.past.heartRate?.bpm)
+        player.scrub(130 * s)
+        settle()
+        assertEquals(130 * s, player.shown.value.playback.positionNs(nowNs()))
+        assertEquals(bpmAt(130), player.past.heartRate?.bpm)
+
+        player.endScrub(158 * s)
+        settle()
+        assertEquals(bpmAt(158), player.past.heartRate?.bpm)
+        // Past the last line it plays on, showing that line and then nothing current.
+        delay(3.seconds)
+        assertEquals(bpmAt(160), player.past.heartRate?.bpm)
+        delay(5.seconds)
+        assertNull(player.past.currentHeartRate(player.playback.value.positionNs(nowNs())))
+    }
+
+    /**
+     * A quick drag from live ended before any moment had been read, and the screen showed the live
+     * readings beside empty traces until it had (the test phone, 2026-12-01).
+     */
+    @Test
+    fun theScreenNeverShowsOneMomentsReadingsAtAnother() = runTest {
+        val running = Growing(header("a", startS = 100), heartRates(101L..300))
+        val player = player(nowS = 300, running::recording)
+        val wrong = mutableListOf<String>()
+        val seen = mutableListOf<Shown>()
+        backgroundScope.launch {
+            player.shown.collect { shown ->
+                seen += shown
+                val position = shown.playback.positionNs(nowNs())
+                val past = shown.past
+                if (past == null) {
+                    // The live readings are right only at live, or paused there a moment ago.
+                    if (nowNs() - position > s) wrong += "live at ${position / s} s"
+                } else if (past.heartRate?.bpm != bpmAt(position / s)) {
+                    wrong += "${past.heartRate} at ${position / s} s"
+                }
+            }
+        }
+        settle()
+
+        // An earlier visit to the past, which must not be what a later one starts with.
+        player.jump(-JUMP_NS)
+        settle()
+        player.jump(-JUMP_NS)
+        settle()
+        player.goLive()
+        settle()
+        // A drag from live, over before anything could be read.
+        player.scrub(150 * s)
+        player.endScrub(150 * s)
+        assertEquals("live stays until the moment has been read", Shown(Playback.Live, past = null), player.shown.value)
+        settle()
+        assertEquals(bpmAt(150), player.past.heartRate?.bpm)
+        // From one moment in the past to another, the same way.
+        player.scrub(200 * s)
+        player.endScrub(200 * s)
+        assertEquals(bpmAt(150), player.past.heartRate?.bpm)
+        settle()
+        assertEquals(bpmAt(200), player.past.heartRate?.bpm)
+        player.goLive()
+        settle()
+        player.togglePause()
+        settle()
+
+        assertEquals(emptyList<String>(), wrong)
+        assertTrue("each visit was seen: ${seen.size}", seen.size >= 8)
     }
 
     @Test
@@ -291,7 +374,7 @@ class RecordingPlayerTest {
         val player = player(nowS = 5_000) { recording }
         player.open(Playback.Past(210 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
         settle()
-        assertEquals(bpmAt(210), player.replay.value.heartRate?.bpm)
+        assertEquals(bpmAt(210), player.past.heartRate?.bpm)
         assertEquals(listOf("a.jsonl"), passedOver)
         assertEquals(emptyList<Exception>(), readErrors)
     }
@@ -308,6 +391,6 @@ class RecordingPlayerTest {
         player.endScrub(200 * s)
         settle()
         assertEquals(waiting, player.playback.value)
-        assertEquals(MonitorSnapshot.EMPTY, player.replay.value)
+        assertEquals(MonitorSnapshot.EMPTY, player.past)
     }
 }

@@ -154,6 +154,26 @@ class RawReaderTest {
         assertEquals(listOf(RawLine.Record(Samples.header), RawLine.Record(Samples.end)), followed(file).map { it.second })
     }
 
+    /** Said once for each stretch written, not at every look at a file nothing is written to. */
+    @Test
+    fun saysWhenEveryLineWrittenSoFarHasBeenEmitted() = runBlocking {
+        val file = newFile().apply { writeText(headerLine + line(Samples.hr)) }
+        val received = Channel<RawReader.Followed>(Channel.UNLIMITED)
+        val job = launch(Dispatchers.IO) { RawReader(file).followWithEnds(pollIntervalMs = 5).collect { received.send(it) } }
+        fun said(followed: RawReader.Followed) = (followed as? RawReader.Line)?.let { (it.decoded as RawLine.Record).record } ?: followed
+
+        val first = withTimeout(timeoutMs.milliseconds) { List(3) { said(received.receive()) } }
+        assertEquals(listOf(Samples.header, Samples.hr, RawReader.AtEnd), first)
+        delay(50.milliseconds)
+        assertNull("nothing said again while nothing is written", received.tryReceive().getOrNull())
+
+        file.appendText(line(Samples.ecg))
+        val second = withTimeout(timeoutMs.milliseconds) { List(2) { said(received.receive()) } }
+        assertEquals(listOf(Samples.ecg, RawReader.AtEnd), second)
+        file.appendText(line(Samples.end))
+        withTimeout(timeoutMs.milliseconds) { job.join() }
+    }
+
     @Test
     fun reportsAMalformedLineInsteadOfSkippingIt() = runBlocking {
         val file = newFile().apply { writeText(headerLine + "not json\n" + line(Samples.end)) }

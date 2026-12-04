@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.ByteArrayOutputStream
@@ -43,12 +44,18 @@ class RawReader(private val file: File, private val bufferBytes: Int = BUFFER_BY
         data class At(val offset: Long) : Start
     }
 
+    /** What [followWithEnds] comes to: a [Line], or [AtEnd]. */
+    sealed interface Followed
+
+    /** Every line written so far has been read; a line after this was written later. */
+    data object AtEnd : Followed
+
     /**
      * A complete line of the file, without its newline: the byte offset where it starts, its text,
      * and its [type] and [monoNs] as told from the text. [decoded] decodes it the first time it is
      * asked for, so a reader that passes over a line by its type does no decoding.
      */
-    class Line internal constructor(val offset: Long, val text: String, private val decode: (String) -> RawLine) {
+    class Line internal constructor(val offset: Long, val text: String, private val decode: (String) -> RawLine) : Followed {
 
         /** The record type the line opens with (see [RecordType.of]). */
         val type: RecordType? = RecordType.of(text)
@@ -87,7 +94,18 @@ class RawReader(private val file: File, private val bufferBytes: Int = BUFFER_BY
         from: Start = Start.Beginning,
         pollIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
-    ): Flow<Line> = flow {
+    ): Flow<Line> = followWithEnds(from, pollIntervalMs, dispatcher).filterIsInstance()
+
+    /**
+     * As [follow], saying [AtEnd] each time every line written so far has been emitted: for a reader
+     * that has to show what there is without waiting for a next line, which with the sensor
+     * disconnected may never come.
+     */
+    fun followWithEnds(
+        from: Start = Start.Beginning,
+        pollIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Flow<Followed> = flow {
         val decode = RawDecoders.forHeaderLine(awaitFirstLine(pollIntervalMs), file)
         RandomAccessFile(file, "r").use { access ->
             val start = when (from) {
@@ -96,6 +114,7 @@ class RawReader(private val file: File, private val bufferBytes: Int = BUFFER_BY
                 is Start.At -> from.offset.coerceIn(0L, access.length())
             }
             val splitter = LineSplitter(access, start, bufferBytes)
+            var saidAtEnd = false
             while (true) {
                 val text = splitter.next()
                 if (text == null) {
@@ -103,9 +122,14 @@ class RawReader(private val file: File, private val bufferBytes: Int = BUFFER_BY
                     if (length < splitter.position) {
                         throw IOException("raw file shrank from ${splitter.position} to $length bytes: $file")
                     }
-                    if (length == splitter.position || splitter.read() <= 0) delay(pollIntervalMs.milliseconds)
+                    if (length == splitter.position || splitter.read() <= 0) {
+                        if (!saidAtEnd) emit(AtEnd)
+                        saidAtEnd = true
+                        delay(pollIntervalMs.milliseconds)
+                    }
                     continue
                 }
+                saidAtEnd = false
                 val line = Line(splitter.lineOffset, text, decode)
                 // Decoded here, on the reader's dispatcher, rather than by whoever collects.
                 val decoded = line.decoded

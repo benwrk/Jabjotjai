@@ -82,7 +82,6 @@ import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
-import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
 import com.benwrk.jabjotjai.monitor.TraceScale
@@ -167,8 +166,7 @@ private fun Monitor(
     if (!finished) ReportMonitorVisible()
     val liveWaves = viewModel.snapshot.collectAsState()
     val live = viewModel.live.collectAsState()
-    val replay = viewModel.replay.collectAsState()
-    val replayReady = viewModel.replayReady.collectAsState()
+    val shown = viewModel.shown.collectAsState()
     val playback = viewModel.playback.collectAsState()
     val readError by viewModel.readError.collectAsState()
     val beepError by Capture.beepError.collectAsState()
@@ -179,13 +177,13 @@ private fun Monitor(
     val secondsClock = rememberSecondsClock()
     val pxPerMm = rememberPxPerMm()
 
-    // What is drawn follows the playhead: the live readers at live, the past reader otherwise.
-    // derivedStateOf makes these states that change only when their source does.
-    val displayClock = remember { derivedStateOf { playback.value.positionNs(frameClock.value) } }
-    // Just after leaving live, the live readings hold the moment until the past reader has it.
-    val showLive = remember { derivedStateOf { playback.value is Playback.Live || !replayReady.value } }
-    val waves = remember { derivedStateOf { if (showLive.value) liveWaves.value else replay.value } }
-    val vitals = remember { derivedStateOf { if (showLive.value) live.value.snapshot else replay.value } }
+    // What is drawn is the moment shown, which after a jump is the one before it until the one jumped
+    // to has been read: the playback bar's knob is already there. derivedStateOf makes these states
+    // that change only when what they read does, so the past read line by line composes nothing again.
+    val shownPlayback = remember { derivedStateOf { shown.value.playback } }
+    val displayClock = remember { derivedStateOf { shownPlayback.value.positionNs(frameClock.value) } }
+    val waves = remember { derivedStateOf { shown.value.past ?: liveWaves.value } }
+    val vitals = remember { derivedStateOf { shown.value.past ?: live.value.snapshot } }
 
     val traces = settings.value.traces
     // The height of each trace's rows, by the trace's place in the chart, which its automatic scale
@@ -227,7 +225,7 @@ private fun Monitor(
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
     val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished) }
-    val playheadAtSecond = playback.value.positionNs(secondsClock.value)
+    val playheadAtSecond = shownPlayback.value.positionNs(secondsClock.value)
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
     // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the
     // chart kept in from a side the camera overlaps (see ClearOfCutout) and the chart's labels moved

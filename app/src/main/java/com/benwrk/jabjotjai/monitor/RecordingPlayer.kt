@@ -41,9 +41,16 @@ fun EarlierSegment.played(): PlayedSegment = PlayedSegment(file, shiftNs, startN
 class PlayedRecording(val header: HeaderRecord, val startNs: Long, val segments: List<PlayedSegment>)
 
 /**
+ * What the monitor shows: the moment [playback] is at, drawn from [past], everything received by
+ * then, or from the live readings while that is null. The two change together, so one moment's
+ * readings are never drawn at another.
+ */
+data class Shown(val playback: Playback, val past: MonitorSnapshot?)
+
+/**
  * Plays a recording's past from its raw files: the running recording's, rewound, and a finished
- * one's. It keeps the playhead ([playback]), which the controls move, and reads the files up to it
- * ([replay]), so what is drawn is exactly what had been received by then.
+ * one's. It keeps the playhead ([playback]), which the controls move, and reads the files up to it,
+ * so what is shown is exactly what had been received by then ([shown]).
  *
  * Each read starts from a mark noted when the segment was read from its first line
  * ([CaptureTimeline]), with the state as it stood there, so jumping back does not mean reading the
@@ -71,22 +78,16 @@ class RecordingPlayer(
 ) {
     private val mutablePlayback = MutableStateFlow<Playback>(Playback.Live)
 
-    /** The playhead: where it is, and whether and how fast it is moving. */
+    /** The playhead as the controls have set it: where it is, and whether and how fast it is moving. */
     val playback: StateFlow<Playback> = mutablePlayback.asStateFlow()
 
-    private val mutableReplay = MutableStateFlow(MonitorSnapshot.EMPTY)
+    private val mutableShown = MutableStateFlow(Shown(Playback.Live, past = null))
 
-    /** In the past: everything, as of the playhead. */
-    val replay: StateFlow<MonitorSnapshot> = mutableReplay.asStateFlow()
+    /** What is on the screen, which after a jump is the moment before it until the one jumped to has been read. */
+    val shown: StateFlow<Shown> = mutableShown.asStateFlow()
 
-    private val mutableReplayReady = MutableStateFlow(false)
-
-    /**
-     * Whether [replay] holds the moment shown. Not yet, just after leaving live: the past is still
-     * being read up to the playhead, and the live readings still hold that moment, so the screen
-     * draws those until then rather than nothing.
-     */
-    val replayReady: StateFlow<Boolean> = mutableReplayReady.asStateFlow()
+    /** Whether the screen is still at the moment before a jump. */
+    private var jumping = false
 
     /** Changes whenever the past has to be read from somewhere else: a jump, leaving live, or another recording. */
     private val restarts = MutableStateFlow(0)
@@ -102,22 +103,24 @@ class RecordingPlayer(
 
     /** Plays what [recording] describes from now on, at [playback], letting go of what was read before. */
     fun open(playback: Playback) {
-        mutableReplay.value = MonitorSnapshot.EMPTY
-        mutableReplayReady.value = false
+        beforeScrub = null
+        scrubTarget.value = null
+        jumping = false
         mutablePlayback.value = playback
+        mutableShown.value = Shown(playback, if (playback is Playback.Live) null else MonitorSnapshot.EMPTY)
         restarts.value++
     }
 
     /** Reads the past up to the playhead, and keeps the playhead within the recording, until cancelled. */
     suspend fun run(): Unit = coroutineScope {
         launch {
-            restarts.collectLatest {
+            restarts.collectLatest { restart ->
                 if (beforeScrub == null) {
-                    if (mutablePlayback.value is Playback.Past) play()
+                    if (mutablePlayback.value is Playback.Past) play(restart)
                 } else {
                     // Collecting a StateFlow skips the values set while a read was running, so
                     // each read finishes and the newest moment under the finger is always read next.
-                    scrubTarget.filterNotNull().collect { showMoment(it) }
+                    scrubTarget.filterNotNull().collect { showMoment(it, restart) }
                 }
             }
         }
@@ -127,7 +130,7 @@ class RecordingPlayer(
             val current = mutablePlayback.value
             val next = current.caughtUp(nowNs())
             if (next != current) {
-                if (next is Playback.Live) goLive() else mutablePlayback.value = next
+                if (next is Playback.Live) goLive() else carryOn(next)
             }
             delay(CATCH_UP_CHECK_MS.milliseconds)
         }
@@ -144,9 +147,7 @@ class RecordingPlayer(
         if (beforeScrub == null) {
             val before = mutablePlayback.value
             beforeScrub = before
-            // Live stays on screen until the first moment has been read; the past holds still.
-            if (before is Playback.Past) mutablePlayback.value = before.pausedAt(before.positionNs(now), now)
-            restarts.value++
+            jumpTo(if (before is Playback.Past) before.pausedAt(before.positionNs(now), now) else before)
         }
         scrubTarget.value = targetNs.coerceIn(start, maxOf(start, endNs ?: now))
     }
@@ -162,88 +163,115 @@ class RecordingPlayer(
             Playback.Live -> Playback.Live
             is Playback.Past -> before.copy(anchorNs = targetNs, anchorNowNs = now)
         }
-        mutablePlayback.value = base.seek(targetNs, start, now)
-        restarts.value++
+        jumpTo(base.seek(targetNs, start, now))
     }
 
     /** Moves the playhead [byNs] from where it is, back if negative; see [Playback.jump]. */
     fun jump(byNs: Long) {
         val start = recording()?.startNs ?: return
-        val before = mutablePlayback.value
-        mutablePlayback.value = before.jump(byNs, start, nowNs())
-        if (before is Playback.Live) leaveLive() else restarts.value++
+        jumpTo(mutablePlayback.value.jump(byNs, start, nowNs()))
     }
 
     fun setSpeed(speed: Float) {
         // A finished recording plays only once its segments have been read.
         if (endNs != null && recording() == null) return
-        val before = mutablePlayback.value
-        mutablePlayback.value = before.withSpeed(speed, nowNs())
-        if (before is Playback.Live && mutablePlayback.value is Playback.Past) leaveLive()
+        carryOn(mutablePlayback.value.withSpeed(speed, nowNs()))
     }
 
     fun togglePause() {
         if (endNs != null && recording() == null) return
-        val before = mutablePlayback.value
-        mutablePlayback.value = before.togglePause(nowNs())
-        if (before is Playback.Live) leaveLive()
+        carryOn(mutablePlayback.value.togglePause(nowNs()))
     }
 
     /** Back to live; a finished recording has none. */
     fun goLive() {
-        if (endNs != null) return
-        mutablePlayback.value = Playback.Live
+        if (endNs == null) jumpTo(Playback.Live)
+    }
+
+    /**
+     * Goes on as [playback] from the moment the playhead is at, paused or at another speed, and the
+     * screen with it. Leaving live this way, the live readings still hold that moment, so the screen
+     * draws those until the past has been read up to it.
+     */
+    private fun carryOn(playback: Playback) {
+        val leavingLive = mutablePlayback.value is Playback.Live && playback is Playback.Past
+        mutablePlayback.value = playback
+        if (!jumping) mutableShown.value = mutableShown.value.copy(playback = playback)
+        if (leavingLive) restarts.value++
+    }
+
+    /**
+     * Moves the playhead to another moment, [playback]'s. Live is shown at once; the past once it
+     * has been read, and until then the screen stays as it was: live goes on, and the past holds still.
+     */
+    private fun jumpTo(playback: Playback) {
+        mutablePlayback.value = playback
+        jumping = playback is Playback.Past
+        val now = nowNs()
+        val on = mutableShown.value
+        mutableShown.value = when {
+            playback is Playback.Live -> Shown(Playback.Live, past = null)
+            on.playback is Playback.Past -> on.copy(playback = on.playback.pausedAt(on.playback.positionNs(now), now))
+            else -> on
+        }
         restarts.value++
     }
 
-    /** Starts reading the past, with the live readings on screen until that reaches the playhead. */
-    private fun leaveLive() {
-        mutableReplayReady.value = false
-        restarts.value++
+    /**
+     * Shows [past], everything received by the moment [playback] is at, unless the playhead has been
+     * moved elsewhere since the read that found it began, at [restart].
+     */
+    private fun show(past: MonitorSnapshot, restart: Int, playback: Playback = mutablePlayback.value) {
+        if (restart != restarts.value) return
+        jumping = false
+        mutablePlayback.value = playback
+        mutableShown.value = Shown(playback, past)
     }
 
     /**
      * Reads the past from a little before the playhead and keeps pace with it: a line is taken
      * only once the playhead has reached the time it was received, so the model holds exactly what
-     * had arrived by then. Lines up to the playhead are taken at once, and published together.
+     * had arrived by then. Lines up to the playhead are taken at once, and shown together.
      */
-    private suspend fun play() {
+    private suspend fun play(restart: Int) {
         val sweeps = sweepsKept.first()
         val from = readFrom(mutablePlayback.value.positionNs(nowNs()) - REPLAY_LEAD_NS * sweeps, sweeps) ?: return
         val model = from.model
-        // Nothing is published until the read reaches the playhead: the screen keeps what it shows.
+        // Whether the model holds something not shown yet. Nothing is shown until the read reaches
+        // the playhead: the screen keeps what it shows.
+        var unshown = true
         reportingReadErrors {
-            linesFrom(from).collect { line ->
-                val time = (line as? RawLine.Record)?.record?.timeMonoNs()
-                if (time != null && time > mutablePlayback.value.positionNs(nowNs())) {
-                    mutableReplay.value = model.snapshot()
-                    mutableReplayReady.value = true
-                    awaitPlayhead(time)
+            readingFrom(from).collect { read ->
+                val time = ((read as? Read.Line)?.line as? RawLine.Record)?.record?.timeMonoNs()
+                val ahead = time != null && time > mutablePlayback.value.positionNs(nowNs())
+                if (unshown && (ahead || read is Read.AtEnd)) {
+                    show(model.snapshot(), restart)
+                    unshown = false
                 }
-                model.accept(line)
+                if (ahead) awaitPlayhead(time)
+                if (read is Read.Line) {
+                    model.accept(read.line)
+                    unshown = true
+                }
             }
-            mutableReplay.value = model.snapshot()
-            mutableReplayReady.value = true
         }
+        if (unshown) show(model.snapshot(), restart)
     }
 
     /**
-     * Reads the [SCRUB_LEAD_NS] up to [targetNs], then shows it: the screen and the paused
-     * playhead move there together, so what is drawn always matches the moment it is drawn at.
+     * Reads the [SCRUB_LEAD_NS] up to [targetNs], or as much of it as has been written, then shows
+     * it: the screen and the paused playhead move there together, so what is drawn always matches
+     * the moment it is drawn at.
      */
-    private suspend fun showMoment(targetNs: Long) {
+    private suspend fun showMoment(targetNs: Long, restart: Int) {
         val sweeps = sweepsKept.first()
         val from = readFrom(targetNs - SCRUB_LEAD_NS * sweeps, sweeps) ?: return
         reportingReadErrors {
-            linesFrom(from)
-                .takeWhile { line -> ((line as? RawLine.Record)?.record?.timeMonoNs() ?: Long.MIN_VALUE) <= targetNs }
-                .collect { line -> from.model.accept(line) }
-            // A drag that ended while this read ran has already set where the playhead goes.
-            if (beforeScrub == null) return@reportingReadErrors
-            mutableReplay.value = from.model.snapshot()
-            mutableReplayReady.value = true
-            mutablePlayback.value = mutablePlayback.value.pausedAt(targetNs, nowNs())
+            readingFrom(from)
+                .takeWhile { read -> read is Read.Line && ((read.line as? RawLine.Record)?.record?.timeMonoNs() ?: Long.MIN_VALUE) <= targetNs }
+                .collect { read -> if (read is Read.Line) from.model.accept(read.line) }
         }
+        show(from.model.snapshot(), restart, mutablePlayback.value.pausedAt(targetNs, nowNs()))
     }
 
     /** Where a read starts: the segment holding the moment, the place in it, and a model as things stood there. */
@@ -252,17 +280,26 @@ class RecordingPlayer(
     /**
      * Where to read from to have [fromNs] onwards: the last mark noted at or before it in the segment
      * that holds it, with the state as it stood there. A moment between two segments reads from the
-     * end of the earlier one.
+     * end of the earlier one. Null while there is nothing to play.
      */
     private fun readFrom(fromNs: Long, sweeps: Int): ReadStart? {
-        val played = recording()?.takeIf { it.segments.isNotEmpty() } ?: return null
-        val index = played.segments.indexOfLast { it.startNs <= fromNs }.coerceAtLeast(0)
-        val segment = played.segments[index]
-        val mark = segment.timeline.markAtOrBefore(fromNs)
+        val played = recording() ?: return null
         val model = MonitorModel(MonitorModel.DEFAULT_KEEP_NS * sweeps)
         model.setHeader(played.header)
-        model.startFrom(if (mark == null) CaptureStateAt.INITIAL else segment.timeline.stateAt(mark.monoNs - 1))
-        return ReadStart(model, played.segments, index, if (mark == null) RawReader.Start.Beginning else RawReader.Start.At(mark.offset))
+        val index = played.segments.indexOfLast { it.startNs <= fromNs }.coerceAtLeast(0)
+        val timeline = played.segments.getOrNull(index)?.timeline
+        val mark = timeline?.markAtOrBefore(fromNs)
+        if (mark == null) return ReadStart(model, played.segments, index, RawReader.Start.Beginning)
+        model.startFrom(timeline.stateAt(mark.monoNs - 1))
+        return ReadStart(model, played.segments, index, RawReader.Start.At(mark.offset))
+    }
+
+    /** What reading the past comes to next. */
+    private sealed interface Read {
+        class Line(val line: RawLine) : Read
+
+        /** The growing segment has been read as far as it has been written. */
+        data object AtEnd : Read
     }
 
     /**
@@ -272,16 +309,18 @@ class RecordingPlayer(
      * being readable, is left where it stops and reading goes on into the next: the time it would
      * have filled shows as a gap, and its trend rows count it as not read (see [readEarlierTrends]).
      */
-    private fun linesFrom(from: ReadStart): Flow<RawLine> = flow {
+    private fun readingFrom(from: ReadStart): Flow<Read> = flow {
         for (i in from.index until from.segments.size) {
             val segment = from.segments[i]
             val start = if (i == from.index) from.start else RawReader.Start.Beginning
             if (segment.growing) {
-                RawReader(segment.file).follow(start, dispatcher = dispatcher).collect { line -> emit(line.decoded) }
+                RawReader(segment.file).followWithEnds(start, dispatcher = dispatcher).collect { followed ->
+                    emit(if (followed is RawReader.Line) Read.Line(followed.decoded) else Read.AtEnd)
+                }
             } else {
                 earlierLines(segment.file, (start as? RawReader.Start.At)?.offset ?: 0L, segment.shiftNs)
                     .catch { e -> if (e is IOException) onPassedOver(segment.file, e) else throw e }
-                    .collect { emit(it) }
+                    .collect { emit(Read.Line(it)) }
             }
         }
     }.flowOn(dispatcher)
