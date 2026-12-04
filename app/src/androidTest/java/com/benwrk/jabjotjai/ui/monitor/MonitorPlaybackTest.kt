@@ -1,0 +1,188 @@
+package com.benwrk.jabjotjai.ui.monitor
+
+import android.Manifest
+import android.app.UiAutomation
+import android.content.Context
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.MainActivity
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Capture
+import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.monitor.MonitorViewModel
+import com.benwrk.jabjotjai.monitor.Playback
+import com.benwrk.jabjotjai.monitor.paused
+import com.benwrk.jabjotjai.monitor.positionNs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The running recording's monitor on a device, with the fake sensor: what becomes of its playback
+ * when the device or the operating system interrupts it. How playback itself works is
+ * `RecordingPlayerTest`'s.
+ */
+@RunWith(AndroidJUnit4::class)
+class MonitorPlaybackTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val automation: UiAutomation = instrumentation.uiAutomation
+    private val context: Context = instrumentation.targetContext
+
+    @Before
+    fun grantPermissions() {
+        for (permission in listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)) {
+            automation.grantRuntimePermission(context.packageName, permission)
+        }
+    }
+
+    @After
+    fun letTheScreenTurn() {
+        automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+    }
+
+    /**
+     * Turning the device recreates the activity with the finger still on the timeline. The slider then
+     * never said the drag had finished, and the monitor stayed paused in the past, where neither Play
+     * nor LIVE could move it (the test phone, 2026-12-01).
+     */
+    @Test
+    fun aDragCutShortByTurningTheDeviceEndsWhereTheFingerWas() = onTheMonitor {
+        val timeline = await("the timeline") { timelineBounds() }
+        val downAt = SystemClock.uptimeMillis()
+        val y = timeline.exactCenterY()
+        touch(MotionEvent.ACTION_DOWN, timeline.right - EDGE_CLEAR_PX, y, downAt)
+        for (step in 1..DRAG_STEPS) touch(MotionEvent.ACTION_MOVE, timeline.right - EDGE_CLEAR_PX - step * timeline.width() / 2f / DRAG_STEPS, y, downAt)
+        await("the past, held under the finger") { (playback() as? Playback.Past)?.takeIf { it.paused } }
+        SystemClock.sleep(SETTLE_MS)
+        val dragged = playback() as Playback.Past
+
+        val before = activity()
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        await("the activity recreated") { resumedActivity()?.takeIf { it !== before } }
+        touch(MotionEvent.ACTION_UP, 10f, 10f, downAt)
+
+        // Live before the drag, so playing on from the moment it ended at, as when the finger lifts.
+        val playing = await("playing on") { (playback() as? Playback.Past)?.takeIf { !it.paused } }
+        assertTrue("from ${dragged.anchorNs}, not ${playing.anchorNs}", kotlin.math.abs(playing.anchorNs - dragged.anchorNs) < 1_000_000_000L)
+        await("what had been received by the playhead, on screen") {
+            val shown = onMain { viewModel().shown.value }
+            val latest = shown.past?.ecgTiming?.receivedMonoNs ?: return@await null
+            (shown.playback.positionNs(SystemClock.elapsedRealtimeNanos()) - latest).takeIf { it in 0..2_000_000_000L }
+        }
+        click(await("LIVE") { find("LIVE") })
+        assertEquals(Playback.Live, await("live") { playback() as? Playback.Live })
+    }
+
+    /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
+    private fun onTheMonitor(test: () -> Unit) {
+        val sensor = (context.applicationContext as FakeSensorApplication).fakeSensor
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+            await("the recording to start") { Capture.state.value as? CaptureState.Running }
+            click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
+            await("enough to rewind") {
+                val start = Capture.live.value.snapshot.header?.start?.monoNs ?: return@await null
+                (SystemClock.elapsedRealtimeNanos() - start).takeIf { it > REWINDABLE_NS }
+            }
+            try {
+                test()
+            } finally {
+                // Closing the scenario waits for the app to be idle, which the monitor never is: the
+                // recording's end goes back to Main.
+                Capture.stop(context)
+                await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+            }
+        }
+    }
+
+    private fun viewModel(): MonitorViewModel = ViewModelProvider(activity())[MonitorViewModel::class.java]
+
+    private fun playback(): Playback = onMain { viewModel().playback.value }
+
+    private fun activity(): MainActivity = checkNotNull(resumedActivity()) { "no activity on screen" }
+
+    private fun resumedActivity(): MainActivity? = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+    }
+
+    /** What [block] gives on the main thread, without waiting for the app to be idle first. */
+    private fun <T> onMain(block: () -> T): T {
+        if (android.os.Looper.getMainLooper().isCurrentThread) return block()
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return checkNotNull(result).getOrThrow()
+    }
+
+    private fun touch(action: Int, x: Float, y: Float, downAt: Long) {
+        val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        automation.injectInputEvent(event, true)
+        event.recycle()
+    }
+
+    /** The timeline: the widest slider, wider than the volume's. */
+    private fun timelineBounds(): Rect? = nodes().filter {
+        it.rangeInfo != null
+    }.map { node -> Rect().also(node::getBoundsInScreen) }.maxByOrNull { it.width() }
+
+    private fun find(text: String): AccessibilityNodeInfo? = nodes().firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
+
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val found = mutableListOf<AccessibilityNodeInfo>()
+        fun walk(node: AccessibilityNodeInfo) {
+            found += node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::walk)
+        }
+        automation.rootInActiveWindow?.let(::walk)
+        return found
+    }
+
+    /** Clicks [node], or the nearest of its parents that takes a click. */
+    private fun click(node: AccessibilityNodeInfo) {
+        val target = generateSequence(node) { it.parent }.firstOrNull { it.isClickable }
+        check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "could not click $node" }
+    }
+
+    /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
+    private fun <T : Any> await(what: String, check: () -> T?): T {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            check()?.let { return it }
+            SystemClock.sleep(POLL_MS)
+        }
+        throw AssertionError("waited $WAIT_MS ms for $what")
+    }
+
+    private companion object {
+        const val WAIT_MS = 20_000L
+        const val POLL_MS = 100L
+
+        /** Long enough for the last moment dragged to to have been read. */
+        const val SETTLE_MS = 1_000L
+
+        /** Long enough that half of the timeline is well behind live. */
+        const val REWINDABLE_NS = 12_000_000_000L
+
+        /**
+         * How far in from the timeline's right end the drag starts. Under gesture navigation a swipe that
+         * starts nearer the screen's edge is the back gesture (see `ReadmeScreenshots`).
+         */
+        const val EDGE_CLEAR_PX = 160f
+        const val DRAG_STEPS = 10
+    }
+}

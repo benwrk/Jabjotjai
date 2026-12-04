@@ -30,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.JUMP_NS
@@ -105,6 +107,16 @@ fun PlaybackBar(
     val atEnd = playback.atEnd(nowNs)
     var dragging by remember { mutableStateOf<Float?>(null) }
     val fraction = dragging ?: if (startNs == null || live) 1f else ((positionNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)
+    val endDrag = {
+        val target = dragging
+        dragging = null
+        if (startNs != null && target != null) onSeek(startNs + (target * lengthNs).toLong())
+    }
+    // The slider never says a drag has finished when it leaves the screen during one, as it does when
+    // the device is turned: the monitor then stayed paused in the past, out of reach of Play and LIVE
+    // (the test phone, 2026-12-01, and `MonitorPlaybackTest`). So the drag ends here, where the finger was.
+    val endDragNow by rememberUpdatedState(endDrag)
+    LifecycleStartEffect(Unit) { onStopOrDispose { endDragNow() } }
 
     // Touch targets smaller than the 48 dp default, so the bar takes little height from the traces.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
@@ -115,11 +127,7 @@ fun PlaybackBar(
                     dragging = it
                     if (startNs != null) onScrub(startNs + (it * lengthNs).toLong())
                 },
-                onValueChangeFinished = {
-                    val target = dragging
-                    dragging = null
-                    if (startNs != null && target != null) onSeek(startNs + (target * lengthNs).toLong())
-                },
+                onValueChangeFinished = endDrag,
                 enabled = startNs != null,
                 active = dragging != null,
                 // The line reaches the screen's edges, where a swipe in is the operating system's back
