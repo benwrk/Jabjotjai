@@ -20,10 +20,10 @@ kotlinxCoroutines = "1.11.0"
 # Libraries the Polar BLE SDK 9.0.0 brings in at versions with advisories (gson 2.8.5, okio 1.17.2,
 # commons-io 2.11.0, protobuf-javalite 3.20.0), raised to the first versions OSV lists as fixing
 # them (decision 0036).
-gson = "2.8.9"
-okio = "1.17.6"
-commonsIo = "2.14.0"
-protobufJavalite = "3.25.5"
+gson = "2.15.0"
+okio = "3.18.2"
+commonsIo = "2.22.0"
+protobufJavalite = "4.36.2"
 spotless = "8.12.0"
 ktlint = "1.8.0"
 
