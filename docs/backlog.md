@@ -647,3 +647,18 @@ output has to stop at them as analysis stops at a gap.
 
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in.
+
+## Animate moving between screens, and preview the screen a back gesture returns to
+
+The owner asked for both on 2026-12-05. `MainActivity` shows whichever page it holds with a `when`,
+so a screen replaces the one before it at once, and each page's `BackHandler` acts only when a back
+gesture has finished, with nothing shown while the finger moves. Wanted: a Material transition
+between screens, forward and back, and Android's predictive back, where sliding in from the edge
+draws the current screen away to show the one it goes back to, and letting go early puts it back.
+Android's guides are at developer.android.com/guide/navigation/custom-back/predictive-back-gesture
+and developer.android.com/develop/ui/compose/system/predictive-back-progress, not yet read.
+
+Locked, the monitor still takes no back gesture (decision `0049`), and while selecting, Back still
+only ends the selection. Done when every move between screens is animated, the gesture previews the
+screen it returns to from every page, animations follow the device's setting to remove them, and it
+has been seen on a device or an emulator.
