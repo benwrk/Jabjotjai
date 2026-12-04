@@ -9,6 +9,9 @@ import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +61,16 @@ class ResumeOfferTest {
         val stopped = at(1, 23, 50)
         show(stopped)
         rule.onNodeWithText("stopped yesterday at ${time(stopped)}:", substring = true).assertExists()
+    }
+
+    @Test
+    fun aStopOfUnknownCauseIsWordedAsItsNoticeAndItsRowWordIt() {
+        // The stop shown has no record of the process's exit, so its cause is not known.
+        val stopped = at(1, 23, 50)
+        show(stopped)
+        val noticed = RecordingText.ending(context, SegmentEnding.Noted(EndingNote(segment = "20261127T091530Z-3f9a", notedWallMs = stopped)))
+        assertEquals("Stopped unexpectedly (cause unknown)", noticed)
+        rule.onNodeWithText("stopped yesterday at ${time(stopped)}: cause unknown. Resume it", substring = true).assertExists()
     }
 
     @Test

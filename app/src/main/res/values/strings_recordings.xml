@@ -91,6 +91,7 @@
     <string name="ending_permission_changed">a permission changed</string>
     <string name="ending_put_to_sleep">put to sleep or disabled</string>
     <string name="ending_crashed">the app stopped working</string>
+    <!-- In the offer to resume too, after when it stopped: "stopped today at 03:12: cause unknown". -->
     <string name="ending_unknown">cause unknown</string>
     <string name="ending_open">no record of how</string>
     <string name="ending_note_unreadable">its note cannot be read</string>

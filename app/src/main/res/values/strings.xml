@@ -39,7 +39,6 @@
     <!-- Exit reason PACKAGE_STATE_CHANGE, which One UI's deep sleep gives (decision 0047). -->
     <string name="resume_why_put_to_sleep">the device put the app to sleep, or it was disabled</string>
     <string name="resume_why_crashed">the app stopped working</string>
-    <string name="resume_why_unknown">the app was stopped</string>
     <string name="moment_today">today at %1$s</string>
     <string name="moment_yesterday">yesterday at %1$s</string>
     <string name="moment_on">on %1$s at %2$s</string>

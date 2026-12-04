@@ -53,7 +53,8 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
             StopCause.PERMISSION_CHANGED -> R.string.resume_why_permission_changed
             StopCause.PUT_TO_SLEEP -> R.string.resume_why_put_to_sleep
             StopCause.CRASHED -> R.string.resume_why_crashed
-            StopCause.UNKNOWN -> R.string.resume_why_unknown
+            // As the stop's notice and the recording's row word it.
+            StopCause.UNKNOWN -> R.string.ending_unknown
         },
     )
     val spacing = MaterialTheme.spacing
