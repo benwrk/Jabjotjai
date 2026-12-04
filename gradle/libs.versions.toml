@@ -46,6 +46,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 polar-ble-sdk = { group = "com.github.polarofficial", name = "polar-ble-sdk", version.ref = "polarBleSdk" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 okio = { group = "com.squareup.okio", name = "okio", version.ref = "okio" }
 commons-io = { group = "commons-io", name = "commons-io", version.ref = "commonsIo" }

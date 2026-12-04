@@ -1,0 +1,313 @@
+package com.benwrk.jabjotjai.monitor
+
+import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.RAW_SCHEMA
+import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RecordingIndex
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The past played from real raw files, on a clock of the test's own: the player's real time is the
+ * test scheduler's, so a [delay] here is that long of watching, and takes no time.
+ *
+ * Each recording has a heart rate every second, whose value says when it was received ([bpmAt]), so
+ * what is read off the screen tells exactly which moment it is.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RecordingPlayerTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val s = 1_000_000_000L
+
+    private val readErrors = mutableListOf<Exception>()
+    private val passedOver = mutableListOf<String>()
+
+    /** What the real clock read when the player started. */
+    private var startedNs = 0L
+
+    private fun TestScope.nowNs(): Long = startedNs + testScheduler.currentTime * 1_000_000
+
+    private fun header(segment: String, startS: Long, continues: String? = null) = HeaderRecord(
+        schema = RAW_SCHEMA,
+        segment = segment,
+        app = "0.12.0 (12000)",
+        sdk = "9.0.0",
+        device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+        // One run of the device: both clocks move together.
+        start = Stamp(wallMs = 1_000_000_000 + startS * 1_000, monoNs = startS * s),
+        sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
+        sensorEpoch = "2000-01-01",
+        continues = continues,
+    )
+
+    /** The heart rate received [atS] seconds in, or at the last whole second before it. */
+    private fun bpmAt(atS: Long): Int = 40 + (atS % 200).toInt()
+
+    private fun heartRates(seconds: LongRange): List<RawRecord> = seconds.map { second ->
+        HrRecord(
+            0, second * s,
+            bpmAt(
+                second,
+            ),
+            listOf(1024), listOf(1000), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0,
+        )
+    }
+
+    private fun write(header: HeaderRecord, records: List<RawRecord>): File =
+        File(folder.root, "${header.segment}.jsonl").apply { writeText((listOf(header) + records).joinToString("") { RawCodec.encode(it) + "\n" }) }
+
+    /** The one recording in the folder, read as the viewer reads a finished one. */
+    private fun finishedRecording(): PlayedRecording {
+        val recording = RecordingIndex.read(folder.root).recordings.single()
+        val read = readRecordingTrends(MonitorModel(keepNs = 0), recording).read
+        return PlayedRecording(recording.segments.last().header, recording.segments.first().header.start.monoNs, read.map { it.played() })
+    }
+
+    /** A segment still being written, mapped as it grows by the index the capture service's reader uses. */
+    private inner class Growing(private val header: HeaderRecord, records: List<RawRecord>) {
+        private val file = write(header, records)
+        private val index = SegmentIndex()
+        private var mappedTo = 0L
+
+        init {
+            map()
+        }
+
+        fun append(records: List<RawRecord>) {
+            file.appendText(records.joinToString("") { RawCodec.encode(it) + "\n" })
+            map()
+        }
+
+        private fun map() = RawReader(file).lines(mappedTo).use { lines ->
+            for (line in lines) {
+                index.accept(line, line.decoded)
+                mappedTo = line.offset + line.text.toByteArray().size + 1
+            }
+        }
+
+        /** The running recording, with the segments this one continues, read as the capture service reads them. */
+        fun recording(): PlayedRecording {
+            val earlier = readEarlierTrends(MonitorModel(keepNs = 0), folder.root, header).read.map { it.played() }
+            val segments = earlier + PlayedSegment(file, shiftNs = 0, header.start.monoNs, index.timeline, growing = true)
+            return PlayedRecording(header, segments.first().startNs, segments)
+        }
+    }
+
+    /** A player of [recording], playing from when the real clock reads [nowS] seconds. */
+    private fun TestScope.player(nowS: Long, recording: () -> PlayedRecording?): RecordingPlayer {
+        startedNs = nowS * s
+        val player = RecordingPlayer(
+            recording = recording,
+            sweepsKept = flowOf(1),
+            nowNs = { nowNs() },
+            dispatcher = StandardTestDispatcher(testScheduler),
+            onReadError = { readErrors += it },
+            onPassedOver = { file, _ -> passedOver += file.name },
+        )
+        backgroundScope.launch { player.run() }
+        return player
+    }
+
+    /** Long enough for what a control asked for to be read and shown, short of the next heart rate. */
+    private suspend fun settle() = delay(100.milliseconds)
+
+    // Two segments, 100 to 160 s and 200 to 260 s, with 40 s between them when nothing was recorded.
+    private fun writeTwoSegments() {
+        write(header("a", startS = 100), heartRates(101L..160))
+        write(header("b", startS = 200, continues = "a"), heartRates(201L..260))
+    }
+
+    @Test
+    fun aFinishedRecordingPlaysAcrossTheInterruptionBetweenItsSegments() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        assertEquals(listOf("a.jsonl", "b.jsonl"), recording.segments.map { it.file.name })
+        val player = player(nowS = 5_000) { recording }
+        fun playheadNs() = player.playback.value.positionNs(nowNs())
+
+        player.open(Playback.Past(155 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
+        settle()
+        assertEquals(bpmAt(155), player.replay.value.heartRate?.bpm)
+        delay(3.seconds)
+        assertEquals(bpmAt(158), player.replay.value.heartRate?.bpm)
+
+        // 10 s into the interruption nothing has arrived since the first segment's last line.
+        delay(12.seconds)
+        assertEquals(170.1, playheadNs() / 1e9, 1e-3)
+        assertEquals(160 * s, player.replay.value.heartRate?.receivedMonoNs)
+        assertNull(player.replay.value.currentHeartRate(playheadNs()))
+
+        // 5 s into the second segment its own heart rates are there.
+        delay(35.seconds)
+        assertEquals(205.1, playheadNs() / 1e9, 1e-3)
+        assertEquals(bpmAt(205), player.replay.value.currentHeartRate(playheadNs())?.bpm)
+        assertEquals(emptyList<Exception>(), readErrors)
+    }
+
+    @Test
+    fun aFinishedRecordingPlaysToItsEndAndPausesThere() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+
+        player.open(Playback.Past(250 * s, 5_000 * s, speed = 4f, paused = false, endNs = 260 * s))
+        delay(2.seconds)
+        settle()
+        assertEquals(false, player.playback.value.paused)
+        assertEquals(bpmAt(258), player.replay.value.heartRate?.bpm)
+
+        delay(2.seconds)
+        assertEquals(true, player.playback.value.paused)
+        assertEquals(260 * s, player.playback.value.positionNs(nowNs()))
+        assertEquals(bpmAt(260), player.replay.value.heartRate?.bpm)
+
+        // There is nothing after it to play, and no live to go to.
+        player.togglePause()
+        player.goLive()
+        delay(2.seconds)
+        assertEquals(260 * s, player.playback.value.positionNs(nowNs()))
+        assertEquals(true, player.playback.value.paused)
+
+        // From 15 s before the end it plays again, still at 4x.
+        player.jump(-JUMP_NS)
+        player.togglePause()
+        delay(1.seconds)
+        settle()
+        assertEquals(bpmAt(249), player.replay.value.heartRate?.bpm)
+        assertEquals(false, player.playback.value.paused)
+    }
+
+    @Test
+    fun draggingTheTimelineShowsEachMomentPausedAndLettingGoPlaysOnFromIt() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.Past(110 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
+        settle()
+
+        player.scrub(130 * s)
+        settle()
+        assertEquals(bpmAt(130), player.replay.value.heartRate?.bpm)
+        assertEquals(130 * s, player.playback.value.positionNs(nowNs()))
+        delay(5.seconds)
+        assertEquals("held still under the finger", 130 * s, player.playback.value.positionNs(nowNs()))
+
+        // Into the other segment, within one drag.
+        player.scrub(240 * s)
+        settle()
+        assertEquals(bpmAt(240), player.replay.value.heartRate?.bpm)
+        assertEquals(240 * s, player.playback.value.positionNs(nowNs()))
+
+        player.endScrub(220 * s)
+        settle()
+        assertEquals(bpmAt(220), player.replay.value.heartRate?.bpm)
+        delay(3.seconds)
+        assertEquals(bpmAt(223), player.replay.value.heartRate?.bpm)
+
+        // Paused before the drag, it stays paused after it.
+        player.togglePause()
+        player.scrub(150 * s)
+        settle()
+        player.endScrub(150 * s)
+        delay(3.seconds)
+        assertEquals(bpmAt(150), player.replay.value.heartRate?.bpm)
+        assertEquals(150 * s, player.playback.value.positionNs(nowNs()))
+    }
+
+    @Test
+    fun theRunningRecordingIsRewoundIntoTheSegmentItContinuesAndPlaysBackIntoItsOwn() = runTest {
+        write(header("a", startS = 100), heartRates(101L..160))
+        val running = Growing(header("b", startS = 200, continues = "a"), heartRates(201L..260))
+        val player = player(nowS = 260, running::recording)
+        assertEquals(Playback.Live, player.playback.value)
+
+        player.scrub(158 * s)
+        settle()
+        player.endScrub(158 * s)
+        settle()
+        assertEquals(bpmAt(158), player.replay.value.heartRate?.bpm)
+        assertTrue(player.replayReady.value)
+
+        // Through the 40 s between the segments, into the one still being written.
+        player.setSpeed(4f)
+        delay(11.seconds)
+        val playheadNs = player.playback.value.positionNs(nowNs())
+        assertEquals(bpmAt(playheadNs / s), player.replay.value.currentHeartRate(playheadNs)?.bpm)
+        assertTrue("past the second segment's start: ${playheadNs / s} s", playheadNs > 202 * s)
+    }
+
+    @Test
+    fun fasterThanLiveItCatchesUpAndGoesLive() = runTest {
+        val running = Growing(header("a", startS = 100), heartRates(101L..160))
+        val player = player(nowS = 160, running::recording)
+        backgroundScope.launch {
+            for (second in 161L..200) {
+                delay(1.seconds)
+                running.append(heartRates(second..second))
+            }
+        }
+        player.jump(-JUMP_NS)
+        delay(3.seconds)
+        settle()
+        // Fifteen seconds behind, it reads what was written since it began, as far as the playhead.
+        assertEquals(bpmAt(148), player.replay.value.heartRate?.bpm)
+        // At 4x it gains 3 s a second: 15 s behind, it is within a second of live after 5 s.
+        player.setSpeed(4f)
+        delay(4.seconds)
+        assertTrue(player.playback.value is Playback.Past)
+        delay(1.seconds)
+        assertEquals(Playback.Live, player.playback.value)
+    }
+
+    @Test
+    fun aSegmentThatCannotBeReadIsPassedOverSaidAndLeftAsAGap() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        // Gone since the recording was read.
+        assertTrue(File(folder.root, "a.jsonl").delete())
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.Past(210 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
+        settle()
+        assertEquals(bpmAt(210), player.replay.value.heartRate?.bpm)
+        assertEquals(listOf("a.jsonl"), passedOver)
+        assertEquals(emptyList<Exception>(), readErrors)
+    }
+
+    @Test
+    fun nothingMovesBeforeAFinishedRecordingHasBeenRead() = runTest {
+        val waiting = Playback.finished(startNs = 100 * s, endNs = 260 * s, nowNs = 5_000 * s)
+        val player = player(nowS = 5_000) { null }
+        player.open(waiting)
+        player.togglePause()
+        player.setSpeed(4f)
+        player.jump(JUMP_NS)
+        player.scrub(200 * s)
+        player.endScrub(200 * s)
+        settle()
+        assertEquals(waiting, player.playback.value)
+        assertEquals(MonitorSnapshot.EMPTY, player.replay.value)
+    }
+}
