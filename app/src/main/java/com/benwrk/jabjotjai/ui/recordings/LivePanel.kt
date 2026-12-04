@@ -272,7 +272,7 @@ private fun runningDetails(
     fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
         if (recording != null) addAll(lostParts(resources, recording, length).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
-        content.spaceLeftBytes?.let { add(resources.getString(R.string.capture_space_left, RecordingText.size(context, it)) to clinical.warning) }
+        content.spaceLeftText(context)?.let { add(it to clinical.warning) }
     }
 
     val sensor = SensorName.of(running.sensorName)
@@ -315,7 +315,7 @@ private fun Readings(content: NotificationContent, modifier: Modifier = Modifier
             Icon(painterResource(linkIcon), contentDescription = null, tint = it, modifier = iconSize)
         }
         val gapsColour = if (content.gaps > 0) warning else secondary
-        Reading(content.gaps.toString(), resources.getString(R.string.monitor_gaps, content.gaps), gapsColour, widest = WIDEST_GAPS) {
+        Reading(content.gaps.toString(), content.gapsText(resources), gapsColour, widest = WIDEST_GAPS) {
             Icon(painterResource(R.drawable.ic_gap), contentDescription = null, tint = it, modifier = iconSize)
         }
         val battery = content.batteryPercentage
@@ -330,12 +330,12 @@ private fun Readings(content: NotificationContent, modifier: Modifier = Modifier
         ) {
             BatteryGlyph(battery, BatteryMark.SENSOR, it, cutOut)
         }
-        val (word, said, contactColour) = when (content.contact) {
-            true -> Triple(R.string.monitor_contact_ok_short, R.string.monitor_contact_ok, secondary)
-            false -> Triple(R.string.monitor_contact_off_short, R.string.monitor_contact_none, warning)
-            null -> Triple(R.string.monitor_no_value, R.string.monitor_contact_unknown, secondary)
+        val (said, contactColour) = when (content.contact) {
+            true -> R.string.monitor_contact_ok to secondary
+            false -> R.string.monitor_contact_none to warning
+            null -> R.string.monitor_contact_unknown to secondary
         }
-        Reading(stringResource(word), stringResource(said), contactColour) {
+        Reading(content.contactText(resources), stringResource(said), contactColour) {
             Icon(painterResource(R.drawable.ic_contact), contentDescription = null, tint = it, modifier = iconSize)
         }
     }

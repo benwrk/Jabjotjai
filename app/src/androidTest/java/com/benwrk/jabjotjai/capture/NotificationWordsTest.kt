@@ -1,0 +1,62 @@
+package com.benwrk.jabjotjai.capture
+
+import android.text.format.Formatter
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.raw.RawEvents
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * How the recording's notification words what Main's card for the running recording shows. On a
+ * device, since the words are the app's resources.
+ */
+@RunWith(AndroidJUnit4::class)
+class NotificationWordsTest {
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private val content = NotificationContent(
+        bpm = 72,
+        rrMs = 830,
+        contact = true,
+        connection = RawEvents.CONNECTED,
+        gaps = 2,
+        batteryPercentage = 90,
+        readFailed = false,
+    )
+
+    @Test
+    fun eachConnectionStateIsWordedAsTheCardWordsIt() {
+        val wordings = mapOf(
+            null to "Waiting for the sensor",
+            RawEvents.CONNECTING to "Connecting",
+            RawEvents.CONNECTED to "Connected",
+            RawEvents.DISCONNECTED to "Disconnected",
+        )
+        for ((connection, wording) in wordings) {
+            val inState = content.copy(connection = connection)
+            assertEquals("72 bpm · RR 830 ms · $wording", inState.words(context).title)
+            // What a screen reader hears for the card's icon.
+            assertEquals(wording, inState.connectionText(context.resources))
+        }
+    }
+
+    @Test
+    fun theReadingsAreWordedAndADashStandsForWhatIsNotKnown() {
+        assertEquals(NotificationWords("72 bpm · RR 830 ms · Connected", "Gaps 2 · Battery 90% · Contact OK", bpm = 72), content.words(context))
+        assertEquals("Gaps 2 · Battery 90% · Contact OFF", content.copy(contact = false).words(context).text)
+        val unknown = content.copy(bpm = null, rrMs = null, contact = null, gaps = 0, batteryPercentage = null)
+        assertEquals(NotificationWords("— bpm · Connected", "Gaps 0 · Contact —", bpm = null), unknown.words(context))
+    }
+
+    @Test
+    fun whatMostNeedsDoingComesFirstAndAFileThatCannotBeReadShowsNoHeartRateInItsIcon() {
+        val left = Formatter.formatShortFileSize(context, 500_000_000)
+        assertEquals("$left left on this device · Gaps 2 · Battery 90% · Contact OK", content.copy(spaceLeftBytes = 500_000_000).words(context).text)
+        val unread = content.copy(readFailed = true, spaceLeftBytes = 500_000_000).words(context)
+        assertEquals("$left left on this device · Cannot read the recording", unread.text)
+        assertEquals(null, unread.bpm)
+    }
+}

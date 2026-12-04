@@ -1,14 +1,22 @@
 package com.benwrk.jabjotjai.capture
 
+import android.content.Context
 import android.content.res.Resources
+import android.text.format.Formatter
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
 import com.benwrk.jabjotjai.raw.RawEvents
 
 /**
- * What the recording's notification says, taken from the raw file as read so far. Equal contents mean
- * the notification need not be posted again.
+ * What the recording's notification is posted with: its [title] and [text], and the heart rate its
+ * icon and its status-bar chip show, or null for neither. Equal ones need not be posted again.
+ */
+data class NotificationWords(val title: String, val text: String, val bpm: Int?)
+
+/**
+ * What the recording's notification and Main's card for the running recording say, taken from the raw
+ * file as read so far. Both take their wording from here, so the two cannot drift apart.
  *
  * @param bpm the sensor's heart rate, or null if there is none, it is stale, or the screen is off
  * @param rrMs the last RR interval the sensor reported, in ms, under the same conditions as [bpm]
@@ -16,7 +24,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
  *   stale; kept while the screen is off, since it changes rarely
  * @param connection the last connection event, one of the `RawEvents` connection values, or null
  * @param readFailed the reader could not read the file
- * @param spaceLeftBytes the space left where recordings are kept, down to the megabyte, so the
+ * @param spaceLeftBytes the space left where recordings are kept, down to the megabyte, so that the
  *   notification is posted again about once a megabyte rather than every second; null while there is
  *   more than [DiskSpace.WARN_WHILE_RECORDING_BYTES] left, or while it is not known
  */
@@ -30,7 +38,7 @@ data class NotificationContent(
     val readFailed: Boolean,
     val spaceLeftBytes: Long? = null,
 ) {
-    /** The connection in words, as a screen reader hears it on Main's panel for the running recording. */
+    /** The connection in words, which a screen reader hears for the card's icon. */
     fun connectionText(resources: Resources): String = resources.getString(
         when (connection) {
             RawEvents.CONNECTED -> R.string.monitor_connected
@@ -39,6 +47,52 @@ data class NotificationContent(
             else -> R.string.monitor_waiting
         },
     )
+
+    /** The gap count in words, which a screen reader hears for the card's icon and number. */
+    fun gapsText(resources: Resources): String = resources.getString(R.string.monitor_gaps, gaps)
+
+    /** Skin contact, as the card shows it beside its icon: "OK", "OFF", or a dash while unknown. */
+    fun contactText(resources: Resources): String = resources.getString(
+        when (contact) {
+            true -> R.string.monitor_contact_ok_short
+            false -> R.string.monitor_contact_off_short
+            null -> R.string.monitor_no_value
+        },
+    )
+
+    /** The space left in words, while it is low. */
+    fun spaceLeftText(context: Context): String? =
+        spaceLeftBytes?.let { context.getString(R.string.capture_space_left, Formatter.formatShortFileSize(context, it)) }
+
+    /**
+     * The notification: the heart rate, the last RR interval and the connection, then the gap count,
+     * the sensor's battery and skin contact. Space running out comes before those, as what most needs
+     * doing (`docs/spec.md` 0.12 item 6).
+     */
+    fun words(context: Context): NotificationWords {
+        val resources = context.resources
+        val heartRate = bpm?.let { resources.getString(R.string.capture_notification_hr, it) } ?: resources.getString(R.string.capture_notification_hr_none)
+        val readings = if (readFailed) {
+            listOf(resources.getString(R.string.capture_notification_read_error))
+        } else {
+            listOfNotNull(
+                gapsText(resources),
+                batteryPercentage?.let { resources.getString(R.string.monitor_battery, it) },
+                resources.getString(R.string.capture_notification_contact, contactText(resources)),
+            )
+        }
+        return NotificationWords(
+            title = listOfNotNull(
+                heartRate,
+                rrMs?.let {
+                    resources.getString(R.string.capture_notification_rr, it)
+                },
+                connectionText(resources),
+            ).joinToString(" · "),
+            text = (listOfNotNull(spaceLeftText(context)) + readings).joinToString(" · "),
+            bpm = bpm.takeUnless { readFailed },
+        )
+    }
 
     companion object {
         /** A megabyte in SI units, as Android's formatter writes sizes (`Formatter`, SDK 37 source, read 2026-12-01). */

@@ -15,7 +15,6 @@ import android.os.IBinder
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
-import android.text.format.Formatter
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
@@ -30,7 +29,6 @@ import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
-import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
@@ -179,7 +177,7 @@ class CaptureService : Service() {
         try {
             startForeground(
                 NOTIFICATION_ID,
-                notification(NotificationContent.STARTING),
+                notification(NotificationContent.STARTING.words(this)),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
         } catch (e: IllegalStateException) {
@@ -474,13 +472,13 @@ class CaptureService : Service() {
      * Keeps the notification showing [Capture.live]. The operating system "might drop updates"
      * posted "many in less than one second"
      * (developer.android.com/develop/ui/views/notifications/build-notification, read 2026-11-27),
-     * so it posts at most once a second, and only when the content has changed;
+     * so it posts at most once a second, and only when what it says has changed;
      * see [NotificationContent.of] for what is left out while the screen is off.
      */
     private suspend fun keepNotificationCurrent() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
-        var shown: NotificationContent? = null
+        var shown: NotificationWords? = null
         var couldShow = true
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
         // Main's card too.
@@ -492,16 +490,16 @@ class CaptureService : Service() {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
                 spaceLookedAtMonoNs = nowMonoNs
             }
-            val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
+            val words = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value).words(this)
             // Posted again once notifications can show again, as after Turn on (decision `0046`):
-            // one posted while they could not was dropped, and the content may not change for a while,
+            // one posted while they could not was dropped, and the words may not change for a while,
             // as while the sensor is connecting.
             val showable = manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
             if (showable && !couldShow) shown = null
             couldShow = showable
-            if (content != shown && running) {
-                manager.notify(NOTIFICATION_ID, notification(content))
-                shown = content
+            if (words != shown && running) {
+                manager.notify(NOTIFICATION_ID, notification(words))
+                shown = words
             }
             delay(NOTIFICATION_UPDATE_MS.milliseconds)
         }
@@ -536,7 +534,7 @@ class CaptureService : Service() {
         }
     }
 
-    private fun notification(content: NotificationContent): Notification {
+    private fun notification(words: NotificationWords): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_LOW),
@@ -555,42 +553,11 @@ class CaptureService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val connection = getString(
-            when (content.connection) {
-                RawEvents.CONNECTED -> R.string.monitor_connected
-                RawEvents.CONNECTING -> R.string.monitor_connecting
-                RawEvents.DISCONNECTED -> R.string.monitor_disconnected
-                else -> R.string.monitor_waiting
-            },
-        )
-        val heartRate = content.bpm?.let { getString(R.string.capture_notification_hr, it) } ?: getString(R.string.capture_notification_hr_none)
-        // Space running out comes first, as what most needs doing (`docs/spec.md` 0.12 item 6).
-        val spaceLeft = content.spaceLeftBytes?.let { getString(R.string.capture_space_left, Formatter.formatShortFileSize(this, it)) }
-        val readings = if (content.readFailed) {
-            getString(R.string.capture_notification_read_error)
-        } else {
-            listOfNotNull(
-                getString(R.string.monitor_gaps, content.gaps),
-                content.batteryPercentage?.let { getString(R.string.monitor_battery, it) },
-                getString(
-                    R.string.capture_notification_contact,
-                    getString(
-                        when (content.contact) {
-                            true -> R.string.monitor_contact_ok_short
-                            false -> R.string.monitor_contact_off_short
-                            null -> R.string.monitor_no_value
-                        },
-                    ),
-                ),
-            ).joinToString(" · ")
-        }
-        val details = listOfNotNull(spaceLeft, readings).joinToString(" · ")
-        val icon = content.bpm?.takeUnless { content.readFailed }?.let { HeartRateIcon.create(this, it) }
-            ?: Icon.createWithResource(this, R.drawable.ic_stat_capture)
+        val icon = words.bpm?.let { HeartRateIcon.create(this, it) } ?: Icon.createWithResource(this, R.drawable.ic_stat_capture)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(icon)
-            .setContentTitle(listOfNotNull(heartRate, content.rrMs?.let { getString(R.string.capture_notification_rr, it) }, connection).joinToString(" · "))
-            .setContentText(details)
+            .setContentTitle(words.title)
+            .setContentText(words.text)
             // The elapsed time is part of the text instead of the operating system's chronometer: One
             // UI drew that against the end of the title, as "HR 72 bpm06:52" (seen 2026-11-27).
             .setShowWhen(false)
@@ -607,7 +574,7 @@ class CaptureService : Service() {
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
-            .apply { requestLiveUpdate(this, content) }
+            .apply { requestLiveUpdate(this, words) }
             .build()
     }
 
@@ -624,9 +591,9 @@ class CaptureService : Service() {
      * promotion it was folded to one line; it was not always first, and the status bar drew no chip
      * (seen 2026-11-27).
      */
-    private fun requestLiveUpdate(builder: Notification.Builder, content: NotificationContent) {
+    private fun requestLiveUpdate(builder: Notification.Builder, words: NotificationWords) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
-        builder.setShortCriticalText(content.bpm?.takeUnless { content.readFailed }?.let { getString(R.string.capture_notification_chip, it) })
+        builder.setShortCriticalText(words.bpm?.let { getString(R.string.capture_notification_chip, it) })
         if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) builder.setRequestPromotedOngoing(true)
     }
 
