@@ -139,9 +139,10 @@ discussed". A subject can only be fixed by rewriting history, so read it back be
 form, `git commit -m "…" -- <paths>`, so nothing someone else staged rides along.
 
 **Commit only what a real build has passed.** Before committing code, run `gradlew assembleDebug
-testDebugUnitTest assembleDebugAndroidTest` in the background, the last so the instrumented tests
-still compile; the IDE's highlighting is not the build. Commit each green logical change before
-moving on, rather than holding verified work in the tree.
+testDebugUnitTest assembleDebugAndroidTest lintDebug` in the background: the third so the
+instrumented tests still compile, the last since a lint warning fails CI's build. The IDE's
+highlighting is not the build. Commit each green logical change before moving on, rather than
+holding verified work in the tree.
 
 **Outward actions belong to the user.** Do not push, open pull requests, create branches or file
 issues without being asked. Commit on the current branch, and fix forward rather than
