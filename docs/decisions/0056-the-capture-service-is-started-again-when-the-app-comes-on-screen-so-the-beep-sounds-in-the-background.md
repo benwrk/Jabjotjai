@@ -68,6 +68,9 @@ the beep on in the background, so its track was playing silence; `dumpsys audio`
   revisit it "when it can be limited to specific FGS types" (`OomAdjusterImpl`). If a later Android
   does, this service's type, `connectedDevice`, may no longer be enough.
 
-Not tried: the test phone, with a sound to hear; a restart of the device, though the page names a
-service started at `BOOT_COMPLETED` as one whose audio "will be suppressed"; and the process being
-killed before it takes the extra start. Killed at any other time, it resumed as before the change.
+- **Killed before taking the extra start**: with the app's process suspended, that start sent as the
+  app's own user and the process then killed, Android delivered the start to the new process, and the
+  recording resumed. Killed with no start on its way, it resumed as before the change.
+
+Not tried: the test phone, with a sound to hear; and a restart of the device, though the page says of
+audio from a service started at boot that "it will be suppressed".
