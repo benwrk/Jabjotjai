@@ -20,7 +20,7 @@ class DisplaySheetTest {
 
     /**
      * Under "Keep beeping in the background", from Android 17, the hint says that a resumed recording's
-     * beep waits for the app to be opened (decision `0068`); before it, it does not.
+     * beep waits for the app to be opened (decision `0067`); before it, it does not.
      */
     @Test
     fun theBeepsHintSaysFromAndroid17ThatAResumedRecordingsBeepWaitsForTheApp() {

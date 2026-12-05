@@ -4,7 +4,7 @@ import com.benwrk.jabjotjai.R
 
 /**
  * How fast the timeline's knob follows the finger sideways, by how far up from the timeline the
- * finger is, and the words that say so while dragging (decision `0064`). Four speeds, named as
+ * finger is, and the words that say so while dragging (decision `0063`). Four speeds, named as
  * Apple's iPod app on the iPhone named them, where the finger moves down from a scrubber at the top
  * of the screen rather than up from a timeline at the bottom: full (Apple's "hi-speed"), half,
  * quarter and fine. Fine is an eighth, as in the example of fine scrubbing in Apple's patent
@@ -27,7 +27,7 @@ internal enum class ScrubSpeed(val rate: Float, val words: Int) {
 
 /**
  * How high each band of [ScrubSpeed] is, from the timeline's line up: OBSlider's 50, which it counts
- * in iOS points from its track, here in dp, about 8 mm (decision `0064`). The first band takes in
+ * in iOS points from its track, here in dp, about 8 mm (decision `0063`). The first band takes in
  * the whole of the timeline's target, which reaches 36 dp above the line, so a drag starts at full
  * speed wherever on the timeline it starts.
  */
@@ -41,7 +41,7 @@ internal const val SCRUB_BAND_DP = 50f
 internal const val SCRUB_PLAY_DP = 8f
 
 /**
- * One drag along the timeline, made finer as the finger moves up from it (decision `0064`), in
+ * One drag along the timeline, made finer as the finger moves up from it (decision `0063`), in
  * fractions of the timeline from 0 to 1.
  *
  * Within the first band the knob is under the finger, as on any slider. Above it, the knob moves by

@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * times to places in [file]; and [growing] says whether it is still being written, as the running
  * recording's last segment is, or ends where its file does. [dropoutsBefore] is how many dropouts the
  * recording's segments before it had, so the count shown runs across the whole recording (decision
- * `0065`).
+ * `0064`).
  */
 class PlayedSegment(
     val file: File,
@@ -45,7 +45,7 @@ fun EarlierSegment.played(dropoutsBefore: Int): PlayedSegment = PlayedSegment(fi
 /**
  * These segments, oldest first, as the player reads them, none still being written: each after the
  * dropouts of those before it, counted on from [dropoutsBefore] in segments earlier still, so the
- * count shown runs across the whole recording (decision `0065`).
+ * count shown runs across the whole recording (decision `0064`).
  */
 fun List<EarlierSegment>.played(dropoutsBefore: Int = 0): List<PlayedSegment> {
     var counted = dropoutsBefore

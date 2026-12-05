@@ -674,7 +674,7 @@ private fun details(recording: Recording, dropouts: RecordingDropouts, nothingRe
 
 /**
  * What [recording] lost, as its row and Main's panel for the running recording word it: its
- * interruptions and the time they lost; its [dropouts] and theirs (decision `0065`), or that they
+ * interruptions and the time they lost; its [dropouts] and theirs (decision `0064`), or that they
  * could not be counted, and nothing while they are still being counted; and a missing beginning.
  * Each length is written by [length], given in ms.
  */

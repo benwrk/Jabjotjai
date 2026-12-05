@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** How dropouts are counted, and the time they lost (decision `0065`). */
+/** How dropouts are counted, and the time they lost (decision `0064`). */
 class DropoutsTest {
 
     @get:Rule

@@ -447,7 +447,7 @@ class RecordingPlayerTest {
     }
 
     /**
-     * The dropouts are the whole recording's up to the playhead (decision `0065`): in the second
+     * The dropouts are the whole recording's up to the playhead (decision `0064`): in the second
      * segment, the first one's two and its own. Each segment used to count only its own, so this read
      * 2 and then 1.
      */

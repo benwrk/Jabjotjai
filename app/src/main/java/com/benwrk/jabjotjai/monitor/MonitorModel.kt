@@ -62,7 +62,7 @@ data class MonitorSnapshot(
     val connection: String?,
     /**
      * The recording's dropouts up to the last line read, one still going on included (decision
-     * `0065`): its earlier segments' too, as far as they are known to the reader (see
+     * `0064`): its earlier segments' too, as far as they are known to the reader (see
      * [CaptureStateAt.dropoutCount]).
      */
     val dropouts: Int,
@@ -317,7 +317,7 @@ fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long = dropoutsEndedLostNs 
 
 /**
  * This reading of a segment with [earlier], what the recording's segments before it lost to
- * dropouts, added in, so its count is the whole recording's (decision `0065`); as it is while
+ * dropouts, added in, so its count is the whole recording's (decision `0064`); as it is while
  * [earlier] is not yet known.
  */
 fun MonitorSnapshot.after(earlier: Dropouts?): MonitorSnapshot =

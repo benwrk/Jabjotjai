@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** When the app says that a resumed recording's beep waits for the app to be opened (decision `0068`). */
+/** When the app says that a resumed recording's beep waits for the app to be opened (decision `0067`). */
 class ResumedBeepTest {
 
     private val inBackground = DisplaySettings(beep = true, beepInBackground = true)

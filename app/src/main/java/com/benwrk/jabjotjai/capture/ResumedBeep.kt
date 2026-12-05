@@ -7,7 +7,7 @@ import com.benwrk.jabjotjai.monitor.DisplaySettings
 
 /**
  * What the app says of the beat beep of a recording that resumed by itself: that it stays silent in the
- * background until the app has been opened (`docs/spec.md` 0.13 item 16, decisions `0056` and `0068`).
+ * background until the app has been opened (`docs/spec.md` 0.13 item 16, decisions `0056` and `0067`).
  *
  * So it is from Android 17, which silences what an app targeting it plays in the background unless its
  * foreground service was "started in response to a user-initated operation or while the app is visible

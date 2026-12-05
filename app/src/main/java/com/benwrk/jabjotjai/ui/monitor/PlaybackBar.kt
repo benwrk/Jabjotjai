@@ -403,7 +403,7 @@ private fun ThinSliderDot(size: Dp, enabled: Boolean, reachAbove: Dp = 0.dp) {
  * small dot that grows while [active]. It takes touches over [TARGET_SIZE], [TIMELINE_REACH] of which
  * is over the foot of the chart, where it takes no room.
  *
- * A drag along it is made finer as the finger moves up from it ([FineScrub], decision `0064`), and
+ * A drag along it is made finer as the finger moves up from it ([FineScrub], decision `0063`), and
  * says the speed in use in a tip above the finger. A screen reader names it by [description] and
  * where it is by [where].
  */

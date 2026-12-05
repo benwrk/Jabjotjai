@@ -36,7 +36,7 @@ data class CaptureStateAt(
     val dropoutsBefore: Int = 0,
     val bluetoothOff: Boolean = false,
 ) {
-    /** The recording's dropouts up to this moment, one still going on included (decision `0065`). */
+    /** The recording's dropouts up to this moment, one still going on included (decision `0064`). */
     val dropoutCount: Int get() = dropoutsBefore + dropouts.count
 
     companion object {

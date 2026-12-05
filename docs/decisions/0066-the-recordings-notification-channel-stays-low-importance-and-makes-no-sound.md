@@ -1,5 +1,5 @@
 ---
-number: 0067
+number: 0066
 title: "The recording's notification channel stays at low importance and makes no sound"
 status: Proposed
 component: app
@@ -7,7 +7,7 @@ area: capture
 date: 2026-12-05
 ---
 
-# 0067 — The recording's notification channel stays at low importance and makes no sound
+# 0066 — The recording's notification channel stays at low importance and makes no sound
 
 ## Context
 

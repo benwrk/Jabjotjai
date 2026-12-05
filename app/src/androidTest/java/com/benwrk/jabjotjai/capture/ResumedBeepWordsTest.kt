@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 /**
  * From Android 17, the beep's setting and the notice that a recording resumed say that a resumed
  * recording's beep waits for the app to be opened, the notice only while the beep is on in the background
- * too (decision `0068`). On a device, since the words are the app's resources.
+ * too (decision `0067`). On a device, since the words are the app's resources.
  */
 @RunWith(AndroidJUnit4::class)
 class ResumedBeepWordsTest {

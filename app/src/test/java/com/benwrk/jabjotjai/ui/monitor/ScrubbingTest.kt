@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A drag along the timeline, made finer as the finger moves up from it (decision `0064`). */
+/** A drag along the timeline, made finer as the finger moves up from it (decision `0063`). */
 class ScrubbingTest {
 
     private val within = 1e-6f

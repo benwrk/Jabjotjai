@@ -71,7 +71,7 @@ data class LiveReading(
         /**
          * The running segment's reading, [own], with what [earlierDropouts] counted added to its
          * dropouts, so the count the monitor, the notification and Main's card show is the whole
-         * recording's (decision `0065`), or as much of it as could be read.
+         * recording's (decision `0064`), or as much of it as could be read.
          */
         fun of(own: MonitorSnapshot, readError: String?, timeline: CaptureTimeline?, earlierDropouts: EarlierDropouts?): LiveReading =
             LiveReading(own.after(earlierDropouts?.counted), readError, timeline, earlierDropouts)

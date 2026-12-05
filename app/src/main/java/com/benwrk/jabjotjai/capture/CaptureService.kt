@@ -547,7 +547,7 @@ class CaptureService : Service() {
         val live = LivePublisher(reader.timeline)
         live.read(MonitorSnapshot.EMPTY, readError = null)
         // What the segments this one continues lost to dropouts, counted alongside, so the count
-        // shown is the whole recording's (decision 0065).
+        // shown is the whole recording's (decision 0064).
         launch(Dispatchers.IO) {
             val earlier = countEarlierDropoutsOf(file)
             // Not once the recording has ended, which cancels this while the files are still being read.
@@ -727,7 +727,7 @@ class CaptureService : Service() {
     private fun notification(words: NotificationWords): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         // Low: no sound, since what has to be heard goes on StoppedNotification's channel (decision
-        // 0067). An existing channel's importance is changed only to a lower one, and only while the
+        // 0066). An existing channel's importance is changed only to a lower one, and only while the
         // user has not changed the channel (NotificationManager.createNotificationChannel, SDK 37
         // source, read 2026-12-05), so a higher one needs a new channel id.
         manager.createNotificationChannel(
@@ -790,7 +790,7 @@ class CaptureService : Service() {
      * (seen 2026-11-27).
      *
      * A custom view would rule promotion out (`containsCustomViews`), so the notification has none and
-     * says its readings in words, with no icons (decision `0066`).
+     * says its readings in words, with no icons (decision `0065`).
      */
     private fun requestLiveUpdate(builder: Notification.Builder, words: NotificationWords) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return

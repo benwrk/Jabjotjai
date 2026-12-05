@@ -42,7 +42,7 @@ sealed interface SegmentCount {
     data class Failed(override val bytes: Long, val message: String) : SegmentCount
 }
 
-/** What a recording is known to have lost to dropouts, as its segments are counted (decision `0065`). */
+/** What a recording is known to have lost to dropouts, as its segments are counted (decision `0064`). */
 sealed interface RecordingDropouts {
     data class Counted(val dropouts: Dropouts) : RecordingDropouts
 
@@ -76,7 +76,7 @@ sealed interface RecordingDropouts {
 data class DropoutState(val count: Int = 0, val delivered: Set<String> = emptySet(), val out: Set<String> = emptySet())
 
 /**
- * Counts a segment's dropouts as its lines are read in order (decision `0065`): the connection lost,
+ * Counts a segment's dropouts as its lines are read in order (decision `0064`): the connection lost,
  * or a stream failed, while the app went on capturing. The one place they are worked out, for the
  * count the monitor, the notification and Main's card show, and for what a finished recording lost.
  *

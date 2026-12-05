@@ -301,7 +301,7 @@ class MonitorViewModel private constructor(application: Application, private val
      * The running recording as the player reads it: the segments the running one continues, once the
      * capture service has read them, then the running one; null until that one's header has been read.
      * Its dropouts count from the recording's first segment, as the live count does (decision
-     * `0065`): the capture service counts every earlier segment, and those before the ones read here
+     * `0064`): the capture service counts every earlier segment, and those before the ones read here
      * are what that count holds beyond theirs.
      */
     private fun runningRecording(): PlayedRecording? {

@@ -22,7 +22,7 @@ import java.io.IOException
 
 /**
  * What the capture service adds to the running segment's dropouts for the segments it continues
- * (decision `0065`): every one of them back to the recording's first, and a failure where one cannot
+ * (decision `0064`): every one of them back to the recording's first, and a failure where one cannot
  * be read rather than a count that leaves it out.
  */
 class EarlierDropoutsTest {

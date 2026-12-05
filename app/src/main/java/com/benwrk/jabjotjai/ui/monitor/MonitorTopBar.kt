@@ -453,7 +453,7 @@ private fun BeepWarning(error: String) {
 
 /**
  * Skin contact as the sensor with OK, OFF when the sensor reports none, or a dash while unknown.
- * The recording's dropouts (decision `0065`), amber when there are any; the sensor's battery; the
+ * The recording's dropouts (decision `0064`), amber when there are any; the sensor's battery; the
  * last RR interval.
  */
 @Composable

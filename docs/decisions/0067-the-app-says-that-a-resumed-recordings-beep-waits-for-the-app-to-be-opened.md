@@ -1,5 +1,5 @@
 ---
-number: 0068
+number: 0067
 title: "The app says that a resumed recording's beep waits for the app to be opened"
 status: Proposed
 component: app
@@ -7,7 +7,7 @@ area: ui
 date: 2026-12-05
 ---
 
-# 0068 — The app says that a resumed recording's beep waits for the app to be opened
+# 0067 — The app says that a resumed recording's beep waits for the app to be opened
 
 ## Context
 

@@ -1,5 +1,5 @@
 ---
-number: 0066
+number: 0065
 title: "The recording's notification keeps Android's template and shows no icons"
 status: Proposed
 component: app
@@ -7,7 +7,7 @@ area: capture
 date: 2026-12-05
 ---
 
-# 0066 — The recording's notification keeps Android's template and shows no icons
+# 0065 — The recording's notification keeps Android's template and shows no icons
 
 ## Context
 

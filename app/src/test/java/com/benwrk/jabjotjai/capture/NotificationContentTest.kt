@@ -56,7 +56,7 @@ class NotificationContentTest {
     }
 
     /**
-     * The dropouts shown are the whole recording's (decision `0065`): the running segment's own, with
+     * The dropouts shown are the whole recording's (decision `0064`): the running segment's own, with
      * what the segments it continues lost added once the capture service has counted them, the time
      * included, and one going on counted up to now.
      */

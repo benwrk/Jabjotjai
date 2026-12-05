@@ -8,7 +8,7 @@ import java.io.IOException
 
 /**
  * What the segments a running one continues lost to dropouts, every one back to the recording's first
- * (decision `0065`), as the capture service adds it to the running segment's own count.
+ * (decision `0064`), as the capture service adds it to the running segment's own count.
  */
 sealed interface EarlierDropouts {
     /** What the segments that could be read lost: every segment's when [Counted]. */

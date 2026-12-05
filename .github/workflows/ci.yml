@@ -324,7 +324,7 @@ jobs:
           EOF
 
       # Kept, as each release keeps it, while it is the only way to copy recordings off a phone: it is
-      # debuggable, so `adb shell run-as` can read the app's files (decision 0069). Dropping it from
+      # debuggable, so `adb shell run-as` can read the app's files (decision 0068). Dropping it from
       # releases closes nothing while this one stays, since either installs over the release build.
       - name: Keep the debug APK
         if: github.ref_type != 'tag' && steps.keystore.outputs.one-off != 'true'

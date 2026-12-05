@@ -44,7 +44,7 @@
         <item quantity="one">interrupted %1$d time, %2$s not recorded</item>
         <item quantity="other">interrupted %1$d times, %2$s not recorded</item>
     </plurals>
-    <!-- How often the connection to the sensor, or one of its streams, was lost while the app went on recording, each loss counted once, and the time not recorded meanwhile (decision 0065). -->
+    <!-- How often the connection to the sensor, or one of its streams, was lost while the app went on recording, each loss counted once, and the time not recorded meanwhile (decision 0064). -->
     <plurals name="main_dropouts">
         <item quantity="one">dropped out %1$d time, %2$s not recorded</item>
         <item quantity="other">dropped out %1$d times, %2$s not recorded</item>

@@ -366,8 +366,8 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
-     * The notification as posted has what a Live Update needs, so it has no custom view (decision `0066`),
-     * on a channel that makes no sound (decision `0067`). Whether it is then promoted is the operating
+     * The notification as posted has what a Live Update needs, so it has no custom view (decision `0065`),
+     * on a channel that makes no sound (decision `0066`). Whether it is then promoted is the operating
      * system's and the user's choice, so only the characteristics are asked for. The app asks for promotion
      * from Android 16 QPR2, so on an earlier version the test is skipped.
      */

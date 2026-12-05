@@ -77,7 +77,7 @@ private const val MAX_EARLIER_SEGMENTS = 200
  * [timeline] maps those times to places in the file, by the [SegmentIndex] the capture service's
  * reader maps the running segment with, so the past reader can start part-way through it. For the
  * running recording it is one of the segments the running one continues; for a finished one, any
- * of its segments. [dropouts] is how many began in it (decision `0065`), as its reading counted them.
+ * of its segments. [dropouts] is how many began in it (decision `0064`), as its reading counted them.
  */
 class EarlierSegment(
     val file: File,

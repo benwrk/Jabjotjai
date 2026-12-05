@@ -27,7 +27,7 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  *   stale; kept while the screen is off, since it changes rarely
  * @param connection the last connection event, one of the `RawEvents` connection values, or null
  * @param dropouts the recording's dropouts, across all its segments, one still going on included
- *   (decision `0065`)
+ *   (decision `0064`)
  * @param readFailed the reader could not read the file
  * @param spaceLeftBytes the space left where recordings are kept, down to the megabyte, so that the
  *   notification is posted again about once a megabyte rather than every second; null while there is

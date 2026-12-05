@@ -21,7 +21,7 @@ import java.io.File
 
 /**
  * What a recording's row on Main, its card and the bin say it lost (`docs/spec.md` 0.12 item 4: "what
- * it lost, in amber, when it lost anything"; decision `0065`).
+ * it lost, in amber, when it lost anything"; decision `0064`).
  */
 class LostPartsTest {
 

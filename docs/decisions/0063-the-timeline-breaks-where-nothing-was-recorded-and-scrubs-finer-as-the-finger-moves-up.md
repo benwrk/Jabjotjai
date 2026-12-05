@@ -1,5 +1,5 @@
 ---
-number: 0064
+number: 0063
 title: 'The timeline breaks where nothing was recorded, and scrubs finer as the finger moves up'
 status: Proposed
 component: app
@@ -7,7 +7,7 @@ area: ui
 date: 2026-12-05
 ---
 
-# 0064 — The timeline breaks where nothing was recorded, and scrubs finer as the finger moves up
+# 0063 — The timeline breaks where nothing was recorded, and scrubs finer as the finger moves up
 
 ## Context
 

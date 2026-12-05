@@ -142,7 +142,7 @@ private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
         resources.getQuantityString(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs))
     }
 
-    // Its dropouts (decision 0065): none, how many and the time they lost, still being counted, or that
+    // Its dropouts (decision 0064): none, how many and the time they lost, still being counted, or that
     // a file could not be read to count them, the last two never taken for none.
     fun droppedOut(length: (Long) -> String): String = when (dropouts) {
         is RecordingDropouts.Counted -> if (dropouts.dropouts.count == 0) {

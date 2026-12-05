@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 
 /**
  * The timeline shows where the recording has nothing recorded, by sight and in words, and a drag
- * along it is made finer as the finger moves up from it (decision `0064`).
+ * along it is made finer as the finger moves up from it (decision `0063`).
  */
 @RunWith(AndroidJUnit4::class)
 class TimelineTest {
