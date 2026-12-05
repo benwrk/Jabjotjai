@@ -151,16 +151,22 @@ object ExitReasons {
 }
 
 /**
- * How a segment the app did not end was stopped, as far as the operating system's record of the
- * process exit tells, and whether it [resumesByItself]: only when the operating system ended the
- * process for its own reasons, or for an update. Everything else (Force stop or removal from
- * Recents, a stopped device user, a crash, a revoked permission, or no record at all) is offered
- * instead: the user chose it, resuming could repeat it, or the cause is unknown.
+ * How a segment that Stop did not end was stopped, as far as the operating system's record of the
+ * process exit tells, or the `end` record the app wrote itself, and whether it [resumesByItself]: only
+ * when the operating system ended the process for its own reasons, or for an update. Everything else
+ * (Force stop or removal from Recents, a stopped device user, a crash, a revoked permission, an end
+ * the app wrote itself, or no record at all) is offered instead: the user chose it, resuming could
+ * repeat it, or the cause is unknown.
  */
 enum class StopCause(val resumesByItself: Boolean) {
     /**
      * The operating system ended the process for its own reasons: a signal, low memory, excessive or
-     * anomalous resource use, the freezer, or Android 17's limit on an app's memory.
+     * anomalous resource use, the freezer, or Android 17's limit on an app's memory. The limit and the
+     * anomaly are API 37.2's `REASON_MEMORY_LIMITER`, "killed because it exceeded the system memory
+     * limits", and `REASON_ANOMALY`, "violated a system resource anomaly rule and was terminated"
+     * (developer.android.com/reference/android/app/ApplicationExitInfo, read 2026-12-05). Like
+     * excessive resource use, an anomaly may come again after a resume, but each resume keeps what
+     * is recorded until then, where not resuming loses the rest of the night.
      */
     OPERATING_SYSTEM(true),
 
