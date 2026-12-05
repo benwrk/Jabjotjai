@@ -49,6 +49,10 @@ internal object Palette {
 
     // The signals' traces, saturated on black, one colour per signal.
     val SignalGreen = Color(0xFF00F060)
+
+    // The signal green dimmed, for a heart rate sent without skin contact: the darkest that text on the
+    // raised panels can still be read in (`ContrastTest`).
+    val Green58 = Color(0xFF00A040)
     val SignalYellow = Color(0xFFFFD400)
     val SignalCyan = Color(0xFF00E0FF)
     val SignalMagenta = Color(0xFFFF6BFF)

@@ -175,7 +175,12 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
                             content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
                         Text(
                             content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
-                            color = if (content.bpm != null) MaterialTheme.signalColors.heartRate else secondary,
+                            color = when {
+                                content.bpm == null -> secondary
+                                // Dimmed while the sensor reports no skin contact, as the monitor dims it.
+                                content.contact == false -> MaterialTheme.signalColors.heartRateWithoutContact
+                                else -> MaterialTheme.signalColors.heartRate
+                            },
                             textAlign = TextAlign.End,
                             modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
                         )

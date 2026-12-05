@@ -67,6 +67,8 @@
     <string name="monitor_wave_readout">%1$s %2$s · %3$s</string>
     <!-- Under a held finger where the recording has a gap: the time under the finger. -->
     <string name="monitor_readout_gap">gap · %1$s</string>
+    <!-- Under a finger on a heart-rate or RR row, where it leaves out a value sent without skin contact. -->
+    <string name="monitor_readout_no_contact">no contact · %1$s</string>
     <!-- The time under a held finger where the graph has no value. -->
     <string name="monitor_readout_time">%1$s</string>
     <string name="monitor_no_value">—</string>

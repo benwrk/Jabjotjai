@@ -95,6 +95,28 @@ class TrendReadoutTest {
         assertFalse(inTrendBreak(listOf(earlier, current), 21 * s))
     }
 
+    /**
+     * The rows leave out values sent without skin contact by default, and a finger on such a stretch
+     * read only the time, as where the sensor sent nothing. It says no contact now.
+     */
+    @Test
+    fun aValueLeftOutForHavingNoSkinContactIsSaidToBeSoWhereNoneIsDrawn() {
+        val series = TrendSeries()
+        series.append(10 * s, 60)
+        series.append(11 * s, 61, contact = false)
+        series.append(12 * s, 62, contact = false)
+        series.breakAt(13 * s)
+        val trends = listOf(series.snapshot())
+        val hiding = TrendFilter(hideNoContact = true)
+        assertEquals(TrendReading.NoContact(12 * s), trendReadingAt(trends, 12 * s, 0, 30 * s, withinNs = 400_000_000, hiding))
+        // A value drawn within reach is read before one left out.
+        assertEquals(TrendReading.Value(TrendPoint(10 * s, 60)), trendReadingAt(trends, 10_300_000_000, 0, 30 * s, withinNs = 800_000_000, hiding))
+        // Drawn, dimmed, when the rows are set to show such values.
+        assertEquals(TrendReading.Value(TrendPoint(12 * s, 62)), trendReadingAt(trends, 12 * s, 0, 30 * s, withinNs = 400_000_000, TrendFilter()))
+        assertEquals(TrendReading.Break, trendReadingAt(trends, 20 * s, 0, 30 * s, withinNs = 400_000_000, hiding))
+        assertEquals(TrendReading.TimeOnly, trendReadingAt(trends, 5 * s, 0, 30 * s, withinNs = 400_000_000, hiding))
+    }
+
     @Test
     fun aBreakNotYetEndedLastsToNowAndNoValuesWithoutABreakIsNotOne() {
         // Disconnected at 12 s, and nothing since.

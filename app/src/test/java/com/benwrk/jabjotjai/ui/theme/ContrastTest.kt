@@ -68,6 +68,9 @@ class ContrastTest {
             addAll(on(name, color, mapOf("surface" to scheme.surface), TEXT))
             addAll(on(name, color, panels, GRAPHIC))
         }
+        // A heart rate sent without skin contact, dimmed: text on Main's card for the running recording,
+        // and on the monitor's black.
+        addAll(on("heartRateWithoutContact", signals.heartRateWithoutContact, mapOf("surface" to scheme.surface) + panels, TEXT))
         // The monitor, drawn in its own colours: on its black, in its tips, some of which are in the
         // alarm's red, and on the viewer's bar.
         val onBlack = mapOf("the monitor" to MonitorColors.Background)
@@ -77,6 +80,7 @@ class ContrastTest {
         addAll(on("monitor alarm", MonitorColors.Alarm, monitorSurfaces, TEXT))
         addAll(on("monitor secondary", MonitorColors.Secondary, monitorSurfaces, TEXT))
         addAll(on("monitor green", MonitorColors.Ecg, monitorSurfaces, TEXT))
+        addAll(on("monitor green without contact", MonitorColors.EcgNoContact, monitorSurfaces, TEXT))
         addAll(on("monitor faint", MonitorColors.Faint, onBlack, TEXT))
         // A control's boundary: an outlined button, a segmented button, a text field, a switch's track.
         addAll(on("outline", scheme.outline, surfaces, GRAPHIC))

@@ -27,6 +27,37 @@ fun inTrendBreak(trends: List<TrendSnapshot>, tNs: Long): Boolean {
     return latestIsBreak
 }
 
+/** What a heart-rate or RR row reads under a finger (see [trendReadingAt]). */
+sealed interface TrendReading {
+    /** The value drawn nearest the finger. */
+    data class Value(val point: TrendPoint) : TrendReading
+
+    /**
+     * A value the row leaves out, sent without skin contact (see [TrendFilter.hideNoContact]), where
+     * none is drawn: said, so a stretch left out for it does not read as one where nothing came.
+     */
+    data class NoContact(val tNs: Long) : TrendReading
+
+    /** A break: a gap, a disconnection or the end of an earlier segment (see [inTrendBreak]). */
+    data object Break : TrendReading
+
+    /** Nothing near: only the time. */
+    data object TimeOnly : TrendReading
+}
+
+/**
+ * What a row of [trends] reads at [tNs]: the value [filter] draws nearest it, no further from it than
+ * [withinNs] and later than [fromNs] up to [toNs]; where there is none, one left out for having no
+ * skin contact, then a break, and otherwise only the time.
+ */
+fun trendReadingAt(trends: List<TrendSnapshot>, tNs: Long, fromNs: Long, toNs: Long, withinNs: Long, filter: TrendFilter): TrendReading {
+    nearestTrendPoint(trends, tNs, fromNs, toNs, withinNs, filter)?.let { return TrendReading.Value(it) }
+    if (filter.hideNoContact) {
+        nearestTrendPoint(trends, tNs, fromNs, toNs, withinNs, filter.copy(hideNoContact = false))?.let { return TrendReading.NoContact(it.tNs) }
+    }
+    return if (inTrendBreak(trends, tNs)) TrendReading.Break else TrendReading.TimeOnly
+}
+
 /**
  * The value of [trends] nearest [tNs], no further from it than [withinNs] and later than [fromNs] up
  * to [toNs], the stretch the trace shows; null if there is none. Breaks are not values, and nor are

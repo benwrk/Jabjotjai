@@ -112,7 +112,9 @@ fun MonitorTopBar(
             Box { DeviceStatus() }
             Box { beepError?.let { BeepWarning(it) } }
             VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.gaps, heartRate?.lastRrMs)
-            HeartRateReadout(heartRate?.bpm) { BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp)) }
+            HeartRateReadout(heartRate?.bpm, withoutContact = heartRate?.contact == false) {
+                BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP)) {
                 onStop?.let { StopButton(it) }
                 LockButton(locked, onLock, onLockPlaced)
@@ -404,7 +406,7 @@ private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, la
                     IconSlot { BatteryGlyph(batteryPercentage, BatteryMark.SENSOR, batteryColor(batteryPercentage), cutOut = MonitorColors.Background) }
                     Value(level, PERCENT_CELLS, batteryColor(batteryPercentage))
                 }
-                IconValue(R.drawable.ic_rr, rr, RR_CELLS, MonitorColors.Ecg)
+                IconValue(R.drawable.ic_rr, rr, RR_CELLS, if (contact == false) MonitorColors.EcgNoContact else MonitorColors.Ecg)
             }
         }
     }
@@ -452,9 +454,14 @@ private fun batteryColor(percentage: Int?): Color = if (percentage != null &&
 private fun percent(percentage: Int?): String =
     if (percentage == null) stringResource(R.string.monitor_no_value) else stringResource(R.string.monitor_percent, percentage)
 
-/** The heart rate, and [heart], which flashes at each beat. */
+/**
+ * The heart rate, and [heart], which flashes at each beat. Dimmed [withoutContact], as the heart-rate
+ * row dims a value sent so, or leaves it out: the contact beside it says OFF, but the number at full
+ * strength read as a good one.
+ */
 @Composable
-private fun HeartRateReadout(bpm: Int?, heart: @Composable () -> Unit) {
+private fun HeartRateReadout(bpm: Int?, withoutContact: Boolean, heart: @Composable () -> Unit) {
+    val color = if (withoutContact) MonitorColors.EcgNoContact else MonitorColors.Ecg
     WithTip(
         tip = lines(stringResource(R.string.tip_hr), stringResource(R.string.tip_heart)),
         description = if (bpm == null) stringResource(R.string.spoken_heart_rate_none) else pluralStringResource(R.plurals.spoken_heart_rate, bpm, bpm),
@@ -462,7 +469,7 @@ private fun HeartRateReadout(bpm: Int?, heart: @Composable () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 (bpm?.toString() ?: stringResource(R.string.monitor_no_value)).inCells(HEART_RATE_CELLS),
-                color = MonitorColors.Ecg,
+                color = color,
                 fontSize = 44.sp,
                 lineHeight = 44.sp,
                 fontFamily = MonitorMono,
@@ -470,8 +477,8 @@ private fun HeartRateReadout(bpm: Int?, heart: @Composable () -> Unit) {
             )
             // The labels sit between the number and the beat heart.
             Column(Modifier.padding(start = 6.dp, end = 4.dp)) {
-                Text(stringResource(R.string.monitor_hr), color = MonitorColors.Ecg, style = MaterialTheme.typography.labelMedium)
-                Text(stringResource(R.string.monitor_bpm), color = MonitorColors.Ecg, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.monitor_hr), color = color, style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.monitor_bpm), color = color, style = MaterialTheme.typography.labelSmall)
             }
             heart()
         }

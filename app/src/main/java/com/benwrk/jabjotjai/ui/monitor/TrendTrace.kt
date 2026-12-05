@@ -30,11 +30,11 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendFilter
+import com.benwrk.jabjotjai.monitor.TrendReading
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
-import com.benwrk.jabjotjai.monitor.inTrendBreak
-import com.benwrk.jabjotjai.monitor.nearestTrendPoint
 import com.benwrk.jabjotjai.monitor.trendRangeAt
+import com.benwrk.jabjotjai.monitor.trendReadingAt
 import com.benwrk.jabjotjai.monitor.trendStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -199,9 +199,9 @@ internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float): Float
  * While a finger is held on the chart, at [heldX] across it, a line there on row [row] of this
  * heart-rate or RR [trace] and the value of [trends] nearest it, followed by [unit], with the time it
  * was received in the device's time format; moving the finger moves both, and lifting it takes them
- * away. Where no value is near the finger, the row says gap if its line is broken there (see
- * [inTrendBreak]), and otherwise gives only the time. [wallMsAt] turns a time on the device's
- * monotonic clock into wall-clock time.
+ * away. Where no value drawn is near the finger, the row says no contact if one it leaves out for
+ * that is, gap if its line is broken there, and otherwise gives only the time (see `trendReadingAt`).
+ * [wallMsAt] turns a time on the device's monotonic clock into wall-clock time.
  *
  * Over the scale, at the row's right, the finger reads the trace's right edge.
  *
@@ -226,6 +226,7 @@ fun TrendReadout(
     val timeFormat = rememberReadoutTimeFormat(milliseconds = false)
     val withValue = stringResource(R.string.monitor_trend_readout)
     val inGapText = stringResource(R.string.monitor_readout_gap)
+    val noContactText = stringResource(R.string.monitor_readout_no_contact)
     val timeOnly = stringResource(R.string.monitor_readout_time)
     val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
     val scaleWidth = rememberScaleWidth(trace.signal)
@@ -238,14 +239,19 @@ fun TrendReadout(
         val strip = trace.trendStrip(now)
         val t = strip.timeAt(row, x / width)
         val reachNs = (reachPx / width * trace.span.ns).toLong()
-        val shown = trends()
-        val point = nearestTrendPoint(shown, t, strip.fromNs, now, reachNs, filter)
-        val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) } ?: return null
-        return when {
+        val reading = trendReadingAt(trends(), t, strip.fromNs, now, reachNs, filter)
+        val readAt = when (reading) {
+            is TrendReading.Value -> reading.point.tNs
+            is TrendReading.NoContact -> reading.tNs
+            TrendReading.Break, TrendReading.TimeOnly -> t
+        }
+        val time = wallMsAt(readAt)?.let { timeFormat.format(Date(it)) } ?: return null
+        return when (reading) {
             // The root locale writes the value in the digits 0 to 9, as the rest of the monitor does (see MonitorText).
-            point != null -> String.format(Locale.ROOT, withValue, point.value, unit, time)
-            inTrendBreak(shown, t) -> String.format(inGapText, time)
-            else -> String.format(timeOnly, time)
+            is TrendReading.Value -> String.format(Locale.ROOT, withValue, reading.point.value, unit, time)
+            is TrendReading.NoContact -> String.format(noContactText, time)
+            TrendReading.Break -> String.format(inGapText, time)
+            TrendReading.TimeOnly -> String.format(timeOnly, time)
         }
     }
 

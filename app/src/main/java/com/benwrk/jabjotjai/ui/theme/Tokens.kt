@@ -32,6 +32,8 @@ class ClinicalColors(
 class SignalColors(
     val ecg: Color,
     val heartRate: Color,
+    /** A heart rate sent without skin contact: dimmed, as the monitor dims it. */
+    val heartRateWithoutContact: Color,
     val rr: Color,
     val accX: Color,
     val accY: Color,
@@ -85,6 +87,7 @@ internal val AppClinicalColors = ClinicalColors(
 internal val AppSignalColors = SignalColors(
     ecg = Palette.SignalGreen,
     heartRate = Palette.SignalGreen,
+    heartRateWithoutContact = Palette.Green58,
     rr = Palette.Grey93,
     accX = Palette.SignalYellow,
     accY = Palette.SignalCyan,

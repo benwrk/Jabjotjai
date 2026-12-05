@@ -9,6 +9,12 @@ package com.benwrk.jabjotjai.ui.theme
 object MonitorColors {
     val Background = Palette.Black
     val Ecg = Palette.SignalGreen
+
+    /**
+     * The heart rate and the last RR interval while the sensor reports no skin contact: dimmed, as the
+     * heart-rate and RR rows dim such values when set to show them, and still readable.
+     */
+    val EcgNoContact = Palette.Green58
     val AccX = Palette.SignalYellow
     val AccY = Palette.SignalCyan
     val AccZ = Palette.SignalMagenta
