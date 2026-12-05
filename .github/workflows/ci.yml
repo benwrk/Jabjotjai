@@ -13,6 +13,8 @@
 #   SIGNING_STORE_PASSWORD  its password
 #   SIGNING_KEY_ALIAS       the key's alias
 #   SIGNING_KEY_PASSWORD    the key's password
+# A pull request from Dependabot or a fork is given none of them, so its build is signed with a key
+# made for that run and its APK is not kept (decision 0059). Any other run without them fails.
 name: CI
 
 on:
@@ -39,9 +41,10 @@ env:
 jobs:
   # The commit-msg hook checks each subject as it is written, but a hook can be skipped or not
   # installed, so the commits a push or pull request brings in are checked here as well. A tag
-  # brings in no commits of its own.
+  # brings in no commits of its own. Dependabot's commits always have a body, so they are checked once
+  # merged: the squash that merges them must leave only the subject (.github/dependabot.yml).
   commits:
-    if: github.ref_type != 'tag'
+    if: github.ref_type != 'tag' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -127,15 +130,23 @@ jobs:
           sdkmanager="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
           "$sdkmanager" --install "platforms;android-37.2"
 
+      # A pull request without the secrets gets a key of its own, for which the steps below name the
+      # alias and passwords wherever a secret is empty (decision 0059).
       - name: Write the keystore where the build reads it
+        id: keystore
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
         run: |
-          if [[ -z "$SIGNING_KEYSTORE" ]]; then
+          if [[ -n "$SIGNING_KEYSTORE" ]]; then
+            base64 --decode <<< "$SIGNING_KEYSTORE" > "$RUNNER_TEMP/signing.keystore"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            keytool -genkeypair -keystore "$RUNNER_TEMP/signing.keystore" -storepass one-off -alias one-off -keyalg RSA -dname CN=one-off
+            echo "one-off=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::This pull request has no signing secrets, so it is built with a key made for this run and its APK is not kept."
+          else
             echo "::error::The SIGNING_KEYSTORE secret is not available to this run, so its APKs cannot be signed."
             exit 1
           fi
-          base64 --decode <<< "$SIGNING_KEYSTORE" > "$RUNNER_TEMP/signing.keystore"
 
       # Assembles the debug and release APKs, runs the unit tests and runs lint, and compiles the
       # instrumented tests, which need a device to run: in 0.10 one stopped compiling and nothing said
@@ -146,9 +157,9 @@ jobs:
         id: build
         env:
           ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD || 'one-off' }}
         run: ./gradlew build assembleDebugAndroidTest
 
       # Gradle reports a failed download the same way as a missing plugin, and only --debug shows
@@ -160,9 +171,9 @@ jobs:
         if: failure() && steps.build.outcome == 'failure'
         env:
           ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD || 'one-off' }}
         run: |
           marker=org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom
           for url in "https://repo.maven.apache.org/maven2/$marker" "https://plugins.gradle.org/m2/$marker" \
@@ -178,9 +189,9 @@ jobs:
       - name: Check the third-party notices are current
         env:
           ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS || 'one-off' }}
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD || 'one-off' }}
         run: |
           sh scripts/third-party-notices.sh > "$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"
           if ! diff -u THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"; then
@@ -219,6 +230,8 @@ jobs:
       # release notes.
       - name: Check the APKs and name them
         id: apks
+        env:
+          ONE_OFF_KEY: ${{ steps.keystore.outputs.one-off }}
         run: |
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           version_of() {
@@ -268,7 +281,7 @@ jobs:
               echo "::error::apksigner could not verify $apk."
               exit 1
             fi
-            if [[ "$signers" != "$SIGNING_CERT_SHA256" ]]; then
+            if [[ -z "$ONE_OFF_KEY" && "$signers" != "$SIGNING_CERT_SHA256" ]]; then
               echo "::error::$apk is signed by [${signers//$'\n'/, }], not by the stable key alone ($SIGNING_CERT_SHA256)."
               exit 1
             fi
@@ -311,7 +324,7 @@ jobs:
           EOF
 
       - name: Keep the debug APK
-        if: github.ref_type != 'tag'
+        if: github.ref_type != 'tag' && steps.keystore.outputs.one-off != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ steps.apks.outputs.debug }}
@@ -420,15 +433,17 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -version | sed -n 1p
           "$ANDROID_HOME/emulator/emulator" -accel-check
 
-      - name: Write the keystore where the build reads it
-        env:
-          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+      # Nothing this job builds leaves it, so it is signed with a key made for this run, and the stable
+      # key is only in the job that needs it (decision 0059). Every later step is given these.
+      - name: Make a signing key for this run
         run: |
-          if [[ -z "$SIGNING_KEYSTORE" ]]; then
-            echo "::error::The SIGNING_KEYSTORE secret is not available to this run, so its APKs cannot be signed."
-            exit 1
-          fi
-          base64 --decode <<< "$SIGNING_KEYSTORE" > "$RUNNER_TEMP/signing.keystore"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/signing.keystore" -storepass one-off -alias one-off -keyalg RSA -dname CN=one-off
+          cat >> "$GITHUB_ENV" <<EOF
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile=$RUNNER_TEMP/signing.keystore
+          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword=one-off
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias=one-off
+          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword=one-off
+          EOF
 
       # A Pixel 6 with the cores, memory and data partition of the local api37 managed device (its
       # AVD's config.ini, 2026-12-01). Started now and left running for the rest of the job, so it
@@ -459,11 +474,6 @@ jobs:
           echo $! > "$RUNNER_TEMP/emulator.pid"
 
       - name: Build the app and its instrumented tests
-        env:
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleDebug assembleDebugAndroidTest
 
       # Waits up to 10 minutes for the emulator to say it has booted, and stops at once if its
@@ -513,10 +523,6 @@ jobs:
       - name: Run the instrumented tests
         env:
           ANDROID_SERIAL: ${{ env.SERIAL }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew connectedDebugAndroidTest
 
       # The script runs InterruptedRecordingFilesTest itself, through Gradle, once the files are off
@@ -525,11 +531,6 @@ jobs:
       # service: package", 2026-12-01), so the script first waits up to 5 minutes for it to answer.
       - name: Drive a recording through its interruptions
         if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
-        env:
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStoreFile: ${{ runner.temp }}/signing.keystore
-          ORG_GRADLE_PROJECT_jabjotjaiSigningStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
-          ORG_GRADLE_PROJECT_jabjotjaiSigningKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           adb="$ANDROID_HOME/platform-tools/adb"
           until "$adb" -s "$SERIAL" shell pm path android > /dev/null 2>&1; do

@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0010 — Every build is signed with one stable key, for now the debug key that signed the installed app
 
+Amended by: `0059`
+
 ## Context
 
 Raw files live in the app's private storage, and nothing exports them yet. Android accepts an

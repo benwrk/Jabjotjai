@@ -2,6 +2,11 @@
 # hashes, and for the Gradle dependencies, grouped into one pull request because some move
 # together (kotlinx-serialization needs the Kotlin it was built with). Each commit subject takes the
 # type and scope below, the form `.githooks/commit-msg` and CI accept (AGENTS.md, decision 0012).
+#
+# Merge one with "Squash and merge" and the description deleted: Dependabot's commits have a body,
+# which CI rejects once on master. An update to a library the app ships also needs
+# THIRD_PARTY_NOTICES.md regenerated, and fails at that check, after the build and its tests, until
+# it is.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -22,3 +27,16 @@ updates:
       gradle:
         patterns:
           - "*"
+    # Libraries Polar's SDK brings in, raised only as far as an advisory needs (decision 0036). Named
+    # with update-types, they get no version updates but still get security ones (dependabot-core's
+    # IgnoreCondition.ignored_versions, read 2026-12-05; GitHub's documentation says it only of
+    # `allow`).
+    ignore:
+      - dependency-name: com.google.code.gson:gson
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: com.squareup.okio:okio
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: commons-io:commons-io
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: com.google.protobuf:protobuf-javalite
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
