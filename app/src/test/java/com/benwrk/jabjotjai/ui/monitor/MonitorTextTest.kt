@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.ui.unit.dp
+import com.benwrk.jabjotjai.monitor.elapsedText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -27,6 +28,18 @@ class MonitorTextTest {
         assertEquals("87", String.format(egypt.withWesternDigits(), "%d", 87))
         assertEquals("the language is kept", "ar", egypt.withWesternDigits().language)
         assertEquals(Locale.US, Locale.US.withWesternDigits())
+    }
+
+    /** In Arabic (Egypt) on the test phone on 2026-12-01 the playback bar's times were written in its own digits. */
+    @Test
+    fun thePlayheadsTimeIsWrittenInTheFontsOwnDigitsInEveryLanguage() {
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            assertEquals("1:02:05", elapsedText(3_725))
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test

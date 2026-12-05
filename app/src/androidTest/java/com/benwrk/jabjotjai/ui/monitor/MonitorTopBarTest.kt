@@ -14,8 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -173,6 +176,15 @@ class MonitorTopBarTest {
                 rule.assertTextIsWhole(BAR, case, mayWrap = { it.contains('/') })
             }
         }
+    }
+
+    /** Neither was marked as a button, though a tap on each does what it says: both are a tip's anchor (`WithTip`). */
+    @Test
+    fun aScreenReaderHearsStopAndTheLockAsButtons() {
+        show(411.dp)
+        val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        rule.onNodeWithContentDescription(context.getString(R.string.monitor_stop_tip)).assert(button)
+        rule.onNodeWithContentDescription(context.getString(R.string.monitor_lock_tip)).assert(button)
     }
 
     /** On the test phone on 2026-12-01 neither showed until the screen was rebuilt. */

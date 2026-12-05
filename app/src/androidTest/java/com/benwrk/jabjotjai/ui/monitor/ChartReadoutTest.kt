@@ -11,18 +11,24 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.TraceDisplay
+import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
+import com.benwrk.jabjotjai.monitor.TrendFilter
+import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 /**
  * A waveform graph's reading under a held finger, read as a test and a screen reader read it: as the
@@ -112,6 +118,41 @@ class ChartReadoutTest {
         heldX.value = width / 2
         compose.onNode(hasContentDescription("gap", substring = true)).assertExists()
         compose.onAllNodes(hasContentDescription("µV", substring = true)).assertCountEquals(0)
+    }
+
+    /**
+     * Set to a language written in other digits, the app's process formats in them wherever it is not
+     * told otherwise, as the playback bar's times were on the test phone in Arabic (Egypt) on 2026-12-01.
+     */
+    @Test
+    fun aHeartRateIsReadInTheDigitsTheRestOfTheMonitorIsWrittenIn() {
+        val before = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+            // What makes the rest mean something: here a number is otherwise written in other digits.
+            assertEquals("٧٢", String.format("%d", 72))
+            // 72 bpm once a second for the last minute; scrolling, so the newest is at the trace's right edge.
+            val heartRate = TrendSnapshot(LongArray(60) { it * s }, IntArray(60) { 72 }, BooleanArray(60) { true }, 60)
+            compose.setContent {
+                TrendReadout(
+                    trends = { listOf(heartRate) },
+                    nowMonoNs = mutableLongStateOf(60 * s),
+                    heldX = heldX,
+                    trace = ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL),
+                    row = 0,
+                    unit = "bpm",
+                    filter = TrendFilter(),
+                    wallMsAt = { it / 1_000_000 },
+                    color = Color.Green,
+                    description = "Heart rate chart",
+                    modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),
+                )
+            }
+            heldX.value = with(compose.density) { GRAPH_WIDTH.toPx() }
+            compose.onNode(hasContentDescription("72 bpm", substring = true)).assertExists()
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     private companion object {
