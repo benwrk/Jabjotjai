@@ -30,6 +30,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -537,7 +538,12 @@ class PolarH10LinkTest {
             intakeExecutor.asCoroutineDispatcher(),
         )
 
-        fun stop() = runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+        /** Stops the link, and checks that it named the sensor only by its address throughout. */
+        fun stop() {
+            runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+            assertEquals("what the sensor was asked for by", setOf(ADDRESS), sensor.askedFor.toSet())
+        }
+
         fun checkSilence() = runBlocking { withContext(captureDispatcher) { link.checkSilence(clock.stamp()) } }
     }
 
@@ -733,6 +739,21 @@ class PolarH10LinkTest {
             this.callback = callback as PolarBleApiCallback
         }
 
+        /**
+         * Every identifier the link named the sensor by. The link lets out no failure of a request to
+         * connect or disconnect, so a wrong identifier is caught here, not by the failure it throws.
+         */
+        val askedFor: MutableSet<String> = CopyOnWriteArraySet()
+
+        /**
+         * A device that has paired the sensor at two addresses gets no connection by its device id
+         * (decision `0007`), so every call has to name the address it advertises.
+         */
+        private fun requireAddress(identifier: String) {
+            askedFor += identifier
+            require(identifier == ADDRESS) { "asked for $identifier; the sensor is at $ADDRESS" }
+        }
+
         override fun connectToDevice(identifier: String) = requireAddress(identifier)
 
         override fun disconnectFromDevice(identifier: String) {
@@ -745,11 +766,15 @@ class PolarH10LinkTest {
         var settingsAnswer: CountDownLatch? = null
         val settingsAsked = CountDownLatch(2)
 
-        /** Waits for the answer as the SDK does, on a thread of its own that cancelling does not interrupt. */
+        /**
+         * Waits for the answer as the SDK does, on a thread of its own that cancelling does not
+         * interrupt, and returns it even to a caller cancelled meanwhile, as a call that does not check
+         * for cancellation would.
+         */
         override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
             requireAddress(identifier)
             settingsAsked.countDown()
-            settingsAnswer?.let { withContext(Dispatchers.IO) { it.await() } }
+            settingsAnswer?.let { withContext(NonCancellable + Dispatchers.IO) { it.await() } }
             return settingsFor(feature)
         }
 
@@ -818,12 +843,6 @@ class PolarH10LinkTest {
          */
         private fun offering(vararg values: Pair<SettingType, Set<Int>>): PolarSensorSetting =
             PolarSensorSetting::class.java.getConstructor(List::class.java).newInstance(values.toList())
-
-        /**
-         * A device that has paired the sensor at two addresses gets no connection by its device id
-         * (decision `0007`), so every call has to name the address it advertises.
-         */
-        fun requireAddress(identifier: String) = require(identifier == ADDRESS) { "asked for $identifier; the sensor is at $ADDRESS" }
 
         /** 200 frames in all, while the first is being written: well past the SDK's 64. */
         const val BATCHES = 4

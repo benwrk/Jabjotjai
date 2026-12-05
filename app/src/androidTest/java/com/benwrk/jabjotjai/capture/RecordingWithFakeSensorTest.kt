@@ -192,13 +192,18 @@ class RecordingWithFakeSensorTest {
         await("ECG to start again") { gaps().takeIf { it.isNotEmpty() } }
         assertEquals(listOf(RawStreams.ECG to RawEvents.STREAM_ERROR), gaps())
 
-        sensor.fail(RawStreams.ECG)
-        sensor.fail(RawStreams.ACC)
+        // Held as well, so that the two cannot deliver again between failing and the dropout: in the
+        // real one the disconnection came 23 ms after the failures, too soon for either to start again.
+        for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) {
+            sensor.hold(stream)
+            sensor.fail(stream)
+        }
         await("ECG and the accelerometer to fail") {
             records(file).count { it is EventRecord && it.event == RawEvents.STREAM_ERROR }.takeIf { it == 3 }
         }
         sensor.dropOut()
         Thread.sleep(DROPOUT_MS)
+        for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) sensor.release(stream)
         sensor.comeBack()
         await("a gap in every stream") { gaps().drop(1).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
         stopAndWait(file)
@@ -426,6 +431,7 @@ class RecordingWithFakeSensorTest {
         Capture.stop(context)
         await("the end record") { records(file).lastOrNull() as? EndRecord }
         await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        assertEquals("what the sensor was asked for by", setOf(sensor.address), synchronized(sensor.askedFor) { sensor.askedFor.toSet() })
     }
 
     /** The file's records as written so far; a last line still being written is left out. */

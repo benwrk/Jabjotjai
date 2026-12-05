@@ -42,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -90,6 +91,11 @@ class KeepsConnectingTest {
         waitUntil("the SDK to try to connect") { sensor.session.sessionState == DeviceSessionState.SESSION_OPENING }
         pass(THREE_MINUTES_MS)
         assertEquals("connected to a sensor that was off", 0, recording.count(RawEvents.CONNECTED))
+        if (androidGivesUpAfterMs >= 30_000) {
+            // Asked again 1 s after each time the SDK closes its session at 30 s: at 0, 31, 62, 93, 124
+            // and 155 s, where asking only every 60 s would leave the sensor untried for half of each 90.
+            assertTrue("asked ${sensor.asked.get()} times in three minutes: ${recording.told()}", sensor.asked.get() >= 5)
+        }
         sensor.switchOn()
         waitUntil("the sensor to be connected", recording::told) { recording.count(RawEvents.CONNECTED) == 1 }
         recording.stop()
@@ -165,6 +171,38 @@ class KeepsConnectingTest {
         recording.stop()
     }
 
+    /**
+     * The SDK looks twice as the sensor connects, and the second look can find streaming available
+     * where the first did not; a look that finds it unavailable once ECG is streaming is outdated. The
+     * sensor is disconnected only for streaming that stays unavailable.
+     */
+    @Test
+    fun streamingFoundAvailableOnTheSecondLookKeepsTheConnection() {
+        val sensor = sensor()
+        val recording = connectedRecording(sensor)
+        sensor.streamingUnavailable()
+        sensor.streamingReady()
+        sensor.streamingUnavailable()
+        pass(30_000)
+        assertEquals("disconnected though streaming was found available: ${recording.told()}", 0, sensor.disconnects.get())
+        assertEquals("ECG and the accelerometer written as failed", 2, recording.count(RawEvents.STREAM_ERROR))
+        recording.stop()
+    }
+
+    /** Each disconnection costs heart rate, so a sensor whose streaming stays unavailable is disconnected less and less often. */
+    @Test
+    fun streamingThatStaysUnavailableIsLookedForLessAndLessOften() {
+        val sensor = sensor()
+        sensor.streamingUnavailableOnEveryConnection = true
+        val recording = connectedRecording(sensor)
+        pass(THREE_MINUTES_MS)
+        val connections = recording.count(RawEvents.CONNECTED)
+        // Disconnected 5, 10, 20, 40 and 80 s after connecting: six connections in three minutes, where
+        // a pause that did not grow would make about eighteen.
+        assertTrue("$connections connections in three minutes: ${recording.told()}", connections in 4..8)
+        recording.stop()
+    }
+
     /** Asking after the recording has stopped would connect the sensor again with nothing recording it. */
     @Test
     fun aStoppedRecordingNoLongerAsksToConnect() {
@@ -196,7 +234,12 @@ class KeepsConnectingTest {
         private val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), capture.clock, scope, Dispatchers.IO)
 
         fun start() = runBlocking { withContext(captureDispatcher) { link.connect() } }
-        fun stop() = runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+
+        /** Stops the link, and checks that it named the sensor only by its address throughout. */
+        fun stop() {
+            runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+            assertEquals("what the sensor was asked for by", setOf(ADDRESS), sensor.askedFor.toSet())
+        }
 
         private fun events(): List<String> = file.readLines().filter { it.isNotBlank() }
             .mapNotNull { ((RawCodec.decode(it) as? RawLine.Record)?.record as? EventRecord)?.event }
@@ -244,8 +287,19 @@ class KeepsConnectingTest {
         @Volatile
         var disconnectingTakesMs = 50L
 
-        /** How often the app has asked the SDK to connect. */
+        /** How often the app has asked the SDK to connect, and to disconnect. */
         val asked = AtomicInteger()
+        val disconnects = AtomicInteger()
+
+        /**
+         * Every identifier the app named the sensor by. The link lets out no failure of a request to
+         * connect or disconnect, so the identifiers are kept rather than refused.
+         */
+        val askedFor: MutableSet<String> = CopyOnWriteArraySet()
+
+        /** Whether the SDK finds ECG and the accelerometer unable to stream on every connection. */
+        @Volatile
+        var streamingUnavailableOnEveryConnection = false
         val session: BDDeviceSessionImpl = sessionWithoutAndroid()
 
         private val android = object : ConnectionInterface {
@@ -302,7 +356,10 @@ class KeepsConnectingTest {
                 val previous = session.previousState
                 when (session.sessionState) {
                     DeviceSessionState.SESSION_OPENING -> callback?.deviceConnecting(SENSOR)
-                    DeviceSessionState.SESSION_OPEN -> callback?.deviceConnected(SENSOR)
+                    DeviceSessionState.SESSION_OPEN -> {
+                        callback?.deviceConnected(SENSOR)
+                        if (streamingUnavailableOnEveryConnection) streamingUnavailable()
+                    }
                     DeviceSessionState.SESSION_OPEN_PARK -> if (previous == DeviceSessionState.SESSION_OPEN) disconnected(session)
                     DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) disconnected(session)
                     else -> Unit
@@ -356,6 +413,11 @@ class KeepsConnectingTest {
             callback?.bleSdkFeaturesReadiness(DEVICE_ID, emptyList(), listOf(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING))
         }
 
+        /** The SDK's other look finds that they can. */
+        fun streamingReady() {
+            callback?.bleSdkFeatureReady(DEVICE_ID, PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        }
+
         fun shutDown() {
             sdkScope.cancel()
             sdk.shutdownNow()
@@ -368,14 +430,22 @@ class KeepsConnectingTest {
 
         /** `BDBleApiImpl.connectToDevice` opens a session only if it is closed or parked. */
         override fun connectToDevice(identifier: String) {
+            askedFor += identifier
             asked.incrementAndGet()
             val state = session.sessionState
             if (state == DeviceSessionState.SESSION_CLOSED || state == DeviceSessionState.SESSION_OPEN_PARK) handler.connectDevice(session, true)
         }
 
-        override fun disconnectFromDevice(identifier: String) = handler.disconnectDevice(session)
+        override fun disconnectFromDevice(identifier: String) {
+            askedFor += identifier
+            disconnects.incrementAndGet()
+            handler.disconnectDevice(session)
+        }
 
-        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = awaitCancellation()
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
+            askedFor += identifier
+            awaitCancellation()
+        }
         override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = flow { awaitCancellation() }
         override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> = flow { awaitCancellation() }
         override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow { awaitCancellation() }

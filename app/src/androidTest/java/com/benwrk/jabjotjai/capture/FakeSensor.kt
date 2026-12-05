@@ -168,7 +168,17 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         reportDisconnection()
     }
 
-    private fun requireAddress(identifier: String) = require(identifier == address) { "asked for $identifier; the fake sensor is at $address" }
+    /**
+     * Every identifier the app named the sensor by. The app lets out no failure of a request to
+     * connect again or to disconnect, so a wrong identifier is caught by a test reading this, not by
+     * the failure [requireAddress] throws.
+     */
+    val askedFor: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    private fun requireAddress(identifier: String) {
+        askedFor += identifier
+        require(identifier == address) { "asked for $identifier; the fake sensor is at $address" }
+    }
 
     override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
         requireAddress(identifier)
