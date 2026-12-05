@@ -39,11 +39,11 @@ and an emulator; not yet tried on the test phone.
   so**: "REPLAY", the playhead's time of day as the device writes it, and how far behind live it is,
   written as every duration is ("24m10s behind"), with "Go to live" at its end. A tap anywhere on it
   goes live. It is at least 48 dp tall, as every target on the monitor is (`docs/rules/ui.md`), and
-  takes that height from the chart only while it shows; live looks as it did. It is drawn in the
-  steel blue of the viewer's bar (`MonitorColors.Viewing`), which on the monitor already means "this
-  is not live", in place of amber or red, which mean a warning and an alarm (decision `0043`): being
-  in the past is neither. The viewer has no banner: its own bar already says that what it shows is
-  past (`docs/spec.md` 0.8 item 11), and it has no live to go to.
+  takes that height from the chart only while it shows, so at live the chart is as tall as it was.
+  It is drawn in the steel blue of the viewer's bar (`MonitorColors.Viewing`), which on the monitor
+  already means "this is not live", in place of amber or red, which mean a warning and an alarm
+  (decision `0043`): being in the past is neither. The viewer has no banner: its own bar already says
+  that what it shows is past (`docs/spec.md` 0.8 item 11), and it has no live to go to.
 - **In the past, each trace takes its own colour muted**: half way from it to the monitor's
   secondary grey, so the ECG's green `#00F060` becomes `#4DC57D`. That is on the waveforms, the
   heart-rate and RR rows, their labels, the calibration pulse and the reading under a finger, on the
@@ -78,9 +78,11 @@ alarm, and light blue was taken out of the app for reading like a link (decision
 
 **The connection kept as it is now, moved beside Stop.** The proposal names only the device's battery
 and Stop as about now. At the playhead the connection matches the traces under it, so a dropout in the
-past shows as one, and the notification and the status bar still give the connection as it is now
-(`docs/spec.md` 0.2 item 3). It is the choice to revisit if a disconnection now goes unnoticed while
-the past is shown.
+past shows as one. The cost is that while the past is shown, nothing on the monitor shows a
+disconnection happening now: the monitor hides the system status bar (`docs/spec.md` 0.3 item 8), so
+only the recording's notification, pulled down from the top of the screen, still gives the connection
+as it is now (`docs/spec.md` 0.2 item 3). It is the choice to revisit if a disconnection now goes
+unnoticed while the past is shown.
 
 **A line between the top bar's two groups.** On a phone the bar takes up to four rows, and the two
 groups do not keep to one row, so a line would have no one place to stand; a wider gap goes wherever
@@ -96,6 +98,10 @@ live there is nothing for them to be taken for.
   overrides each row's own choice; and the timeline shading the stretch from the knob to live.
 - Whether the top bar's heart rate and other numbers take the muted colours in the past too. The
   backlog asked it of the traces only, so they keep their colours.
+- Whether the banner's height is worth what it takes from the chart: about a twelfth of the chart's
+  height held upright and a fifth held sideways, on the Medium Phone emulator at API 37 (screenshots
+  of 2026-12-05). The chart's rows shrink and grow by it on leaving live and coming back, as during a
+  drag of the timeline that starts at live.
 - How an interruption between segments shows in the past, its wording, icon and colour, stays with
   `docs/backlog.md`, "Decide how the monitor shows an interruption between segments in the past".
 
