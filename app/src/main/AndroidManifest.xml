@@ -39,6 +39,11 @@
          stated so it is not changed by accident: the operating system then avoids backing up the
          app while the capture service runs in the foreground (developer.android.com/guide/topics/manifest/application-element,
          read 2026-11-28).
+
+         hasFragileUserData has the operating system offer, on uninstalling the app, to keep its
+         data, which is every recording ("Whether to show the user a prompt to keep the app's data
+         when the user uninstalls the app", same page, read 2026-12-05).
+
          The back gesture's progress reaches the app, which previews the page it leads to (decision
          0055): by default on Android 16 and later, and stated for 13 to 15, where an app opts in
          (developer.android.com/about/versions/16/behavior-changes-16 and
@@ -49,6 +54,7 @@
         android:backupInForeground="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
+        android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
