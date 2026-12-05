@@ -115,7 +115,7 @@ fun DevicePickerScreen(
 
 /**
  * A sensor in range, as a recording's row is laid out on Main: its name as the title, the icon,
- * then the model small and the id, as "⦿ H10 600D732D", heard as the whole name, since choosing
+ * then the model small and the id, as "⦿ H10 A1B2C3D4", heard as the whole name, since choosing
  * between sensors the model counts too; and its signal under it. A tap does [onPick].
  */
 @Composable

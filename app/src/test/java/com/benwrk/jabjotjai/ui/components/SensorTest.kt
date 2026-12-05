@@ -15,7 +15,7 @@ class SensorTest {
 
     @Test
     fun aPolarNameIsItsMakerModelAndId() {
-        assertEquals(SensorName("Polar", "H10", "600D732D", "Polar H10 600D732D"), SensorName.of("Polar H10 600D732D"))
+        assertEquals(SensorName("Polar", "H10", "A1B2C3D4", "Polar H10 A1B2C3D4"), SensorName.of("Polar H10 A1B2C3D4"))
     }
 
     @Test
@@ -26,26 +26,26 @@ class SensorTest {
     @Test
     fun aNameInAnotherFormIsAllId() {
         assertEquals(SensorName(null, null, "Strap 77", "Strap 77"), SensorName.of("  Strap 77 "))
-        assertEquals(SensorName(null, null, "Polar 600D732D", "Polar 600D732D"), SensorName.of("Polar 600D732D"))
+        assertEquals(SensorName(null, null, "Polar A1B2C3D4", "Polar A1B2C3D4"), SensorName.of("Polar A1B2C3D4"))
     }
 
     @Test
     fun theIconIsHeardAsTheMakerAndModel() {
-        val name = SensorName.of("Polar H10 600D732D")
+        val name = SensorName.of("Polar H10 A1B2C3D4")
         assertEquals("Polar H10", name.spokenKind("Sensor"))
         assertEquals("Sensor", SensorName.of("Strap 77").spokenKind("Sensor"))
     }
 
     @Test
     fun theMarkBecomesTheIconAndIdAndTheTextReadsAsTheWholeName() {
-        val name = SensorName.of("Polar H10 600D732D")
+        val name = SensorName.of("Polar H10 A1B2C3D4")
         // The string holds the icon's alternate text, which a screen reader reads, where the icon is drawn.
-        assertEquals("Start with Polar H10 600D732D", withSensor("Start with $SENSOR_MARK", name, name.spokenKind("Sensor")).text)
-        assertEquals("Recording since 16:27 · Polar H10 600D732D", withSensor("Recording since 16:27 · $SENSOR_MARK", name, "Polar H10").text)
+        assertEquals("Start with Polar H10 A1B2C3D4", withSensor("Start with $SENSOR_MARK", name, name.spokenKind("Sensor")).text)
+        assertEquals("Recording since 16:27 · Polar H10 A1B2C3D4", withSensor("Recording since 16:27 · $SENSOR_MARK", name, "Polar H10").text)
     }
 
     @Test
     fun textWithoutTheMarkIsLeftAsItIs() {
-        assertEquals("Start", withSensor("Start", SensorName.of("Polar H10 600D732D"), "Polar H10").text)
+        assertEquals("Start", withSensor("Start", SensorName.of("Polar H10 A1B2C3D4"), "Polar H10").text)
     }
 }

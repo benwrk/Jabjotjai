@@ -9,7 +9,7 @@ package com.benwrk.jabjotjai.ui.picker
  * heard from its second report in a scan, the first being possibly only that.
  *
  * Reports are counted by address, not by the sensor's id: the test phone had two paired entries
- * named "Polar H10 600D732D", at two addresses, so counted by id the two reports as the scan began
+ * named "Polar H10 A1B2C3D4", at two addresses, so counted by id the two reports as the scan began
  * listed the sensor asleep, at -32 dBm left from earlier in the process and, after a restart, at
  * -100 dBm (2026-12-01). The list keeps one row per id, the latest from an address heard.
  */

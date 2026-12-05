@@ -9,7 +9,7 @@ import java.io.File
 
 class WatchdogActionTest {
 
-    private val running = RunningCapture("20261201T080000Z-abcd", File("20261201T080000Z-abcd.jsonl"), "600D732D", "Polar H10 600D732D", "00:11:22:33:44:55")
+    private val running = RunningCapture("20261201T080000Z-abcd", File("20261201T080000Z-abcd.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55")
 
     private fun stopped(reasonCode: Int?) = UncleanEnd(
         running,

@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.em
 import com.benwrk.jabjotjai.R
 
 /**
- * A sensor's name as it advertises it, taken apart: "Polar H10 600D732D" is [maker] "Polar",
- * [model] "H10" and [id] "600D732D", the id each sensor is told apart by. A name in another form is
+ * A sensor's name as it advertises it, taken apart: "Polar H10 A1B2C3D4" is [maker] "Polar",
+ * [model] "H10" and [id] "A1B2C3D4", the id each sensor is told apart by. A name in another form is
  * all [id]. Screens show the sensor icon and the id in place of the whole name, so "Polar H10" is
  * not repeated on every line; a screen reader still hears the whole name.
  */
@@ -59,8 +59,8 @@ private val SENSOR_SPACE_SIZE = 0.5.em
 /**
  * [text] with [SENSOR_MARK] replaced by the sensor icon and [name]'s id. The icon is an inline
  * placeholder whose alternate text, what the string holds in its place and a screen reader reads,
- * is [spokenKind], such as "Polar H10", so "Start with ⦿ 600D732D" is heard as "Start with Polar H10
- * 600D732D". Draw it with [sensorInlineContent]. Text without the mark is returned as it is.
+ * is [spokenKind], such as "Polar H10", so "Start with ⦿ A1B2C3D4" is heard as "Start with Polar H10
+ * A1B2C3D4". Draw it with [sensorInlineContent]. Text without the mark is returned as it is.
  */
 fun withSensor(text: String, name: SensorName, spokenKind: String): AnnotatedString = buildAnnotatedString {
     val at = text.indexOf(SENSOR_MARK)
@@ -75,7 +75,7 @@ fun withSensor(text: String, name: SensorName, spokenKind: String): AnnotatedStr
 
 /**
  * The sensor icon, then [name]'s id; see [withSensor]. The space between them is a real one, so the
- * text reads "Polar H10 600D732D" when copied or read out, drawn at half size: in the app's
+ * text reads "Polar H10 A1B2C3D4" when copied or read out, drawn at half size: in the app's
  * monospaced font a space is a whole character wide, and the icon has room of its own either side.
  */
 fun AnnotatedString.Builder.appendSensor(name: SensorName, spokenKind: String) {

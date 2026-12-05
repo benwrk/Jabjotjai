@@ -27,7 +27,7 @@ class StartButtonsTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val sensor = Sensor(id = "600D732D", name = "Polar H10 600D732D", address = "00:11:22:33:44:55")
+    private val sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55")
     private val started = mutableListOf<Sensor>()
     private var explained = 0
 

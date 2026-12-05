@@ -197,7 +197,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 /**
  * Main's start while nothing records (`docs/spec.md` 0.11 item 2): a connected button group, large,
  * in place of a card. Its wide part starts a recording with the sensor to start with, named by its
- * icon and id ("New recording with ⦿ 600D732D"); its narrow part opens the picker to choose another,
+ * icon and id ("New recording with ⦿ A1B2C3D4"); its narrow part opens the picker to choose another,
  * drawn as the sensor's mark with a cog, the setting of which sensor to use, at the size of an icon
  * beside text, and named "Use another sensor" when held and to a screen reader. Both take the app's
  * own button shape, rounded as every other button is. New recording is filled as the [main] action;
@@ -212,7 +212,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, onScan: () -> Unit, main: Boolean, unavailable: Unavailable? = null) {
     val height = ButtonDefaults.LargeContainerHeight
     // Material's large button height, with the title style and the app's own padding rather than the
-    // large button's: its larger type wrapped "New recording with ⦿ 600D732D" past the button's edge.
+    // large button's: its larger type wrapped "New recording with ⦿ A1B2C3D4" past the button's edge.
     val textStyle = MaterialTheme.typography.titleMedium
     val padding = PaddingValues(horizontal = MaterialTheme.spacing.large)
     val colors = if (main) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors()

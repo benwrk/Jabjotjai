@@ -73,12 +73,12 @@ class RawCodecTest {
     fun aSchema10HeaderReadsWithItsNewNamesAndWithoutAnAddress() {
         val schema10 = """{"type":"header","schema":"1.0","session":"s","app":"0.1.0 (1000)","sdk":"9.0.0",""" +
             """"phone":{"make":"samsung","model":"SM-S931B","android":"17","api":37},"start":{"wall_ms":1,"mono_ns":2},""" +
-            """"sensor":{"id":"600D732D","name":"Polar H10 600D732D"},"sensor_epoch":"2000-01-01"}"""
+            """"sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4"},"sensor_epoch":"2000-01-01"}"""
         val decode = requireNotNull(RawDecoders.forSchema(RawSchema(1, 0)))
         val header = (decode(schema10) as RawLine.Record).record as HeaderRecord
         assertEquals("s", header.segment)
         assertEquals(Device(make = "samsung", model = "SM-S931B", android = "17", api = 37), header.device)
-        assertEquals(Sensor(id = "600D732D", name = "Polar H10 600D732D", address = null), header.sensor)
+        assertEquals(Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = null), header.sensor)
         // The file keeps the schema it was written in.
         assertEquals("1.0", header.schema)
         // Read as 2.0, the same line lacks the fields 2.0 requires.

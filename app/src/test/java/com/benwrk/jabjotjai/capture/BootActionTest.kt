@@ -18,8 +18,8 @@ class BootActionTest {
     private fun running(capturingWallMs: Long?, startUp: Int = 11, noticedStartUp: Int = 12) = RunningCapture(
         "20261201T200000Z-abcd",
         File("20261201T200000Z-abcd.jsonl"),
-        "600D732D",
-        "Polar H10 600D732D",
+        "A1B2C3D4",
+        "Polar H10 A1B2C3D4",
         "00:11:22:33:44:55",
         capturingWallMs = capturingWallMs,
         startUp = startUp,
