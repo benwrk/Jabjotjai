@@ -21,6 +21,11 @@ sealed interface Page {
         override val key = "monitor"
     }
 
+    /** The licences of the software the app includes. */
+    data object Licences : Page {
+        override val key = "licences"
+    }
+
     /** A recording's page. */
     data class Recording(val recordingId: String) : Page {
         override val key get() = PREFIX + recordingId
@@ -44,7 +49,7 @@ sealed interface Page {
         internal fun of(key: String): Page? = when {
             key.startsWith(Recording.PREFIX) -> Recording(key.removePrefix(Recording.PREFIX))
             key.startsWith(View.PREFIX) -> View(key.removePrefix(View.PREFIX))
-            else -> listOf(Main, Picker, Bin, Monitor).firstOrNull { it.key == key }
+            else -> listOf(Main, Picker, Bin, Monitor, Licences).firstOrNull { it.key == key }
         }
     }
 }
@@ -75,7 +80,10 @@ data class PageStack(val pages: List<Page> = listOf(Page.Main)) {
      * from, so Back from it goes to Main (decision `0039`); but over a recording being viewed, which
      * goes on (`docs/spec.md` 0.8 item 11).
      */
-    fun withMonitor(): PageStack = afterRecording().opened(Page.Monitor)
+    fun withMonitor(): PageStack {
+        val viewed = pages.take(pages.indexOfLast { it is Page.View } + 1)
+        return PageStack(viewed.ifEmpty { listOf(Page.Main) }).opened(Page.Monitor)
+    }
 
     /** Once the running recording has ended: Main, unless a recording is being viewed, which goes on. */
     fun afterRecording(): PageStack = closed(Page.Monitor).takeIf { under -> under.pages.any { it is Page.View } } ?: PageStack()

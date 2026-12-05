@@ -46,7 +46,8 @@ import java.math.BigDecimal
 /**
  * The monitor's display controls, the cog menu: the chart's traces (see [TracesEditor]), then the
  * settings for the whole monitor on one panel, each on/off setting a switch, as a bedside monitor's
- * setup window lists them. Restore defaults, the least used, is a text button that asks first.
+ * setup window lists them. Restore defaults, the least used, is a text button that asks first, and
+ * under it another opens the licences of the software the app includes.
  * Whatever is greyed says why in a snackbar at the sheet's foot when tapped.
  *
  * @param stepInUse the gain step each waveform trace is drawn at now, by its place in the chart
@@ -59,6 +60,7 @@ fun DisplaySheet(
     stepInUse: (Int) -> Int?,
     rangeInUse: (Int) -> Pair<Int, Int>?,
     onChange: ((DisplaySettings) -> DisplaySettings) -> Unit,
+    onOpenLicences: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
@@ -192,6 +194,7 @@ fun DisplaySheet(
                         },
                     )
                 }
+                TextActionButton(stringResource(R.string.licences_title), onClick = onOpenLicences)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }

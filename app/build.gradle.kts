@@ -150,6 +150,27 @@ kotlin {
     }
 }
 
+// The third-party notices each release carries, packaged into the app, which shows them, from the same
+// file, so the two cannot differ (decision 0015).
+abstract class NoticesAsset : DefaultTask() {
+    @get:InputFile
+    abstract val notices: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        notices.get().asFile.let { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
+    }
+}
+val noticesAsset = tasks.register<NoticesAsset>("noticesAsset") {
+    notices = rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md")
+}
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(noticesAsset, NoticesAsset::assets) }
+}
+
 // The app is written in Kotlin only. The format check and the compiler's warnings cover Kotlin
 // alone, so a Java file fails the build until decision 0032 is revisited.
 val kotlinOnly = tasks.register("kotlinOnly") {

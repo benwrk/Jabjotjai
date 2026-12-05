@@ -165,6 +165,8 @@
     <string name="display_trend_no_contact_hint">Values the sensor sends while it has no skin contact are often wrong. Shown, they are dimmed; either way they do not set the scale.</string>
     <string name="display_rr_ceiling">Longest RR on the scale (ms)</string>
     <string name="display_rr_ceiling_none">None</string>
+    <string name="licences_title">Third-party licences</string>
+    <string name="licences_unreadable">The licences could not be read: %1$s</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>
     <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>

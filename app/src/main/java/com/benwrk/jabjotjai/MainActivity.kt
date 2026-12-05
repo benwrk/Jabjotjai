@@ -45,6 +45,7 @@ import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.components.NotificationsAskDialog
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.rememberNotificationsAsk
+import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
 import com.benwrk.jabjotjai.ui.monitor.ViewerScreen
@@ -355,7 +356,12 @@ private fun App(
                     LaunchedEffect(Unit) { if (!loaded) recordingsViewModel.refresh() }
                     val recording = list.recordings.firstOrNull { it.id == page.recordingId }
                     if (recording != null) {
-                        ViewerScreen(viewModel = viewerViewModel, recording = recording, onBack = back)
+                        ViewerScreen(
+                            viewModel = viewerViewModel,
+                            recording = recording,
+                            onBack = back,
+                            onOpenLicences = { stack = stack.opened(Page.Licences) },
+                        )
                     } else if (loaded && LocalPageShown.current) {
                         // Gone meanwhile: its page says so. Not while a back gesture only previews this one.
                         LaunchedEffect(Unit) { back() }
@@ -368,8 +374,17 @@ private fun App(
                     // Once its recording has ended, the monitor still shows it as the page leaves.
                     var last by remember { mutableStateOf(running) }
                     if (running != null) last = running
-                    last?.let { MonitorScreen(viewModel = monitorViewModel, running = it, onStop = { Capture.stop(context) }) }
+                    last?.let {
+                        MonitorScreen(
+                            viewModel = monitorViewModel,
+                            running = it,
+                            onStop = { Capture.stop(context) },
+                            onOpenLicences = { stack = stack.opened(Page.Licences) },
+                        )
+                    }
                 }
+
+                Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars)
             }
         }
     }
