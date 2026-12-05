@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.capture
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -16,18 +17,26 @@ import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
+import com.benwrk.jabjotjai.raw.ProcessExit
+import com.benwrk.jabjotjai.raw.RAW_SCHEMA
+import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.SILENCE_NS
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.polar.sdk.api.model.EcgSample
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -307,6 +316,56 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The start the app sends on coming on screen, reaching a capture service that is not running,
+     * resumes a recording the operating system stopped, as Android's own re-creating of the service
+     * does. It reaches one when the app's process is killed before taking it, and Android then
+     * delivers it in place of the null intent the resume relies on (decision `0056`): ignored there,
+     * the rest of the recording would be lost.
+     */
+    @Test
+    fun theStartForTheAppComingOnScreenResumesARecordingTheOperatingSystemStopped() {
+        await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
+        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_LOW_MEMORY)
+        try {
+            Capture.appOnScreen(context)
+            val file = await("the recording to resume") { (Capture.state.value as? CaptureState.Running)?.file }
+            assertEquals(stopped, (records(file).first() as HeaderRecord).continues)
+            await("frames in the new segment") { records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 } }
+        } finally {
+            // Left remembered only if it was not resumed, which would offer it to every later test.
+            if (RunningCaptureStore.load(context)?.segment == stopped) RunningCaptureStore.clear(context)
+        }
+    }
+
+    /**
+     * Remembers a segment of the fake sensor's as the one being captured, its file cut short and its
+     * ending note saying the operating system ended its process for [exitReason], as recovery finds
+     * a segment whose process was killed. Returns its id.
+     */
+    private fun rememberStoppedSegment(exitReason: Int): String {
+        val startWallMs = System.currentTimeMillis() - STOPPED_AGO_MS
+        val segment = SegmentNames.newId(startWallMs)
+        val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(context).apply { mkdirs() }, segment)
+        val start = Stamp(wallMs = startWallMs, monoNs = SystemClock.elapsedRealtimeNanos() - STOPPED_AGO_MS * 1_000_000)
+        val header = HeaderRecord(
+            schema = RAW_SCHEMA,
+            segment = segment,
+            app = "test",
+            sdk = "test",
+            device = Device(make = "test", model = "test", android = "17", api = 37),
+            start = start,
+            sensor = Sensor(id = sensor.deviceId, name = sensor.name, address = sensor.address),
+            sensorEpoch = "2000-01-01",
+        )
+        file.writeText(RawCodec.encode(header) + "\n")
+        val exit = ProcessExit(ExitReasons.name(exitReason), exitReason, wallMs = startWallMs + 1_000)
+        val note = EndingNote(segment = segment, notedWallMs = System.currentTimeMillis(), lastLine = start, exit = exit)
+        CaptureRecovery.ending(file).writeText(RawCodec.encode(note) + "\n")
+        RunningCaptureStore.save(context, RunningCapture(segment, file, sensor.deviceId, sensor.name, sensor.address, pid = null))
+        return segment
+    }
+
+    /**
      * When the capture service was last asked to start, on the uptime clock, as the operating system
      * has it; null if the service is not running. Binding would count too, but nothing binds to it.
      * `getRunningServices` is deprecated, but "will still return the caller's own services"
@@ -352,6 +411,9 @@ class RecordingWithFakeSensorTest {
         const val DROPOUT_MS = 3_000L
         const val NOTIFICATION_WAIT_MS = 3_000L
         const val ENDING_MS = 2_000L
+
+        /** How long before the test the segment it remembers as stopped began. */
+        const val STOPPED_AGO_MS = 60_000L
 
         /** How long after the 10 s a silence may be written: the check runs about once a second. */
         const val CHECK_SLACK_NS = 2_000_000_000L
