@@ -142,17 +142,31 @@ swipe_card_up() {
     shell input swipe $((($1 + $3) / 2)) $(($2 + ($4 - $2) * 2 / 3)) $((($1 + $3) / 2)) "$2" "$duration"
 }
 
+# How Clear all is labelled on screen, when it shows: UI Automator read "CLEAR ALL" on the API 36
+# emulator and "Clear all" on the API 37 one (2026-12-05).
+clear_all_label() {
+    for label in "CLEAR ALL" "Clear all"; do
+        if [ -n "$(bounds_of text "$label")" ]; then
+            printf '%s\n' "$label"
+            return
+        fi
+    done
+}
+
 # Taps Clear all, which ends the list of recent apps to the left of its oldest card; first drags the
 # list right across the app's card to bring it into view when it is not.
 tap_clear_all() {
-    if [ -z "$(bounds_of text "CLEAR ALL")" ]; then
+    label=$(clear_all_label)
+    if [ -z "$label" ]; then
         card=$(bounds_of content-desc Jabjotjai)
         [ -n "$card" ] || die "the app's card is not on screen to scroll recent apps by"
         set -- $card
         shell input swipe $(($1 + 50)) $((($2 + $4) / 2)) "$3" $((($2 + $4) / 2)) 300
         sleep 2
+        label=$(clear_all_label)
     fi
-    tap_text "CLEAR ALL"
+    [ -n "$label" ] || die "no Clear all on screen"
+    tap_text "$label"
 }
 
 start_intent="am start-foreground-service -n $package/.capture.CaptureService -a $package.action.START_CAPTURE \
