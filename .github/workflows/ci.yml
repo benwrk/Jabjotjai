@@ -214,9 +214,9 @@ jobs:
           path: app/build/reports/
           if-no-files-found: ignore
 
-      # Reads the version and the signing certificates from the APKs themselves, since they are what
-      # gets installed. A tag run also checks the version against the tag and writes the release
-      # notes.
+      # Reads the version, the signing certificates and the permissions from the APKs themselves, since
+      # they are what gets installed. A tag run also checks the version against the tag and writes the
+      # release notes.
       - name: Check the APKs and name them
         id: apks
         run: |
@@ -235,6 +235,26 @@ jobs:
             printf 'apksigner verify --print-certs %s:\n%s\n' "$1" "$certs" >&2
             sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' <<< "$certs" | sort -u
           }
+          # Every permission the app asks for, in order. Each library's manifest is merged into the app's,
+          # so an update could bring one more, such as INTERNET, which the README promises the app does
+          # not ask for. The README's table describes them.
+          permissions=(
+            android.permission.BLUETOOTH_CONNECT
+            android.permission.BLUETOOTH_SCAN
+            android.permission.FOREGROUND_SERVICE
+            android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE
+            android.permission.POST_NOTIFICATIONS
+            android.permission.POST_PROMOTED_NOTIFICATIONS
+            android.permission.RECEIVE_BOOT_COMPLETED
+            android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND
+            android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+            android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE
+            android.permission.WAKE_LOCK
+            com.benwrk.jabjotjai.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          )
+          permissions_of() {
+            "$tools/aapt2" dump permissions "$1" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | LC_ALL=C sort -u
+          }
           debug=app/build/outputs/apk/debug/app-debug.apk
           release=app/build/outputs/apk/release/app-release.apk
 
@@ -250,6 +270,10 @@ jobs:
             fi
             if [[ "$signers" != "$SIGNING_CERT_SHA256" ]]; then
               echo "::error::$apk is signed by [${signers//$'\n'/, }], not by the stable key alone ($SIGNING_CERT_SHA256)."
+              exit 1
+            fi
+            if ! diff -u --label expected --label "$apk" <(printf '%s\n' "${permissions[@]}") <(permissions_of "$apk"); then
+              echo "::error::$apk does not ask for exactly the permissions listed here. If the difference is meant, change this list and the README's table."
               exit 1
             fi
           done
