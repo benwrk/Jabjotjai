@@ -93,6 +93,8 @@ object ExitReasons {
         ApplicationExitInfo.REASON_FREEZER -> "FREEZER"
         ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "PACKAGE_STATE_CHANGE"
         ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "PACKAGE_UPDATED"
+        ApplicationExitInfo.REASON_MEMORY_LIMITER -> "MEMORY_LIMITER"
+        ApplicationExitInfo.REASON_ANOMALY -> "ANOMALY"
         else -> "UNKNOWN_$code"
     }
 }
@@ -106,8 +108,8 @@ object ExitReasons {
  */
 enum class StopCause(val resumesByItself: Boolean) {
     /**
-     * The operating system ended the process for its own reasons: a signal, low memory, excessive
-     * resource use, the freezer.
+     * The operating system ended the process for its own reasons: a signal, low memory, excessive or
+     * anomalous resource use, the freezer, or Android 17's limit on an app's memory.
      */
     OPERATING_SYSTEM(true),
 
@@ -163,6 +165,8 @@ enum class StopCause(val resumesByItself: Boolean) {
         fun of(exit: ProcessExit?): StopCause = when (exit?.reasonCode) {
             ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_LOW_MEMORY -> OPERATING_SYSTEM
             ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_FREEZER -> OPERATING_SYSTEM
+            ApplicationExitInfo.REASON_MEMORY_LIMITER, ApplicationExitInfo.REASON_ANOMALY -> OPERATING_SYSTEM
+            ApplicationExitInfo.REASON_OTHER -> if (exit.description.orEmpty().contains(MEMORY_LIMITER)) OPERATING_SYSTEM else UNKNOWN
 
             ApplicationExitInfo.REASON_PACKAGE_UPDATED -> UPDATED
             ApplicationExitInfo.REASON_USER_REQUESTED -> FORCE_STOPPED
@@ -172,6 +176,16 @@ enum class StopCause(val resumesByItself: Boolean) {
             ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> CRASHED
             else -> UNKNOWN
         }
+
+        /**
+         * What marks a stop for going over the app's memory limit before API 37.2 gave it a reason of
+         * its own: "`getReason()` returns `REASON_OTHER` and `getDescription()` contains
+         * `"MemoryLimiter:AnonSwap"` along with other information" (developer.android.com/about/
+         * versions/17/behavior-changes-all, read 2026-12-05). Only its first word is looked for, as a
+         * description comes with "no guarantees that the format is stable"
+         * (`ApplicationExitInfo.getDescription`, read the same day).
+         */
+        private const val MEMORY_LIMITER = "MemoryLimiter"
     }
 }
 
