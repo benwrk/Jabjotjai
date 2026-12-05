@@ -9,11 +9,13 @@ date: 2026-11-27
 
 # 0007 — Connect to the strap by the address it is advertising from, not by its device id
 
+The sensor's id and addresses here are placeholders, put in place of the real ones on 2026-12-05.
+
 ## Context
 
 The first capture on the test phone (Galaxy S25, Android 17) stayed at `connecting` for three
-minutes. The phone held two bonds named "Polar H10 600D732D", at addresses ending `D8:23` and
-`0D:73`, and the Bluetooth stack showed the connection attempt going to `D8:23` (observed
+minutes. The phone held two bonds named "Polar H10 A1B2C3D4", at addresses ending `44:66` and
+`44:55`, and the Bluetooth stack showed the connection attempt going to `44:66` (observed
 2026-11-27, `dumpsys bluetooth_manager` and logcat).
 
 The SDK resolves a device id to the first session whose advertised id matches
@@ -30,7 +32,7 @@ stale one, and the connection then waits for a device that never answers.
 - The header records the address, as `sensor.address` (schema 1.1).
 
 Observed after the change, on the same phone: connected 2.4 s after `connecting`, to
-`A0:9E:1A:60:0D:73`, with ECG at 130.08 Hz and the accelerometer at 200.68 Hz measured from the
+`00:11:22:33:44:55`, with ECG at 130.08 Hz and the accelerometer at 200.68 Hz measured from the
 file's sensor timestamps.
 
 ## Rejected

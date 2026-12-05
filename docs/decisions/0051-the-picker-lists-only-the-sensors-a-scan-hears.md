@@ -9,6 +9,8 @@ date: 2026-12-01
 
 # 0051 — The picker lists only the sensors a scan hears
 
+The sensor's id here is a placeholder, put in place of the real one on 2026-12-05.
+
 ## Context
 
 The picker heads its list "Sensors in range" and shows "No H10 found" when it has none. On the
@@ -34,7 +36,7 @@ The owner chose this on 2026-12-01.
   its addresses in that scan, the first being possibly only the search's report of a paired device
   (`HeardSensors`). "No H10 found" then shows when no sensor is heard.
 - **Reports are counted by address**, since one sensor can be paired at more than one address: the
-  test phone had two entries named "Polar H10 600D732D", and counted by the sensor's id their one
+  test phone had two entries named "Polar H10 A1B2C3D4", and counted by the sensor's id their one
   report each listed the sensor while it was asleep.
 
 ## Rejected
@@ -60,7 +62,7 @@ the scan results it delivered (logcat, `BtScan.ScanController` "onScanResult to 
 scan from the development computer (Windows' `BluetoothLEAdvertisementWatcher`, active scanning),
 which the two agreed on throughout.
 
-- **20:38 to 20:52, strap off**: every scan listed "Polar H10 600D732D, Signal -100 dBm", one at
+- **20:38 to 20:52, strap off**: every scan listed "Polar H10 A1B2C3D4, Signal -100 dBm", one at
   20:49 after `am force-stop` and a fresh start. During the scan of 20:48 to 20:50 no result from
   the sensor's address reached any app, and at 20:54 the computer received 636 advertisements, none
   from it.
@@ -74,4 +76,4 @@ which the two agreed on throughout.
   address.
 - **21:40:52 to 21:41:23, strap on, near the computer**: the picker listed the H10 at -49 dBm; 90
   results reached the app's scanner, at -64 to -46 dBm, and the computer received 36, at -79 to -69
-  dBm, their scan responses named "Polar H10 600D732D".
+  dBm, their scan responses named "Polar H10 A1B2C3D4".
