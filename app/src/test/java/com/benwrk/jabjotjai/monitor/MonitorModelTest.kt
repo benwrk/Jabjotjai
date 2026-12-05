@@ -82,6 +82,49 @@ class MonitorModelTest {
         assertNull(model.snapshot().heartRate!!.lastRrMs)
     }
 
+    /**
+     * At 48 bpm the beats are 1,250 ms apart, and the sensor sends a record about every 995 ms
+     * (decision `0028`), so one record in five carries no interval. The last RR showed a dash for each
+     * of them, as if the sensor had lost the beat.
+     */
+    @Test
+    fun theLastRrIntervalIsKeptThroughARecordThatBringsNone() {
+        val model = MonitorModel()
+        val beatMs = 1_250L
+        val recordMs = 995L
+        val shown = (1..20).map { k ->
+            val now = k * recordMs
+            val ended = ((k - 1) * recordMs / beatMs + 1..now / beatMs).map { beatMs.toInt() }
+            model.feed(hr(now * 1_000_000L, *ended.map { it * 1024 / 1000 }.toIntArray()))
+            model.snapshot().heartRate!!.lastRrMs
+        }
+        // The first record, at 995 ms, comes before any interval has ended.
+        assertNull(shown.first())
+        assertTrue("records with no interval showed none: $shown", shown.drop(1).all { it == 1_250 })
+    }
+
+    @Test
+    fun aHeartRateGapOrADisconnectionForgetsTheLastRrInterval() {
+        for (lost in listOf(
+            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_000_000_000L, toMonoNs = 2_000_000_000L),
+            EventRecord(0, 1_500_000_000L, RawEvents.DISCONNECTED, reason = "CONNECTION_LOST"),
+        )) {
+            val model = MonitorModel()
+            model.feed(hr(1_000_000_000L, 1024), lost, hr(2_000_000_000L))
+            assertNull("an interval from before $lost was shown as the last", model.snapshot().heartRate!!.lastRrMs)
+        }
+    }
+
+    /** As heart rate itself is shown as no value once it is that old ([HR_STALE_NS]). */
+    @Test
+    fun anRrIntervalReportedLongerAgoThanAHeartRateStaysCurrentIsNoLongerTheLast() {
+        val model = MonitorModel()
+        model.feed(hr(1_000_000_000L, 1024), hr(1_000_000_000L + HR_STALE_NS - 1))
+        assertEquals(1_000, model.snapshot().heartRate!!.lastRrMs)
+        model.feed(hr(1_000_000_000L + HR_STALE_NS))
+        assertNull(model.snapshot().heartRate!!.lastRrMs)
+    }
+
     @Test
     fun tracksConnectionBatteryGapsAndLinesItCouldNotUse() {
         val model = MonitorModel()

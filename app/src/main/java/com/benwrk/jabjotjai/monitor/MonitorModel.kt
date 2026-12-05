@@ -28,8 +28,15 @@ data class FrameTiming(val lastSampleTNs: Long, val receivedMonoNs: Long)
 /** A recorded gap in a waveform stream, from its last sample before to its first after, on the sensor's clock. */
 data class SensorGap(val fromTNs: Long, val toTNs: Long)
 
-/** The latest heart-rate record, as the sensor reported it. */
+/**
+ * The latest heart-rate record, as the sensor reported it, with the last RR interval reported by
+ * then: its own last, or, where it carried none, the last of a record less than [HR_STALE_NS] before
+ * it with no heart-rate gap or disconnection between.
+ */
 data class HeartRate(val bpm: Int, val lastRrMs: Int?, val contact: Boolean?, val receivedMonoNs: Long)
+
+/** An RR interval of [rrMs], the last of a heart-rate record received at [receivedMonoNs]. */
+private data class LastRr(val rrMs: Int, val receivedMonoNs: Long)
 
 /** Everything the monitor screen shows, as of the last line read. */
 data class MonitorSnapshot(
@@ -114,6 +121,15 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private var accTiming: FrameTiming? = null
     private var lastFrameMonoNs: Long? = null
     private var heartRate: HeartRate? = null
+
+    /**
+     * The last RR interval the sensor reported, kept for the heart-rate records that bring none. The
+     * sensor sends a record about once a second whatever the rhythm, each with the intervals that
+     * ended since the one before (decisions `0009` and `0028`), so below 60 bpm some records carry
+     * none, though no beat was lost. Forgotten at a heart-rate gap or a disconnection, after which an
+     * interval from before would not be the last one.
+     */
+    private var lastRr: LastRr? = null
     private val captureState = CaptureStateTracker()
     private var unknownLines = 0
     private var malformedLines = 0
@@ -161,9 +177,10 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
                 is HrRecord -> {
                     received(record.monoNs)
+                    record.rrMs.lastOrNull()?.let { lastRr = LastRr(it, record.monoNs) }
                     heartRate = HeartRate(
                         bpm = record.bpm,
-                        lastRrMs = record.rrMs.lastOrNull(),
+                        lastRrMs = lastRr?.takeIf { record.monoNs - it.receivedMonoNs < HR_STALE_NS }?.rrMs,
                         contact = record.contact.takeIf { record.contactSupported },
                         receivedMonoNs = record.monoNs,
                     )
@@ -172,13 +189,21 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is EventRecord -> when (record.event) {
-                    RawEvents.DISCONNECTED -> beats.restart()
+                    RawEvents.DISCONNECTED -> {
+                        beats.restart()
+                        lastRr = null
+                    }
+
                     else -> Unit
                 }
 
                 is GapRecord -> {
                     when (record.stream) {
-                        RawStreams.HR -> beats.restart()
+                        RawStreams.HR -> {
+                            beats.restart()
+                            lastRr = null
+                        }
+
                         RawStreams.ECG -> ecgGaps.add(record)
                         RawStreams.ACC -> accGaps.add(record)
                     }
