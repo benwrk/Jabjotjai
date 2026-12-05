@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.capture
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -62,7 +63,8 @@ class ResumableRecordingTest {
         val found = CaptureRecovery.find(context) as Recovery.Found
         assertEquals(first.nameWithoutExtension, found.unclean.running.segment)
         assertEquals(StopCause.SERVICE_STOPPED, found.unclean.cause)
-        assertEquals(listOf(context.getString(R.string.resume_resume)), stoppedNoticeActions())
+        val notice = await("a notice that it stopped") { stoppedNotices().singleOrNull() }
+        assertEquals(listOf(context.getString(R.string.resume_resume)), notice.actions.orEmpty().map { it.title.toString() })
 
         Capture.resume(context, found.unclean.running)
         val second = awaitRunning()
@@ -88,6 +90,22 @@ class ResumableRecordingTest {
 
         assertEquals(files, rawDirectory.list().orEmpty().toSet())
         assertEquals(first.nameWithoutExtension, CaptureRecovery.find(context).running?.segment)
+    }
+
+    /**
+     * The operating system re-creates the service seconds after a crash, with no intent; an intent with no
+     * action is taken the same way. What stopped must be said then, not once the watchdog's alarm goes off.
+     */
+    @Test
+    fun oneThatDoesNotResumeByItselfIsSaidAsSoonAsTheServiceIsCreatedAgain() {
+        startRecording()
+        stopService()
+        StoppedNotification.cancel(context)
+        await("the first notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+
+        context.startService(Intent(context, CaptureService::class.java))
+        await("a notice that it stopped") { stoppedNotices().singleOrNull() }
+        assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
     }
 
     /**
@@ -123,12 +141,8 @@ class ResumableRecordingTest {
         ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason
     }
 
-    private fun stoppedNoticeActions(): List<String> {
-        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
-            .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID }
-        assertFalse("no notice that it stopped", notices.isEmpty())
-        return notices.single().actions.orEmpty().map { it.title.toString() }
-    }
+    private fun stoppedNotices(): List<Notification> = context.getSystemService(NotificationManager::class.java).activeNotifications
+        .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID }
 
     /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
     private fun <T : Any> await(what: String, check: () -> T?): T {
