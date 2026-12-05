@@ -70,4 +70,21 @@ class NothingReceivedTest {
         assertNull(watch.look(live(null, readError = "the file got shorter"), startNs + 60 * minute))
         assertNull(watch.look(LiveReading.EMPTY, startNs + 60 * minute))
     }
+
+    @Test
+    fun whatWasSaidIsTakenBackOnceTheFileCannotBeReadToTell() {
+        watch.look(live(null), startNs + 5 * minute)
+        val unread = live(null, readError = "the file got shorter")
+        assertEquals(NothingReceived.Step.TakeBack, watch.look(unread, startNs + 6 * minute))
+        assertNull(watch.look(unread, startNs + 60 * minute))
+    }
+
+    // A waveform frame is read up to 10 s after it was written (`RunningSegmentReader`), so a later line
+    // can date the last frame a little later than it was said.
+    @Test
+    fun aLastFrameDatedALittleLaterIsNotSaidAgain() {
+        val lastFrameNs = startNs + 60 * minute
+        watch.look(live(lastFrameNs), lastFrameNs + 5 * minute)
+        assertNull(watch.look(live(lastFrameNs + minute / 10), lastFrameNs + 6 * minute))
+    }
 }

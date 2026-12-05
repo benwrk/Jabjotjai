@@ -212,6 +212,19 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * A notice that a recording receives nothing outlives its process being killed, and would say that the
+     * recording still runs, so it goes when the app next looks for a recording to resume.
+     */
+    @Test
+    fun aNoticeThatNothingIsReceivedGoesOnceTheAppFindsNothingRecording() {
+        fun notice() = notificationTitle(StoppedNotification.CHANNEL_ID)
+        StoppedNotification.nothingReceived(context, System.currentTimeMillis(), connected = false)
+        await("the notice") { notice()?.takeIf { it.startsWith("Nothing recorded since ") } }
+        CaptureRecovery.find(context)
+        await("the notice to go") { Unit.takeIf { notice() == null } }
+    }
+
+    /**
      * With the heart rate hidden on the lock screen, the notification says only that a recording runs from
      * when the screen goes off until the device is unlocked.
      */
@@ -248,9 +261,10 @@ class RecordingWithFakeSensorTest {
         ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
-    /** The title of the running recording's notification as it was posted, or null if none is. */
-    private fun notificationTitle(): String? = context.getSystemService(NotificationManager::class.java).activeNotifications
-        .firstOrNull { it.notification.channelId == CaptureService.CHANNEL_ID }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
+    /** The title of the notification on [channel], the running recording's by default, as it was posted, or null if none is. */
+    private fun notificationTitle(channel: String = CaptureService.CHANNEL_ID): String? =
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
 
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)

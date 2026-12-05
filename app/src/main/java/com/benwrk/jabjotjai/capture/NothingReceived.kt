@@ -15,26 +15,23 @@ internal class NothingReceived {
         /** Say that nothing has been recorded since [sinceMonoNs], the sensor being [connected] or not. */
         data class Say(val sinceMonoNs: Long, val connected: Boolean) : Step
 
-        /** Something has been received again: what was said no longer holds. */
+        /** What was said may no longer hold: something has been received again, or the file can no longer be read to tell. */
         data object TakeBack : Step
     }
 
-    /** Since when nothing had been received as it was last said; null while it is not said. */
-    private var saidSinceNs: Long? = null
+    private var said = false
 
     /** What to do at [nowMonoNs], or null for nothing, going by the running segment's raw file as [live] has read it. */
     fun look(live: LiveReading, nowMonoNs: Long): Step? {
         // A file that cannot be read does not say that nothing was received.
-        if (live.readError != null) return null
-        val since = nothingSinceNs(live.snapshot) ?: return null
-        if (saidSinceNs != null) {
-            if (since == saidSinceNs) return null
-            saidSinceNs = null
-            return Step.TakeBack
+        val since = nothingSinceNs(live.snapshot)?.takeIf { live.readError == null && nowMonoNs - it >= SAY_AFTER_NS }
+        val step = when {
+            since != null && !said -> Step.Say(since, connected = live.snapshot.connection == RawEvents.CONNECTED)
+            since == null && said -> Step.TakeBack
+            else -> null
         }
-        if (nowMonoNs - since < SAY_AFTER_NS) return null
-        saidSinceNs = since
-        return Step.Say(since, connected = live.snapshot.connection == RawEvents.CONNECTED)
+        said = since != null
+        return step
     }
 
     /** When the last frame was received, or before any the segment started; null before its header is read. */

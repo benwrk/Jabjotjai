@@ -252,6 +252,9 @@ object CaptureRecovery {
     fun find(context: Context): Recovery = guard.unlessHeld { look(context) } ?: Recovery.None
 
     private fun look(context: Context): Recovery {
+        // Nothing is being captured, so a notice that a recording receives nothing (decision `0052`) was
+        // left by a process killed while it showed, and would pass that recording off as still running.
+        StoppedNotification.cancelNothingReceived(context)
         val running = RunningCaptureStore.load(context) ?: return Recovery.None
         if (!running.file.isFile) {
             // Remembered, but stopped before its file was made: nothing was recorded.

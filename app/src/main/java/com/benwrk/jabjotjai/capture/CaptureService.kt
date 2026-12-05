@@ -539,8 +539,6 @@ class CaptureService : Service() {
 
     /** Says, heard, that the recording receives nothing, once that has gone on for 5 minutes (see [NothingReceived]). */
     private suspend fun sayWhenNothingIsReceived() {
-        // One left from a segment this one resumes, whose process was killed while it showed.
-        StoppedNotification.cancelNothingReceived(this)
         val watch = NothingReceived()
         while (true) {
             val nowMonoNs = SystemDeviceClock.monoNs()

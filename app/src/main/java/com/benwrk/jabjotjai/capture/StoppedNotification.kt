@@ -97,8 +97,6 @@ object StoppedNotification {
     /** @param resume the segment Resume resumes the recording of, or null for no Resume */
     private fun post(context: Context, title: String, text: String, resume: String?, id: Int = NOTIFICATION_ID) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        // One left by a process killed while it showed speaks of a recording that has since stopped.
-        if (id == NOTIFICATION_ID) manager.cancel(NOTHING_RECEIVED_ID)
         // Posted all the same, but said in the log: a notice the user has turned off is otherwise
         // silently not shown, which would read as nothing having stopped.
         if (!manager.areNotificationsEnabled()) Log.w(TAG, "notifications are off; not shown: $title")
