@@ -30,8 +30,10 @@ Four things the monitor was asked to do work against one another on a phone's sc
 Taken by an agent while the owner was away, so proposed, not accepted.
 
 - **Icons too small for a target each share one, and one tip** that says what each of them is, on a line
-  of its own: the sensor and its connection; the device's clock and battery; skin contact and gaps; the
-  sensor's battery and the last RR interval; heart rate and its heart.
+  of its own: the sensor and its connection; skin contact and gaps; the sensor's battery and the last RR
+  interval; heart rate and its heart. The device's clock and battery, which shared one too, each have a
+  target of their own since decision `0062` set the battery, which is about now, apart from the clock,
+  which gives the moment shown.
 - **The playback bar takes two rows where its controls do not all fit on one**, as on a phone held
   upright. The timeline takes touches over 48 dp, 24 of them over the foot of the chart.
 - **The monitor follows the device's text size, but on a screen lower than 480 dp no further than 1.3**,
