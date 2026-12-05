@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.capture
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.benwrk.jabjotjai.R
@@ -165,6 +166,7 @@ object Capture {
         CapturePermissions.ifPermitted(
             granted = { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED },
             start = {
+                stayAwakeToStart(context)
                 started = try {
                     context.startForegroundService(intent)
                     true
@@ -181,6 +183,19 @@ object Capture {
             },
         )
         return started
+    }
+
+    /**
+     * Keeps the CPU awake until the capture service has had time to start and take a wake lock of its
+     * own. Nothing else does once a receiver that resumes a recording returns: "it is possible that the
+     * phone will sleep before the requested service is launched. To prevent this, your BroadcastReceiver
+     * and Service will need to implement a separate wake lock policy" (`AlarmManager`, SDK 37 source,
+     * read 2026-12-05).
+     */
+    private fun stayAwakeToStart(context: Context) {
+        context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, START_WAKE_LOCK)
+            .acquire(START_WAKE_LOCK_MS)
     }
 
     fun stop(context: Context) {
@@ -206,6 +221,9 @@ object Capture {
             Log.w(TAG, "the operating system refused to start the capture service again", e)
         }
     }
+
+    internal const val START_WAKE_LOCK = "Jabjotjai:start"
+    private const val START_WAKE_LOCK_MS = 30_000L
 
     private const val TAG = "Capture"
 }

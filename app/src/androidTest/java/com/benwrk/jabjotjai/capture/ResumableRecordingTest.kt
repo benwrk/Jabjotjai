@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,6 +88,19 @@ class ResumableRecordingTest {
 
         assertEquals(files, rawDirectory.list().orEmpty().toSet())
         assertEquals(first.nameWithoutExtension, CaptureRecovery.find(context).running?.segment)
+    }
+
+    /**
+     * The service takes a wake lock of its own only once it has started, and until then nothing else
+     * keeps the device awake for a resume made while it slept.
+     */
+    @Test
+    fun theDeviceIsKeptAwakeFromAskingForTheServiceUntilItHasStarted() {
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        val held = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("dumpsys power")).bufferedReader()
+            .useLines { lines -> lines.filter { "PARTIAL_WAKE_LOCK" in it && "Jabjotjai" in it }.toList() }
+        assertTrue("wake locks held: $held", held.any { Capture.START_WAKE_LOCK in it })
+        awaitRunning()
     }
 
     private fun startRecording(): File {
