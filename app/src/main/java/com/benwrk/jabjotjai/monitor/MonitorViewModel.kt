@@ -137,9 +137,12 @@ class MonitorViewModel private constructor(application: Application, private val
         onPassedOver = { file, e -> Log.w(TAG, "passing over ${file.name}, which cannot be read", e) },
     )
 
-    /** Whether the past is being played with the beep following it, set to go on in the background: it is then read off screen too. */
+    /**
+     * Whether the past is being played with the beep following it, set to go on in the background: it
+     * is then read off screen too, but only at a speed the beep sounds at (see [replayBeatsOnRealClock]).
+     */
     private val heardInBackground: Flow<Boolean> = combine(displaySettings, player.playback) { settings, playback ->
-        !viewer && settings.beep && settings.beepInBackground && playback is Playback.Past && !playback.paused
+        !viewer && settings.beep && settings.beepInBackground && playback is Playback.Past && !playback.paused && playback.speed <= MAX_BEEP_SPEED
     }
 
     /** See [RecordingPlayer.playback] and [RecordingPlayer.shown]. */
