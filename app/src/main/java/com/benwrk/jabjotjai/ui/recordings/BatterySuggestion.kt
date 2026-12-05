@@ -1,7 +1,7 @@
 package com.benwrk.jabjotjai.ui.recordings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -94,10 +94,13 @@ internal fun BatterySuggestionPanel(suggestion: BatterySuggestion, onAnswer: () 
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.battery_title), style = MaterialTheme.typography.titleMedium)
         Text(body, modifier = Modifier.padding(top = spacing.small))
-        Row(
+        // A row that wraps, so both buttons stay whole at a large font size: in a plain row the first
+        // took its full width and left Not now a column of letters, then none.
+        FlowRow(
             Modifier.padding(top = spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(spacing.small),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TonalActionButton(stringResource(R.string.battery_run_unrestricted), onClick = {
                 onAnswer()
