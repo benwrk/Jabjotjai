@@ -292,6 +292,7 @@ jobs:
           fi
           cp "$release" "dist/jabjotjai-$version.apk"
           cp "$debug" "dist/jabjotjai-$version-debug.apk"
+          gzip -9 < app/build/outputs/mapping/release/mapping.txt > "dist/jabjotjai-$version-mapping.txt.gz"
           cp THIRD_PARTY_NOTICES.md LICENSE dist/
           # The changes since the previous version tag, generated from the commit subjects.
           sh scripts/commits.sh notes "$GITHUB_REF_NAME" > dist/notes.md
@@ -305,6 +306,7 @@ jobs:
 
           - \`jabjotjai-$version.apk\` is the release build, optimised with R8.
           - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit.
+          - \`jabjotjai-$version-mapping.txt.gz\` gives the names R8 shortened in the release build, for reading its crash traces.
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
 
@@ -665,5 +667,5 @@ jobs:
           if [[ "$version" == 0.* ]]; then
             prerelease=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/LICENSE dist/THIRD_PARTY_NOTICES.md --draft --verify-tag \
+          gh release create "$GITHUB_REF_NAME" dist/*.apk dist/*.gz dist/LICENSE dist/THIRD_PARTY_NOTICES.md --draft --verify-tag \
             --title "Jabjotjai $version" --notes-file dist/notes.md "${prerelease[@]}"
