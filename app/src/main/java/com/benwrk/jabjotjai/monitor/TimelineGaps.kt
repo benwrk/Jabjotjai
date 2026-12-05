@@ -13,6 +13,17 @@ class TimelineSegment(val startNs: Long, val endNs: Long, val dropouts: List<Tim
 fun EarlierSegment.onTimeline(): TimelineSegment = TimelineSegment(startNs, endNs, timeline.dropouts(openUntilNs = endNs))
 
 /**
+ * The gaps on this finished recording's timeline, once its segments are read, and none until then.
+ * They are worked out up to its last line ([Viewing.endNs]), not to where its timeline ends
+ * ([Viewing.timelineEndNs]): the second after its last line, which it plays on for so the waveforms
+ * draw its last samples, holds nothing that was lost, and is not a gap.
+ */
+fun Viewing.timelineGaps(): List<TimelineGap> {
+    val segments = (read as? EarlierTrends.Read)?.segments ?: return emptyList()
+    return timelineGaps(startNs, endNs, segments.map { it.onTimeline() })
+}
+
+/**
  * The gaps on a timeline that runs from [startNs] to [endNs] over [segments]: every stretch that
  * none of them covers, which is an interruption between two of them, or a part that could not be
  * read and so shows nothing, as playing through it does; and every dropout within one. They are

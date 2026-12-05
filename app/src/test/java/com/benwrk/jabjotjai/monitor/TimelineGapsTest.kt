@@ -1,9 +1,18 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingIndex
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class TimelineGapsTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private val s = 1_000_000_000L
 
@@ -72,5 +81,51 @@ class TimelineGapsTest {
     fun aRecordingWithNoGapsHasNone() {
         assertEquals(emptyList<TimelineGap>(), timelineGaps(0, 100 * s, listOf(segment(0, 100))))
         assertEquals(emptyList<TimelineGap>(), timelineGaps(0, 0, emptyList()))
+    }
+
+    /**
+     * A finished recording's timeline runs a second past its last line, so the waveforms draw its last
+     * samples ([finishedEndNs]). Gaps worked out to that end took the second for one, so every
+     * recording's line ended in a break at least 3 dp wide and a screen reader heard "in a gap" there.
+     * Each reference recording is opened as the viewer opens it, and its gaps are those it holds.
+     */
+    @Test
+    fun aFinishedRecordingsGapsAreThoseItHoldsAndNotTheSecondItPlaysOnFor() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        val found = sortedMapOf<String, List<TimelineGap>>()
+        for (schema in reference.listFiles { file -> file.isDirectory }.orEmpty().sorted()) {
+            val copy = File(folder.root, schema.name).apply { mkdirs() }
+            schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
+            for (recording in RecordingIndex.read(copy).recordings) {
+                val viewing = viewed(recording)
+                val gaps = viewing.timelineGaps()
+                for (gap in gaps) assertTrue("${recording.id}: $gap reaches past the last line, ${viewing.endNs}", gap.toNs <= viewing.endNs)
+                assertTrue(viewing.timelineEndNs > viewing.endNs)
+                found[recording.id] = gaps
+            }
+        }
+        val counts = found.mapValues { it.value.size }
+        // 2.1: Bluetooth switched off twice, the second time until Stop, which ends that gap at the last line.
+        assertEquals("gaps in $found", 2, counts["20261130T160236Z-f075"])
+        val bluetoothOff = requireNotNull(found["20261130T160236Z-f075"])
+        // Every other reference recording holds no gap that the timeline marks, but for the 1.2 pair's interruption.
+        assertEquals("gaps in $found", 1, counts["20261127T131351Z-3af1"])
+        assertEquals("gaps in $found", 0, counts.filterKeys { it != "20261130T160236Z-f075" && it != "20261127T131351Z-3af1" }.values.sum())
+        assertTrue(bluetoothOff.last().toNs > bluetoothOff.last().fromNs)
+    }
+
+    /** [recording] as the viewer has it once its segments are read (see [MonitorViewModel.view]). */
+    private fun viewed(recording: Recording): Viewing {
+        val first = recording.segments.first().header
+        val last = recording.segments.last()
+        val read = readRecordingTrends(MonitorModel(keepNs = 0), recording)
+        val listedEndNs = last.last?.monoNs ?: last.header.start.monoNs
+        val trends = EarlierTrends.Read(last.id, TrendSnapshot.EMPTY, TrendSnapshot.EMPTY, read.unreadable, read.read)
+        return Viewing(
+            recording,
+            startNs = first.start.monoNs + clockShiftNs(first, last.header),
+            endNs = maxOf(listedEndNs, read.read.maxOfOrNull { it.endNs } ?: listedEndNs),
+            read = trends,
+        )
     }
 }

@@ -250,19 +250,20 @@ private fun Monitor(
     // The running recording's past, which its traces show in muted colours under a banner that says so
     // (decision 0062); a finished recording has no live to be taken for.
     val inPast = remember(finished) { derivedStateOf { !finished && shownPlayback.value is Playback.Past } }
-    // Where it has nothing recorded: between its segments, and its dropouts. The running segment is
+    // Where it has nothing recorded: between its segments, and its dropouts. A finished recording's
+    // run to its last line, not into the second its timeline goes on for. The running segment is
     // being recorded up to now, but for a dropout under way, which also runs to now.
-    val gaps = captureStartNs?.let { startNs ->
-        val read = (earlier.value as? EarlierTrends.Read)?.segments.orEmpty().map { it.onTimeline() }
-        val running = if (finished) {
-            null
-        } else {
-            live.value.snapshot.header?.let { header ->
+    val gaps = if (finished) {
+        viewing?.timelineGaps().orEmpty()
+    } else {
+        captureStartNs?.let { startNs ->
+            val read = (earlier.value as? EarlierTrends.Read)?.segments.orEmpty().map { it.onTimeline() }
+            val running = live.value.snapshot.header?.let { header ->
                 TimelineSegment(header.start.monoNs, timelineEndNs, live.value.timeline?.dropouts(openUntilNs = timelineEndNs).orEmpty())
             }
-        }
-        timelineGaps(startNs, timelineEndNs, read + listOfNotNull(running))
-    }.orEmpty()
+            timelineGaps(startNs, timelineEndNs, read + listOfNotNull(running))
+        }.orEmpty()
+    }
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
     val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast) }
