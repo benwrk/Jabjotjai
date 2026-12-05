@@ -182,6 +182,24 @@ val kotlinOnly = tasks.register("kotlinOnly") {
 }
 tasks.named("preBuild") { dependsOn(kotlinOnly) }
 
+// Uninstalling the app deletes every recording on the device. The `uninstall` tasks do just that,
+// and a `connected` test run can do it at its end, each on every device connected unless
+// ANDROID_SERIAL names some (AGP 9.5.3's ConnectedDeviceProvider, read 2026-12-05). So they run only
+// when it names nothing but emulators. Android Studio sets it to the devices its test run is aimed at
+// (GradleConnectedAndroidTestInvoker in Android Studio's android.jar, read 2026-12-05).
+tasks.matching { it.name.startsWith("connected") || it.name.startsWith("uninstall") }.configureEach {
+    val task = name
+    val serials = providers.environmentVariable("ANDROID_SERIAL").orElse("")
+    doFirst {
+        if (!serials.get().split(',').all { it.startsWith("emulator-") }) {
+            throw GradleException(
+                "$task can uninstall the app, which deletes its recordings, so it runs only on emulators. " +
+                    "For the tests run api37DebugAndroidTest, or set ANDROID_SERIAL to an emulator, such as emulator-5554.",
+            )
+        }
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
