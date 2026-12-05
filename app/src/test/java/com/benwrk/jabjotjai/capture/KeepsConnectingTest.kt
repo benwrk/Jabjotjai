@@ -42,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
@@ -92,9 +93,20 @@ class KeepsConnectingTest {
         pass(THREE_MINUTES_MS)
         assertEquals("connected to a sensor that was off", 0, recording.count(RawEvents.CONNECTED))
         if (androidGivesUpAfterMs >= 30_000) {
-            // Asked again 1 s after each time the SDK closes its session at 30 s: at 0, 31, 62, 93, 124
-            // and 155 s, where asking only every 60 s would leave the sensor untried for half of each 90.
-            assertTrue("asked ${sensor.asked.get()} times in three minutes: ${recording.told()}", sensor.asked.get() >= 5)
+            // Asked again 1 s after each time the SDK closes its session at 30 s, where asking only every
+            // 60 s would leave the sensor untried for half of each 90. Told by how soon each close is
+            // followed by an ask, not by how many asks fit in three minutes: the delays run on real
+            // time sped up, so a busy machine, as when lint runs beside the tests, slips every step of
+            // each attempt and fits fewer in, while the pause after a close stays short.
+            val closed = sensor.closedAtNs.toList()
+            val asked = sensor.askedAtNs.toList()
+            assertTrue("the SDK closed its session ${closed.size} times in three minutes: ${recording.told()}", closed.size >= 3)
+            // The last may have come too near the end to be followed yet.
+            for (closedAtNs in closed.dropLast(1)) {
+                val afterMs = asked.firstOrNull { it > closedAtNs }?.let { (it - closedAtNs) * SPEED / 1_000_000 }
+                val told = "asked again ${afterMs ?: "never"} ms after the SDK closed its session: ${recording.told()}"
+                assertTrue(told, afterMs != null && afterMs <= ASKED_AGAIN_WITHIN_MS)
+            }
         }
         sensor.switchOn()
         waitUntil("the sensor to be connected", recording::told) { recording.count(RawEvents.CONNECTED) == 1 }
@@ -291,6 +303,10 @@ class KeepsConnectingTest {
         val asked = AtomicInteger()
         val disconnects = AtomicInteger()
 
+        /** When, by `System.nanoTime`, the app asked the SDK to connect, and the SDK closed its session. */
+        val askedAtNs: MutableList<Long> = CopyOnWriteArrayList()
+        val closedAtNs: MutableList<Long> = CopyOnWriteArrayList()
+
         /**
          * Every identifier the app named the sensor by. The link lets out no failure of a request to
          * connect or disconnect, so the identifiers are kept rather than refused.
@@ -309,8 +325,13 @@ class KeepsConnectingTest {
                 val attempt = ++attempts
                 direct = attempt
                 if (on) later(300) { linkUp() }
-                // The SDK's GattCallback hands the failed attempt on 500 ms after Android reports it.
-                later(androidGivesUpAfterMs + 500) {
+                // The SDK's GattCallback hands the failed attempt on 500 ms after Android reports it. So
+                // where Android gives an attempt as long as the SDK's own watchdog, the watchdog closes
+                // the session first. Here the two run on threads of their own, where 500 ms is 10 ms of
+                // real time, which a busy machine can turn round, as lint running beside the tests did:
+                // the SDK then parked the session instead. So that order is kept by a wider margin.
+                val answerLateMs = if (androidGivesUpAfterMs >= SDK_GIVES_UP_AFTER_MS) WATCHDOG_FIRST_BY_MS else 500L
+                later(androidGivesUpAfterMs + answerLateMs) {
                     if (direct == attempt) {
                         direct = 0
                         handler.deviceDisconnected(this@SdkSensor.session)
@@ -361,7 +382,10 @@ class KeepsConnectingTest {
                         if (streamingUnavailableOnEveryConnection) streamingUnavailable()
                     }
                     DeviceSessionState.SESSION_OPEN_PARK -> if (previous == DeviceSessionState.SESSION_OPEN) disconnected(session)
-                    DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) disconnected(session)
+                    DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) {
+                        closedAtNs += System.nanoTime()
+                        disconnected(session)
+                    }
                     else -> Unit
                 }
             }
@@ -432,6 +456,7 @@ class KeepsConnectingTest {
         override fun connectToDevice(identifier: String) {
             askedFor += identifier
             asked.incrementAndGet()
+            askedAtNs += System.nanoTime()
             val state = session.sessionState
             if (state == DeviceSessionState.SESSION_CLOSED || state == DeviceSessionState.SESSION_OPEN_PARK) handler.connectDevice(session, true)
         }
@@ -455,6 +480,19 @@ class KeepsConnectingTest {
     private companion object {
         const val SPEED = 50L
         const val THREE_MINUTES_MS = 3 * 60_000L
+
+        /**
+         * How soon after the SDK closes its session the app must ask again: the app's 1 s, with room for
+         * a busy machine, and well short of the 29.5 s that asking every 60 s would leave after a close
+         * at 30.5 s.
+         */
+        const val ASKED_AGAIN_WITHIN_MS = 15_000L
+
+        /** The SDK's own watchdog on a connection attempt (`ConnectionHandler`, SDK 9.0.0). */
+        const val SDK_GIVES_UP_AFTER_MS = 30_000L
+
+        /** How far ahead of Android's answer the SDK's watchdog is kept where both give an attempt 30 s. */
+        const val WATCHDOG_FIRST_BY_MS = 5_000L
         const val DEVICE_ID = "0FA4E001"
         const val ADDRESS = "02:00:00:00:00:01"
 
