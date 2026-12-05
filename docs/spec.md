@@ -4,11 +4,16 @@ What the app must do, version by version, named by the app version that delivers
 `0005`). Why each choice was made, and what was rejected, is in `docs/decisions/`; the principles
 that hold for every version are in `AGENTS.md`; the raw file format is in `docs/raw-format.md`.
 
+An item that a later version replaced, in whole or in part, says so where it stands, naming the
+item that replaced it, so one with no such note still holds. A version that replaces an item adds
+that note in the same change.
+
 ## Everywhere
 
 - **Anyone can use it.** No account, and no sensor is built in: the user finds and picks their
   own.
-- **Data stays on the device** for now. Nothing is uploaded or synced.
+- **Data stays on the device** for now. Nothing is uploaded or synced (but for the display
+  settings, which Android's backup keeps since 0.8 item 2).
 - **No battery budget** for now.
 
 ## 0.1: live monitor
@@ -30,7 +35,7 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
      200 Hz and 8 G.
 
    The user can change how it is drawn, and the choices are kept between runs:
-   - the sweep speed: 6.25, 12.5, 25 or 50 mm/s;
+   - the sweep speed: 6.25, 12.5, 25 or 50 mm/s (set for each row since 0.5 item 2);
    - the ECG gain, from ×0.25 to ×4 of 10 mm/mV, and the accelerometer scale, from 1.25 to
      40 mm/g, each either fixed or automatic. Automatic is the default: it picks one of the same
      steps from the last few seconds of the trace, ignoring a second or two of outliers, and moves
@@ -38,7 +43,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
      1 mV calibration pulse follows the gain and the speed, rising from the line where the trace
      draws 0 mV over the left of the trace; it is shown by default and can be hidden;
    - a beep at each beat the sensor reports, off by default. It sounds while the monitor is on
-     screen and, if the user also turns that on, in the background until the recording stops. It
+     screen and, if the user also turns that on, in the background until the recording stops
+     (after a recording resumed by itself, only once the app has been opened: 0.13 item 16). It
      follows the media volume, never interrupts other audio and never appears as media playing
      (decision `0009`).
 
@@ -54,7 +60,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
 4. **The connection stays up when the app is in the background**, in a foreground service, until
    the user stops it. Its notification shows the sensor's heart rate, the connection, the gap
    count, the sensor's battery and the time since the start, read by tailing the raw file like the
-   monitor. It shows all of that on the lock screen, and while the heart rate is current its
+   monitor. It shows all of that on the lock screen (unless the heart rate is hidden there, 0.13
+   item 2), and while the heart rate is current its
    status-bar icon is a heart with the heart rate in it. It asks to be shown as a Live Update,
    with the heart rate as the status-bar chip where the device draws one.
 5. **The layout adapts to orientation.** Landscape is the monitor layout, with waveforms on the
@@ -85,7 +92,8 @@ running, the way a live video stream can be rewound.
 
 Built and seen working on the test phone, except that an update does not always resume the
 recording by itself, even with the app off screen (item 2; `docs/backlog.md`, "Find why an update
-sometimes does not resume the recording"). The owner chose to release 0.3 before this was settled.
+sometimes leaves a recording stopped with the app not in front"). The owner chose to release 0.3
+before this was settled.
 
 When the operating system stops the app, nothing of it runs, so a segment cannot end itself
 properly; it is noted and the recording resumed afterwards instead (decision `0013`).
@@ -94,12 +102,13 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    its file, which is never reopened: why it ended, from the operating system's record of why the
    app's process died, and the last moment the file received.
 2. **It resumes by itself when nobody chose the stop**: after the operating system stops the app
-   to free memory, and after the app is updated. If the operating system refuses the restart,
-   which battery optimisation may cause, the app offers to resume instead, as below. While
-   battery optimisation is on, the monitor says so during a recording, so the user can turn it
-   off before an overnight recording.
+   to free memory, and after the app is updated (only within an hour of the update's stop since
+   0.13 item 11). If the operating system refuses the restart, which battery optimisation may
+   cause, the app offers to resume instead, as below. While battery optimisation is on, the monitor
+   says so during a recording, so the user can turn it off before an overnight recording (replaced
+   by 0.11 item 5).
 3. **The app offers to resume when someone did**: after Force stop, a stop from the task manager,
-   or a crash, when the app is next opened.
+   or a crash, when the app is next opened (a crash is also said at once since 0.13 item 12).
 4. **A resumed recording goes on in a new segment**, a new file whose header names the segment it
    continues, connecting to the same sensor without a scan. The time between the two segments is
    a gap, an interruption, never stitched across.
@@ -119,10 +128,11 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    the waveforms take the full width under one bar that holds, from the left: the sensor's id and
    its connection as an icon; the device's date and time to the second, as the device is set to
    show them, and its battery, with a bolt while charging; an amber icon while battery
-   optimisation is on, and one if the beep cannot play; skin contact as an icon of the strap with
-   OK, OFF when the sensor reports none, or a dash while unknown; the sensor's battery, marked
-   with the sensor's icon, the gap count and the last RR interval; heart rate and the beat heart;
-   and a stop icon, which asks before stopping. Every icon says what it is when tapped or held.
+   optimisation is on (replaced by 0.11 item 5), and one if the beep cannot play; skin contact as
+   an icon of the strap with OK, OFF when the sensor reports none, or a dash while unknown; the
+   sensor's battery, marked with the sensor's icon, the gap count and the last RR interval; heart
+   rate and the beat heart; and a stop icon, which asks before stopping. Every icon says what it is
+   when tapped or held.
    Numbers are in a monospaced font that ships with the app, so the monitor looks the same on
    every device, and each keeps a fixed width, so nothing moves as values change. On a narrow
    screen the bar takes two rows. How long the recording has run is shown under the timeline's
@@ -134,7 +144,8 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
 ## 0.4: chart rows
 
 Built and seen working on the test phone: rows of one signal joined into one graph, cascaded
-across rows with one cursor, and up to five ECG rows cascaded.
+across rows with one cursor, and up to five ECG rows cascaded. 0.9 item 1 replaced these rows with
+a list of traces.
 
 1. **The chart is a column of rows**, set from the cog menu: how many, from one to six, and what
    each shows: ECG, the accelerometer with X, Y and Z together, or one accelerometer axis.
@@ -146,11 +157,12 @@ across rows with one cursor, and up to five ECG rows cascaded.
 3. **Each signal has one scale** across all its rows, which its automatic scale fits to its
    shortest graph; a single accelerometer axis is centred on its own level.
 4. **The choices are kept between runs.** The default is the layout 0.3 has: one ECG row above one
-   accelerometer row.
+   accelerometer row (replaced by 0.7 item 2).
 
 ## 0.5: rows with their own speeds, and heart-rate and RR rows
 
-Built and seen working on the test phone.
+Built and seen working on the test phone. 0.9 item 1 replaced rows that are separate, cascaded or
+joined with a list of traces.
 
 1. **Each row is separate, cascaded or joined** with the row above. A separate row is a graph of
    its own, which may show the same signal as the row above at another speed; cascaded and joined
@@ -213,14 +225,16 @@ sensor (`docs/backlog.md`).
    in place of 0.3's ECG above the accelerometer. Rows kept by an earlier version stay as they were.
 3. **The amber battery icon takes the user to turning battery optimisation off**: a tap opens
    the operating system's request to let the app run unrestricted (decision `0017`), and the icon
-   goes once that is allowed.
+   goes once that is allowed (replaced by 0.11 item 5).
 4. **Holding a finger on a heart-rate or RR row reads the value under it**: a line under the finger
    and the nearest value with the time it was received, in the device's time format, following the
-   finger as it moves and gone when it lifts; where no value is near, only the time shows.
+   finger as it moves and gone when it lifts; where no value is near, only the time shows (replaced
+   by 0.8 item 9).
 
 5. **Artifacts no longer flatten the heart-rate and RR rows.** Three settings in the cog menu, all
    on by default, change only what is drawn; the raw file keeps every value:
-   - the scale fits the middle 98% of the values, and a value beyond it is marked at its edge;
+   - the scale fits the middle 98% of the values, and a value beyond it is marked at its edge (for
+     heart rate, replaced by 0.9 item 7);
    - values the sensor sent without skin contact are left out; switched off, they are drawn dimmed,
      and either way they do not set the scale;
    - an RR interval longer than a chosen limit (none, 1,500, 2,000 or 3,000 ms; 2,000 by default)
@@ -263,7 +277,8 @@ it on an emulator (Android 37) too, except:
    connects without a scan to the sensor of the newest recording, which it names; "Another sensor"
    opens the scan, which is also what Start does before there is any recording. Bluetooth
    permission is asked for when Start is tapped, so the list can be read without it. The offer to
-   resume (0.3 item 3) shows above the list.
+   resume (0.3 item 3) shows above the list. (Start and Another sensor replaced by 0.10 item 15,
+   then by 0.11 items 2 and 3.)
 4. **A recording is everything from Start to Stop**: its first segment and every segment it was
    resumed into (0.3 item 4), listed as one row, newest first, under the day it started. A row
    gives its start time in the device's time format; how long it ran, from its first segment's
@@ -272,21 +287,23 @@ it on an emulator (Android 37) too, except:
    the operating system's record says the app was stopped (0.3 item 1), or not known. A recording
    whose first segment continues one that is not on the device says that its beginning is not on
    this device. Recordings shorter than two minutes are gathered into one row per day, such as
-   "11 short recordings", which opens to list them; none is left out. Recorded data that cannot be
-   read is said to be so under the list, and the files it is in are named only once that is
-   tapped. Files are never otherwise shown in the list (decision `0022`).
+   "11 short recordings", which opens to list them; none is left out (replaced by 0.9 item 5).
+   Recorded data that cannot be read is said to be so under the list, and the files it is in are
+   named only once that is tapped. Files are never otherwise shown in the list (decision `0022`).
 5. **While a recording runs, the app opens on the monitor**, as before, and Back goes to Main, where
    the running recording is a row at the top that opens the monitor again. The other recordings
-   stay listed and can be opened while it runs.
+   stay listed and can be opened while it runs. (Opening on the monitor replaced by 0.11 item 1.)
 6. **Tapping a recording opens its page**: when it started and ended, the sensor, its
    interruptions and the time they lost, and how it ended. Its files, each with its size and how it
    ended, are listed only in a section that stays closed until opened. View opens it in the
-   monitor (item 11); sharing it and exporting it are later (see "Later").
+   monitor (item 11); sharing it and exporting it are later (see "Later"). (A tap on Main opens the
+   monitor since 0.10 item 8, and View and Delete are icons since 0.10 item 9.)
 7. **A recording can be deleted, into a bin that keeps it for 30 days** (decisions `0020`, `0022`).
    Delete, on a recording's page or by holding its row, moves the whole recording, every segment it
    was resumed into with their ending notes, to the bin, and Main says so, with Undo. Holding a row
-   of short recordings offers to delete them all. The bin, reached from Main, lists what it holds
-   with the day each goes for good, and restores a recording or deletes it for good, after asking.
+   of short recordings offers to delete them all (replaced by 0.9 item 5). The bin, reached from
+   Main, lists what it holds with the day each goes for good, and restores a recording or deletes it
+   for good, after asking (its buttons replaced by 0.10 item 1, and its words by 0.10 item 4).
    A recording is deleted for good when the app is opened 30 days or more after it went to the
    bin. The recording being captured cannot be deleted, and deleting one that is offered for
    resuming withdraws the offer. Until it is deleted for good, a recording in the bin takes the
@@ -393,14 +410,15 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
    which nothing was recorded (0.8 item 8) is marked "nothing recorded" in amber after its size,
    and its View is greyed out: tapped on Main, it says why, and on its page the reason is under it.
    One that cannot be read to tell is not marked. The running recording keeps its own row, which
-   opens the monitor (0.8 item 5).
+   opens the monitor (0.8 item 5). (Details, View and Delete on the row replaced by 0.10 item 8.)
 6. **Every screen but the monitor follows one design system** (decision `0026`): Main, a
    recording's page, the bin, the sensor picker, the resume offer, the permission dialogs and the
    cog menu. The monitor itself is unchanged.
    - They sit on black, with lists, sheets and dialogs on raised dark grey panels.
    - Controls are a neutral steel blue. A signal's colour shows only on its data and where a
      control names it. Red, amber and light blue show only for alarms, warnings and technical
-     faults, and red also for a destructive action such as Delete.
+     faults, and red also for a destructive action such as Delete. (Light blue replaced by amber,
+     0.12 item 5.)
    - Back is an arrow in a top app bar. Each screen's main action is its one filled button, such
      as Start on Main or View on a recording's page.
    - In the cog menu, a setting with two to five choices is a segmented button row and one with
@@ -421,7 +439,8 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
    nothing for 10 s gets a `stream_silent` record as soon as that runs out, and a `stream_heard`
    record just before its next frame (raw schema 2.1). It is not a gap, since a silence can end
    with every sample arriving late; a disconnection or a stream error is still a gap. Nothing on
-   screen shows a silence yet.
+   screen shows a silence yet. (Since 0.13 item 8, a stream silent while the others deliver is
+   started again after 20 s.)
 
 9. **Each recording's row on Main shows when it ended as well as when it started**, before its
    length: "17:44–17:46  1m 50s", both times in the device's 12- or 24-hour format, the end
@@ -440,7 +459,7 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     recording's length and the time an interruption lost, on Main, its page and the bin, the heart-rate
     and RR rows' spans on the monitor, and the cog menu's choices for them. For example, "1d 02h",
     "14h 04m", "1m 05s", "39s", "1h", "0.4s", and "interrupted 31 times, 2m 46s not recorded" in
-    place of "2 min 46 s".
+    place of "2 min 46 s". (The space between the two units dropped by 0.10 item 6.)
     - A screen reader hears each in words: "14 hours 4 minutes".
     - The playback bar's position stays a timecode, "0:00:14", as a point on a timeline.
     - An RR interval stays in ms, its clinical unit.
@@ -519,9 +538,9 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
     they lost, a missing beginning, and nothing recorded, where only nothing recorded was before.
 11. **Main shows the running recording live**, on a panel in place of the words "Recording since
     02:51" and an Open the monitor button. A strip of the last four seconds of ECG runs from edge to
-    edge across its top. Under it the panel is laid out as a list row. Its title is the row's, when
-    it started and for how long, with a red dot that flashes before it, as LIVE has on the monitor's
-    playback bar; at its end are the heart rate, its number alone, and the monitor's heart that
+    edge across its top (moved under its first lines by 0.12 item 1). Under it the panel is laid
+    out as a list row. Its title is the row's, when it started and for how long, with a red dot that
+    flashes before it, as LIVE has on the monitor's playback bar; at its end are the heart rate, its number alone, and the monitor's heart that
     lights at each beat, as the monitor lays them out. Its details are the row's but for how it
     ended, with the size growing as it records. Under them are the connection, the gap count, the
     sensor's battery and skin contact, with the monitor's icons. A value that changes keeps the room
@@ -539,7 +558,8 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
 15. **While nothing records, Main's card is the size of the running one's**, in place of the Start
     and Another sensor buttons. "New recording with ⦿ A1B2C3D4" fills the strip's place, as tall as
     the strip, so pressing it turns that place into the live ECG; with no recording yet it reads "New
-    recording" and finds a sensor. Under it, centred, is "Use another sensor".
+    recording" and finds a sensor. Under it, centred, is "Use another sensor". (Replaced by 0.11
+    item 2.)
 16. **With nothing to list, Main's card stands in the middle of the screen**, and in the middle of
     the space under it a subtle "No recordings yet", or "No recordings" when every one is in the bin,
     in place of a sentence on how to start under the card.
@@ -600,7 +620,8 @@ why when tapped (item 6). Not seen on a device:
    suggests letting the app run unrestricted, with the operating system's request (decision
    `0017`) or Not now, the first time it opens, after this version is installed too. It suggests
    it again, saying when, after the operating system stops the app during a recording, or the app
-   is stopped for a cause unknown, whether or not the app resumed the recording by itself. The
+   is stopped for a cause unknown (but for a restart of the device, 0.13 item 3), whether or not the
+   app resumed the recording by itself. The
    offer to resume (0.3 item 3), for such a stop, says it in place of the panel. Nothing shows once
    the app runs unrestricted.
 6. **The offer to resume is answered before a new recording starts**: while it shows, New
@@ -640,8 +661,9 @@ device:
    says it does. The stop is named by how the process that was capturing ended, where the newest
    of the app's exits was taken, which after an update can be a start the update cut short, named
    "cause unknown"; and the app, once opened, resumes a recording an update stopped, where it
-   offered to. On the test phone on 2026-12-01, One UI handled an update of the app while it was
-   in front itself and skipped telling the updated app, and the recording stayed stopped.
+   offered to (only within an hour of the stop since 0.13 item 11). On the test phone on
+   2026-12-01, One UI handled an update of the app while it was in front itself and skipped telling
+   the updated app, and the recording stayed stopped.
 4. **A row's details take a line each**, as the running recording's card has them: its sensor and
    size; how it ended, only when it did not end by Stop, as a recording usually does, worded as
    "Stopped unexpectedly (an update)" with the reason in brackets, in amber; and what it lost, in
@@ -671,7 +693,7 @@ device:
    is offered when the app is next opened. A restart of the device cancels every alarm; a
    recording it stopped, whose stop left no record of the process's exit, is resumed once the
    device is unlocked, and any other stop found then is said once. The notice has a channel of its
-   own, heard, though Do Not Disturb holds it back.
+   own, heard, though Do Not Disturb holds it back. (Extended by 0.13 items 9 and 12 to 15.)
 8. **A stop is named as Android names it**: Force stop and removing the app from recent apps are
    one stop, "force-stopped or removed from recent apps", and the reason taken since 0.3 for the
    task manager is a device user being stopped, on a device with several (`ApplicationExitInfo`,
@@ -716,6 +738,149 @@ device:
     "No H10 found" never showed. A sensor counts as heard from the second report of one of its
     addresses in a scan. Seen on the test phone on 2026-12-01: "No H10 found" with the sensor
     asleep, and the H10 listed with the strap on.
+
+## 0.13: the next version
+
+Built on 2026-12-05 and not yet released. Each item says where it was seen: on an emulator
+(API 37) and in tests, not yet on the test phone. Items 9, 11, 13 and 15 rest on decision `0058`,
+and items 23, 24 and 28 on decision `0054`, both still Proposed (`docs/backlog.md`).
+
+1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
+   looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
+   the recording started or resumed, whatever the connection's state, Main's card says in place of
+   its readings, and the monitor across its chart, in amber, "Waiting for the sensor: put the strap
+   on, electrodes moistened", and the notification says "Waiting for the sensor", "Put the strap on
+   to start recording". After 5 minutes with nothing received, then or later in the recording, it is
+   said once, heard, on the channel of the notices that a recording stopped: since when nothing has
+   been recorded, whether the sensor is connected, and to put the strap on or stop the recording.
+   The notice goes once something is received or the recording ends. The recording is never stopped
+   by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone.
+2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
+   in the cog menu, off by default, the notification says only that a recording is running and for
+   how long while the device is locked or its screen is off, or that it waits for its sensor, and
+   shows everything again once unlocked. Off, it shows all of it there, as 0.1 item 4 has it.
+3. **A restart of the device is not blamed on battery optimisation**: the suggestion to run
+   unrestricted (0.11 item 5) no longer follows a stop that left no record of the process's exit
+   when the device has started up since. A stop of unknown cause is worded "cause unknown" in the
+   offer to resume, as in its notice and on its row.
+4. **A recording keeps trying to connect for as long as it runs** (decision `0057`), in place of
+   asking Polar's SDK once, which on some phones gave up for good on a sensor that took more than
+   30 s to appear, and on any phone after a reconnection that failed at the edge of reach. Tested
+   against the SDK's own connection handling; not yet seen on a phone that gives an attempt 30 s.
+5. **ECG and motion that the SDK finds unavailable are recorded as failed, and the sensor is
+   connected again to get them back** (decision `0057`), in place of a recording that went on with
+   heart rate alone and no word of it. Not yet seen to happen.
+6. **A recording started right after another gets its ECG and motion at once**, in place of up to
+   about 25 s late.
+7. **Stop ends a recording at once**, even while the sensor has not answered a stream's setup, in
+   place of taking up to 30 s.
+8. **A stream that falls silent while the others deliver is started again after 20 s** (decision
+   `0057`), in place of 0.9 item 8's note in the file alone. Not yet seen on the test phone.
+9. **A restart of only Android's system process resumes a recording, as a restart of the device
+   does** (decision `0058`). Such a restart ends every app and cancels every alarm while the device
+   runs on. The app tells start-ups apart by Android's count of them rather than by the device's
+   uptime, so it no longer takes this one for no start-up at all. The boot broadcast that follows a
+   force-stop is still left to the offer. Seen on an emulator only.
+10. **A stop for going over Android 17's memory limit, or for breaking one of its resource rules,
+    resumes by itself**, as a stop to free memory does (0.3 item 2). Before, it was offered as "cause
+    unknown". Not produced on a device.
+11. **After an update, only a recording the update has just stopped resumes by itself**, within an
+    hour of the stop; any other is offered, as after any stop (decision `0058`). Before, one stopped
+    days ago could go on by itself when the app was opened or updated.
+12. **A stop found when the operating system starts the app's service again, as it does seconds
+    after a crash, is announced at once**, with Resume, rather than by the watchdog 4 to 9 minutes
+    later.
+13. **A recording that an error ended, or whose service the operating system stopped, can be
+    resumed** (decision `0058`), as One UI's Restricted battery setting stops it. It is offered on
+    Main and in its notice, with why and when, and never resumes by itself, and the offer does not
+    put it down to battery optimisation. One in which nothing was recorded still goes to the bin.
+14. **After a restart, a recording of which the app cannot tell whether it stopped is announced
+    once**, as the watchdog announces it, rather than taken for none having stopped.
+15. **A recording waiting for its sensor resumes after a restart however long it waited** (decision
+    `0058`). The app notes every minute that it is still capturing, beside what it remembers of the
+    recording rather than in the raw file, and the notice and the offer give that as when it
+    stopped.
+16. **The beat beep goes on in the background after a recording resumed by itself, once the app has
+    been opened** (decision `0056`). Android 17 silences what an app plays in the background unless
+    its foreground service was started by the user or while the app was on screen. A recording
+    resumed after an update, after the operating system ended the app, or by the watchdog was
+    started in the background, so its beep was silent in the background until it stopped. Now the
+    app starts the capture service again whenever it comes on screen during a recording, which
+    changes nothing about the recording. Until the app has been opened, such a recording's beep is
+    still silent in the background. Seen on an API 37 emulator, where Android stopped muting the
+    beep's track once the app had been opened; not yet heard on the test phone.
+17. **Uninstalling the app offers to keep its data, from Android 15.** The operating system's
+    uninstall dialog shows Keep app data, unticked, and the recordings kept are there when the app is
+    installed again with the same key, which Android then counts as an update. On Android 13 and 14
+    it is not offered: installing again there counts as a new install, and Android clears a new
+    install's data before restoring its cloud backup (AOSP, android13-release and
+    android14-release). Seen on an API 37 emulator with a backup to restore; One UI not yet tried.
+18. **Scrubbing holds up when it is interrupted.** A drag on the timeline that is cut short by the
+    monitor leaving the screen, as turning the device does, ends where the finger was. Playback then
+    goes on from the moment shown, as letting go does. A moment dragged, jumped or let go to shows
+    as soon as it has been read, even inside a dropout still going on, where nothing more arrives.
+    Until then the screen keeps the moment it showed, held still, so one moment's readings are never
+    drawn beside another's.
+19. **A waveform row moves on through a gap** (decision `0053`). While nothing arrives, its cursor
+    goes on at the pace of the device's clock, so a gap is drawn as blank as it is long, at live and
+    in the past. A row that has had nothing for as long as it shows is empty.
+20. **The past reads the same however the playhead got there.** The gap count, the connection and
+    the sensor's battery are a segment's own, whether the playhead played into it from the segment
+    before or jumped to it.
+21. **Opening the monitor draws what the traces show first.** It then reads back as far as the
+    slowest speed would show for the trace of the most rows, so slowing a trace or folding it across
+    more rows fills it at once, at live, in the past and while dragging.
+22. **Nothing is read for the monitor while it is not on screen**, behind Main or with the app in
+    the background: not the recording, and not the device's battery and clock for its top bar. The
+    one exception is the running recording's past played at 2× or slower with the beep set to sound
+    in the background, which the beep follows.
+23. **Every control on the monitor's bars takes at least 48 by 48 dp of its own**, on a phone held
+    either way and at any text size. The playback bar takes two rows where its controls do not all
+    fit on one, as on a phone held upright. Its timeline takes touches over 48 dp, 24 of them over
+    the foot of the chart, so a touch there moves the timeline. On the top bar, icons too small for a
+    target each share one with a neighbour, under one tip that names each on its own line: the
+    sensor and its connection; the device's clock and battery; skin contact and the gap count; the
+    sensor's battery and the last RR interval; heart rate and the beat heart (decision `0054`). The
+    top bar takes as many rows as it needs, up to four.
+24. **Nothing on the monitor is cut off or overlaps at any text size.**
+    - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
+    - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
+      a row too low for both.
+    - The calibration pulse keeps under its label, and a row with no room under its label has none.
+    - The clock breaks only between its date and its time, and the viewer's title takes a second
+      line where it does not fit on one.
+    - On a screen lower than 480 dp, as a phone's on its side, the monitor's text grows no larger
+      than 1.3 times the default (decision `0054`).
+25. **A screen reader can reach and name every part of the monitor**:
+    - the timeline, with where it is in words;
+    - Stop, the lock, the speed, the time and LIVE, as buttons;
+    - each chart, and each of its rows;
+    - a shared target as each thing it holds, the clock and heart rate with their values.
+26. **Every text and symbol on the monitor meets WCAG's contrast minimum**: 4.5:1 for text, and 3:1
+    for large text and icons.
+27. **The monitor's indicators follow their source while it is open.** Its clock follows the
+    device's 12- or 24-hour setting and time zone within a second of a change. A stop question
+    opened from the notification is asked only of the recording running then, so one left
+    unanswered does not greet the next.
+28. **The monitor runs from left to right and writes its numbers in the digits 0 to 9, in its own
+    font, in every language** (decision `0054`), as its traces do. Its dates leave out the marks a
+    right-to-left language puts around their parts. The cog menu follows the device's language.
+29. **Moving between screens is animated, and a back gesture shows the screen it goes back to**
+    (decision `0055`), where a screen replaced the one before it at once and the gesture showed
+    nothing until it ended. A screen opens and closes along Material 3's shared axis, and the screen
+    gone back to takes a tap at once. Sliding in from the edge draws the screen away to show the one
+    under it, and letting go early puts it back. From Main, the gesture is the operating system's,
+    which leaves the app. The locked monitor takes no back gesture, and while selecting, Back only
+    ends the selection. A question a screen asked closes with it. Where the device is set to remove
+    animations, screens change at once and still follow the finger. Main comes back where it was
+    scrolled to. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+30. **The app shows the licences of the software it includes**: "Third-party licences", at the end
+    of the display settings, opens the notices each release carries. They are packaged into the app
+    from the same file, so the two cannot differ (decision `0015`). Seen on an emulator (API 37) on
+    2026-12-05; not on a device.
+31. **The picker goes on by itself once Bluetooth is allowed in Settings, and keeps its scan as the
+    device is turned**, where it still asked for Bluetooth until Allow was tapped, and each turn
+    started the scan again. Seen on an emulator (API 37) on 2026-12-05; not on a device.
 
 ## Later
 
