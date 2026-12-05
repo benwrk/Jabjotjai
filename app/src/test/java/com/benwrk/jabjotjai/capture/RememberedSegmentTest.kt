@@ -25,6 +25,29 @@ class RememberedSegmentTest {
         .also { RunningCaptureStore.save(context, it) }
 
     @Test
+    fun aSegmentIsRememberedWithNothingLeftOfTheOneBefore() {
+        RunningCaptureStore.save(context, remember("stopped").copy(endReason = "error", capturingWallMs = 1, startUp = 2, noticedStartUp = 3))
+        assertEquals(remember("captured"), RunningCaptureStore.load(context))
+    }
+
+    @Test
+    fun whenItWasLastCapturedIsKeptUpWithTheRest() {
+        val captured = remember("captured").copy(capturingWallMs = 1_000, startUp = 12).also { RunningCaptureStore.save(context, it) }
+        RunningCaptureStore.stillCapturing(context, 61_000)
+        assertEquals(captured.copy(capturingWallMs = 61_000), RunningCaptureStore.load(context))
+    }
+
+    /** Its notice in the same start-up is no longer a start-up's, as when the app is opened after a force-stop. */
+    @Test
+    fun aStartUpActedOnIsNotNewAgain() {
+        val startUp = StartUp(count = 12, deviceWallMs = 0, nowWallMs = 0)
+        val stopped = remember("stopped").copy(startUp = 11, noticedStartUp = 12).also { RunningCaptureStore.save(context, it) }
+        assertTrue(startUp.isNewTo(stopped))
+        CaptureRecovery.actedOn(context, startUp.count)
+        assertFalse(startUp.isNewTo(RunningCaptureStore.load(context)!!))
+    }
+
+    @Test
     fun theSegmentDeclinedIsForgotten() {
         remember("stopped")
         assertTrue(CaptureRecovery.forget(context) { it.segment == "stopped" })

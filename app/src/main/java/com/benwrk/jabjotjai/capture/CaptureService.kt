@@ -229,7 +229,19 @@ class CaptureService : Service() {
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
         val remembered = RunningCaptureStore.load(this)
-        RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress, pid = Process.myPid()))
+        RunningCaptureStore.save(
+            this,
+            RunningCapture(
+                segmentId,
+                file,
+                sensorId,
+                sensorName,
+                sensorAddress,
+                pid = Process.myPid(),
+                capturingWallMs = start.wallMs,
+                startUp = StartUp.count(this),
+            ),
+        )
         // Kept ahead while this segment is captured, moved on by the capture loop below, so that its
         // stopping with nothing of the app left to notice is noticed (decision `0044`).
         Watchdog.arm(this)
@@ -275,6 +287,7 @@ class CaptureService : Service() {
                 sinceWatchdogMs += SYNC_TICK_MS
                 if (sinceWatchdogMs >= Watchdog.MOVE_EVERY_MS && ending == null) {
                     Watchdog.arm(this@CaptureService)
+                    RunningCaptureStore.stillCapturing(this@CaptureService, clock.wallMs())
                     sinceWatchdogMs = 0L
                 }
             }

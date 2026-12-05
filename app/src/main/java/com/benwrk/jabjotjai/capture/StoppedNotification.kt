@@ -94,9 +94,9 @@ object StoppedNotification {
 
     private fun why(context: Context, unclean: UncleanEnd): String = RecordingText.ending(context, unclean.ending)
 
-    /** When it stopped, with its day, as the offer to resume says it; or, with no line to date it, when it was noted. */
+    /** When it stopped, with its day, as the offer to resume says it; or, with nothing to date it, when it was noted. */
     private fun at(context: Context, unclean: UncleanEnd): String =
-        RecordingText.moment(context, unclean.note.lastLine?.wallMs ?: unclean.note.notedWallMs, LocalDate.now())
+        RecordingText.moment(context, unclean.capturedUntilWallMs ?: unclean.note.notedWallMs, LocalDate.now())
 
     /** @param resume the segment Resume resumes the recording of, or null for no Resume */
     private fun post(context: Context, title: String, text: String, resume: String?, id: Int = NOTIFICATION_ID) {

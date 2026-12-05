@@ -58,8 +58,8 @@ data class HeaderRecord(
     /** The date sensor timestamps count from, at midnight UTC (`docs/raw-format.md`, "Three clocks"). */
     @SerialName("sensor_epoch") val sensorEpoch: String,
     /**
-     * The `segment` this one continues, when the app resumed a recording it did not end itself;
-     * absent for a fresh start (schema 1.2, decision `0013`).
+     * The `segment` this one continues, when the app resumed a recording that Stop did not end;
+     * absent for a fresh start (schema 1.2, decisions `0013` and `0058`).
      */
     val continues: String? = null,
 ) : RawRecord

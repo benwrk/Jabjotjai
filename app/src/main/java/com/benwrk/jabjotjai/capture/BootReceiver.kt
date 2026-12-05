@@ -4,12 +4,66 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 
 /**
+ * A start-up of the device, or of only its system process: that can crash or hang and be restarted
+ * with the device running on, which ends every app and cancels every alarm as a restart does.
+ *
+ * @param count which one it is ([count]); null if the operating system does not say
+ * @param deviceWallMs when the device itself started, which a restart of only the system process
+ *   leaves as it was, since `SystemClock.elapsedRealtime` counts on
+ */
+data class StartUp(val count: Int?, val deviceWallMs: Long, val nowWallMs: Long) {
+
+    /**
+     * Whether it came since [running] was captured, and the app has first noticed the stop in it. Of a
+     * start-up that is not counted, only the device's clock tells.
+     */
+    fun isNewTo(running: RunningCapture): Boolean = if (count == null) {
+        (running.capturingWallMs ?: 0L) <= deviceWallMs
+    } else {
+        running.startUp != count && running.noticedStartUp == count
+    }
+
+    /**
+     * Whether it is what stopped [unclean]: captured until at most [SHUTDOWN_MS] before, and with no
+     * record kept of the process's exit, as none was for a restart on the test phone on 2026-12-01, nor
+     * for one of only the system process on an emulator on 2026-12-05.
+     */
+    fun stopped(unclean: UncleanEnd): Boolean {
+        val capturedUntilWallMs = unclean.capturedUntilWallMs ?: return false
+        // Captured since the device started: only the system process restarted, which nothing dates but
+        // the broadcast of it, coming now.
+        val startedWallMs = if (capturedUntilWallMs > deviceWallMs) nowWallMs else deviceWallMs
+        return startedWallMs - capturedUntilWallMs <= SHUTDOWN_MS && unclean.note.exit == null
+    }
+
+    companion object {
+        /** How long before starting up the device may have stopped the recording to go down. */
+        const val SHUTDOWN_MS = 10 * 60_000L
+
+        fun now(context: Context): StartUp {
+            val nowWallMs = System.currentTimeMillis()
+            return StartUp(count(context), nowWallMs - SystemClock.elapsedRealtime(), nowWallMs)
+        }
+
+        /**
+         * How many there have been: "Boot count since the device starts running API level 24"
+         * (`Settings.Global.BOOT_COUNT`, SDK 37 source, read 2026-12-05). A restart of only the system
+         * process counts: on an API 37 emulator on 2026-12-05 one, made with `am hang --allow-restart`,
+         * took it from 8 to 9 with the uptime running on.
+         */
+        fun count(context: Context): Int? = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1).takeIf { it >= 0 }
+    }
+}
+
+/**
  * What to do, once the device is unlocked after starting up, about a recording found stopped
- * (`docs/spec.md` 0.12 item 7, decisions `0044` and `0045`), decided apart from Android so it can be
- * tested.
+ * (`docs/spec.md` 0.12 item 7, decisions `0044`, `0045` and `0058`), decided apart from Android so it
+ * can be tested.
  */
 sealed interface BootAction {
     /** Nothing new to say: no recording stopped, or its stop was noticed before this start-up, or came after it. */
@@ -24,31 +78,30 @@ sealed interface BootAction {
     /** Say that [unclean] stopped, for a reason of its own, before the device started up, with Resume. */
     data class Notify(val unclean: UncleanEnd) : BootAction
 
+    /** Say that a recording may have stopped, which recovery could not tell: [message] says why. */
+    data class NotifyUnknown(val message: String) : BootAction
+
     companion object {
         /**
-         * A stop noticed before the device started up at [bootWallMs], whose note was written then,
-         * was said then or offered since, and a stop whose last line came after the start-up was
-         * made since: the boot broadcast also comes on first opening the app after a force-stop (see
-         * [BootReceiver]), and the offer to resume says that. Otherwise the stop is new, and is said
-         * once. The restart made it only if its last line came within [SHUTDOWN_MS] before the
-         * start-up and the operating system kept no record of the process's exit, as it kept none
-         * for a restart on the test phone on 2026-12-01; then it is resumed where [mayStart].
+         * Nothing unless [startUp] is new to the segment ([StartUp.isNewTo]). A stop noticed in an
+         * earlier one was said then or offered since; and the boot broadcast also comes on first opening
+         * the app after a force-stop (see [BootReceiver]), with no start-up since, where the offer to
+         * resume says the stop. Nor is an end the app wrote itself said again. Any other stop is new, and
+         * is said once, as is one that cannot be told; one the restart made is resumed where [mayStart].
          */
-        fun of(recovery: Recovery, bootWallMs: Long, mayStart: Boolean): BootAction {
-            val unclean = (recovery as? Recovery.Found)?.unclean ?: return None
-            if (unclean.note.notedWallMs < bootWallMs) return None
-            val lastWallMs = unclean.note.lastLine?.wallMs
-            if (lastWallMs != null && lastWallMs > bootWallMs) return None
-            val byRestart = lastWallMs != null && bootWallMs - lastWallMs <= SHUTDOWN_MS && unclean.note.exit == null
-            return when {
-                byRestart && mayStart -> Resume(unclean)
-                byRestart -> NotifyRestart(unclean)
-                else -> Notify(unclean)
+        fun of(recovery: Recovery, startUp: StartUp, mayStart: Boolean): BootAction {
+            if (recovery.running?.let(startUp::isNewTo) != true) return None
+            return when (recovery) {
+                Recovery.None -> None
+                is Recovery.Failed -> NotifyUnknown(recovery.message)
+                is Recovery.Found -> when {
+                    recovery.unclean.running.endReason != null -> None
+                    !startUp.stopped(recovery.unclean) -> Notify(recovery.unclean)
+                    mayStart -> Resume(recovery.unclean)
+                    else -> NotifyRestart(recovery.unclean)
+                }
             }
         }
-
-        /** How long before starting up the device may have stopped the recording to go down. */
-        const val SHUTDOWN_MS = 10 * 60_000L
     }
 }
 
@@ -68,9 +121,11 @@ sealed interface BootAction {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-        val bootWallMs = SystemDeviceClock.bootWallMs()
+        val startUp = StartUp.now(context)
         val mayStart = CapturePermissions.REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        when (val action = BootAction.of(CaptureRecovery.find(context), bootWallMs, mayStart)) {
+        val action = BootAction.of(CaptureRecovery.find(context), startUp, mayStart)
+        CaptureRecovery.actedOn(context, startUp.count)
+        when (action) {
             BootAction.None -> Log.i(TAG, "nothing new stopped before this start-up")
             is BootAction.Resume -> {
                 Log.i(TAG, "resuming ${action.unclean.running.segment}, stopped by a restart")
@@ -85,6 +140,10 @@ class BootReceiver : BroadcastReceiver() {
             is BootAction.Notify -> {
                 Log.i(TAG, "${action.unclean.running.segment} stopped before this start-up: ${action.unclean.cause}")
                 StoppedNotification.stopped(context, action.unclean)
+            }
+            is BootAction.NotifyUnknown -> {
+                Log.w(TAG, "cannot tell how the last segment ended: ${action.message}")
+                StoppedNotification.unknown(context)
             }
         }
     }

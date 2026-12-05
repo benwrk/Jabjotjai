@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.capture
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import com.benwrk.jabjotjai.raw.EndRecord
@@ -26,6 +27,12 @@ import java.io.IOException
  *   can be found among the app's ([exitOf]); null when it was remembered before the pid was
  * @param endReason why the app ended it itself, other than Stop, as the `end` record has it; null
  *   while it is captured, and for one the app did not end
+ * @param capturingWallMs when it was last known to be captured, kept up every minute, since its file
+ *   gets no new line for as long as its sensor stays away
+ * @param startUp the device's start-up it was captured in, or the latest the boot receiver has acted on
+ *   since ([StartUp.count])
+ * @param noticedStartUp the start-up in which the app first noticed that it had stopped, or could not
+ *   tell; null until it does
  */
 data class RunningCapture(
     val segment: String,
@@ -35,6 +42,9 @@ data class RunningCapture(
     val sensorAddress: String,
     val pid: Int? = null,
     val endReason: String? = null,
+    val capturingWallMs: Long? = null,
+    val startUp: Int? = null,
+    val noticedStartUp: Int? = null,
 )
 
 /** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
@@ -51,19 +61,37 @@ object RunningCaptureStore {
     private const val PID = "pid"
 
     private const val END_REASON = "end_reason"
+    private const val CAPTURING_WALL_MS = "capturing_wall_ms"
+    private const val START_UP = "start_up"
+    private const val NOTICED_START_UP = "noticed_start_up"
 
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
         // the point.
         context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit(commit = true) {
+            // So that nothing of an earlier segment is left among this one's: "the clear is done first"
+            // (SharedPreferences.Editor.clear, SDK 37 source, read 2026-12-05).
+            clear()
             putString(SEGMENT, running.segment)
             putString("file", running.file.path)
             putString("sensor_id", running.sensorId)
             putString("sensor_name", running.sensorName)
             putString("sensor_address", running.sensorAddress)
-            if (running.pid != null) putInt(PID, running.pid) else remove(PID)
-            putString(END_REASON, running.endReason)
+            running.pid?.let { putInt(PID, it) }
+            running.endReason?.let { putString(END_REASON, it) }
+            running.capturingWallMs?.let { putLong(CAPTURING_WALL_MS, it) }
+            running.startUp?.let { putInt(START_UP, it) }
+            running.noticedStartUp?.let { putInt(NOTICED_START_UP, it) }
         }
+    }
+
+    /**
+     * The remembered segment is still being captured, at [wallMs]. Written in the background (apply),
+     * so a slow write does not hold up the capture thread, which calls it every minute; one lost leaves
+     * the minute before.
+     */
+    fun stillCapturing(context: Context, wallMs: Long) {
+        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit { putLong(CAPTURING_WALL_MS, wallMs) }
     }
 
     fun load(context: Context): RunningCapture? {
@@ -74,10 +102,15 @@ object RunningCaptureStore {
             sensorId = preferences.getString("sensor_id", null) ?: return null,
             sensorName = preferences.getString("sensor_name", null) ?: return null,
             sensorAddress = preferences.getString("sensor_address", null) ?: return null,
-            pid = if (preferences.contains(PID)) preferences.getInt(PID, 0) else null,
+            pid = preferences.intOrNull(PID),
             endReason = preferences.getString(END_REASON, null),
+            capturingWallMs = if (preferences.contains(CAPTURING_WALL_MS)) preferences.getLong(CAPTURING_WALL_MS, 0) else null,
+            startUp = preferences.intOrNull(START_UP),
+            noticedStartUp = preferences.intOrNull(NOTICED_START_UP),
         )
     }
+
+    private fun SharedPreferences.intOrNull(key: String): Int? = if (contains(key)) getInt(key, 0) else null
 
     fun clear(context: Context) {
         context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit(commit = true) { clear() }
@@ -230,6 +263,12 @@ data class UncleanEnd(val running: RunningCapture, val note: EndingNote) {
     val cause: StopCause get() = running.endReason?.let(StopCause::ofEnd) ?: StopCause.of(note.exit)
     val resumesByItself: Boolean get() = cause.resumesByItself
 
+    /**
+     * When it is last known to have been captured: at its last line or, while it waited for its sensor
+     * and wrote none, at the minute kept up meanwhile. Null if neither is known.
+     */
+    val capturedUntilWallMs: Long? get() = listOfNotNull(note.lastLine?.wallMs, running.capturingWallMs).maxOrNull()
+
     /** How the segment ended, for saying so. */
     val ending: SegmentEnding get() = running.endReason?.let(SegmentEnding::Ended) ?: SegmentEnding.Noted(note)
 
@@ -335,6 +374,11 @@ object CaptureRecovery {
         RunningCaptureStore.load(context)?.takeIf(declined)?.let { RunningCaptureStore.clear(context) }
     } != null
 
+    /** The start-up [count] has been acted on for the remembered segment: a boot broadcast yet to come in it is no start-up. */
+    fun actedOn(context: Context, count: Int?) {
+        guard.unlessHeld { RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(startUp = count)) } }
+    }
+
     /**
      * The segment that ended by any way but Stop, its note written if it needs one and has none yet;
      * [Recovery.None] if there is none, or while this process is running one; [Recovery.Failed] if
@@ -346,11 +390,16 @@ object CaptureRecovery {
         // Nothing is being captured, so a notice that a recording receives nothing (decision `0052`) was
         // left by a process killed while it showed, and would pass that recording off as still running.
         StoppedNotification.cancelNothingReceived(context)
-        val running = RunningCaptureStore.load(context) ?: return Recovery.None
-        if (!running.file.isFile) {
+        val remembered = RunningCaptureStore.load(context) ?: return Recovery.None
+        if (!remembered.file.isFile) {
             // Remembered, but stopped before its file was made: nothing was recorded.
             RunningCaptureStore.clear(context)
             return Recovery.None
+        }
+        val running = if (remembered.noticedStartUp != null) {
+            remembered
+        } else {
+            remembered.copy(noticedStartUp = StartUp.count(context)).also { RunningCaptureStore.save(context, it) }
         }
         return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
             is Inspection.Ended -> {

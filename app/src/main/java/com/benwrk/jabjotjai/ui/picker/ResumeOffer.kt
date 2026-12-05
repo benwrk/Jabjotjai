@@ -42,7 +42,7 @@ import java.time.LocalDate
 fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, onBattery: (() -> Unit)? = null) {
     // With its day, since the offer can come the morning after a recording stopped in the night.
     val context = LocalContext.current
-    val stoppedAt = unclean.note.lastLine?.wallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
+    val stoppedAt = unclean.capturedUntilWallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
     // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
         when (unclean.cause) {
