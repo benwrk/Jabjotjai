@@ -21,8 +21,8 @@ import com.polar.sdk.api.model.PolarSensorSetting.SettingType
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -145,27 +145,35 @@ class PolarH10Link(
     fun lastArrivalNs(stream: String): Long? = arrivedNs[stream]
 
     /**
-     * Stops every stream, disconnects, and ends the segment. Call it on [scope].
+     * Disconnects, stops every stream, and ends the segment. Call it on [scope].
      *
-     * Each stream first stops taking frames from the SDK and writes those it already took, stamped
+     * Disconnecting comes first. A stream that ends while the sensor is connected has the SDK send the
+     * sensor a stop command in the background, and a disconnection right after it can cut off the
+     * answer. The SDK waits 30 s for that answer, and the next recording's ECG and accelerometer wait
+     * with it (`BDBleApiImpl.stopPmdStreaming` and `BlePMDClient.sendControlPointCommand`, SDK 9.0.0,
+     * read on 2026-12-05). Once disconnecting, it sends none, and the sensor needs none: after a dropout,
+     * which leaves no time for one, its streams start again (`raw-reference/2.1` has two).
+     *
+     * Each stream then stops taking frames from the SDK and writes those it already took, stamped
      * when they arrived, before the end: cancelling it would drop them, and the file would read as
      * if the sensor had sent nothing in its last moments. A stream still being set up, or one whose
-     * writes keep the capture thread longer, is given [DRAIN_MS], then cancelled.
+     * writes keep the capture thread longer, is given [DRAIN_MS], then cancelled. It is not waited
+     * for: the SDK can take up to 30 s to notice, and a cancelled stream writes nothing more.
      */
     suspend fun stop(reason: String) {
         if (stopped) return
         stopped = true
         asking?.cancel()
-        closing.complete()
-        withTimeoutOrNull(DRAIN_MS.milliseconds) { streams.values.forEach { it.job.join() } }
-        streams.values.forEach { it.job.cancelAndJoin() }
-        streams.clear()
         api.setApiCallback(SilentCallback)
         try {
             api.disconnectFromDevice(address)
         } catch (_: Exception) {
             // The segment ends below either way; the disconnect failing changes nothing it records.
         }
+        closing.complete()
+        withTimeoutOrNull(DRAIN_MS.milliseconds) { streams.values.forEach { it.job.join() } }
+        streams.values.forEach { it.job.cancel() }
+        streams.clear()
         segment.end(clock.stamp(), reason)
     }
 
@@ -424,7 +432,10 @@ class PolarH10Link(
         }
     }
 
-    private fun recordSettings(stream: String, available: PolarSensorSetting, selected: Map<SettingType, Int>) {
+    private suspend fun recordSettings(stream: String, available: PolarSensorSetting, selected: Map<SettingType, Int>) {
+        // [stop] cancels a stream still being set up without waiting for it, so the segment may have
+        // ended by the time the SDK answers.
+        currentCoroutineContext().ensureActive()
         val stamp = clock.stamp()
         stored {
             segment.event(

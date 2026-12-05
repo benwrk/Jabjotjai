@@ -101,6 +101,9 @@ class CaptureService : Service() {
 
     /** Whether this service has begun a segment. One that has stops itself once the segment has ended. */
     private var begun = false
+
+    /** Whether a Stop is under way: from when it is asked for until the segment has ended. */
+    private var stopping = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** When the recording started, as Main's card counts it: its first segment's start. Null until known. */
@@ -275,11 +278,15 @@ class CaptureService : Service() {
     // the only caller today, which the IDE's SameParameterValue reports.
     @Suppress("SameParameterValue")
     private fun stop(reason: String) {
+        // A second Stop leaves the first to finish, which stops the service. Stopped here, the service
+        // would be destroyed, and [onDestroy] would hold the main thread until the ending is done.
+        if (stopping) return
         if (!running) {
             stopSelf()
             return
         }
         running = false
+        stopping = true
         scope.launch {
             endCapture(reason)
             withContext(Dispatchers.Main) { finish() }
@@ -372,6 +379,7 @@ class CaptureService : Service() {
     }
 
     private fun finish() {
+        stopping = false
         letGo()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -391,9 +399,9 @@ class CaptureService : Service() {
     override fun onDestroy() {
         liveScope.cancel()
         running = false
-        // The operating system destroying the service mid-segment, or a second Stop while the first
-        // is still ending: end the file properly, or let that ending finish, before the capture
-        // thread goes away. With no segment, there is nothing to end and this returns at once.
+        // The operating system destroying the service mid-segment, or while a Stop is still ending it:
+        // end the file properly, or let that ending finish, before the capture thread goes away. With
+        // no segment, there is nothing to end and this returns at once.
         runBlocking(captureDispatcher) { endCapture(STOP_SERVICE_DESTROYED) }
         letGo()
         scope.cancel()

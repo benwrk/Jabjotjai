@@ -28,6 +28,7 @@ import com.polar.sdk.api.model.PolarSensorSetting.SettingType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -342,6 +343,35 @@ class PolarH10LinkTest {
     /** As the SDK fails ECG and the accelerometer: the reason is the cause of a cancellation that is always the same (`ChannelUtils.postError`). */
     private fun failureFromTheSdk(reason: String) = Exception(CancellationException("Channel closed due to error", Exception(reason)))
 
+    /**
+     * Stop comes while the sensor has not answered a stream's setup, which the SDK waits for for up to
+     * 30 s without noticing that nobody wants it any more. The recording ends all the same, and what
+     * the SDK answers later is not written after the end.
+     */
+    @Test
+    fun aStopWhileAStreamIsBeingSetUpDoesNotWaitForIt() {
+        val linked = linked()
+        val sensor = linked.sensor
+        val answer = CountDownLatch(1)
+        sensor.settingsAnswer = answer
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        assertTrue("the streams' settings were never asked for", sensor.settingsAsked.await(5, TimeUnit.SECONDS))
+        val stopping = scope.launch { linked.link.stop("test") }
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!stopping.isCompleted && System.nanoTime() < deadline) Thread.sleep(10)
+        val inTime = stopping.isCompleted
+        val whenStopped = linked.file.readLines()
+        answer.countDown()
+        runBlocking { stopping.join() }
+        // Both streams' answers come back to the capture thread after this.
+        Thread.sleep(200)
+        assertTrue("5 s after Stop the recording had not ended", inTime)
+        assertTrue("the end is not last: $whenStopped", written(linked.file).last() is EndRecord)
+        assertEquals(whenStopped, linked.file.readLines())
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
     /** A [ScriptedSensor], a link to it, and the file the link writes. */
     private inner class Linked {
         val file = File(temp.root, "segment.jsonl")
@@ -545,7 +575,17 @@ class PolarH10LinkTest {
 
         override fun disconnectFromDevice(identifier: String) = Unit
 
-        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = settingsFor(feature)
+        /** Counted down for the sensor to answer a request for a stream's settings; null to answer each at once. */
+        @Volatile
+        var settingsAnswer: CountDownLatch? = null
+        val settingsAsked = CountDownLatch(2)
+
+        /** Waits for the answer as the SDK does, on a thread of its own that cancelling does not interrupt. */
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
+            settingsAsked.countDown()
+            settingsAnswer?.let { withContext(Dispatchers.IO) { it.await() } }
+            return settingsFor(feature)
+        }
 
         override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> {
             ecgStarts.incrementAndGet()
