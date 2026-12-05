@@ -3,12 +3,15 @@ package com.benwrk.jabjotjai.ui.monitor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -31,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,10 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -77,6 +86,7 @@ import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import com.benwrk.jabjotjai.ui.theme.inCells
+import kotlin.math.roundToInt
 
 /**
  * The recording's timeline and its controls, laid out like a video player's and kept quiet so the
@@ -185,13 +195,12 @@ fun PlaybackBar(
             onValueChangeFinished = endDrag,
             enabled = startNs != null,
             active = dragging != null,
+            description = timeline,
+            where = timelineAt,
             // The line reaches the screen's edges, where a swipe in is the operating system's back
             // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
             // 2026-11-28).
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion().semantics {
-                contentDescription = timeline
-                stateDescription = timelineAt
-            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
         )
         PlaybackControls(
             transport = {
@@ -393,6 +402,10 @@ private fun ThinSliderDot(size: Dp, enabled: Boolean, reachAbove: Dp = 0.dp) {
  * The recording's timeline: a thin line, broken at [breaks], given as fractions of the line, with a
  * small dot that grows while [active]. It takes touches over [TARGET_SIZE], [TIMELINE_REACH] of which
  * is over the foot of the chart, where it takes no room.
+ *
+ * A drag along it is made finer as the finger moves up from it ([FineScrub], decision `0064`), and
+ * says the speed in use in a tip above the finger. A screen reader names it by [description] and
+ * where it is by [where].
  */
 @Composable
 private fun Timeline(
@@ -402,6 +415,8 @@ private fun Timeline(
     onValueChangeFinished: () -> Unit,
     enabled: Boolean,
     active: Boolean,
+    description: String,
+    where: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = thinSliderColors()
@@ -409,35 +424,124 @@ private fun Timeline(
     // so the state is kept here and follows [value], which the bar moves as the knob is dragged.
     val state = remember { SliderState(value) }
     SideEffect { state.value = value }
-    Slider(
-        state = state,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        enabled = enabled,
-        colors = colors,
-        // The thumb and the track each fill the slider's height, so that the dot and the line are
-        // both centred in the part of it below the reach.
-        thumb = { ThinSliderDot(if (active) TIMELINE_DOT + 4.dp else TIMELINE_DOT, enabled, reachAbove = TIMELINE_REACH) },
-        track = { sliderState ->
-            Box(Modifier.fillMaxHeight().padding(top = TIMELINE_REACH), contentAlignment = Alignment.Center) {
-                // Material's own track draws no breaks. The slider places the knob at its fraction of
-                // the track's width, so the line is drawn at the same fractions.
-                val played = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
-                val ahead = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
-                Canvas(Modifier.fillMaxWidth().height(TIMELINE_LINE_HEIGHT)) {
-                    val knobX = sliderState.coercedValueAsFraction * size.width
-                    for (piece in linePieces(size.width, breaks, TIMELINE_MIN_BREAK.toPx())) {
-                        val playedTo = piece.endInclusive.coerceAtMost(knobX)
-                        if (playedTo > piece.start) drawRect(played, Offset(piece.start, 0f), Size(playedTo - piece.start, size.height))
-                        val aheadFrom = piece.start.coerceAtLeast(knobX)
-                        if (piece.endInclusive > aheadFrom) drawRect(ahead, Offset(aheadFrom, 0f), Size(piece.endInclusive - aheadFrom, size.height))
+    val scrub = remember { FineScrub() }
+    // Where the finger is, in the timeline's own place, and the speed the knob follows it at, while
+    // it is down; and how far down the screen the timeline is, which the tip is kept within.
+    var finger by remember { mutableStateOf<Offset?>(null) }
+    var speed by remember { mutableStateOf(ScrubSpeed.FULL) }
+    var topInRoot by remember { mutableFloatStateOf(0f) }
+    val knobMoved by rememberUpdatedState(onValueChange)
+    Box(
+        Modifier
+            .reachingUp(TIMELINE_REACH)
+            .then(modifier)
+            .height(TARGET_SIZE)
+            .onPlaced { topInRoot = it.positionInRoot().y }
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                // How far above the line a place is, in dp. The line is centred below the reach.
+                val lineY = (TIMELINE_REACH + (TARGET_SIZE - TIMELINE_REACH) / 2).toPx()
+                fun aboveDp(y: Float) = (lineY - y) / density
+                // The finger is watched on the way in, before the slider sees it, and nothing is taken
+                // from it, so the slider takes taps and drags as it always has.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    scrub.start(aboveDp(down.position.y))
+                    speed = scrub.speed
+                    finger = down.position
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                            finger = change.position
+                            // Coming down draws the knob back toward the finger. The slider hears
+                            // only sideways movement, so this tells the bar itself.
+                            if (scrub.moveTo(aboveDp(change.position.y))) knobMoved(scrub.knob)
+                            speed = scrub.speed
+                        }
+                    } finally {
+                        finger = null
                     }
+                }
+            },
+    ) {
+        Slider(
+            state = state,
+            // The slider gives the finger's place; the knob goes where the speed takes it.
+            onValueChange = { onValueChange(scrub.along(it)) },
+            onValueChangeFinished = onValueChangeFinished,
+            enabled = enabled,
+            colors = colors,
+            // The thumb and the track each fill the slider's height, so that the dot and the line are
+            // both centred in the part of it below the reach.
+            thumb = { ThinSliderDot(if (active) TIMELINE_DOT + 4.dp else TIMELINE_DOT, enabled, reachAbove = TIMELINE_REACH) },
+            track = { sliderState -> TimelineLine(sliderState.coercedValueAsFraction, breaks, enabled, colors) },
+            modifier = Modifier.fillMaxSize().semantics {
+                contentDescription = description
+                stateDescription = where
+            },
+        )
+        val at = finger
+        // Once the finger has moved, not for a tap.
+        if (state.isDragging && at != null) ScrubSpeedTip(speed, at, topInRoot)
+    }
+}
+
+/**
+ * The timeline's line, centred below the reach, with the part before the knob at [fraction] brighter
+ * and broken at [breaks]. Material's own track draws no breaks. The slider places the knob at its
+ * fraction of the track's width, so the line is drawn at the same fractions.
+ */
+@Composable
+private fun TimelineLine(fraction: Float, breaks: List<ClosedFloatingPointRange<Float>>, enabled: Boolean, colors: SliderColors) {
+    val played = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val ahead = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    Box(Modifier.fillMaxHeight().padding(top = TIMELINE_REACH), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxWidth().height(TIMELINE_LINE_HEIGHT)) {
+            val knobX = fraction * size.width
+            for (piece in linePieces(size.width, breaks, TIMELINE_MIN_BREAK.toPx())) {
+                val playedTo = piece.endInclusive.coerceAtMost(knobX)
+                if (playedTo > piece.start) drawRect(played, Offset(piece.start, 0f), Size(playedTo - piece.start, size.height))
+                val aheadFrom = piece.start.coerceAtLeast(knobX)
+                if (piece.endInclusive > aheadFrom) drawRect(ahead, Offset(aheadFrom, 0f), Size(piece.endInclusive - aheadFrom, size.height))
+            }
+        }
+    }
+}
+
+/**
+ * The speed the knob follows the finger at, in words, in a tip centred [SCRUB_TIP_ABOVE_FINGER]
+ * above the [finger], where the finger does not hide it; and, but at the finest, that sliding up
+ * makes it finer. It takes no room, is kept within the timeline's width and below the top of the
+ * window, [topInRoot] being how far down the window the timeline's top is.
+ */
+@Composable
+private fun ScrubSpeedTip(speed: ScrubSpeed, finger: Offset, topInRoot: Float) {
+    val above = with(LocalDensity.current) { SCRUB_TIP_ABOVE_FINGER.roundToPx() }
+    Layout(
+        content = {
+            Column(
+                Modifier.background(MonitorColors.Tip, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(speed.words), color = MonitorColors.Text, style = MaterialTheme.typography.bodySmall)
+                if (speed != ScrubSpeed.FINE) {
+                    Text(stringResource(R.string.scrub_finer), color = MonitorColors.Secondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
-        modifier = Modifier.reachingUp(TIMELINE_REACH).then(modifier).height(TARGET_SIZE),
-    )
+    ) { measurables, constraints ->
+        val tip = measurables.single().measure(Constraints(maxWidth = constraints.maxWidth))
+        layout(0, 0) {
+            val x = (finger.x - tip.width / 2f).roundToInt().coerceIn(0, (constraints.maxWidth - tip.width).coerceAtLeast(0))
+            val y = (finger.y - above - tip.height).roundToInt().coerceAtLeast(-topInRoot.roundToInt())
+            tip.place(x, y)
+        }
+    }
 }
+
+/** How far above the finger the speed's tip stands: clear of a fingertip, which a 48 dp target is sized for. */
+private val SCRUB_TIP_ABOVE_FINGER = 56.dp
 
 /** The timeline's knob, and its line's thickness. */
 private val TIMELINE_DOT = 10.dp
