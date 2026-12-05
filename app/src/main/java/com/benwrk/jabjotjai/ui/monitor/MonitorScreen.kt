@@ -84,6 +84,7 @@ import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
+import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
 import com.benwrk.jabjotjai.monitor.TraceScale
@@ -98,6 +99,7 @@ import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.monitor.waitingForSensor
+import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
@@ -242,10 +244,17 @@ private fun Monitor(
     }
     // Where the timeline ends: now, or just after a finished recording's last line.
     val timelineEndNs = viewing?.timelineEndNs ?: secondsClock.value
+    // The running recording's past, which its traces show in muted colours under a banner that says so
+    // (decision 0062); a finished recording has no live to be taken for.
+    val inPast = remember(finished) { derivedStateOf { !finished && shownPlayback.value is Playback.Past } }
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
-    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished) }
+    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast) }
     val playheadAtSecond = shownPlayback.value.positionNs(secondsClock.value)
+    // The wall-clock time of the moment shown, for the clock and the banner; none at live, where the
+    // clock is the device's own. Placed by the header of the segment whose clock the times are on.
+    val header = live.value.snapshot.header
+    val shownWallMs = if (shownPlayback.value is Playback.Live) null else header?.let { wallMsAt(it, playheadAtSecond) }
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
     // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the
     // chart kept in from a side the camera overlaps (see ClearOfCutout) and the chart's labels moved
@@ -285,10 +294,10 @@ private fun Monitor(
                         MonitorTopBar(
                             sensorId = sensorId,
                             sensorName = sensorName,
-                            live = if (finished) null else live.value.snapshot,
                             vitals = vitals,
                             frameClock = displayClock,
                             playheadNs = playheadAtSecond,
+                            shownWallMs = shownWallMs,
                             beepError = if (finished) null else beepError,
                             onStop = onStop,
                             locked = locked,
@@ -302,6 +311,15 @@ private fun Monitor(
                             color = MonitorColors.Alarm,
                             modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
                         )
+                    }
+                    if (inPast.value) {
+                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                            ReplayBanner(
+                                playheadWallMs = shownWallMs,
+                                behindMs = ((secondsClock.value - playheadAtSecond) / 1_000_000L).coerceAtLeast(0),
+                                onLive = viewModel::goLive,
+                            )
+                        }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {
                         Waveforms(bands, traces, scales, Modifier.fillMaxSize())
@@ -400,6 +418,12 @@ private fun WaitingForSensor(traces: List<ChartTrace>, bluetoothOff: Boolean) {
     }
 }
 
+/**
+ * The device's wall-clock time, in milliseconds, of [monoNs] on the monotonic clock of the segment
+ * [header] starts, as its start stamp places one on the other.
+ */
+private fun wallMsAt(header: HeaderRecord, monoNs: Long): Long = header.start.wallMs + (monoNs - header.start.monoNs) / 1_000_000
+
 /** What the chart's rows draw from, gathered so they pass one value. */
 private class Bands(
     val snapshot: State<MonitorSnapshot>,
@@ -412,7 +436,12 @@ private class Bands(
     val bandMm: MutableMap<Int, Float>,
     /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
     val finished: Boolean,
+    /** Whether the running recording's past is shown, which the traces draw in muted colours (decision `0062`). */
+    val inPast: State<Boolean>,
 ) {
+    /** [signal]'s colour as the traces draw it: muted while the running recording's past is shown. */
+    fun color(signal: Color): Color = if (inPast.value) MonitorColors.past(signal) else signal
+
     /**
      * The history a heart-rate or RR trace draws: the segments this recording continues, once read,
      * then the running one's, from the capture service's reading.
@@ -472,7 +501,7 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                                 bands.trendSeries(trace.signal)
                             },
                             bands, trace, row,
-                            MonitorColors.Ecg, dots = false, heldX, rowModifier,
+                            bands.color(MonitorColors.Ecg), dots = false, heldX, rowModifier,
                         )
 
                         TraceSignal.RR -> TrendBand(
@@ -485,7 +514,7 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                                 bands.trendSeries(trace.signal)
                             },
                             bands, trace, row,
-                            MonitorColors.Text, dots = true, heldX, rowModifier,
+                            bands.color(MonitorColors.Text), dots = true, heldX, rowModifier,
                         )
 
                         TraceSignal.ACC, TraceSignal.ACC_X, TraceSignal.ACC_Y, TraceSignal.ACC_Z ->
@@ -508,7 +537,7 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
         plainNumber(trace.speed.mmPerSecond),
     ) + if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
     Band(
-        label = { if (row == 0) RowLabel(AnnotatedString(label), MonitorColors.Ecg) },
+        label = { if (row == 0) RowLabel(AnnotatedString(label), bands.color(MonitorColors.Ecg)) },
         modifier,
         overlay = {
             WaveReadout(
@@ -524,7 +553,7 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
                 row = row,
                 rows = trace.rows,
                 display = trace.display,
-                color = MonitorColors.Ecg,
+                color = bands.color(MonitorColors.Ecg),
                 description = rowDescription(trace, row),
                 modifier = Modifier.fillMaxSize(),
             )
@@ -535,7 +564,7 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
             nowMonoNs = bands.frameClock,
             trace = { it.ecg },
             timing = { it.ecgTiming },
-            color = MonitorColors.Ecg,
+            color = bands.color(MonitorColors.Ecg),
             pxPerMm = bands.pxPerMm,
             mmPerSecond = { trace.speed.mmPerSecond },
             offsetPx = bandOffset(ScaleLadder.ECG, scale, bands.pxPerMm),
@@ -563,7 +592,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, 
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(title) }
         for (axis in axes) {
             append(" ")
-            withStyle(SpanStyle(color = axis.color)) { append(axis.name) }
+            withStyle(SpanStyle(color = bands.color(axis.color))) { append(axis.name) }
         }
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $scaleText") }
     }
@@ -584,7 +613,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, 
                 row = row,
                 rows = trace.rows,
                 display = trace.display,
-                color = MonitorColors.Text,
+                color = bands.color(MonitorColors.Text),
                 description = rowDescription(trace, row),
                 modifier = Modifier.fillMaxSize(),
             )
@@ -597,7 +626,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, 
                 nowMonoNs = bands.frameClock,
                 trace = axis.trace,
                 timing = { it.accTiming },
-                color = axis.color,
+                color = bands.color(axis.color),
                 pxPerMm = bands.pxPerMm,
                 mmPerSecond = { trace.speed.mmPerSecond },
                 offsetPx = offset,
@@ -743,6 +772,8 @@ private const val PULSE_SECONDS = 0.2f
 @Composable
 private fun CalibrationPulse(bands: Bands, scale: State<BandScale>, speed: SweepSpeed, labelBottom: Float, modifier: Modifier) {
     val cutout = LocalCutout.current
+    // The ECG trace's own colour, muted with it in the past.
+    val color = bands.color(MonitorColors.Ecg)
     Canvas(modifier) {
         val current = scale.value
         val pxPerMicrovolt = ScaleLadder.ECG.mmPerSample(current.index) * bands.pxPerMm
@@ -765,7 +796,7 @@ private fun CalibrationPulse(bands: Bands, scale: State<BandScale>, speed: Sweep
             lineTo(right, zero)
             lineTo(right + foot, zero)
         }
-        drawPath(path, MonitorColors.Ecg.copy(alpha = 0.6f), style = Stroke(width = 1.dp.toPx()))
+        drawPath(path, color.copy(alpha = 0.6f), style = Stroke(width = 1.dp.toPx()))
         if (zero - height < room.start) {
             drawLine(MonitorColors.Clipped, Offset(left, top), Offset(right, top), strokeWidth = 1.dp.toPx())
         }
@@ -897,7 +928,7 @@ private fun TrendBand(
                 row,
                 unit,
                 filter,
-                wallMsAt = { monoNs -> bands.trends.value.header?.start?.let { it.wallMs + (monoNs - it.monoNs) / 1_000_000 } },
+                wallMsAt = { monoNs -> bands.trends.value.header?.let { wallMsAt(it, monoNs) } },
                 color = color,
                 description = rowDescription(trace, row),
                 modifier = Modifier.fillMaxSize(),

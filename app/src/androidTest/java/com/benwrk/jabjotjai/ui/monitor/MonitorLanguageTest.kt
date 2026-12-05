@@ -67,10 +67,10 @@ class MonitorLanguageTest {
                         MonitorTopBar(
                             sensorId = "A1B2C3D4",
                             sensorName = "Polar H10 A1B2C3D4",
-                            live = null,
                             vitals = vitals,
                             frameClock = frameClock,
                             playheadNs = 0L,
+                            shownWallMs = null,
                             beepError = null,
                             onStop = {},
                             locked = false,

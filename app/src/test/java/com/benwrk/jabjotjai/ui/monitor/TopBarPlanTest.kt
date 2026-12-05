@@ -1,30 +1,35 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * How many rows the monitor's top bar takes, from the widths its parts need (see [planTopBar]), in px:
- * the sensor 120, the device 100, a warning 48, the vitals 110, heart rate 140, and Stop with the lock
- * 104, with gaps of 16.
+ * the sensor 120, the clock 100, a warning 48, the vitals 110, heart rate 140, the device's battery 60,
+ * and Stop with the lock 104, with gaps of 16, and of 32 between what is about now (the warning, the
+ * battery, Stop and the lock) and the rest.
  */
 class TopBarPlanTest {
 
-    private fun rows(width: Int, warnings: Int = 48, controls: Int = 104): Int = TOP_BAR_PLANS.indexOf(
-        planTopBar(width, gap = 16) { part ->
+    private val gaps = TopBarGaps(usual = 16, apart = 32)
+
+    private fun rows(width: Int, warnings: Int = 48, gaps: TopBarGaps = this.gaps): Int = TOP_BAR_PLANS.indexOf(
+        planTopBar(width, gaps) { part ->
             when (part) {
                 TopBarPart.SENSOR -> 120
-                TopBarPart.DEVICE -> 100
+                TopBarPart.CLOCK -> 100
                 TopBarPart.WARNINGS -> warnings
                 TopBarPart.VITALS -> 110
                 TopBarPart.HEART -> 140
-                TopBarPart.CONTROLS -> controls
+                TopBarPart.BATTERY -> 60
+                TopBarPart.CONTROLS -> 104
             }
         },
     ) + 1
 
-    /** 120 + 100 + 48 + 110 + 140 + 104, and five gaps between the six. */
-    private val oneRow = 622 + 5 * 16
+    /** 682 for the parts, five gaps of 16 and one of 32, between heart rate and the warning. */
+    private val oneRow = 682 + 5 * 16 + 32
 
     @Test
     fun aRowExactlyAsWideAsThePartsAndTheirGapsHoldsThemAll() {
@@ -34,35 +39,62 @@ class TopBarPlanTest {
 
     @Test
     fun withNoWarningShowingItsGapIsNotCountedEither() {
+        // The wider gap is between heart rate and the battery then.
         assertEquals(1, rows(oneRow - 48 - 16, warnings = 0))
         assertEquals(2, rows(oneRow - 48 - 16 - 1, warnings = 0))
     }
 
-    /** The upper row needs 120 + 100 + 104 and two gaps; the lower, 110 + 48 + 140 and two. */
+    /** What is about now is set apart by the wider gap, which a row has to have room for. */
     @Test
-    fun theDeviceGoesOnARowOfItsOwnOnceEitherOfTwoRowsIsTooLong() {
-        assertEquals(2, rows(356))
-        assertEquals(3, rows(355))
-        assertEquals(2, rows(330, controls = 70))
-        assertEquals(3, rows(329, controls = 70))
+    fun theWiderGapBetweenNowAndTheMomentShownIsCounted() {
+        assertEquals(2, rows(oneRow - 1))
+        assertEquals(1, rows(oneRow - 1, gaps = TopBarGaps(usual = 16, apart = 16)))
+    }
+
+    /** The upper row needs 120 + 100 + 48 + 60 + 104, three gaps of 16 and one of 32. */
+    @Test
+    fun theClockGoesOnARowOfItsOwnOnceTheUpperRowIsTooLong() {
+        assertEquals(2, rows(512))
+        assertEquals(3, rows(511))
+    }
+
+    /** The sensor beside the battery and the controls needs 120 + 60 + 104, a gap of 32 and one of 16. */
+    @Test
+    fun theBatteryGoesUnderStopOnceItHasNoRoomBesideIt() {
+        assertEquals(3, rows(332))
+        assertEquals(4, rows(331))
     }
 
     /** The vitals beside heart rate need 110 + 140 and a gap. */
     @Test
     fun heartRateGoesOnARowOfItsOwnOnceTheVitalsLeaveItTooLittle() {
-        assertEquals(3, rows(266))
-        assertEquals(4, rows(265))
+        assertEquals(4, rows(266))
+        assertEquals(5, rows(265))
     }
 
     @Test
     fun aBarTooNarrowForAnyPlanTakesTheOneThatNeedsTheLeast() {
-        assertEquals(4, rows(100))
-        assertEquals(4, rows(0))
+        assertEquals(5, rows(100))
+        assertEquals(5, rows(0))
     }
 
-    /** Whichever is chosen, the layout finds a place for everything. */
+    /** Whichever is chosen, the layout finds a place for everything, in no more than four rows (`docs/spec.md` 0.13 item 23). */
     @Test
-    fun everyPlanPlacesEveryPartOnce() {
-        for (plan in TOP_BAR_PLANS) assertEquals(TopBarPart.entries, plan.flatMap { it.start + it.end }.sorted())
+    fun everyPlanPlacesEveryPartOnceInFourRowsAtMost() {
+        for (plan in TOP_BAR_PLANS) {
+            assertEquals(TopBarPart.entries, plan.flatMap { it.parts }.sorted())
+            assertTrue(plan.size <= 4)
+        }
+    }
+
+    /** In every plan what is about now is at the end of its row, after the moment shown (decision `0062`). */
+    @Test
+    fun whatIsAboutNowIsAtTheEndOfItsRow() {
+        for (plan in TOP_BAR_PLANS) {
+            for (row in plan) {
+                assertTrue("$row", row.start.none { it.now })
+                assertTrue("$row", row.end.dropWhile { !it.now }.all { it.now })
+            }
+        }
     }
 }

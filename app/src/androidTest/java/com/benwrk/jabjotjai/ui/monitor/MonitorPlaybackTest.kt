@@ -149,6 +149,30 @@ class MonitorPlaybackTest {
         awaitPastPlayed("on coming back to the app")
     }
 
+    /**
+     * In the past the monitor looked as it does at live but for a grey LIVE, and its clock gave the
+     * time now. A banner across the chart says it is the past now, and a tap on it goes live; the clock
+     * gives the moment shown (decision `0062`).
+     */
+    @Test
+    fun inThePastABannerSaysSoAndATapOnItGoesLive() = onTheMonitor {
+        val banner = context.getString(R.string.spoken_replay, "\u0000", "").substringBefore('\u0000')
+        val shownClock = context.getString(R.string.tip_clock_shown)
+        fun startingWith(prefix: String) = nodes().firstOrNull { it.contentDescription?.startsWith(prefix) == true }
+        await("the device's clock, at live") { startingWith(context.getString(R.string.tip_clock)) }
+        assertEquals(null, startingWith(banner))
+
+        onMain { viewModel().jump(-JUMP_NS) }
+        await("the clock giving the moment shown") { startingWith(shownClock) }
+        click(await("the banner") { startingWith(banner) })
+
+        assertEquals(Playback.Live, await("live") { playback() as? Playback.Live })
+        val clockBack = await("the banner gone, and the device's clock back") {
+            startingWith(context.getString(R.string.tip_clock))?.takeIf { startingWith(banner) == null && startingWith(shownClock) == null }
+        }
+        assertEquals(context.getString(R.string.tip_clock), clockBack.contentDescription.toString().substringBefore(':'))
+    }
+
     /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
     private fun onTheMonitor(test: () -> Unit) {
         val sensor = (context.applicationContext as FakeSensorApplication).fakeSensor

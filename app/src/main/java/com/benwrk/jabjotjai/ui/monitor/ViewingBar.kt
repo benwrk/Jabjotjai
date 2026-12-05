@@ -1,7 +1,9 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -19,12 +21,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import java.util.Date
 
 /**
  * The bar across the top of the monitor while it plays back a finished recording, naming it by
@@ -65,6 +75,52 @@ internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, 
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
+        }
+    }
+}
+
+/**
+ * Across the top of the running recording's chart while it shows the past, so the past is never
+ * taken for live (decision `0062`): REPLAY, the playhead's time of day, [playheadWallMs], in the
+ * device's format, and how far behind live it is, [behindMs]; and Go to live, which a tap anywhere on
+ * it does, [onLive]. In the steel blue of the viewer's bar, which on the monitor means that what it
+ * shows is not live. What does not fit beside Go to live on one line takes another.
+ */
+@Composable
+internal fun ReplayBanner(playheadWallMs: Long?, behindMs: Long, onLive: () -> Unit, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
+    val timeFormat = rememberReadoutTimeFormat(milliseconds = false)
+    val time = playheadWallMs?.let { timeFormat.format(Date(it)) } ?: stringResource(R.string.monitor_no_value)
+    val spoken = stringResource(R.string.spoken_replay, time, Durations.spoken(resources, behindMs))
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(MonitorColors.Viewing)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.playback_go_live), onClick = onLive)
+            .semantics { contentDescription = spoken }
+            .heightIn(min = TARGET_SIZE)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Said in words by the description, so a screen reader is not given the digits too. Cleared
+        // around the words, not on each, so a test still finds them where they are drawn.
+        Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.monitor_replay),
+                    color = MonitorColors.Text,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+                Text(
+                    stringResource(R.string.monitor_replay_at, time, Durations.short(resources, behindMs)),
+                    color = MonitorColors.Text,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            }
+            Text(stringResource(R.string.playback_go_live), color = MonitorColors.Text, style = MaterialTheme.typography.labelLarge, softWrap = false)
         }
     }
 }

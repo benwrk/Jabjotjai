@@ -1,5 +1,7 @@
 package com.benwrk.jabjotjai.ui.theme
 
+import androidx.compose.ui.graphics.Color
+
 /**
  * The bedside-monitor palette: saturated traces on black, one colour per channel, and the same
  * colour for a channel's waveform and its numerics. Only the monitor reads it, until the monitor is
@@ -37,8 +39,26 @@ object MonitorColors {
      */
     val Tip = Palette.Grey10
 
-    /** The bar that names a finished recording being played back, so the monitor is not taken for live. */
+    /**
+     * Behind what says the monitor shows the past, so it is not taken for live: the bar that names a
+     * finished recording being played back, and the running recording's banner while it shows its
+     * past (decision `0062`).
+     */
     val Viewing = Palette.SteelBlue16
+
+    /**
+     * [signal]'s colour on a trace of the running recording's past (decision `0062`): its own, muted half
+     * way to [Secondary], so each signal is still told from the others and the trace does not read as
+     * now. A colour that is not a signal's stays as it is.
+     */
+    fun past(signal: Color): Color = when (signal) {
+        Ecg -> Palette.MutedSignalGreen
+        AccX -> Palette.MutedSignalYellow
+        AccY -> Palette.MutedSignalCyan
+        AccZ -> Palette.MutedSignalMagenta
+        Text -> Palette.Grey77
+        else -> signal
+    }
 
     /**
      * A stretch of trace cut off at the band's edge. White, because the warning amber is too close

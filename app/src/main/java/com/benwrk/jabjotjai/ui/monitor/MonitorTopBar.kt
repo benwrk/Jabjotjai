@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -71,19 +72,22 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
- * hides: the sensor's id and connection, the device's time and battery, warnings, the sensor's
- * contact, battery, gaps and last RR interval, heart rate with the beat heart, Stop, which asks
- * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held; those too small
- * for a finger to tell apart say it together. Where it does not fit on one row it takes as many as it
- * needs (see [planTopBar]). Numbers are in a monospaced face, as on a bedside monitor, so they do not
- * shift as they change.
+ * hides. All but its end is the moment the monitor shows (decision `0062`): the sensor's id and
+ * connection, the date and time, the sensor's contact, battery, gaps and last RR interval, and heart
+ * rate with the beat heart. At its end, set apart by a wider gap, is what is about now: the beep's
+ * warning, the device's battery, Stop, which asks first, and Lock (see [LockButton]). Every icon says
+ * what it is when tapped or held; those too small for a finger to tell apart say it together. Where it
+ * does not fit on one row it takes as many as it needs (see [planTopBar]). Numbers are in a monospaced
+ * face, as on a bedside monitor, so they do not shift as they change.
  *
- * For the running recording the connection is always as it is now; the vitals are at the playhead.
- * A finished recording being played back has no now: its connection is at the playhead too, and
- * there is no Stop.
+ * At live the moment shown is now, and the clock is the device's own. In the past, and always for a
+ * finished recording, the clock gives the recording's date and time at the playhead, [shownWallMs],
+ * marked with the history icon.
  *
- * @param live the running recording as it is now, or null for a finished one
+ * @param vitals the moment shown, from which the connection and the vitals are read
  * @param playheadNs the playhead, on the recording's clock, for whether heart rate is still current
+ * @param shownWallMs the wall-clock time of the moment shown, or null at live, where the clock is the
+ *   device's own
  * @param beepError why the beat beep stopped, or null while it works or is off
  * @param onStop stops the running recording; null for a finished one, which shows no Stop
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
@@ -92,10 +96,10 @@ import kotlin.time.Duration.Companion.milliseconds
 fun MonitorTopBar(
     sensorId: String,
     sensorName: String,
-    live: MonitorSnapshot?,
     vitals: State<MonitorSnapshot>,
     frameClock: State<Long>,
     playheadNs: Long,
+    shownWallMs: Long?,
     beepError: String?,
     onStop: (() -> Unit)?,
     locked: Boolean,
@@ -105,16 +109,18 @@ fun MonitorTopBar(
 ) {
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
+    val device = rememberDeviceStatus()
     Layout(
         content = {
             // One node for each of TopBarPart, in its order, though a part may hold nothing.
-            Box { SensorLabel(sensorId, sensorName, (live ?: snapshot).connection) }
-            Box { DeviceStatus() }
+            Box { SensorLabel(sensorId, sensorName, snapshot.connection) }
+            Box { ShownClock(device.value, shownWallMs) }
             Box { beepError?.let { BeepWarning(it) } }
             VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.gaps, heartRate?.lastRrMs)
             HeartRateReadout(heartRate?.bpm, withoutContact = heartRate?.contact == false) {
                 BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp))
             }
+            Box { DeviceBattery(device.value) }
             Row(horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP)) {
                 onStop?.let { StopButton(it) }
                 LockButton(locked, onLock, onLockPlaced)
@@ -124,44 +130,53 @@ fun MonitorTopBar(
     ) { measurables, constraints ->
         val parts = TopBarPart.entries.zip(measurables).toMap()
         val side = TOP_BAR_SIDE.roundToPx()
-        val gap = TOP_BAR_GAP.roundToPx()
+        val gaps = TopBarGaps(TOP_BAR_GAP.roundToPx(), TOP_BAR_GROUP_GAP.roundToPx())
         // Unbounded only when the bar's own intrinsic width is asked for, which is its one row.
         val width = if (constraints.hasBoundedWidth) (constraints.maxWidth - 2 * side).coerceAtLeast(0) else Constraints.Infinity
-        val rows = planTopBar(width, gap) { part ->
-            // Asked without measuring, since a part can be measured only once.
-            val measurable = parts.getValue(part)
-            if (part == TopBarPart.DEVICE) measurable.minIntrinsicWidth(Constraints.Infinity) else measurable.naturalWidth()
+        // Asked without measuring, since a part can be measured only once.
+        val needs = parts.mapValues { (part, measurable) ->
+            if (part == TopBarPart.CLOCK) measurable.minIntrinsicWidth(Constraints.Infinity) else measurable.naturalWidth()
         }
+        val rows = planTopBar(width, gaps, needs::getValue)
 
         // The parts against a row's end have their width before those at its start, so on a screen
         // too narrow for any plan it is the start's text that is cut, never Stop and the lock.
         val placed = rows.map { row ->
-            var room = width
-            fun measure(part: TopBarPart) = parts.getValue(part).measure(Constraints(maxWidth = room)).also {
-                if (it.width > 0 && room != Constraints.Infinity) room = (room - it.width - gap).coerceAtLeast(0)
+            // The room the gaps take, wider ones included, held back from the start.
+            var room = if (width == Constraints.Infinity) width else (width - gaps.across(row.parts.filter { needs.getValue(it) > 0 })).coerceAtLeast(0)
+            fun measure(part: TopBarPart) = part to parts.getValue(part).measure(Constraints(maxWidth = room)).also {
+                if (room != Constraints.Infinity) room = (room - it.width).coerceAtLeast(0)
             }
-            val end = row.end.asReversed().map(::measure)
+            val end = row.end.asReversed().map(::measure).asReversed()
             row.start.map(::measure) to end
         }
-        val outer = if (constraints.hasBoundedWidth) {
-            constraints.maxWidth
-        } else {
-            placed.maxOf { (start, end) -> (start + end).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) } } + 2 * side
+
+        // How wide the parts of a row that show are, with the gaps between them.
+        fun across(row: List<Pair<TopBarPart, Placeable>>): Int {
+            val shown = row.filter { it.second.width > 0 }
+            return shown.sumOf { it.second.width } + gaps.across(shown.map { it.first })
         }
-        val heights = placed.map { (start, end) -> (start + end).maxOf { it.height } }
+        val outer = if (constraints.hasBoundedWidth) constraints.maxWidth else placed.maxOf { (start, end) -> across(start + end) } + 2 * side
+        val heights = placed.map { (start, end) -> (start + end).maxOf { it.second.height } }
         layout(outer, constraints.constrainHeight(heights.sum())) {
             var top = 0
             for ((row, height) in placed.zip(heights)) {
                 val (start, end) = row
                 var left = side
-                for (part in start.filter { it.width > 0 }) {
-                    part.placeRelative(left, top + (height - part.height) / 2)
-                    left += part.width + gap
+                var before: TopBarPart? = null
+                for ((part, placeable) in start.filter { it.second.width > 0 }) {
+                    if (before != null) left += gaps.between(before, part)
+                    placeable.placeRelative(left, top + (height - placeable.height) / 2)
+                    left += placeable.width
+                    before = part
                 }
                 var right = outer - side
-                for (part in end.filter { it.width > 0 }) {
-                    part.placeRelative(right - part.width, top + (height - part.height) / 2)
-                    right -= part.width + gap
+                var after: TopBarPart? = null
+                for ((part, placeable) in end.filter { it.second.width > 0 }.asReversed()) {
+                    if (after != null) right -= gaps.between(part, after)
+                    placeable.placeRelative(right - placeable.width, top + (height - placeable.height) / 2)
+                    right -= placeable.width
+                    after = part
                 }
                 top += height
             }
@@ -170,40 +185,70 @@ fun MonitorTopBar(
 }
 
 /** The top bar's parts, in the order its layout is given them. */
-internal enum class TopBarPart { SENSOR, DEVICE, WARNINGS, VITALS, HEART, CONTROLS }
+internal enum class TopBarPart(
+    /** Whether it is about now rather than the moment shown, and so stands apart at the bar's end. */
+    val now: Boolean = false,
+) {
+    SENSOR,
+    CLOCK,
+    WARNINGS(now = true),
+    VITALS,
+    HEART,
+    BATTERY(now = true),
+    CONTROLS(now = true),
+}
 
 /** One of the top bar's rows: the parts from its start, and those against its end. */
-internal data class TopBarRow(val start: List<TopBarPart>, val end: List<TopBarPart>)
+internal data class TopBarRow(val start: List<TopBarPart>, val end: List<TopBarPart>) {
+    /** Every part of the row, from its start to its end. */
+    val parts: List<TopBarPart> get() = start + end
+}
 
-/** How the top bar may be laid out, each taking more height than the last and less width. */
+/** Between two of the top bar's parts: [usual], or [apart] between one about now and one about the moment shown. */
+internal class TopBarGaps(private val usual: Int, private val apart: Int) {
+    fun between(left: TopBarPart, right: TopBarPart): Int = if (left.now == right.now) usual else apart
+
+    /** All the gaps between [parts], from the first to the last, each of which shows. */
+    fun across(parts: List<TopBarPart>): Int = parts.zipWithNext { left, right -> between(left, right) }.sum()
+}
+
+/**
+ * How the top bar may be laid out, each taking more height than the last and less width. What is about
+ * now stays at a row's end, together where there is room and else one above the other.
+ */
 internal val TOP_BAR_PLANS = listOf(
     listOf(
         TopBarRow(
-            start = listOf(TopBarPart.SENSOR, TopBarPart.DEVICE),
-            end = listOf(TopBarPart.WARNINGS, TopBarPart.VITALS, TopBarPart.HEART, TopBarPart.CONTROLS),
+            start = listOf(TopBarPart.SENSOR, TopBarPart.CLOCK),
+            end = listOf(TopBarPart.VITALS, TopBarPart.HEART, TopBarPart.WARNINGS, TopBarPart.BATTERY, TopBarPart.CONTROLS),
         ),
     ),
     listOf(
-        TopBarRow(start = listOf(TopBarPart.SENSOR, TopBarPart.DEVICE), end = listOf(TopBarPart.CONTROLS)),
-        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS, TopBarPart.HEART)),
+        TopBarRow(start = listOf(TopBarPart.SENSOR, TopBarPart.CLOCK), end = listOf(TopBarPart.WARNINGS, TopBarPart.BATTERY, TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.HEART)),
     ),
     listOf(
-        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
-        TopBarRow(start = listOf(TopBarPart.DEVICE), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.BATTERY, TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = listOf(TopBarPart.WARNINGS)),
         TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.HEART)),
     ),
     listOf(
         TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
-        TopBarRow(start = listOf(TopBarPart.DEVICE), end = listOf(TopBarPart.WARNINGS)),
-        TopBarRow(start = listOf(TopBarPart.VITALS), end = emptyList()),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = listOf(TopBarPart.WARNINGS, TopBarPart.BATTERY)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.HEART)),
+    ),
+    listOf(
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = listOf(TopBarPart.BATTERY)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
         TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
     ),
 )
 
 /**
- * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with a [gap] between parts, or the last
+ * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with [gaps] between parts, or the last
  * where none does. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
- * which takes no gap either: the device's is with its date over its time, which is how it is short of
+ * which takes no gap either: the clock's is with its date over its time, which is how it is short of
  * room, and every other part's is its full width.
  *
  * A fixed screen width could not choose the rows, since what they need changes with the text size,
@@ -211,10 +256,10 @@ internal val TOP_BAR_PLANS = listOf(
  * 600 dp, a US English date and time at the default text size left Stop no width at all at 650 dp
  * (`MonitorTopBarTest`).
  */
-internal fun planTopBar(width: Int, gap: Int, needs: (TopBarPart) -> Int): List<TopBarRow> {
+internal fun planTopBar(width: Int, gaps: TopBarGaps, needs: (TopBarPart) -> Int): List<TopBarRow> {
     fun TopBarRow.fits(): Boolean {
-        val shown = (start + end).map(needs).filter { it > 0 }
-        return shown.sum() + gap * (shown.size - 1) <= width
+        val shown = parts.filter { needs(it) > 0 }
+        return shown.sumOf(needs) + gaps.across(shown) <= width
     }
     return TOP_BAR_PLANS.firstOrNull { rows -> rows.all { it.fits() } } ?: TOP_BAR_PLANS.last()
 }
@@ -224,6 +269,9 @@ private val TOP_BAR_SIDE = 12.dp
 
 /** Between two of the bar's parts. */
 private val TOP_BAR_GAP = 16.dp
+
+/** Between what is about now and what is about the moment shown, twice the usual, so the two read as groups. */
+private val TOP_BAR_GROUP_GAP = 32.dp
 
 /** Between Stop's target and the lock's, whose circles stand further apart. */
 private val CONTROL_GAP = 8.dp
@@ -255,9 +303,15 @@ private fun SensorLabel(sensorId: String, sensorName: String, connection: String
 /** A tip for several icons: what each says, on a line of its own. */
 private fun lines(vararg tips: String): String = tips.joinToString("\n")
 
-/** The device's date, time and battery, which the hidden system status bar would otherwise show. */
+/**
+ * The device's date, time and battery, which the hidden system status bar would otherwise show, read
+ * once a second while the screen is started; with the format the clock writes any time in, [clock],
+ * and the most characters that takes, [clockCells].
+ */
+private class DeviceReadings(val clock: SimpleDateFormat, val clockCells: Int, val status: DeviceStatusValues)
+
 @Composable
-private fun DeviceStatus() {
+private fun rememberDeviceStatus(): State<DeviceReadings> {
     val context = LocalContext.current
     val settings = rememberTimeSettings()
     val clock = remember(context, settings) { clockFormat(context) }
@@ -265,33 +319,50 @@ private fun DeviceStatus() {
     val lifecycleOwner = LocalLifecycleOwner.current
     // The first value, read once: as an argument it was read again at every recomposition, which each
     // new value brings, so the device's status was read twice a second rather than once.
-    val initial = remember(context, clock) { readDeviceStatus(context, clock) }
-    val status by produceState(initial, context, clock, lifecycleOwner) {
+    val initial = remember(context, clock) { DeviceReadings(clock, clockCells, readDeviceStatus(context, clock)) }
+    return produceState(initial, context, clock, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                value = readDeviceStatus(context, clock)
+                value = DeviceReadings(clock, clockCells, readDeviceStatus(context, clock))
                 // Just after the next second starts, so the seconds change when the device's clock does.
                 delay((1_000L - System.currentTimeMillis() % 1_000L).milliseconds)
             }
         }
     }
+}
+
+/**
+ * The date and time of the moment shown: the device's own at live, where [shownWallMs] is null; and
+ * otherwise [shownWallMs], the recording's at the playhead, with the history icon in place of the
+ * clock, so a time in the past is not read as now (decision `0062`).
+ */
+@Composable
+private fun ShownClock(device: DeviceReadings, shownWallMs: Long?) {
+    val time = shownWallMs?.let { device.clock.format(Date(it)) } ?: device.status.time
+    val (icon, tip, spoken) = if (shownWallMs == null) {
+        Triple(R.drawable.ic_clock, R.string.tip_clock, R.string.spoken_clock)
+    } else {
+        Triple(R.drawable.ic_history, R.string.tip_clock_shown, R.string.spoken_clock_shown)
+    }
+    WithTip(tip = stringResource(tip), description = stringResource(spoken, time)) {
+        IconValue(icon, time, device.clockCells, MonitorColors.Secondary, alignEnd = false)
+    }
+}
+
+/** The device's battery, as it is now, with a bolt while charging and a plug while plugged in but not. */
+@Composable
+private fun DeviceBattery(device: DeviceReadings) {
+    val status = device.status
     val level = percent(status.batteryPercentage)
     val (batteryTip, mark) = when (status.power) {
         DevicePower.BATTERY -> R.string.tip_device_battery to BatteryMark.NONE
         DevicePower.CHARGING -> R.string.tip_device_battery_charging to BatteryMark.CHARGING
         DevicePower.PLUGGED -> R.string.tip_device_battery_plugged to BatteryMark.PLUGGED
     }
-    val battery = stringResource(batteryTip, level)
-    WithTip(
-        tip = lines(stringResource(R.string.tip_clock), battery),
-        description = lines(stringResource(R.string.spoken_clock, status.time), battery),
-    ) {
-        Column {
-            IconValue(R.drawable.ic_clock, status.time, clockCells, MonitorColors.Secondary, alignEnd = false)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconSlot { BatteryGlyph(status.batteryPercentage, mark, batteryColor(status.batteryPercentage), cutOut = MonitorColors.Background) }
-                Value(level, PERCENT_CELLS, batteryColor(status.batteryPercentage), alignEnd = false)
-            }
+    WithTip(stringResource(batteryTip, level)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconSlot { BatteryGlyph(status.batteryPercentage, mark, batteryColor(status.batteryPercentage), cutOut = MonitorColors.Background) }
+            Value(level, PERCENT_CELLS, batteryColor(status.batteryPercentage), alignEnd = false)
         }
     }
 }

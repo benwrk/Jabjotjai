@@ -81,6 +81,18 @@ class ContrastTest {
         addAll(on("monitor secondary", MonitorColors.Secondary, monitorSurfaces, TEXT))
         addAll(on("monitor green", MonitorColors.Ecg, monitorSurfaces, TEXT))
         addAll(on("monitor green without contact", MonitorColors.EcgNoContact, monitorSurfaces, TEXT))
+        // The traces of the running recording's past, and their labels, in muted colours (decision `0062`).
+        for ((name, color) in listOf(
+            "ECG" to MonitorColors.Ecg,
+            "X" to MonitorColors.AccX,
+            "Y" to MonitorColors.AccY,
+            "Z" to MonitorColors.AccZ,
+            "RR" to MonitorColors.Text,
+        )) {
+            addAll(on("monitor past $name", MonitorColors.past(color), monitorSurfaces, TEXT))
+        }
+        // The banner that says the monitor shows the past.
+        add(Pair("monitor text on the replay banner", MonitorColors.Text, MonitorColors.Viewing, TEXT))
         addAll(on("monitor faint", MonitorColors.Faint, onBlack, TEXT))
         // A control's boundary: an outlined button, a segmented button, a text field, a switch's track.
         addAll(on("outline", scheme.outline, surfaces, GRAPHIC))

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
@@ -38,6 +39,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.SimpleTimeZone
@@ -79,6 +81,7 @@ class MonitorTopBarTest {
 
     private var width by mutableStateOf(411.dp)
     private var fontScale by mutableStateOf(1f)
+    private var shownWallMs by mutableStateOf<Long?>(null)
 
     /** The bar at [across], whatever the screen's own width, so a test can ask for a wider one. */
     private fun show(across: Dp) {
@@ -97,10 +100,10 @@ class MonitorTopBarTest {
                     MonitorTopBar(
                         sensorId = "A1B2C3D4",
                         sensorName = "Polar H10 A1B2C3D4",
-                        live = null,
                         vitals = vitals,
                         frameClock = frameClock,
                         playheadNs = 0L,
+                        shownWallMs = shownWallMs,
                         beepError = "no audio track",
                         onStop = {},
                         locked = false,
@@ -116,7 +119,7 @@ class MonitorTopBarTest {
         assertTrue("the clock reads \"$clock\", not a US English date and 12-hour time", clock.contains('/') && (clock.contains("AM") || clock.contains("PM")))
     }
 
-    /** What a screen reader hears the clock say, which is what it shows, with the device's battery, which is under it. */
+    /** What a screen reader hears the clock say, which is what it shows. */
     private fun clock(): String = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock), substring = true).fetchSemanticsNode()
         .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
 
@@ -170,11 +173,38 @@ class MonitorTopBarTest {
                 width = across
                 fontScale = scale
                 val case = "$across at a text size of $scale"
-                // The sensor, the clock and battery, the warning, two pairs of vitals, heart rate, Stop and the lock.
-                rule.assertEveryControlTakesAFinger(BAR, case, count = 8)
+                // The sensor, the clock, the warning, two pairs of vitals, heart rate, the device's battery, Stop and the lock.
+                rule.assertEveryControlTakesAFinger(BAR, case, count = 9)
                 rule.assertTextIsWhole(BAR, case, mayWrap = { it.contains('/') })
             }
         }
+    }
+
+    /**
+     * In the past the clock gave the device's time now, beside the vitals of the moment shown, in the
+     * same style. It gives the moment shown now, marked as such, and the device's battery, which is
+     * about now, stands with the warning, Stop and the lock, a wider gap from the rest (decision `0062`).
+     */
+    @Test
+    fun inThePastTheClockGivesTheMomentShownAndWhatIsAboutNowStandsApart() {
+        show(1000.dp)
+        shownWallMs = Calendar.getInstance().apply { set(2026, 10, 28, 4, 51, 7) }.timeInMillis
+        rule.waitForIdle()
+        val clock = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock_shown), substring = true).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+        assertTrue("the clock reads \"$clock\"", clock.contains("4:51:07") && clock.contains("28"))
+        assertEquals(0, rule.onAllNodesWithContentDescription(context.getString(R.string.tip_clock), substring = true).fetchSemanticsNodes().size)
+
+        val heartRate = bounds(HEART_RATE)
+        val warning = rule.onNodeWithContentDescription("no audio track", substring = true).getUnclippedBoundsInRoot()
+        val battery = rule.onNodeWithContentDescription(context.getString(R.string.tip_device_battery, ""), substring = true).getUnclippedBoundsInRoot()
+        val stop = bounds(R.string.monitor_stop_tip)
+        assertTrue(
+            "heart rate, the warning, the battery and Stop, left to right",
+            heartRate.right < warning.left && warning.right < battery.left && battery.right < stop.left,
+        )
+        assertEquals("between the moment shown and now", 32f, (warning.left - heartRate.right).value, 0.5f)
+        assertEquals("within what is about now", 16f, (battery.left - warning.right).value, 0.5f)
     }
 
     /** Neither was marked as a button, though a tap on each does what it says: both are a tip's anchor (`WithTip`). */

@@ -114,6 +114,13 @@
     <string name="tip_clock">Device date and time</string>
     <!-- Read out in place of the tip, which does not give the time itself. -->
     <string name="spoken_clock">Device date and time: %1$s</string>
+    <!-- The clock in the past or in a finished recording: the date and time at the playhead, not now. -->
+    <string name="tip_clock_shown">Date and time shown</string>
+    <string name="spoken_clock_shown">Date and time shown: %1$s</string>
+    <!-- Across the top of the chart while the running recording's monitor shows the past: the playhead's time of day, then how far behind live, as "24m10s". -->
+    <string name="monitor_replay">REPLAY</string>
+    <string name="monitor_replay_at">%1$s · %2$s behind</string>
+    <string name="spoken_replay">Replay at %1$s, %2$s behind live</string>
     <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
     <string name="sensor_spoken">Sensor</string>
     <string name="tip_device_battery">Device battery %1$s</string>
