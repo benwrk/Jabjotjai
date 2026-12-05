@@ -1,7 +1,12 @@
 package com.benwrk.jabjotjai.ui
 
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +55,7 @@ fun rememberStartQuestions(onRefused: () -> Unit, onStart: (StartRequest) -> Uni
     // Each answer reaches the launcher of the composition current when it comes, which after the
     // activity is recreated is the new one's, with what was waiting restored.
     asking.permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { questions.permissionsAnswered() }
+    asking.bluetoothOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { questions.bluetoothAnswered() }
     asking.notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) NotificationRefusals.count(context)
         questions.notificationPermissionAnswered()
@@ -75,18 +81,39 @@ fun StartQuestionsDialog(questions: StartQuestions) {
     )
 }
 
+/** Whether the device's Bluetooth is off; a device with no Bluetooth adapter counts as on, since nothing can turn it on. */
+fun bluetoothOff(context: Context): Boolean = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false
+
 /** [StartAsking] by the operating system's own dialogs, through the launchers the screen registers. */
 private class AndroidStartAsking(private val context: Context) : StartAsking {
     lateinit var permissions: ActivityResultLauncher<Array<String>>
+    lateinit var bluetoothOn: ActivityResultLauncher<Intent>
     lateinit var notificationPermission: ActivityResultLauncher<String>
     var onStart: (StartRequest) -> Unit = {}
     var onRefused: () -> Unit = {}
 
     override fun permitted() = hasBluetoothPermissions(context)
 
+    override fun bluetoothOff() = bluetoothOff(context)
+
     override fun notificationsOff() = NotificationsOff.of(context)
 
     override fun askPermissions() = permissions.launch(BLUETOOTH_PERMISSIONS)
+
+    /**
+     * `ACTION_REQUEST_ENABLE`: "Show a system activity that allows the user to turn on Bluetooth",
+     * which "will return once Bluetooth has completed turning on, or the user has decided not to"; it
+     * needs `BLUETOOTH_CONNECT`, which [permitted] has (`BluetoothAdapter`, SDK 37 source, read
+     * 2026-12-05). An app cannot turn Bluetooth on itself: from Android 13 "applications are not allowed
+     * to enable/disable Bluetooth" (`BluetoothAdapter.enable`, same source).
+     */
+    override fun askBluetoothOn(): Boolean = try {
+        bluetoothOn.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "no screen to turn Bluetooth on", e)
+        false
+    }
 
     override fun askNotificationPermission(): Boolean {
         if (NotificationRefusals.of(context) >= NotificationRefusals.SHOWN_UNTIL) return false
@@ -100,3 +127,5 @@ private class AndroidStartAsking(private val context: Context) : StartAsking {
 
     override fun refused() = onRefused()
 }
+
+private const val TAG = "AskBeforeStarting"

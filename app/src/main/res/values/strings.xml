@@ -13,6 +13,10 @@
     <string name="permission_body">Jabjotjai needs permission to find and connect to your Polar H10. It never uses Bluetooth to work out where you are.</string>
     <string name="permission_grant">Allow</string>
     <string name="permission_settings">Open app settings</string>
+    <!-- The picker in place of its scan while the device's Bluetooth is off (decision 0061). -->
+    <string name="bluetooth_off_title">Bluetooth is off</string>
+    <string name="bluetooth_off_body">Your Polar H10 is found and recorded over Bluetooth. Turn it on to look for the sensor.</string>
+    <string name="bluetooth_turn_on">Turn on Bluetooth</string>
 
     <string name="picker_title">Choose a sensor</string>
     <string name="picker_hint">Put the strap on with its electrodes moistened: an H10 wakes when it touches skin.</string>

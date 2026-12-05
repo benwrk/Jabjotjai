@@ -44,6 +44,7 @@ import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.capture.updatedLately
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
+import com.benwrk.jabjotjai.ui.BluetoothOnGate
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.StartQuestionsDialog
 import com.benwrk.jabjotjai.ui.StartRequest
@@ -230,8 +231,9 @@ private fun App(
     }
 
     // Main needs no Bluetooth; a start asks for its permissions, and a refusal leads to the picker's
-    // explanation. Before a recording started on Main, notifications that are off are asked about
-    // (decision `0046`); the automatic resumes and the notice's own Resume start without asking.
+    // explanation. Before a recording the user starts with a tap, Bluetooth that is off is asked to be
+    // turned on (decision `0061`), and before one started on Main, notifications that are off are asked
+    // about (decision `0046`); a resume the app makes by itself asks neither.
     val startQuestions = rememberStartQuestions(
         onRefused = { stack = PageStack().opened(Page.Picker) },
         onStart = { request ->
@@ -260,7 +262,7 @@ private fun App(
                 recordingsViewModel.refresh()
                 return@LaunchedEffect
             }
-            startQuestions.ask(StartRequest.Resume.of(now.running), askNotifications = false)
+            startQuestions.ask(StartRequest.Resume.of(now.running), turnOnBluetooth = false, askNotifications = false)
         }
     }
     // Resume from the stopped recording's notification (decisions `0044` and `0045`): once the
@@ -278,7 +280,7 @@ private fun App(
             StoppedNotification.cancel(context)
             return@LaunchedEffect
         }
-        startQuestions.ask(StartRequest.Resume.of(now.running), askNotifications = false)
+        startQuestions.ask(StartRequest.Resume.of(now.running), turnOnBluetooth = true, askNotifications = false)
     }
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
@@ -298,7 +300,7 @@ private fun App(
                         // Main offers a sensor to start with only if its address is known.
                         val address = sensor.address
                         if (address != null) {
-                            startQuestions.ask(StartRequest.New(sensor.id, sensor.name, address), askNotifications = true)
+                            startQuestions.ask(StartRequest.New(sensor.id, sensor.name, address), turnOnBluetooth = true, askNotifications = true)
                         }
                     },
                     onScan = { stack = stack.opened(Page.Picker) },
@@ -309,7 +311,7 @@ private fun App(
                     // Resume asks for Bluetooth as New recording does: Android can take its permissions
                     // back from an app left unused, and without them the capture service cannot start.
                     onResume = { stopped ->
-                        startQuestions.ask(StartRequest.Resume.of(stopped), askNotifications = true)
+                        startQuestions.ask(StartRequest.Resume.of(stopped), turnOnBluetooth = true, askNotifications = true)
                     },
                     justStarted = justStarted,
                     onStartShown = { justStarted = false },
@@ -323,16 +325,20 @@ private fun App(
                     Column(clearOfBars) {
                         ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) })
                         BluetoothPermissionGate {
-                            DevicePickerScreen(
-                                viewModel = scanViewModel,
-                                failure = (state as? CaptureState.Failed)?.message,
-                                onPick = { sensor ->
-                                    // The picker chooses the sensor; New recording on Main starts with it, the
-                                    // one way to start (`docs/spec.md` 0.11 item 3).
-                                    recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
-                                    stack = stack.closed(page)
-                                },
-                            )
+                            // A scan with Bluetooth off would hear nothing; one under way when it goes off
+                            // ends, and the picker scans afresh once it is on.
+                            BluetoothOnGate(onOff = scanViewModel::close) {
+                                DevicePickerScreen(
+                                    viewModel = scanViewModel,
+                                    failure = (state as? CaptureState.Failed)?.message,
+                                    onPick = { sensor ->
+                                        // The picker chooses the sensor; New recording on Main starts with it, the
+                                        // one way to start (`docs/spec.md` 0.11 item 3).
+                                        recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
+                                        stack = stack.closed(page)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

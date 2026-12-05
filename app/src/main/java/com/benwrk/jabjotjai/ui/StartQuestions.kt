@@ -29,16 +29,18 @@ sealed interface StartRequest {
 }
 
 /** What is asked before a start, in this order. */
-enum class StartQuestion { PERMISSIONS, NOTIFICATIONS, NOTIFICATION_PERMISSION }
+enum class StartQuestion { PERMISSIONS, BLUETOOTH_ON, NOTIFICATIONS, NOTIFICATION_PERMISSION }
 
 /**
- * A start waiting on the answer to [question]: whether it asks about notifications that are off, and,
- * once that is being asked, what of them is [notificationsOff]. Plain values, so it can be kept across
- * the activity being recreated, where a function to call once answered could not be.
+ * A start waiting on the answer to [question]: whether it asks for Bluetooth to be turned on, and
+ * about notifications that are off, and, once that is being asked, what of them is [notificationsOff].
+ * Plain values, so it can be kept across the activity being recreated, where a function to call once
+ * answered could not be.
  */
 @Serializable
 data class PendingStart(
     val request: StartRequest,
+    val turnOnBluetooth: Boolean,
     val askNotifications: Boolean,
     val question: StartQuestion = StartQuestion.PERMISSIONS,
     val notificationsOff: NotificationsOff? = null,
@@ -56,10 +58,19 @@ interface StartAsking {
     /** Whether the app holds what capturing needs. */
     fun permitted(): Boolean
 
+    /** Whether the device's Bluetooth is off. */
+    fun bluetoothOff(): Boolean
+
     fun notificationsOff(): NotificationsOff?
 
     /** Shows the operating system's dialog for the permissions; [StartQuestions.permissionsAnswered] once it closes. */
     fun askPermissions()
+
+    /**
+     * Shows the operating system's request to turn Bluetooth on, and returns true; false where it
+     * cannot be shown. [StartQuestions.bluetoothAnswered] once it closes.
+     */
+    fun askBluetoothOn(): Boolean
 
     /**
      * Shows the operating system's dialog for the notification permission while it still shows it, and
@@ -78,9 +89,10 @@ interface StartAsking {
 
 /**
  * Asks what a start needs before it starts (`docs/spec.md` 0.11 and 0.12 item 10): the Bluetooth
- * permissions, without which nothing starts; and, where [PendingStart.askNotifications], whether to
- * turn on notifications that are off (decision `0046`), which starts the recording whatever is
- * answered.
+ * permissions, without which nothing starts; Bluetooth turned on, with the operating system's own
+ * request, where [PendingStart.turnOnBluetooth] (decision `0061`); and, where
+ * [PendingStart.askNotifications], whether to turn on notifications that are off (decision `0046`).
+ * The recording starts whatever is answered to the last two.
  *
  * What waits on an answer is [pending], which the screen keeps across the activity being recreated,
  * as when the device is turned while the operating system's dialog shows: the answer then reaches the
@@ -102,11 +114,12 @@ class StartQuestions(private val asking: StartAsking, private val held: Held) {
     val notificationsAsked: NotificationsOff? get() = held.value?.takeIf { it.question == StartQuestion.NOTIFICATIONS }?.notificationsOff
 
     /**
-     * Starts [request] once what it needs is asked: notifications only where [askNotifications], since
-     * a start the app makes by itself, or one from a notice's button, does not ask about them.
+     * Starts [request] once what it needs is asked: Bluetooth turned on only where [turnOnBluetooth],
+     * and notifications only where [askNotifications], since a start the app makes by itself, or one
+     * from a notice's button, asks neither.
      */
-    fun ask(request: StartRequest, askNotifications: Boolean) {
-        go(PendingStart(request, askNotifications))
+    fun ask(request: StartRequest, turnOnBluetooth: Boolean, askNotifications: Boolean) {
+        go(PendingStart(request, turnOnBluetooth, askNotifications))
     }
 
     private fun go(from: PendingStart) {
@@ -116,6 +129,13 @@ class StartQuestions(private val asking: StartAsking, private val held: Held) {
                 held.value = at
                 asking.askPermissions()
                 return
+            }
+            at = at.copy(question = StartQuestion.BLUETOOTH_ON)
+        }
+        if (at.question == StartQuestion.BLUETOOTH_ON) {
+            if (at.turnOnBluetooth && asking.bluetoothOff()) {
+                held.value = at
+                if (asking.askBluetoothOn()) return
             }
             at = at.copy(question = StartQuestion.NOTIFICATIONS)
         }
@@ -138,11 +158,17 @@ class StartQuestions(private val asking: StartAsking, private val held: Held) {
     fun permissionsAnswered() {
         val at = waitingOn(StartQuestion.PERMISSIONS) ?: return
         if (asking.permitted()) {
-            go(at.copy(question = StartQuestion.NOTIFICATIONS))
+            go(at.copy(question = StartQuestion.BLUETOOTH_ON))
         } else {
             held.value = null
             asking.refused()
         }
+    }
+
+    /** Whatever was answered: a recording waiting with Bluetooth off says so, and records once it is on. */
+    fun bluetoothAnswered() {
+        val at = waitingOn(StartQuestion.BLUETOOTH_ON) ?: return
+        go(at.copy(question = StartQuestion.NOTIFICATIONS))
     }
 
     /**
