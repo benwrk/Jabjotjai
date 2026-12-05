@@ -7,6 +7,7 @@ import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.RecordType
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.raw.receivedAt
@@ -33,9 +34,17 @@ sealed interface SegmentEnding {
 
 /**
  * One segment, as the first and last lines of its [file] tell: [last] is when it received its
- * last complete line, or null if it holds only its header.
+ * last complete line, or null if it holds only its header; [firstFrame] is when it received its
+ * first ECG, accelerometer or heart-rate frame, or null if it holds none.
  */
-data class Segment(val file: File, val header: HeaderRecord, val bytes: Long, val last: Stamp?, val ending: SegmentEnding) {
+data class Segment(
+    val file: File,
+    val header: HeaderRecord,
+    val bytes: Long,
+    val last: Stamp?,
+    val ending: SegmentEnding,
+    val firstFrame: Stamp? = null,
+) {
     val id: String get() = header.segment
 
     /** Its last moment on the wall clock: its last line, or its start if it has none after the header. */
@@ -68,11 +77,17 @@ data class Recording(val segments: List<Segment>) {
     val interruptions: Int get() = segments.size - 1
 
     /**
-     * The time not recorded between its segments: from each segment's last line to the next one's
-     * start, on the wall clock. Dropouts within a segment are not counted: they are found by reading
-     * the segment's gap records, which needs the whole file.
+     * The time not recorded between its segments, on the wall clock: from each segment's last line
+     * to the next one's first frame. Nothing is received while a resumed segment connects to the
+     * sensor, and no gap record covers that wait (`docs/raw-format.md`, "Notes for a reader"), so it
+     * is part of the interruption; a resumed segment that received no frame at all is part of it to
+     * its last line. Dropouts within a segment are not counted: they are found by reading the
+     * segment's gap records, which needs the whole file.
      */
-    val interruptedMs: Long get() = segments.zipWithNext { earlier, later -> (later.header.start.wallMs - earlier.lastWallMs).coerceAtLeast(0L) }.sum()
+    val interruptedMs: Long
+        get() = segments.zipWithNext { earlier, later ->
+            ((later.firstFrame?.wallMs ?: later.lastWallMs) - earlier.lastWallMs).coerceAtLeast(0L)
+        }.sum()
 
     val ending: SegmentEnding get() = segments.last().ending
     val bytes: Long get() = segments.sumOf { it.bytes }
@@ -141,8 +156,26 @@ object RecordingIndex {
 
             else -> SegmentEnding.Open
         }
-        return Segment(file, header, file.length(), lastRecords.lastOrNull()?.receivedAt(), ending)
+        return Segment(file, header, file.length(), lastRecords.lastOrNull()?.receivedAt(), ending, firstFrame(file))
     }
+
+    /**
+     * When [file] received its first ECG, accelerometer or heart-rate frame, or null if it holds none.
+     * Only a frame's line is decoded, and the lines before the first frame are the few events of
+     * connecting to the sensor, so this reads a few kilobytes, or a whole file of events where the
+     * sensor never sent anything.
+     */
+    private fun firstFrame(file: File): Stamp? = RawReader(file, FIRST_FRAME_BUFFER_BYTES).lines().use { lines ->
+        lines.asSequence().filter { it.type in FRAMES }.firstNotNullOfOrNull { line -> (line.decoded as? RawLine.Record)?.record?.receivedAt() }
+    }
+
+    private val FRAMES = setOf(RecordType.ECG, RecordType.ACC, RecordType.HR)
+
+    /**
+     * In the reference recordings the first frame comes after 20 to 24 lines, 2.8 to 3.4 KB, so one
+     * read of this much usually reaches it.
+     */
+    private const val FIRST_FRAME_BUFFER_BYTES = 8 * 1024
 
     /** The elements up to and including the first that matches [last], or all of them if none does. */
     private fun <T> Sequence<T>.takeUntil(last: (T) -> Boolean): List<T> {

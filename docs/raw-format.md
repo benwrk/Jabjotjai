@@ -70,6 +70,13 @@ version's meaning.
   segment registers for the SDK's callbacks, and the SDK answers with the current state: the
   second line of every reference recording kept from its start is `ble_power` `on`, 3 to 39 ms
   after the header (read 2026-12-05). Each later `ble_power` is a switch.
+- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `gap` is
+  opened only for a stream that has delivered a frame in that segment, so the wait while a segment
+  connects to the sensor has no `gap` record and no entry in `open_gaps`, and neither has the whole
+  of a segment whose sensor never sent anything: the file holds only the connection's events there.
+  In the reference recordings kept from their start, the first frame, a heart rate each time, came
+  4.7 to 6.8 s after the header (read 2026-12-05). The app counts that wait in a resumed segment as
+  part of the interruption before it.
 - **A value of the sensor's Device Information can end in a NUL character** (`\u0000`), as the H10
   sent it: in the reference recordings every one does but the system id, such as
   `"5.0.0\u0000"`. Strip it before comparing.

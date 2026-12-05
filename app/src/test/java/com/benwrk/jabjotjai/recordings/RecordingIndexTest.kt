@@ -1,13 +1,21 @@
 package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
+import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.raw.receivedAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,6 +41,8 @@ class RecordingIndexTest {
     private fun end(wallMs: Long) = EndRecord(wallMs = wallMs, monoNs = wallMs * 1_000_000, reason = "user_stop")
 
     private fun ecgAt(wallMs: Long) = Samples.ecg.copy(wallMs = wallMs, monoNs = wallMs * 1_000_000)
+
+    private fun connecting(wallMs: Long) = EventRecord(wallMs = wallMs, monoNs = wallMs * 1_000_000, event = RawEvents.CONNECTING)
 
     @Test
     fun aResumedCaptureIsOneRecordingAndAFileWhoseStartIsGoneIsAnother() {
@@ -146,7 +156,13 @@ class RecordingIndexTest {
     @Test
     fun recordingsAreNewestFirstAndEachChainKeepsItsFilesOldestFirst() {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), ecgAt(1500))
-        write("20261127T091000Z-0002", header("20261127T091000Z-0002", 2000, continues = "20261127T090000Z-0001"), ecgAt(2500))
+        write(
+            "20261127T091000Z-0002",
+            header("20261127T091000Z-0002", 2000, continues = "20261127T090000Z-0001"),
+            connecting(2100),
+            ecgAt(2400),
+            ecgAt(2500),
+        )
         write("20261127T092000Z-0003", header("20261127T092000Z-0003", 3000, continues = "20261127T091000Z-0002"), end(3500))
         write("20261127T093000Z-0004", header("20261127T093000Z-0004", 4000), end(4500))
 
@@ -156,11 +172,46 @@ class RecordingIndexTest {
             recordings.map { r -> r.segments.map { it.id } },
         )
         assertEquals(2, recordings[1].interruptions)
-        // From 1500, the first segment's last line, to 2000; and from 2500 to 3000.
-        assertEquals(1000L, recordings[1].interruptedMs)
+        // From 1500, the first segment's last line, to 2400, the second's first frame; and from 2500 to
+        // 3500, the end of the third, which received no frame. Each interruption used to end at the
+        // next segment's header, 1000 ms in all, leaving out the time a resumed segment spent
+        // connecting to the sensor, which no gap record covers either.
+        assertEquals(1900L, recordings[1].interruptedMs)
         assertEquals(SegmentEnding.Ended("user_stop"), recordings[1].ending)
         assertEquals(2500L, recordings[1].durationMs)
         assertEquals(0L, recordings[0].interruptedMs)
+    }
+
+    /**
+     * Nothing is received between a resumed segment's header and its first frame, as the sensor is
+     * being connected to, so that time is not recorded either. In the reference pair the first frame
+     * of any kind, a heart rate, comes 4.7 s after the header.
+     */
+    @Test
+    fun theTimeNotRecordedLastsUntilTheResumedSegmentsFirstFrame() {
+        val updated = RecordingIndex.read(File(reference, "1.2")).recordings.single { it.segments.size == 2 }
+        val (before, after) = updated.segments
+        val firstFrame = RawReader(after.file).lines().use { lines ->
+            lines.asSequence().mapNotNull { (it.decoded as? RawLine.Record)?.record }.first { it is HrRecord || it is EcgRecord || it is AccRecord }
+        }
+        assertTrue("the header is not the first frame", firstFrame.receivedAt()!!.wallMs - after.header.start.wallMs > 4_000)
+        assertEquals(requireNotNull(firstFrame.receivedAt()).wallMs - before.lastWallMs, updated.interruptedMs)
+        assertEquals(178_608L, updated.interruptedMs)
+    }
+
+    /** As above, the sensor being off from the resume until Stop five hours later: nothing was received in all that time. */
+    @Test
+    fun theTimeNotRecordedCountsAResumedSegmentThatNeverReceivedAnything() {
+        val hour = 3_600_000L
+        val resumedAt = hour + 1_000
+        write("20261127T010000Z-0001", header("20261127T010000Z-0001", 0), ecgAt(hour))
+        write(
+            "20261127T020000Z-0002",
+            header("20261127T020000Z-0002", resumedAt, continues = "20261127T010000Z-0001"),
+            connecting(resumedAt + 100),
+            end(resumedAt + 5 * hour),
+        )
+        assertEquals(1_000 + 5 * hour, RecordingIndex.read(folder.root).recordings.single().interruptedMs)
     }
 
     @Test
