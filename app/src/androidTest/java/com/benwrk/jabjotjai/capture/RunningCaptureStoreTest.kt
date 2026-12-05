@@ -14,7 +14,9 @@ import java.io.File
 /**
  * A recording that an update interrupts is resumed only if the new version can read what the old one
  * remembered. These write it as released versions did, under their own keys: what
- * [RunningCaptureStore] writes it reads back, whatever its keys are renamed to.
+ * [RunningCaptureStore] writes it reads back, whatever its keys are renamed to. Versions 0.3 to 0.11
+ * wrote the same five keys to the `capture` preferences, and 0.12 added the process's id (each
+ * version's tag, read 2026-12-05).
  */
 @RunWith(AndroidJUnit4::class)
 class RunningCaptureStoreTest {
@@ -27,21 +29,21 @@ class RunningCaptureStoreTest {
     fun forget() = preferences.edit(commit = true) { clear() }
 
     @Test
-    fun whatVersions05To011RememberedIsRead() {
-        preferences.edit(commit = true) { putAsVersions05To011() }
+    fun whatVersions03To011RememberedIsRead() {
+        preferences.edit(commit = true) { putAsVersions03To011() }
         assertEquals(remembered(pid = null), RunningCaptureStore.load(context))
     }
 
     @Test
     fun whatVersion012RememberedIsRead() {
         preferences.edit(commit = true) {
-            putAsVersions05To011()
+            putAsVersions03To011()
             putInt("pid", 4321)
         }
         assertEquals(remembered(pid = 4321), RunningCaptureStore.load(context))
     }
 
-    private fun SharedPreferences.Editor.putAsVersions05To011() {
+    private fun SharedPreferences.Editor.putAsVersions03To011() {
         putString("session", "20261128T101112Z-0a1b")
         putString("file", file.path)
         putString("sensor_id", "0FA4E001")
