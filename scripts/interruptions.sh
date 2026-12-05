@@ -5,16 +5,18 @@
 #
 #   sh scripts/interruptions.sh SERIAL APK
 #
-# SERIAL is a running emulator's adb serial, such as emulator-5554, on a userdebug image; APK the
-# debug APK to test. It uninstalls the app from that emulator first, so it refuses anything that is
-# not an emulator: on a phone that would delete every recording. Run it from the repository's root.
+# SERIAL is a running emulator's adb serial, such as emulator-5554, on a userdebug image; APK the APK
+# to test, the release build's as users install it, or the debug build's. It uninstalls the app from
+# that emulator first, so it refuses anything that is not an emulator: on a phone that would delete
+# every recording. Run it from the repository's root.
 #
 # One recording, started with the app's own start intent for a sensor that does not exist (an
 # emulator has none, and only the lifecycle is under test), is in turn updated, force-stopped,
-# resumed from the offer, killed, and swiped away from recent apps, then stopped, which puts it in
-# the bin because no sensor sent it anything. Its files are copied from the bin to
-# app/build/interruptions with what each segment should show, and InterruptedRecordingFilesTest
-# reads them.
+# resumed from the offer, killed, swiped away from recent apps, and interrupted by restarting the
+# device, then stopped, which puts it in the bin because no sensor sent it anything. Its files are
+# copied from the bin to app/build/interruptions with what each segment should show, and
+# InterruptedRecordingFilesTest reads them. What keeps a night's recording going, its wake lock and
+# the watchdog's alarm, is looked for in what the operating system says it holds.
 #
 # Only POSIX sh, grep, sed and tr features, so it behaves the same under Git for Windows and Linux.
 # The checks rely on `adb shell` exiting with the status of the command it ran, as platform-tools
@@ -29,6 +31,8 @@ export MSYS_NO_PATHCONV=1
 serial=${1:?usage: sh scripts/interruptions.sh SERIAL APK}
 apk=${2:?usage: sh scripts/interruptions.sh SERIAL APK}
 package=com.benwrk.jabjotjai
+# The app's own storage, read as root: run-as reads it only for a debuggable build.
+files=/data/data/$package/files
 out=app/build/interruptions
 adb_tool=${ANDROID_HOME:+$ANDROID_HOME/platform-tools/}adb
 
@@ -59,24 +63,57 @@ wait_for() {
     return 1
 }
 
-segments() { shell run-as "$package" ls -t files/raw 2> /dev/null | grep '\.jsonl$' | sed 's/\.jsonl$//' || true; }
+segments() { shell ls -t "$files/raw" 2> /dev/null | grep '\.jsonl$' | sed 's/\.jsonl$//' || true; }
 newest_segment() { segments | head -n 1; }
 segment_count() { segments | grep -c . || true; }
 has_segment() { [ -n "$(newest_segment)" ]; }
-has_ending_note() { adb shell run-as "$package" ls "files/raw/$1.ending.json" > /dev/null 2>&1; }
+has_ending_note() { adb shell ls "$files/raw/$1.ending.json" > /dev/null 2>&1; }
 is_root() { [ "$(shell whoami)" = root ]; }
 newer_segment_than() { [ -n "$(newest_segment)" ] && [ "$(newest_segment)" != "$1" ]; }
 running() { [ -n "$(shell pidof "$package")" ]; }
 not_running() { ! running; }
 # Whether the bin holds recording $1 down to its segment $2: segments go there oldest first.
-in_bin() { adb shell run-as "$package" ls "files/bin/$1/$2.jsonl" > /dev/null 2>&1; }
+in_bin() { adb shell ls "$files/bin/$1/$2.jsonl" > /dev/null 2>&1; }
 in_recents() { shell dumpsys activity recents | grep -q "$package"; }
 not_in_recents() { ! in_recents; }
+
+# When the watchdog's alarm is due, in ms since the device started up; nothing while none is set. The
+# line before the one naming a pending alarm's receiver says when it is due; an alarm already
+# removed is named in the middle of a line (API 36 and 37, 2026-12-05).
+watchdog_due() {
+    alarms=$(shell dumpsys alarm) || return
+    printf '%s\n' "$alarms" | sed -n \
+        -e '/Alarm{.* whenElapsed [0-9]/h' \
+        -e "/^ *tag=\*walarm\*:$package\/\.capture\.WatchdogReceiver/{x;s/.* whenElapsed \([0-9]*\) .*/\1/p;}"
+}
+# The wake lock a recording holds, as the operating system lists those held now; nothing when it holds none.
+wake_lock() {
+    power=$(shell dumpsys power) || return
+    printf '%s\n' "$power" | grep "^ *PARTIAL_WAKE_LOCK *'Jabjotjai:capture'" || true
+}
+# Neither is true when either could not be read.
+kept_going() { due=$(watchdog_due) && lock=$(wake_lock) && [ -n "$due" ] && [ -n "$lock" ]; }
+let_go() { due=$(watchdog_due) && lock=$(wake_lock) && [ -z "$due" ] && [ -z "$lock" ]; }
+watchdog_moved_from() { due=$(watchdog_due) && [ -n "$due" ] && [ "$due" != "$1" ]; }
+# Whether a notice that a recording stopped is showing.
+says_it_stopped() {
+    notices=$(shell dumpsys notification) && printf '%s\n' "$notices" | grep "NotificationRecord(.* pkg=$package .*(channel=stopped " > /dev/null
+}
+# Whether the device runs a later start-up than $1, as the kernel names each.
+restarted_since() { boot=$(shell cat /proc/sys/kernel/random/boot_id 2> /dev/null) && [ -n "$boot" ] && [ "$boot" != "$1" ]; }
+as_root() { adb root > /dev/null 2>&1 && is_root 2> /dev/null; }
+
+# UI Automator can fail to dump a screen that is changing ("null root node returned by
+# UiTestAutomationBridge", API 36 and 37, 2026-12-05), and then leaves the last dump in place, so that
+# one is removed first.
+dump_screen() {
+    shell "rm -f /sdcard/interruptions.xml; uiautomator dump /sdcard/interruptions.xml; ls /sdcard/interruptions.xml" > /dev/null 2>&1
+}
 
 # The bounds, "left top right bottom", of the first element on screen whose attribute $1 is $2, as
 # UI Automator's dump of the screen places it; nothing when there is none.
 bounds_of() {
-    shell uiautomator dump /sdcard/interruptions.xml > /dev/null
+    wait_for 10 dump_screen || return
     shell cat /sdcard/interruptions.xml | tr '>' '\n' |
         sed -n "s/.* $1=\"$2\".* bounds=\"\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]\".*/\1 \2 \3 \4/p" | head -n 1
 }
@@ -87,6 +124,8 @@ tap_text() {
     set -- $bounds
     shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
 }
+
+offers_to_resume() { [ -n "$(bounds_of text Resume)" ]; }
 
 # Recent apps labels the app's card with the app's name.
 shows_card() { [ -n "$(bounds_of content-desc Jabjotjai)" ]; }
@@ -144,6 +183,7 @@ say "starting a recording"
 shell "$start_intent" > /dev/null
 wait_for 20 has_segment || die "no segment started"
 first=$(newest_segment)
+wait_for 10 kept_going || die "the recording holds no wake lock, or has no watchdog alarm set"
 
 say "updating it, with the app off screen"
 shell input keyevent KEYCODE_HOME
@@ -159,10 +199,15 @@ wait_for 10 not_running || die "the app still runs after Force stop"
 sleep 5
 running && die "something restarted the app after Force stop"
 [ "$(newest_segment)" = "$second" ] || die "a segment started after Force stop"
+# Force stop cancels the watchdog's alarm, so it is sent by hand, as to a recording that stopped with
+# nothing of the app left to notice.
+say "sending the watchdog's alarm, which says that it stopped"
+shell am broadcast --include-stopped-packages -n "$package/.capture.WatchdogReceiver" > /dev/null
+wait_for 10 says_it_stopped || die "the watchdog did not say that $second stopped"
+has_ending_note "$second" || die "the watchdog wrote no ending note for $second"
 say "opening the app, which offers to resume"
 shell am start -n "$package/.MainActivity" > /dev/null
-wait_for 20 has_ending_note "$second" || die "opening the app wrote no ending note for $second"
-sleep 2
+wait_for 20 offers_to_resume || die "opening the app did not offer to resume $second"
 tap_text Resume
 wait_for 20 newer_segment_than "$second" || die "Resume did not start a segment"
 printf '%s USER_REQUESTED\n' "$second" >> "$expected"
@@ -172,12 +217,13 @@ say "killing its process"
 shell input keyevent KEYCODE_HOME
 sleep 1
 process=$(shell pidof "$package") || die "the app is not running to kill"
-# As the app's own user, as the test phone's recording was killed.
-shell run-as "$package" kill -9 "$process"
+shell kill -9 "$process"
 wait_for 90 newer_segment_than "$third" || die "nothing restarted the recording after the kill"
 wait_for 10 has_ending_note "$third" || die "no ending note for $third"
 printf '%s SIGNALED\n' "$third" >> "$expected"
 fourth=$(newest_segment)
+wait_for 10 kept_going || die "the resumed recording holds no wake lock, or has no watchdog alarm set"
+watched=$(watchdog_due)
 
 say "swiping the app away from recent apps"
 shell am start -n "$package/.MainActivity" > /dev/null
@@ -209,18 +255,38 @@ sleep 5
 [ "$(shell pidof "$package")" = "$process" ] || die "swiping the app away ended its process"
 [ "$(newest_segment)" = "$fourth" ] || die "swiping the app away started a segment"
 has_ending_note "$fourth" && die "swiping the app away ended $fourth"
+# Moved on every minute while the recording runs; left where it was, it would go off during it, and
+# never again.
+say "waiting for it to move its watchdog's alarm on"
+wait_for 75 watchdog_moved_from "$watched" || die "the recording does not move its watchdog's alarm on"
+
+say "restarting the device"
+# Kept because the restart empties it.
+adb logcat -d -b all > "$out/logcat-before-restart.txt"
+boot_before=$(shell cat /proc/sys/kernel/random/boot_id)
+adb reboot
+wait_for 180 restarted_since "$boot_before" || die "the device did not restart"
+wait_for 60 as_root || die "adb could not run as root after the restart"
+# The app hears of the start-up after the rest of it: 39 s after the device said it had booted on an
+# API 36 emulator (2026-12-05).
+wait_for 240 newer_segment_than "$fourth" || die "nothing resumed the recording after the restart"
+has_ending_note "$fourth" || die "no ending note for $fourth"
+# The operating system kept no record of the process the restart ended (API 36 and 37, 2026-12-05).
+printf '%s NO_EXIT_RECORD\n' "$fourth" >> "$expected"
+fifth=$(newest_segment)
 
 # No sensor sent a frame, so stopping puts the recording in the bin (docs/spec.md, 0.8 item 8).
 say "stopping it, which puts it in the bin"
 shell "$stop_intent" > /dev/null
-wait_for 20 in_bin "$first" "$fourth" || die "stopping did not put the recording in the bin"
-printf '%s user_stop\n' "$fourth" >> "$expected"
+wait_for 20 in_bin "$first" "$fifth" || die "stopping did not put the recording in the bin"
+printf '%s user_stop\n' "$fifth" >> "$expected"
 [ "$(segment_count)" = 0 ] || die "stopping left $(segment_count) segments out of the bin"
+wait_for 10 let_go || die "stopping left its wake lock held, or its watchdog's alarm set"
 
 say "copying the files"
 mkdir -p "$out/bin/$first"
-for file in $(shell run-as "$package" ls "files/bin/$first"); do
-    adb exec-out run-as "$package" cat "files/bin/$first/$file" > "$out/bin/$first/$file"
+for file in $(shell ls "$files/bin/$first"); do
+    adb exec-out cat "$files/bin/$first/$file" > "$out/bin/$first/$file"
 done
 mv "$expected" "$out/expected"
 

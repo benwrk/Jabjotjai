@@ -15,10 +15,10 @@ import java.io.File
 
 /**
  * Checks the files `scripts/interruptions.sh` copied off an emulator after driving one recording
- * through an update, Force stop, a kill and a swipe away from recent apps, then stopping it
- * (decision `0021`). No sensor sent it anything, so stopping put it in the bin (`docs/spec.md`, 0.8
- * item 8), and the script copied it from there: the bin holds it alone, its segments read as one
- * recording, each ended as the script expected, and each continues the one before.
+ * through an update, Force stop, a kill, a swipe away from recent apps and a restart of the device,
+ * then stopping it (decision `0021`). No sensor sent it anything, so stopping put it in the bin
+ * (`docs/spec.md`, 0.8 item 8), and the script copied it from there: the bin holds it alone, its
+ * segments read as one recording, each ended as the script expected, and each continues the one before.
  *
  * The script writes `build/interruptions/expected` last, once every step has passed, then fails
  * unless this test ran; in an ordinary unit-test run there is nothing to check, and it is skipped.
@@ -32,7 +32,7 @@ class InterruptedRecordingFilesTest {
         val expectedFile = File(directory, "expected")
         assumeTrue("no run of scripts/interruptions.sh to check", expectedFile.isFile)
         val expected = expectedFile.readLines().filter { it.isNotBlank() }.map { it.substringBefore(' ') to it.substringAfter(' ') }
-        assertEquals("segments the script expected", 4, expected.size)
+        assertEquals("segments the script expected", 5, expected.size)
 
         val bin = RecordingBin(File(directory, "raw"), File(directory, "bin")).list()
         assertEquals("recordings in the bin", 1, bin.size)
@@ -62,9 +62,15 @@ class InterruptedRecordingFilesTest {
                 assertFalse("$segment: an ending note, though it ended properly", note.exists())
             } else {
                 assertFalse("$segment: an end record, though it was interrupted ($how)", last is EndRecord)
-                assertEquals("$segment: why it ended", how, RawCodec.decodeEnding(note.readText().trim())?.exit?.reason)
+                val ending = checkNotNull(RawCodec.decodeEnding(note.readText().trim())) { "$segment: its ending note cannot be read" }
+                assertEquals("$segment: why it ended", how, ending.exit?.reason ?: NO_EXIT_RECORD)
             }
             previous = segment
         }
+    }
+
+    private companion object {
+        /** How the script names an ending the operating system keeps no record of, as it keeps none of a restart. */
+        const val NO_EXIT_RECORD = "NO_EXIT_RECORD"
     }
 }
