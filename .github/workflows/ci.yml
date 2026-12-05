@@ -318,7 +318,7 @@ jobs:
           Both APKs are signed with the project's key, whose certificate has the SHA-256 digest \`$SIGNING_CERT_SHA256\`.
 
           - \`jabjotjai-$version.apk\` is the release build, optimised with R8.
-          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit. It is here because the app cannot export a recording yet: installed over the release build it keeps the recordings, and, being debuggable, it lets them be copied off the phone over USB with \`adb shell run-as com.benwrk.jabjotjai\`. Anyone who has the phone unlocked, with USB debugging on and a computer it accepts, can do the same, so unless you need to copy recordings off, install the release build.
+          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit. It is here because the app cannot export a recording yet: installed over the release build it keeps the recordings, and, being debuggable, it lets them be copied off the phone over USB with \`adb shell run-as com.benwrk.jabjotjai\`. Anyone who has the phone unlocked, with USB debugging on and a computer it accepts, can do the same, even where only the release build is installed, since this APK installs over it.
           - \`jabjotjai-$version-mapping.txt.gz\` gives the names R8 shortened in the release build, for reading its crash traces.
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
