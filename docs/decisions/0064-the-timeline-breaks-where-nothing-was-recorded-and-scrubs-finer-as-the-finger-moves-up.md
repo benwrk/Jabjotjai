@@ -118,7 +118,8 @@ fifth of a pixel and would not show.
 - **Whether fine is fine enough** for a night on the phone held upright, about 3.6 s a pixel. Done when
   it has been tried on the test phone.
 - **Whether the tip above the finger hides what is looked for**, on the phone on its side, where the
-  fine band is high on the chart.
+  fine band is high on the chart. On an emulator on its side, viewing a recording, the fine band's
+  tip stood over the top bar, between the clock and the contact icon.
 
 ## Evidence
 
@@ -150,3 +151,11 @@ All read on 2026-12-05.
   it describes making seeks during a drag fast, and nothing that changes how far the knob moves.
 - The test phone's playback bar is 403 dp wide held upright and 847 dp on its side, at the default text
   size (`PlaybackBarTest`); the timeline is that less 24 dp of margin and the knob.
+- Seen on an emulator (API 37, 1080 by 2400 at 420 dpi) on 2026-12-05, viewing two reference
+  recordings: the resumed one in `raw-reference/1.2`, "interrupted 1 time, 2m53s not recorded" on
+  Main, showed one break across most of its line; the one in `raw-reference/2.1` showed a break for
+  the dropout in its middle and one for the dropout still open at its end. On the line the tip said
+  "Full-speed scrubbing" and "Slide up for finer scrubbing". With the finger 220 dp up, 200 px
+  sideways moved the knob about 25 px, an eighth, and the playhead from 0:00:23 to 0:00:25, under
+  "Fine scrubbing"; brought down to 84 dp, the tip said "Half-speed scrubbing" and the knob had come
+  back toward the finger. Not yet tried on a phone.
