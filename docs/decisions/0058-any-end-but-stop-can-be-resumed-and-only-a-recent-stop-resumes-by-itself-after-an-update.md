@@ -50,6 +50,10 @@ offer it, or went on when nobody wanted it. Traced from the code, except where s
   it, the recording is offered.
 - **A stop found by the service Android re-creates is said at once**, rather than by the watchdog some
   minutes later.
+- **A resume that cannot make its segment leaves the recording offered.** The segment remembered before
+  it is remembered again, and a new file whose first line could not be written whole is deleted at once:
+  it holds nothing recorded, and kept it could only be listed as unreadable, or be continued by a later
+  resume, which would split its recording for good. A file whose header reached it stays.
 
 ## Left to the owner
 
@@ -63,3 +67,7 @@ Android 15, and does not tell whether a stop was already said.
 
 **An event in the raw file every few minutes of waiting.** A change to the format, for something only the
 next start of the app needs.
+
+**Remembering a new segment only once its header is written.** A kill between the two would leave the
+stopped segment remembered while a new one already continues it, so a later resume would make two
+segments that continue it, listed apart.
