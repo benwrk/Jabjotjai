@@ -59,9 +59,10 @@ class RecordingWithFakeSensorTest {
 
     @After
     fun stopAnyRecording() {
-        // A test that failed while holding a stream quiet must not leave it quiet for the next, nor
+        // A stream a test held quiet, or a disconnect it drew out, must not be left so for the next, nor
         // the screen off.
         for (stream in STREAMS) sensor.release(stream)
+        sensor.disconnectMs = 0L
         DisplaySettingsStore.update { it.copy(hideHeartRateOnLockScreen = false) }
         wakeAndUnlock()
         val running = Capture.state.value as? CaptureState.Running ?: return
@@ -288,6 +289,8 @@ class RecordingWithFakeSensorTest {
             assertEquals(file, (Capture.state.value as? CaptureState.Running)?.file)
         }
 
+        // An ending long enough for the service to be looked at several times during it.
+        sensor.disconnectMs = ENDING_MS
         Capture.stop(context)
         Capture.appOnScreen(context)
         await("the segment to end") {
@@ -348,6 +351,7 @@ class RecordingWithFakeSensorTest {
         const val POLL_MS = 100L
         const val DROPOUT_MS = 3_000L
         const val NOTIFICATION_WAIT_MS = 3_000L
+        const val ENDING_MS = 2_000L
 
         /** How long after the 10 s a silence may be written: the check runs about once a second. */
         const val CHECK_SLACK_NS = 2_000_000_000L

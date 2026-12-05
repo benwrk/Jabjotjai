@@ -129,6 +129,10 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
      */
     private val held: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
+    /** How long disconnecting keeps its caller waiting, which draws out a segment's ending as much. */
+    @Volatile
+    var disconnectMs = 0L
+
     /** When replaying began, on the device's monotonic clock; the reference's first frame is due then. */
     @Volatile
     private var replayStartNs = 0L
@@ -147,6 +151,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     }
 
     override fun disconnectFromDevice(identifier: String) {
+        Thread.sleep(disconnectMs)
         connected = false
         reportDisconnection()
     }
