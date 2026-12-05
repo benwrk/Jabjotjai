@@ -93,6 +93,15 @@ internal class FineScrub {
         return true
     }
 
+    /**
+     * The drag has ended. Until the next touch, the knob goes wherever it is next told, as a key or
+     * a screen reader moves it, rather than by the speed the drag ended at.
+     */
+    fun end() {
+        finger = null
+        heightDp = 0f
+    }
+
     /** The finger is now at [fraction] along the timeline. Returns where the knob goes. */
     fun along(fraction: Float): Float {
         val last = finger

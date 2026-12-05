@@ -469,7 +469,13 @@ private fun Timeline(
             state = state,
             // The slider gives the finger's place; the knob goes where the speed takes it.
             onValueChange = { onValueChange(scrub.along(it)) },
-            onValueChangeFinished = onValueChangeFinished,
+            // A key or a screen reader moves the slider too, with no finger and so no height. Ended
+            // here rather than when the finger lifts: the slider applies each movement after the
+            // pointer event that brought it, so one can still arrive after the lift.
+            onValueChangeFinished = {
+                scrub.end()
+                onValueChangeFinished()
+            },
             enabled = enabled,
             colors = colors,
             // The thumb and the track each fill the slider's height, so that the dot and the line are

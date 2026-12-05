@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasStateDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -202,6 +204,20 @@ class TimelineTest {
         // The knob's place is a float, so the end is read to the millisecond.
         assertEquals("knob at the end", LENGTH_NS.toDouble(), scrubs.last().toDouble(), 1e6)
         lift()
+    }
+
+    /**
+     * A drag let go of high above the timeline, then the knob moved by a screen reader, as a key moves
+     * it too: it goes where it is told, not an eighth of the way there from where the finger was.
+     */
+    @Test
+    fun afterAFineDragAScreenReaderPutsTheKnobWhereItSays() {
+        show()
+        pressAndSlide(upDp = 200f)
+        lift()
+        rule.onNodeWithContentDescription("Recording timeline").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        rule.waitForIdle()
+        assertEquals("knob at a quarter", LENGTH_NS / 4.0, scrubs.last().toDouble(), 1e6)
     }
 
     private companion object {

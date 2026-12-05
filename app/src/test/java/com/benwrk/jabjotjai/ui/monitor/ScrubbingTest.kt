@@ -124,6 +124,21 @@ class ScrubbingTest {
         assertEquals(0.41f, scrub.along(0.48f), within)
     }
 
+    /**
+     * A drag let go of high up leaves no height behind it: a key or a screen reader then moving the
+     * knob to a place puts it there, rather than an eighth of the way from where the finger was.
+     */
+    @Test
+    fun afterADragEndsTheKnobGoesWhereItIsNextTold() {
+        val scrub = grabbedAt(0.5f)
+        scrub.moveTo(200f)
+        scrub.along(0.9f)
+        scrub.end()
+        assertEquals(ScrubSpeed.FULL, scrub.speed)
+        assertEquals(0.25f, scrub.along(0.25f), within)
+        assertEquals(0.26f, scrub.along(0.26f), within)
+    }
+
     @Test
     fun aNewTouchStartsAgainUnderTheFinger() {
         val scrub = grabbedAt(0.5f)
