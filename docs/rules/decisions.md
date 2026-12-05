@@ -21,8 +21,9 @@ Which home depends on what the fact is **about**:
   an always-in-force constraint into `AGENTS.md`, an area-specific one into `docs/rules/`, a
   durable fact into `docs/memories/`, a decision into `docs/decisions/`, outstanding work into
   `docs/backlog.md`, a fault left as it is into `docs/wont-fix.md`, a dated finding about the
-  sensor, a device or the data, what was measured and how, into `docs/observations/`. It is then
-  corrected by the same commit that invalidates it, and everyone who clones the repo sees it.
+  sensor, a device or the data, what was measured and how, into `docs/observations/`. One that a
+  decision rests on goes into that decision, under Evidence, from the start. It is then corrected
+  by the same commit that invalidates it, and everyone who clones the repo sees it.
 - **About one machine or operator**: SDK locations, which device is attached, personal
   preferences. Into the config file that already owns it (`local.properties`, the user-level
   agent settings), **not** into the repository, which would make it state something untrue of
