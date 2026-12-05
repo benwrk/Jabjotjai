@@ -69,8 +69,12 @@ internal fun ComposeContentTestRule.assertTextIsWhole(bar: String, case: String,
         node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         val layout = layouts.single()
         val text = layout.layoutInput.text.text
-        val lines = layout.multiParagraph
-        assertFalse("$case: \"$text\" is cut off, ${lines.width} by ${lines.height} in ${layout.size}", layout.hasVisualOverflow)
+        // From its lines, since hasVisualOverflow is true of any plain text with room to spare: its result is
+        // laid out again as wide as it was allowed to be (`ParagraphLayoutCache`, Compose BOM 2026.11.01 source,
+        // read 2026-12-05).
+        val across = (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
+        val down = layout.multiParagraph.height
+        assertTrue("$case: \"$text\" is cut off, $across by $down in ${layout.size}", across <= layout.size.width + 1 && down <= layout.size.height + 1)
         assertTrue("$case: \"$text\" is on ${layout.lineCount} lines", layout.lineCount == 1 || mayWrap(text))
         val at = node.bounds()
         assertTrue("$case: \"$text\" at $at is past the bar at $sides", at.left >= sides.left - 1 && at.right <= sides.right + 1)

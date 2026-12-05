@@ -149,7 +149,7 @@
     <!-- Where the playhead is, then how long the recording is, both in words: "4 minutes 2 seconds into 1 hour". -->
     <string name="spoken_timeline_at">%1$s into %2$s</string>
     <string name="spoken_time_behind">%1$s behind live, in a recording of %2$s</string>
-    <string name="spoken_speed">Playback speed %1$s</string>
+    <string name="spoken_speed">Speed %1$s</string>
 
     <string name="display_open">Display settings</string>
     <string name="display_title">Display</string>

@@ -121,7 +121,7 @@ class PlaybackBarTargetsTest {
         val timeline = rule.onNodeWithContentDescription("Recording timeline")
         timeline.assert(hasStateDescription("Live"))
         val button = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        rule.onNodeWithContentDescription("Playback speed 1×").assert(button)
+        rule.onNodeWithContentDescription("Speed 1×").assert(button)
         rule.onNodeWithContentDescription("0 seconds behind live, in a recording of 2 minutes").assert(button)
         rule.onNode(hasText("LIVE")).assert(button)
 

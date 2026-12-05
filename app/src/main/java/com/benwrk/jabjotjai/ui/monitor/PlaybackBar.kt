@@ -46,6 +46,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -216,12 +217,20 @@ fun PlaybackBar(
                     // Right-aligned, so the digits line up when the time above has a minus.
                     horizontalAlignment = Alignment.End,
                 ) {
-                    Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
+                    // Said in words by the description, which a screen reader would otherwise follow with these.
+                    Text(
+                        time.inCells(TIME_CELLS),
+                        color = MonitorColors.Secondary,
+                        fontFamily = MonitorMono,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
                     Text(
                         elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
                         color = MonitorColors.Faint,
                         fontFamily = MonitorMono,
                         style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clearAndSetSemantics { },
                     )
                 }
             },
@@ -549,7 +558,7 @@ private fun JumpButton(icon: Int, description: String, enabled: Boolean, onClick
                 fontSize = secondsSize,
                 lineHeight = secondsSize,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics { },
             )
         }
     }

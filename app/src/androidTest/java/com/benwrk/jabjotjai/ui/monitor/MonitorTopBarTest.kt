@@ -114,9 +114,9 @@ class MonitorTopBarTest {
         assertTrue("the clock reads \"$clock\", not a US English date and 12-hour time", clock.contains('/') && (clock.contains("AM") || clock.contains("PM")))
     }
 
-    /** What the clock shows, with the device's battery, which is under it and says what it is with it. */
+    /** What a screen reader hears the clock say, which is what it shows, with the device's battery, which is under it. */
     private fun clock(): String = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock), substring = true).fetchSemanticsNode()
-        .config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString()
+        .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
 
     private fun bounds(tip: Int): DpRect = rule.onNodeWithContentDescription(context.getString(tip), substring = true).getUnclippedBoundsInRoot()
 

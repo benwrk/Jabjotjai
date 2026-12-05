@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -70,7 +71,7 @@ fun WithTip(
             .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE),
         contentAlignment = Alignment.Center,
     ) {
-        content()
+        Box(Modifier.clearAndSetSemantics { }) { content() }
         if (shown) {
             val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
             val close = {
