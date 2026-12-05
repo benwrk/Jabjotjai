@@ -10,6 +10,7 @@ date: 2026-12-01
 # 0048 — CI runs the instrumented tests and the interruptions script on one API 36 emulator it starts itself, not on a Gradle Managed Device
 
 Amends: `0021`
+Amended by: `0060`
 
 ## Context
 

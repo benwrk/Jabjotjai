@@ -474,7 +474,7 @@ jobs:
           echo $! > "$RUNNER_TEMP/emulator.pid"
 
       - name: Build the app and its instrumented tests
-        run: ./gradlew assembleDebug assembleDebugAndroidTest
+        run: ./gradlew assembleDebug assembleDebugAndroidTest assembleRelease
 
       # Waits up to 10 minutes for the emulator to say it has booted, and stops at once if its
       # process ends first. Then keeps its screen on for the rest of the job, and enlarges logcat's
@@ -529,6 +529,8 @@ jobs:
       # the emulator. It runs even when the instrumented tests failed, so each reports on its own.
       # A failure that ended the system left the package service unreachable ("cmd: Can't find
       # service: package", 2026-12-01), so the script first waits up to 5 minutes for it to answer.
+      # It drives the release build, the one users install, whose libraries R8 rewrites; the
+      # instrumented tests have run the debug build (decision 0060).
       - name: Drive a recording through its interruptions
         if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
         run: |
@@ -540,7 +542,7 @@ jobs:
             fi
             sleep 5
           done
-          sh scripts/interruptions.sh "$SERIAL" app/build/outputs/apk/debug/app-debug.apk
+          sh scripts/interruptions.sh "$SERIAL" app/build/outputs/apk/release/app-release.apk
 
       # A test whose assumption fails is skipped and passes, so the tasks above can succeed without
       # having checked anything. This reads their JUnit results: the instrumented tests must have run
