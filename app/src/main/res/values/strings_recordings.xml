@@ -155,8 +155,11 @@
     <string name="selection_all">Select all</string>
     <string name="bin_selected_restore">Restore the selected recordings</string>
     <string name="bin_selected_delete">Delete the selected recordings permanently</string>
-    <!-- Asked before deleting one or more recordings permanently. -->
+    <!-- Asked before deleting one or more recordings permanently: one named by when it started, with its
+         date, and its length, such as "28 Nov 2026 23:50" and "7h01m"; one that cannot be read; several. -->
     <string name="bin_confirm_delete_title">Delete permanently?</string>
+    <string name="bin_confirm_delete_one">The recording from %1$s, %2$s long, will be removed from this device and cannot be restored.</string>
+    <string name="bin_confirm_delete_unreadable">The recording that cannot be read will be removed from this device and cannot be restored.</string>
     <plurals name="bin_confirm_delete_body">
         <item quantity="one">The recording will be removed from this device and cannot be restored.</item>
         <item quantity="other">%1$d recordings will be removed from this device and cannot be restored.</item>

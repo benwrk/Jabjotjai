@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.recordings.DeletedRecording
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
@@ -147,10 +152,21 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
     confirming?.takeIf { pageShown }?.let { asked ->
         val count = asked.chosen.size
         val empty = asked is BinConfirmation.Empty
+        val resources = LocalResources.current
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(stringResource(if (empty) R.string.bin_confirm_empty_title else R.string.bin_confirm_delete_title)) },
-            text = { Text(pluralStringResource(if (empty) R.plurals.bin_confirm_empty_body else R.plurals.bin_confirm_delete_body, count, count)) },
+            text = {
+                if (empty) {
+                    Text(pluralStringResource(R.plurals.bin_confirm_empty_body, count, count))
+                } else {
+                    val spoken = deletePermanentlyBody(context, asked.chosen) { Durations.spoken(resources, it) }
+                    Text(
+                        deletePermanentlyBody(context, asked.chosen) { Durations.short(resources, it) },
+                        modifier = Modifier.semantics { contentDescription = spoken },
+                    )
+                }
+            },
             confirmButton = {
                 DestructiveTextButton(stringResource(if (empty) R.string.bin_empty_all else R.string.bin_delete_permanently), onClick = {
                     confirming = null
@@ -249,6 +265,18 @@ private fun BinEntry(
             modifier = Modifier.padding(horizontal = spacing.medium),
         )
     }
+}
+
+/**
+ * What deleting [chosen] permanently removes, as its dialog says it, each length written by [length]:
+ * one recording by when it started, with its date, and how long it is, since its icon sits beside the
+ * next row's and a tap one row off would otherwise be confirmed blind; one that cannot be read as
+ * such; several by their count, each having been chosen by its own checkbox.
+ */
+internal fun deletePermanentlyBody(context: Context, chosen: List<DeletedRecording>, length: (Long) -> String): String {
+    val one = chosen.singleOrNull() ?: return context.resources.getQuantityString(R.plurals.bin_confirm_delete_body, chosen.size, chosen.size)
+    val recording = one.contents.recordings.firstOrNull() ?: return context.getString(R.string.bin_confirm_delete_unreadable)
+    return context.getString(R.string.bin_confirm_delete_one, RecordingText.dateAndTime(context, recording.startWallMs), length(recording.durationMs))
 }
 
 /** What the bin asks before it acts, and on which recordings: only what cannot be undone. */
