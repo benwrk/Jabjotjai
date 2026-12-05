@@ -42,5 +42,7 @@ tests would need keep rules, and the build tested would not be the one released.
 
 - What the release build does with a sensor's frames is still seen only with a sensor, since none
   sends anything on the emulator. A short recording with the release build before publishing covers it.
-- The emulator job builds the release variant too, which costs it an R8 run.
+- The emulator job builds the release variant too, which costs it an R8 run. It leaves out lint's
+  check of the release build, which building it would also run, since the build job runs that
+  check on the same commit.
 - Decisions `0011` and `0048` gain `Amended by: 0060`.
