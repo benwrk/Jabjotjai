@@ -175,15 +175,104 @@ fun heldTrendScale(held: Pair<Int, Int>?, extent: Pair<Int, Int>, step: Int, min
 const val HOLD_SLACK_STEPS = 2
 
 /**
- * One trace's automatic scale, kept from one frame to the next by [heldTrendScale]. While there is
- * nothing to fit, it draws nothing and keeps the scale it had for when values come back.
+ * The [trendExtent] of the values of some trends after [fromNs] and up to [toNs], and how far that
+ * window can move on before the points in it change: until its start reaches [leavesAtNs], the
+ * earliest point in it, which then leaves, or its end reaches [entersAtNs], the earliest point after
+ * it, which then enters. Each is [Long.MAX_VALUE] where there is no such point.
  */
-class TrendScaleHold {
+internal class TrendWindow(val fromNs: Long, val toNs: Long, val extent: Pair<Int, Int>?, val leavesAtNs: Long, val entersAtNs: Long) {
+
+    /**
+     * Whether the window after [fromNs] and up to [toNs] holds the same points as this one: it starts
+     * and ends no earlier than this one, and no point has left or entered it since.
+     */
+    fun holdsTheSamePoints(fromNs: Long, toNs: Long): Boolean =
+        fromNs >= this.fromNs && toNs >= this.toNs && fromNs < leavesAtNs && toNs < entersAtNs
+}
+
+/** [trendExtent] for the window after [fromNs] and up to [toNs], with how far it can move on before it may change (see [TrendWindow]). */
+internal fun trendWindow(trends: List<TrendSnapshot>, fromNs: Long, toNs: Long, filter: TrendFilter): TrendWindow {
+    var leavesAtNs = Long.MAX_VALUE
+    var entersAtNs = Long.MAX_VALUE
+    // Every point, breaks and values the filter leaves out included, since any of them may decide
+    // the extent, and a point's leaving or entering is what is looked for, not its value.
+    for (trend in trends) {
+        for (i in 0 until trend.size) {
+            val t = trend.tNs[i]
+            if (t > toNs) {
+                if (t < entersAtNs) entersAtNs = t
+            } else if (t > fromNs && t < leavesAtNs) {
+                leavesAtNs = t
+            }
+        }
+    }
+    return TrendWindow(fromNs, toNs, trendExtent(trends, fromNs, toNs, filter), leavesAtNs, entersAtNs)
+}
+
+/**
+ * One trace's automatic scale, kept from one frame to the next by [heldTrendScale], and shared by its
+ * rows and the cog menu. While there is nothing to fit, it draws nothing and keeps the scale it had
+ * for when values come back.
+ *
+ * [rangeFor] works the values in view out again only when they may have changed: when a value has
+ * arrived, the filter has changed, or a value has left or entered the window as it moves, which at
+ * a heart rate's pace is about twice a second. Otherwise every row of the trace, at every display
+ * frame, takes the scale worked out last. Worked out at each row and frame, the scale of an RR trace
+ * of five rows at an hour each, with 40,000 values, took 1.3 ms a row, 6.5 ms of the 8.3 ms a frame
+ * has at 120 Hz (timed on a desktop's JVM by a review of the monitor, 2026-12-05; not on a phone).
+ *
+ * @param window how the values in view are found, which a test counts
+ */
+class TrendScaleHold internal constructor(private val window: (List<TrendSnapshot>, Long, Long, TrendFilter) -> TrendWindow) {
+
+    constructor() : this(::trendWindow)
+
     private var held: Pair<Int, Int>? = null
+
+    /** What [rangeFor] last worked out, and from what. */
+    private var last: Worked? = null
+
+    private class Worked(
+        val trends: List<TrendSnapshot>,
+        val filter: TrendFilter,
+        val step: Int,
+        val minRange: Int,
+        val window: TrendWindow,
+        val range: Pair<Int, Int>?,
+    )
 
     /** The scale to draw at, for values whose lowest and highest are [extent]; null for none. */
     fun next(extent: Pair<Int, Int>?, step: Int, minRange: Int): Pair<Int, Int>? {
         if (extent == null) return null
         return heldTrendScale(held, extent, step, minRange).also { held = it }
     }
+
+    /**
+     * The scale to draw [trends] at, fitted to those of their values after [fromNs] and up to [toNs]
+     * that [filter] counts, at [step] and [minRange]: as [next] would give for their [trendExtent],
+     * worked out again only if the values may have changed since it last was.
+     */
+    fun rangeFor(trends: List<TrendSnapshot>, fromNs: Long, toNs: Long, filter: TrendFilter, step: Int, minRange: Int): Pair<Int, Int>? {
+        val worked = last
+        if (worked != null &&
+            worked.filter == filter &&
+            worked.step == step &&
+            worked.minRange == minRange &&
+            sameValues(worked.trends, trends) &&
+            worked.window.holdsTheSamePoints(fromNs, toNs)
+        ) {
+            return worked.range
+        }
+        val found = window(trends, fromNs, toNs, filter)
+        return next(found.extent, step, minRange).also { last = Worked(trends, filter, step, minRange, found, it) }
+    }
+
+    /**
+     * Whether [a] and [b] hold the same points. A series only ever grows and nothing below its end
+     * changes (see [TrendSeries]), and each snapshot of one shares its arrays until they grow, so the
+     * same arrays at the same size are the same points, though the reading that holds them is new
+     * with every line read.
+     */
+    private fun sameValues(a: List<TrendSnapshot>, b: List<TrendSnapshot>): Boolean =
+        a.size == b.size && a.indices.all { a[it].tNs === b[it].tNs && a[it].size == b[it].size }
 }

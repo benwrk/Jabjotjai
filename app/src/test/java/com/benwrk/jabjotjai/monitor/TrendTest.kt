@@ -1,7 +1,11 @@
 package com.benwrk.jabjotjai.monitor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.random.Random
 
 class TrendTest {
 
@@ -176,6 +180,125 @@ class TrendTest {
         assertEquals(8, changes(afresh))
         assertEquals(0, changes(held))
         assertEquals(40 to 80, held.first())
+    }
+
+    /**
+     * Every row of a trace worked its scale out from all the values in view, sorting them, at every
+     * display frame. Now the rows of one frame share one look at the values, and a frame looks again
+     * only once a value has arrived, left or entered.
+     */
+    @Test
+    fun aHoldLooksAtTheValuesAgainOnlyOnceTheyMayHaveChanged() {
+        var looks = 0
+        val hold = TrendScaleHold { trends, fromNs, toNs, filter ->
+            looks++
+            trendWindow(trends, fromNs, toNs, filter)
+        }
+        val second = 1_000_000_000L
+        val series = TrendSeries()
+        for (s in 0..120) series.append(s * second, 900 + s % 7 * 10)
+        val trends = listOf(series.snapshot())
+        val trace = ChartTrace(TraceSignal.RR, rows = 5, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_1)
+        val filter = DisplaySettings().rrFilter
+        // The strip shows five minutes back from the playhead: from 60.5 s, every value is in view.
+        val now = 60 * second + second / 2
+        repeat(5) { trace.trendRangeAt(trends, now, filter, hold) }
+        assertEquals("five rows of one frame", 1, looks)
+        // Frames 16 ms apart, until the next value, at 61 s, comes into view.
+        for (frame in 1..30) trace.trendRangeAt(trends, now + frame * 16_000_000L, filter, hold)
+        assertEquals("frames before a value enters", 1, looks)
+        trace.trendRangeAt(trends, 61 * second, filter, hold)
+        assertEquals("a value entering", 2, looks)
+        // The same values, read again with the next line: a new reading of the same points.
+        trace.trendRangeAt(listOf(series.snapshot()), 61 * second, filter, hold)
+        assertEquals("the same points in a new reading", 2, looks)
+        series.append(121 * second, 950)
+        trace.trendRangeAt(listOf(series.snapshot()), 61 * second, filter, hold)
+        assertEquals("a value arriving", 3, looks)
+        trace.trendRangeAt(listOf(series.snapshot()), 61 * second, filter.copy(robust = !filter.robust), hold)
+        assertEquals("the filter changing", 4, looks)
+    }
+
+    /**
+     * Whatever the playhead does, the scale is the one the hold gave when it looked at the values at
+     * every frame: playing at each speed, a value leaving the left of the strip or entering at its
+     * right, jumping back and forward, new values arriving as at live, and the filter changing.
+     */
+    @Test
+    fun aHoldGivesTheScaleItGaveWhenItLookedAtEveryFrame() {
+        val second = 1_000_000_000L
+        val random = Random(20261205)
+        // Twenty minutes of RR intervals rising and falling between about 450 and 1,250 ms every seven
+        // minutes, so the scale has to follow them, with a stray now and then, a stretch without
+        // contact and breaks.
+        val times = mutableListOf<Long>()
+        val values = mutableListOf<Int>()
+        var t = 0L
+        while (t < 20 * 60 * second) {
+            t += 600_000_000L + random.nextLong(800_000_000L)
+            times += t
+            values += when {
+                random.nextInt(200) == 0 -> TrendSnapshot.BREAK
+                random.nextInt(50) == 0 -> 1_500 + random.nextInt(4_000)
+                else -> (850 + 350 * sin(2 * PI * t / (7 * 60 * second))).toInt() + random.nextInt(-50, 50)
+            }
+        }
+        val trace = ChartTrace(TraceSignal.RR, rows = 2, display = TraceDisplay.SWEEP, span = TrendSpan.MIN_1)
+        val steps = TraceSignal.RR.rangeSteps!!
+        var filter = DisplaySettings().rrFilter
+        val series = TrendSeries()
+        var added = 0
+
+        // Values up to the playhead, as at live, where the series grows as it plays.
+        fun growTo(nowNs: Long) {
+            while (added < times.size && times[added] <= nowNs) {
+                if (values[added] == TrendSnapshot.BREAK) {
+                    series.breakAt(times[added])
+                } else {
+                    series.append(times[added], values[added], contact = times[added] !in 300 * second..330 * second)
+                }
+                added++
+            }
+        }
+        val hold = TrendScaleHold()
+        var everyFrameHeld: Pair<Int, Int>? = null
+        var frames = 0
+        val scales = mutableSetOf<Pair<Int, Int>?>()
+        fun frame(nowNs: Long) {
+            val trends = listOf(series.snapshot())
+            val extent = trendExtent(trends, trace.trendStrip(nowNs).fromNs, nowNs, filter)
+            if (extent != null) everyFrameHeld = heldTrendScale(everyFrameHeld, extent, steps.step, steps.minRange)
+            val expected = if (extent == null) null else everyFrameHeld
+            assertEquals("at $nowNs ns", expected, trace.trendRangeAt(trends, nowNs, filter, hold))
+            scales += expected
+            frames++
+        }
+
+        var now = 0L
+        // Live, at 60 frames a second, for four minutes, the series growing as it goes.
+        while (now < 240 * second) {
+            now += 16_666_667L
+            growTo(now)
+            frame(now)
+        }
+        growTo(Long.MAX_VALUE)
+        // Back two minutes, then played at 8×, with the stretch without contact passing through.
+        now -= 120 * second
+        while (now < 400 * second) {
+            now += 8 * 16_666_667L
+            frame(now)
+        }
+        // Forward ten minutes, at 0.5×, the filter changing part-way.
+        now += 600 * second
+        val until = now + 30 * second
+        while (now < until) {
+            now += 8_333_333L
+            if (now > until - 15 * second) filter = filter.copy(robust = !filter.robust, ceiling = null)
+            frame(now)
+        }
+        assertTrue("$frames frames", frames > 10_000)
+        // The scale moved, so a scale kept too long would have been seen.
+        assertTrue("$scales", scales.size >= 4)
     }
 
     @Test
