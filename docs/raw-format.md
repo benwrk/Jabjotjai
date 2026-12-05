@@ -77,9 +77,9 @@ A segment the app did not end itself, because the operating system stopped its p
 `files/raw/<segment>.ending.json` beside such a file, saying how it ended (see "Schema 1.2"), and
 the file itself stays as it was.
 
-A recording is resumed into a new segment, whose header names the one it continues. Until app 0.12
-only a segment without an `end` record was ever continued; later apps also continue one whose `end`
-has the reason `error` or `service_destroyed` (decision `0058`), never one with `user_stop`.
+A recording is resumed into a new segment, whose header names the one it continues. Up to app 0.12
+that is always a segment without an `end` record; later apps also continue one whose `end` has the
+reason `error` or `service_destroyed` (decision `0058`), never one with `user_stop`.
 
 From app 0.8, a recording the user deletes, the files of every segment it was resumed into with
 their ending notes, is moved unchanged to the bin, `files/bin/<segment>/`, named by its first
