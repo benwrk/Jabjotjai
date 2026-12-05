@@ -21,6 +21,7 @@ import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
+import com.benwrk.jabjotjai.monitor.EarlierDropouts
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
@@ -28,7 +29,7 @@ import com.benwrk.jabjotjai.monitor.RunningSegmentReader
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.beepAtBeats
 import com.benwrk.jabjotjai.monitor.beepGain
-import com.benwrk.jabjotjai.monitor.earlierSegments
+import com.benwrk.jabjotjai.monitor.earlierDropouts
 import com.benwrk.jabjotjai.monitor.malformedLineLogger
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.raw.Device
@@ -550,7 +551,7 @@ class CaptureService : Service() {
         launch(Dispatchers.IO) {
             val earlier = countEarlierDropoutsOf(file)
             // Not once the recording has ended, which cancels this while the files are still being read.
-            if (earlier != null && isActive) live.earlier(earlier)
+            if (isActive) live.earlier(earlier)
         }
         try {
             reader.read { snapshot -> live.read(snapshot, readError = null) }
@@ -570,7 +571,7 @@ class CaptureService : Service() {
     private class LivePublisher(private val timeline: CaptureTimeline) {
         private var own = MonitorSnapshot.EMPTY
         private var readError: String? = null
-        private var earlier: Dropouts? = null
+        private var earlier: EarlierDropouts? = null
 
         @Synchronized
         fun read(snapshot: MonitorSnapshot, readError: String?) {
@@ -580,7 +581,7 @@ class CaptureService : Service() {
         }
 
         @Synchronized
-        fun earlier(dropouts: Dropouts) {
+        fun earlier(dropouts: EarlierDropouts) {
             earlier = dropouts
             Capture.publishLive(LiveReading.of(own, readError, timeline, earlier))
         }
@@ -588,29 +589,30 @@ class CaptureService : Service() {
 
     /**
      * What the segments [file]'s segment continues lost to dropouts, every one back to the
-     * recording's first, each read once and then kept (see [DropoutCounts]); none for a segment
-     * that continues nothing, and null if its header cannot be read, so its earlier segments
-     * cannot be found. A segment that cannot be read is left out, as its trend rows count it as not
-     * read (see [readEarlierTrends]).
+     * recording's first, each read once and then kept (see [DropoutCounts], [earlierDropouts]);
+     * none for a segment that continues nothing. A segment that cannot be read, or [file]'s own
+     * header, so that its earlier segments cannot be found, is a failure, which Main's card and the
+     * recording's page say as dropouts not known. A failure here is never thrown into the
+     * segment's own reading, which it would end.
      */
-    private fun countEarlierDropoutsOf(file: File): Dropouts? {
-        val header = runCatching { RawReader(file).header() }.getOrNull() ?: return null
-        val directory = file.parentFile ?: return null
-        if (header.continues == null) return Dropouts.NONE
-        val counts = RecordingStorage.dropoutCounts(this)
-        val startedNs = SystemClock.elapsedRealtimeNanos()
-        val chain = earlierSegments(directory, header, historyNs = null)
-        val total = chain.segments.fold(Dropouts.NONE) { total, (earlierFile, _) ->
-            try {
-                total + counts.of(earlierFile)
-            } catch (e: IOException) {
-                Log.w(TAG, "cannot count the dropouts of ${earlierFile.name}", e)
-                total
-            }
+    private fun countEarlierDropoutsOf(file: File): EarlierDropouts = try {
+        val header = RawReader(file).header() ?: throw IOException("${file.name} has no complete first line")
+        val directory = file.parentFile ?: throw IOException("${file.name} has no directory to find its earlier segments in")
+        if (header.continues == null) {
+            EarlierDropouts.Counted(Dropouts.NONE)
+        } else {
+            val counts = RecordingStorage.dropoutCounts(this)
+            val startedNs = SystemClock.elapsedRealtimeNanos()
+            val earlier = earlierDropouts(directory, header, counts::of)
+            val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
+            Log.i(TAG, "counted the dropouts of the earlier segments in $ms ms: $earlier")
+            earlier
         }
-        val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
-        Log.i(TAG, "counted ${total.count} dropouts in ${chain.segments.size} earlier segments in $ms ms")
-        return total
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "cannot count the dropouts of the segments ${file.name} continues", e)
+        EarlierDropouts.Failed(Dropouts.NONE, e.message ?: e.toString())
     }
 
     /**

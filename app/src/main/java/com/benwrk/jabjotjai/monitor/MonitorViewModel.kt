@@ -311,7 +311,7 @@ class MonitorViewModel private constructor(application: Application, private val
         val timeline = live.timeline ?: return null
         val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.segment == header.segment }?.segments.orEmpty()
         val inThoseRead = earlier.sumOf { it.dropouts }
-        val beforeThoseRead = ((live.earlierDropouts?.count ?: inThoseRead) - inThoseRead).coerceAtLeast(0)
+        val beforeThoseRead = ((live.earlierDropouts?.counted?.count ?: inThoseRead) - inThoseRead).coerceAtLeast(0)
         val running = PlayedSegment(file, shiftNs = 0, header.start.monoNs, timeline, growing = true, dropoutsBefore = beforeThoseRead + inThoseRead)
         val segments = earlier.played(dropoutsBefore = beforeThoseRead) + running
         return PlayedRecording(header, segments.first().startNs, segments)

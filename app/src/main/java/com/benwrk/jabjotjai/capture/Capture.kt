@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
+import com.benwrk.jabjotjai.monitor.EarlierDropouts
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.after
@@ -40,35 +41,40 @@ sealed interface CaptureState {
  * @param snapshot the running segment as read so far, with [earlierDropouts] already in its dropouts
  * @param readError why the reader stopped, if the raw file could not be read
  * @param earlierDropouts what the segments the running one continues lost to dropouts, every one of
- *   them, once counted; null until then, and for a segment that continues none
+ *   them, once counted, or that one could not be read; null until then
  */
 data class LiveReading(
     val snapshot: MonitorSnapshot,
     val readError: String?,
     val timeline: CaptureTimeline? = null,
-    val earlierDropouts: Dropouts? = null,
+    val earlierDropouts: EarlierDropouts? = null,
 ) {
     /**
      * What the running recording has lost to dropouts by [nowMonoNs], one going on counted up to then,
-     * as a row says it of a finished one; being counted while the segments the running one continues
-     * have not been yet.
+     * as a row says it of a finished one: being counted while the segments the running one continues
+     * have not been yet, and not known where one of them could not be read, as a row whose file could
+     * not be read says it.
      */
-    fun dropouts(nowMonoNs: Long): RecordingDropouts = if (snapshot.header?.continues != null && earlierDropouts == null) {
-        RecordingDropouts.Counting
-    } else {
-        RecordingDropouts.Counted(Dropouts(snapshot.dropouts, snapshot.dropoutsLostNs(nowMonoNs)))
+    fun dropouts(nowMonoNs: Long): RecordingDropouts = when (val earlier = earlierDropouts) {
+        is EarlierDropouts.Failed -> RecordingDropouts.Failed(earlier.message)
+
+        null -> if (snapshot.header?.continues != null) RecordingDropouts.Counting else counted(nowMonoNs)
+
+        is EarlierDropouts.Counted -> counted(nowMonoNs)
     }
+
+    private fun counted(nowMonoNs: Long) = RecordingDropouts.Counted(Dropouts(snapshot.dropouts, snapshot.dropoutsLostNs(nowMonoNs)))
 
     companion object {
         val EMPTY = LiveReading(MonitorSnapshot.EMPTY, readError = null)
 
         /**
-         * The running segment's reading, [own], with [earlierDropouts] added to its dropouts, so the
-         * count the monitor, the notification and Main's card show is the whole recording's
-         * (decision `0065`).
+         * The running segment's reading, [own], with what [earlierDropouts] counted added to its
+         * dropouts, so the count the monitor, the notification and Main's card show is the whole
+         * recording's (decision `0065`), or as much of it as could be read.
          */
-        fun of(own: MonitorSnapshot, readError: String?, timeline: CaptureTimeline?, earlierDropouts: Dropouts?): LiveReading =
-            LiveReading(own.after(earlierDropouts), readError, timeline, earlierDropouts)
+        fun of(own: MonitorSnapshot, readError: String?, timeline: CaptureTimeline?, earlierDropouts: EarlierDropouts?): LiveReading =
+            LiveReading(own.after(earlierDropouts?.counted), readError, timeline, earlierDropouts)
     }
 }
 

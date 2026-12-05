@@ -125,8 +125,10 @@ from the file as it is.
   10 and 11, 0.12 items 2 and 4, and 0.13 items 20 and 23 name the gap count or what a recording lost.
 - The first time Main is opened after this, every finished segment is read once in the background,
   newest recording first; its row says what its dropouts lost once that is done.
-- A segment that cannot be read is left out of the count the monitor and notification show, as its
-  trend rows count it as not read.
+- An earlier segment of the running recording that cannot be read is left out of the count the
+  monitor and the notification show, which hold the most that is known, while Main's card and the
+  recording's page say its dropouts are not known, as a finished recording's row does. One whose
+  file is not on the device is left out as a recording's missing beginning is, without a failure.
 - `README.md` names the gap count, and changes with the release that brings this.
 
 ## Undoing it

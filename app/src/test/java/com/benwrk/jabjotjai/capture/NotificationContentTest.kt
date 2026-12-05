@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.EarlierDropouts
 import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
@@ -16,6 +17,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Dropouts
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,10 +66,35 @@ class NotificationContentTest {
         val now = startMonoNs + 2 * second
         val notCountedYet = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = null)
         assertEquals(1, NotificationContent.of(notCountedYet.snapshot, now, readFailed = false, screenOn = true).dropouts)
-        val counted = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = Dropouts(count = 3, lostNs = 60 * second))
+        val earlier = EarlierDropouts.Counted(Dropouts(count = 3, lostNs = 60 * second))
+        val counted = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = earlier)
         assertEquals(4, NotificationContent.of(counted.snapshot, now, readFailed = false, screenOn = true).dropouts)
         assertEquals(62 * second, counted.snapshot.dropoutsLostNs(now))
-        assertEquals(Dropouts(count = 3, lostNs = 60 * second), counted.earlierDropouts)
+        assertEquals(RecordingDropouts.Counted(Dropouts(count = 4, lostNs = 62 * second)), counted.dropouts(now))
+    }
+
+    /**
+     * What Main's card and the recording's page say of the running recording's dropouts: nothing while
+     * the segments it continues are being counted, and not known where one of them could not be read,
+     * as a finished recording's row says it. That case used to leave the segment out and give the rest
+     * as the recording's whole count.
+     */
+    @Test
+    fun theCardSaysTheDropoutsAreNotKnownWhereAnEarlierSegmentCouldNotBeRead() {
+        val own = snapshot().copy(dropouts = 1, dropoutsEndedLostNs = 5 * second)
+        val resumed = own.copy(header = own.header?.copy(continues = "20261127T110000Z-0000"))
+        val now = startMonoNs + 2 * second
+        assertEquals(RecordingDropouts.Counting, LiveReading.of(resumed, readError = null, timeline = null, earlierDropouts = null).dropouts(now))
+        // A segment that continues none has nothing earlier to wait for.
+        assertEquals(
+            RecordingDropouts.Counted(Dropouts(count = 1, lostNs = 5 * second)),
+            LiveReading.of(own, readError = null, timeline = null, earlierDropouts = null).dropouts(now),
+        )
+
+        val failed = LiveReading.of(resumed, readError = null, timeline = null, earlierDropouts = EarlierDropouts.Failed(Dropouts(2, 0), "read error"))
+        assertEquals(RecordingDropouts.Failed("read error"), failed.dropouts(now))
+        // The count on the monitor and in the notification still has what could be read.
+        assertEquals(3, NotificationContent.of(failed.snapshot, now, readFailed = false, screenOn = true).dropouts)
     }
 
     // The notification used to show the time since the start; it now shows the last RR interval
