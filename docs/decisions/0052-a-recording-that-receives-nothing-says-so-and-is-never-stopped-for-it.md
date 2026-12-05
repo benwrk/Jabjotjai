@@ -38,11 +38,13 @@ The owner chose this on 2026-12-01.
 What follows from it, chosen in building it:
 
 - **The notice goes once a frame arrives or the recording ends**, since it would no longer be true, and
-  is said again only after another 5 minutes with nothing.
+  is said again only after another 5 minutes with nothing. One left showing by a killed process goes when
+  the app next looks for a recording to resume: it would say that a stopped recording still runs.
 - **It stands beside a notice that a recording stopped or resumed**, rather than taking its place, so
   neither hides the other.
 - **Nothing is said of a raw file that cannot be read.** The app knows what was received from the file,
-  so a failed read does not mean that nothing was; the card and the notification say that instead.
+  so a failed read does not mean that nothing was; the card and the notification say that instead, and a
+  notice already given goes.
 
 ## Rejected
 
