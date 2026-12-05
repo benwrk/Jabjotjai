@@ -12,7 +12,7 @@ import java.io.File
 /** Which recordings the app resumes unasked when it is told it was updated, or opened after it was. */
 class UpdatedLatelyTest {
 
-    private val running = RunningCapture("20261201T080000Z-abcd", File("20261201T080000Z-abcd.jsonl"), "600D732D", "Polar H10 600D732D", "00:11:22:33:44:55")
+    private val running = RunningCapture("20261201T080000Z-abcd", File("20261201T080000Z-abcd.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55")
     private val stoppedWallMs = 1_796_160_000_000
 
     private fun stopped(reasonCode: Int, lastLine: Stamp? = Stamp(stoppedWallMs, 0)) =

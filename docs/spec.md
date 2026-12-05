@@ -445,10 +445,10 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     - The playback bar's position stays a timecode, "0:00:14", as a point on a timeline.
     - An RR interval stays in ms, its clinical unit.
 12. **The sensor is named by its icon and its id**, a dot sending waves out to the right followed by
-    "600D732D", in place of "Polar H10 600D732D" on every line:
-    - on Main's Start ("Start with ⦿ 600D732D"), the running recording and each row's details;
+    "A1B2C3D4", in place of "Polar H10 A1B2C3D4" on every line:
+    - on Main's Start ("Start with ⦿ A1B2C3D4"), the running recording and each row's details;
     - in the offer to resume, and on the monitor's top bar and inside its sensor battery.
-    The picker, where a sensor is chosen, adds its model small after the icon ("⦿ H10 600D732D"),
+    The picker, where a sensor is chosen, adds its model small after the icon ("⦿ H10 A1B2C3D4"),
     and a recording's page still gives the whole name once. A screen reader hears the whole name
     wherever the icon stands. On Main, Another sensor sits beside Start, or below it where the line
     is too narrow for both, as in portrait at the default font size.
@@ -537,7 +537,7 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
 14. **A past recording plays once it is opened** in the monitor: it waits paused at its start while
     it is read, then plays from there, as a video does once it has loaded, where it stayed paused.
 15. **While nothing records, Main's card is the size of the running one's**, in place of the Start
-    and Another sensor buttons. "New recording with ⦿ 600D732D" fills the strip's place, as tall as
+    and Another sensor buttons. "New recording with ⦿ A1B2C3D4" fills the strip's place, as tall as
     the strip, so pressing it turns that place into the live ECG; with no recording yet it reads "New
     recording" and finds a sensor. Under it, centred, is "Use another sensor".
 16. **With nothing to list, Main's card stands in the middle of the screen**, and in the middle of
@@ -578,7 +578,7 @@ why when tapped (item 6). Not seen on a device:
    operating system had let that go; the notification's Stop still asks on the monitor.
 2. **The start is one large button group, not a card**: two buttons joined as Material 3's
    connected button group, in place of 0.10 item 15's card, with the app's button corners outside
-   and tighter ones where they meet. Its wide part, "New recording with ⦿ 600D732D", starts a
+   and tighter ones where they meet. Its wide part, "New recording with ⦿ A1B2C3D4", starts a
    recording, filled as Main's main action and unavailable while the offer to resume shows (item
    6); its narrow part, always tonal, the sensor's mark with a cog, named "Use another sensor"
    when held, opens the picker. With no sensor known, "New recording" alone opens it. Once a

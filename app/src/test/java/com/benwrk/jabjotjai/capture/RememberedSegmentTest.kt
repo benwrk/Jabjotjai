@@ -21,7 +21,7 @@ class RememberedSegmentTest {
     @After
     fun letGo() = CaptureRecovery.release()
 
-    private fun remember(segment: String) = RunningCapture(segment, File("$segment.jsonl"), "600D732D", "Polar H10 600D732D", "00:11:22:33:44:55", pid = 42)
+    private fun remember(segment: String) = RunningCapture(segment, File("$segment.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55", pid = 42)
         .also { RunningCaptureStore.save(context, it) }
 
     @Test
