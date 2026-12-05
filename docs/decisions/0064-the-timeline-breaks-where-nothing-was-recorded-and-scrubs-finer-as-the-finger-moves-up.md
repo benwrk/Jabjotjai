@@ -31,14 +31,16 @@ settled here by an agent while the owner was away, so this is proposed, not acce
 
 ### Scrubbing finer
 
-The established pattern is Apple's variable-speed scrubbing in the Music app on iOS (once the iPod
-app), which OBSlider copies for other iOS apps (see Evidence). It is followed here, turned upside
-down, since the timeline is at the bottom of the screen rather than the top:
+The established pattern is the variable-speed scrubbing of Apple's iPod app on the iPhone, later its
+Music app, which OBSlider copies for other iOS apps (see Evidence; whether today's Music app still has
+it was not checked). It is followed here, turned upside down, since the timeline is at the bottom of
+the screen rather than the top:
 
 - **Four speeds, by bands of 50 dp up from the timeline's line**: full under 50 dp, half to 100,
-  quarter to 150, and fine, an eighth, above that. The bands are OBSlider's, which counts them in iOS
-  points; 50 dp is about 8 mm (a dp is about a pixel at 160 dpi). The timeline's touch target
-  reaches 36 dp above its line (decision `0054`), so a drag always starts at full speed.
+  quarter to 150, and fine above that, an eighth, as in the example of fine scrubbing in Apple's
+  patent application. The bands are OBSlider's, which counts them in iOS points from its track, as
+  here from the line; 50 dp is about 8 mm (a dp is about a pixel at 160 dpi). The timeline's touch
+  target reaches 36 dp above its line (decision `0054`), so a drag always starts at full speed.
 - **At full speed the knob is under the finger**, as before. Above, it moves by the speed's share of
   the finger's sideways movement. **Coming back down draws the knob back toward the finger**, in step
   with the height lost, so it is under the finger again as the finger comes into the full-speed
@@ -49,7 +51,8 @@ down, since the timeline is at the bottom of the screen rather than the top:
   not hide it: "Full-speed scrubbing", "Half-speed scrubbing", "Quarter-speed scrubbing" or "Fine
   scrubbing", Apple's words with "full" for its "hi-speed", and under each but the finest "Slide up
   for finer scrubbing", since nothing else shows that sliding up does anything.
-- A tap on the timeline, and a drag along it, do what they did.
+- A tap on the timeline, and a drag along it, do what they did. A key or a screen reader moves the
+  knob to where it says, whatever height the last drag ended at.
 
 At fine speed the backlog's example, three hours on the test phone on its side, is about 0.6 s a
 pixel. Held upright the timeline is about 365 dp, against about 810 dp on its side, so about 1,000 px:
@@ -57,10 +60,12 @@ an eight-hour night there is about 29 s a pixel at full speed and about 3.6 s at
 
 ### The timeline's gaps
 
-- **The line breaks wherever nothing was recorded**: between segments, across a part that could not
-  be read and so shows nothing when played, and across every dropout within a segment, whichever
-  stream it lost, as `AGENTS.md` defines a gap. A dropout under way, which has no gap record until its
-  stream resumes, is read as the writer opens one: from each lost stream's last frame, to now.
+- **The line breaks at every gap**, as `AGENTS.md` defines one: between segments, across a part that
+  could not be read and so shows nothing when played, and across every dropout within a segment,
+  whichever stream it lost. A dropout is its gap record, from the stream's last frame to its first
+  after. A dropout under way, which has no gap record until its stream resumes, is read as the writer
+  opens one: from each lost stream's last frame, to now. Not every stretch with nothing in it is a
+  gap, so not every one breaks the line (see Open).
 - **A break is at least 3 dp wide**, about its middle, so a dropout of seconds in a night still shows.
 - **A screen reader hears "in a gap"** after where the knob is, when it is in one.
 - No colour: a break is drawn by leaving the line out.
@@ -77,8 +82,7 @@ second a pixel. The first step would already cut the speed to a quarter, and the
 numbers rather than words. Worth trying if fine is not fine enough on the test phone (see Open).
 
 **Sliding down, as on iOS.** Below the timeline are the playback controls and then the screen's edge.
-YouTube's precise seeking, whose help does not say it differs by platform, also starts by dragging
-the scrubber up (see Evidence).
+YouTube's precise seeking on Android also starts by sliding up from the scrubber (see Evidence).
 
 **A row of thumbnails, as YouTube's precise seeking shows.** The monitor already shows the moment
 under the knob, whole, and thumbnails of a waveform would be too small to read.
@@ -87,9 +91,9 @@ under the knob, whole, and thumbnails of a waveform would be too small to read.
 on the way down: a jump of up to the whole drift. **Keeping the drift at full speed**: the knob could
 then be short of the end with the finger at the screen's edge, so live could not be dragged to.
 
-**Bands counted from where the touch began**, as OBSlider counts them. A touch at the top of the
-timeline's target would get finer 36 dp lower on the screen than one on its line; counted from the
-line, each band is a place on the screen.
+**Bands counted from where the touch began.** A touch at the top of the timeline's target would get
+finer 36 dp lower on the screen than one on its line; counted from the line, each band is a place on
+the screen. OBSlider counts from its track too.
 
 **The speed written as a number, such as "⅛×"**, which reads as a playback speed, as on the speed
 button.
@@ -120,6 +124,11 @@ fifth of a pixel and would not show.
 - **Whether the tip above the finger hides what is looked for**, on the phone on its side, where the
   fine band is high on the chart. On an emulator on its side, viewing a recording, the fine band's
   tip stood over the top bar, between the clock and the contact icon.
+- **Whether stretches with nothing in them that are not gaps should break the line too.** A segment
+  waiting for its sensor before any stream has delivered (decision `0052`), at a recording's start or
+  after it resumes, has no gap record, since a stream that never delivered gets none
+  (`SegmentCapture.openGap`); nor has a stream written silent while connected (decision `0028`). The
+  line runs on unbroken over both.
 
 ## Evidence
 
@@ -134,18 +143,25 @@ All read on 2026-12-05.
   (patents.google.com/patent/US20100231534A1): a first to a fourth predefined area with the rates
   "'hi-speed scrubbing,' 'half speed scrubbing,' 'quarter speed scrubbing,' 'fine scrubbing'"; "an
   indicator of the scrubbing rate (e.g., 'half-speed scrubbing' 5040-3 in FIG. 5M)"; and "the
-  scrubbing rate decreases as the current offset distance increases". It gives no fraction for fine.
+  scrubbing rate decreases as the current offset distance increases". Its examples give the rates as
+  fractions of the finger's movement only for the slower two: at "quarter speed scrubbing" the progress
+  icon "moves a distance across the display that is approximately one quarter of the magnitude of the
+  first component of motion of the contact" (FIG. 5N), and at "fine scrubbing" "approximately one
+  eighth" (FIG. 5O).
 - OBSlider (github.com/ole/OBSlider, MIT licence): "A `UISlider` subclass that adds variable scrubbing
   speeds (as seen in the iPod app on iOS)". Its defaults, in `OBSlider.m`: speeds 1.0, 0.5, 0.25 and
-  0.1 at vertical offsets of 0, 50, 100 and 150, measured from where the touch began; and, only while
-  the touch moves back toward the slider, the knob moved part of the way toward the finger's own
-  place, a smaller part the further the touch is from where it began.
+  0.1 at vertical offsets of 0, 50, 100 and 150. The offset is measured from the centre of the knob as
+  it stood when the touch began, which is on the track (`beginTrackingWithTouch`: "Set the beginning
+  tracking location to the centre of the current position of the thumb"). Only while the touch moves
+  back toward the track, the knob is moved part of the way toward the finger's own place, a smaller
+  part the further the touch is from the track.
 - Android's documentation on screen densities (developer.android.com/training/multiscreen/
   screendensities): "One dp is a virtual pixel unit that's roughly equal to one pixel on a
   medium-density screen (160 dpi, or the "baseline" density)."
-- YouTube Help, "Use chapters, mentioned people and places, & seeking features"
-  (support.google.com/youtube/answer/12825599), precise seeking: "Drag the scrubber (the red dot) up.
-  You will see a row of thumbnails below the progress bar."
+- YouTube Help, "Use chapters, mentioned people and places, & seeking features", its "Android phone &
+  tablet" page (support.google.com/youtube/answer/12825599?co=GENIE.Platform%3DAndroid), precise
+  seeking: "Slide up from the scrubber (the red dot). You will see a row of thumbnails below the
+  progress bar." Its page for a computer says "Drag the scrubber (the red dot) up."
 - Media3's guide to scrubbing (developer.android.com/media/media3/exoplayer/scrubbing): "On touch
   screens, a user's finger can't reliably distinguish 1dp or 2dp of movement along a scrubber bar";
   it describes making seeks during a drag fast, and nothing that changes how far the knob moves.
