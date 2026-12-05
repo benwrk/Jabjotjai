@@ -57,14 +57,17 @@ class RecordingPlayerTest {
 
     private fun TestScope.nowNs(): Long = startedNs + testScheduler.currentTime * 1_000_000
 
-    private fun header(segment: String, startS: Long, continues: String? = null) = HeaderRecord(
+    /**
+     * A segment starting [startS] seconds into the device's monotonic clock and [wallS] into the wall
+     * clock: the same, within one run of the device, where both clocks move together.
+     */
+    private fun header(segment: String, startS: Long, continues: String? = null, wallS: Long = startS) = HeaderRecord(
         schema = RAW_SCHEMA,
         segment = segment,
         app = "0.12.0 (12000)",
         sdk = "9.0.0",
         device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
-        // One run of the device: both clocks move together.
-        start = Stamp(wallMs = 1_000_000_000 + startS * 1_000, monoNs = startS * s),
+        start = Stamp(wallMs = 1_000_000_000 + wallS * 1_000, monoNs = startS * s),
         sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
         sensorEpoch = "2000-01-01",
         continues = continues,
@@ -81,11 +84,13 @@ class RecordingPlayerTest {
     private fun write(header: HeaderRecord, records: List<RawRecord>): File =
         File(folder.root, "${header.segment}.jsonl").apply { writeText((listOf(header) + records).joinToString("") { RawCodec.encode(it) + "\n" }) }
 
-    /** The one recording in the folder, read as the viewer reads a finished one. */
+    /** The one recording in the folder, read as the viewer reads a finished one, on its last segment's clock. */
     private fun finishedRecording(): PlayedRecording {
         val recording = RecordingIndex.read(folder.root).recordings.single()
         val read = readRecordingTrends(MonitorModel(keepNs = 0), recording).read
-        return PlayedRecording(recording.segments.last().header, recording.segments.first().header.start.monoNs, read.map { it.played() })
+        val first = recording.segments.first().header
+        val last = recording.segments.last().header
+        return PlayedRecording(last, first.start.monoNs + clockShiftNs(first, last), read.map { it.played() })
     }
 
     /** A segment still being written, mapped as it grows by the index the capture service's reader uses. */
@@ -172,6 +177,42 @@ class RecordingPlayerTest {
         delay(35.seconds)
         assertEquals(205.1, playheadNs() / 1e9, 1e-3)
         assertEquals(bpmAt(205), player.past.currentHeartRate(playheadNs())?.bpm)
+        assertEquals(emptyList<Exception>(), readErrors)
+    }
+
+    /**
+     * The device restarted between the segments, so its monotonic clock began again from zero. Each
+     * segment is played on the last one's clock, an earlier one moved onto it by the wall clock
+     * ([clockShiftNs]); left on its own, its times would fall in the wrong place on the timeline.
+     */
+    @Test
+    fun aSegmentRecordedBeforeTheDeviceRestartedIsPlayedOnTheLastSegmentsClock() = runTest {
+        // a from 100 to 160 s; b, after the restart, from 20 s on the new clock, 40 s after a ended.
+        write(header("a", startS = 100), received(101L..160))
+        write(header("b", startS = 20, continues = "a", wallS = 200), received(21L..80))
+        val recording = finishedRecording()
+        assertEquals("a moved back by the 180 s the clocks differ by", listOf(-80 * s, 20 * s), recording.segments.map { it.startNs })
+        val player = player(nowS = 5_000) { recording }
+        fun playheadNs() = player.playback.value.positionNs(nowNs())
+
+        player.open(Playback.Past(-25 * s, 5_000 * s, speed = 1f, paused = false, endNs = 80 * s))
+        settle()
+        assertEquals("a's 155th second", bpmAt(155), player.past.heartRate?.bpm)
+        // Into the 40 s between them, and on into b.
+        delay(25.seconds)
+        assertEquals(0.1, playheadNs() / 1e9, 1e-3)
+        assertNull(player.past.currentHeartRate(playheadNs()))
+        delay(25.seconds)
+        assertEquals(bpmAt(25), player.past.currentHeartRate(playheadNs())?.bpm)
+
+        // Dragged back into a, and let go there.
+        player.scrub(-50 * s)
+        settle()
+        assertEquals("a's 130th second", bpmAt(130), player.past.heartRate?.bpm)
+        player.endScrub(-50 * s)
+        settle()
+        delay(2.seconds)
+        assertEquals(bpmAt(132), player.past.heartRate?.bpm)
         assertEquals(emptyList<Exception>(), readErrors)
     }
 
