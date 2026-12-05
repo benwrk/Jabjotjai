@@ -38,7 +38,10 @@ What Android's guidance gives such a notification:
   (developer.android.com/develop/ui/views/notifications/live-update, read 2026-12-05).
 - **A channel once created**: "Once you submit the channel to the `NotificationManager`, you can't
   change the importance level. However, the user can change their preferences for your app's
-  channels at any time" (the channels page above).
+  channels at any time" (the channels page above). The reference is narrower: "The importance of an
+  existing channel will only be changed if the new importance is lower than the current value and the
+  user has not altered any settings on this channel" (`NotificationManager.createNotificationChannel`,
+  SDK 37 source, read 2026-12-05). Either way, an app cannot raise it.
 
 How the status bar hides silent icons, in AOSP's SystemUI (`android17-release`, read 2026-12-05):
 with the setting on, it leaves out a notification in a silent section. A notification below
@@ -75,12 +78,12 @@ old one.
 keep the icon with silent icons hidden. But the user's settings would show an alerting channel that
 never alerts, and it too would need a new channel. Not tried.
 
-**`IMPORTANCE_MIN`.** Below what a foreground service's notification may use, and it rules out a Live
-Update.
+**`IMPORTANCE_MIN`.** Below what Android's guide gives a foreground service's notification, for which
+the system then adds a message of its own, and it rules out a Live Update.
 
 ## To undo it
 
 Create a channel under a new id at the importance wanted, post the notification there, delete the
 `capture` channel, and change `CHANNEL_ID`, which Main's warning that notifications are off reads
-(decision `0046`). Changing the importance passed for `capture` does nothing on a device that has
+(decision `0046`). Raising the importance passed for `capture` does nothing on a device that has
 already created it.
