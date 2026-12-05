@@ -31,7 +31,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -71,6 +70,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
@@ -164,13 +164,14 @@ private fun Monitor(
     HideStatusBar()
     // The beep follows the monitor only for the running recording.
     if (!finished) ReportMonitorVisible()
-    val liveWaves = viewModel.snapshot.collectAsState()
-    val live = viewModel.live.collectAsState()
-    val shown = viewModel.shown.collectAsState()
-    val playback = viewModel.playback.collectAsState()
-    val readError by viewModel.readError.collectAsState()
-    val beepError by Capture.beepError.collectAsState()
-    val settings = viewModel.displaySettings.collectAsState()
+    // Collected only while the screen is started, and the view model reads only while it is collected.
+    val liveWaves = viewModel.snapshot.collectAsStateWithLifecycle()
+    val live = viewModel.live.collectAsStateWithLifecycle()
+    val shown = viewModel.shown.collectAsStateWithLifecycle()
+    val playback = viewModel.playback.collectAsStateWithLifecycle()
+    val readError by viewModel.readError.collectAsStateWithLifecycle()
+    val beepError by Capture.beepError.collectAsStateWithLifecycle()
+    val settings = viewModel.displaySettings.collectAsStateWithLifecycle()
     KeepScreenOnWhile(settings.value.keepScreenOn)
     MediaVolumeKeys(enabled = settings.value.beep && !finished)
     val frameClock = rememberFrameClock()
@@ -210,9 +211,9 @@ private fun Monitor(
     val trends = remember { derivedStateOf { live.value.snapshot } }
     // The history of the segments this recording continues: only ever this segment's, never a late
     // result for another.
-    val earlierTrends = viewModel.earlierTrends.collectAsState()
+    val earlierTrends = viewModel.earlierTrends.collectAsStateWithLifecycle()
     val earlier = remember(segment) { derivedStateOf { earlierTrends.value.takeIf { it.segment == segment } ?: EarlierTrends.None } }
-    val viewing = viewModel.viewing.collectAsState().value?.takeIf { it.recording.id == viewed?.id }
+    val viewing = viewModel.viewing.collectAsStateWithLifecycle().value?.takeIf { it.recording.id == viewed?.id }
     // The whole recording's start, once its earlier segments are read; until then, this segment's.
     // A finished recording's, only once all its segments are read: until then nothing moves.
     val captureStartNs = if (finished) {

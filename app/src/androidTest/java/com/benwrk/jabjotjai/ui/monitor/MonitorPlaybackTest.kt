@@ -1,8 +1,11 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.app.UiAutomation
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.InputDevice
@@ -25,6 +28,8 @@ import com.benwrk.jabjotjai.monitor.paused
 import com.benwrk.jabjotjai.monitor.positionNs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,6 +96,40 @@ class MonitorPlaybackTest {
         assertEquals(Playback.Live, await("live") { playback() as? Playback.Live })
     }
 
+    /**
+     * The view model is kept for as long as the activity is. It once went on reading the running
+     * recording for the monitor all that time, behind Main and overnight in the background.
+     */
+    @Test
+    fun nothingIsReadForTheMonitorWhileItIsNotOnScreen() = onTheMonitor {
+        val monitor = viewModel()
+        fun assertNothingRead(where: String) {
+            SystemClock.sleep(SETTLE_MS)
+            val waves = monitor.snapshot.value
+            val recorded = Capture.live.value
+            SystemClock.sleep(3 * SETTLE_MS)
+            assertNotSame("the recording goes on $where", recorded, Capture.live.value)
+            assertSame("read for the monitor $where", waves, monitor.snapshot.value)
+        }
+
+        fun awaitWaves(whenever: String) = await("what has just arrived, $whenever") {
+            monitor.snapshot.value.ecgTiming?.takeIf { SystemClock.elapsedRealtimeNanos() - it.receivedMonoNs < 2_000_000_000L }
+        }
+        awaitWaves("on opening the monitor")
+
+        automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        val card = await("Main") { find(context.getString(R.string.main_live_mark)) }
+        assertNothingRead("behind Main")
+        click(card)
+        awaitWaves("on opening it again")
+
+        automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        await("the app to leave the screen") { inStage(Stage.STOPPED) }
+        assertNothingRead("in the background")
+        context.startActivity(Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        awaitWaves("on coming back to the app")
+    }
+
     /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
     private fun onTheMonitor(test: () -> Unit) {
         val sensor = (context.applicationContext as FakeSensorApplication).fakeSensor
@@ -120,8 +159,10 @@ class MonitorPlaybackTest {
 
     private fun activity(): MainActivity = checkNotNull(resumedActivity()) { "no activity on screen" }
 
-    private fun resumedActivity(): MainActivity? = onMain {
-        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()
+    private fun resumedActivity(): MainActivity? = inStage(Stage.RESUMED)
+
+    private fun inStage(stage: Stage): MainActivity? = onMain {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).filterIsInstance<MainActivity>().firstOrNull()
     }
 
     /** What [block] gives on the main thread, without waiting for the app to be idle first. */

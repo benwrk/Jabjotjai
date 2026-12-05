@@ -15,6 +15,7 @@ import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -117,6 +118,9 @@ class RecordingPlayerTest {
         }
     }
 
+    /** The last [player] running. */
+    private lateinit var playing: Job
+
     /** A player of [recording], playing from when the real clock reads [nowS] seconds. */
     private fun TestScope.player(nowS: Long, recording: () -> PlayedRecording?): RecordingPlayer {
         startedNs = nowS * s
@@ -128,7 +132,7 @@ class RecordingPlayerTest {
             onReadError = { readErrors += it },
             onPassedOver = { file, _ -> passedOver += file.name },
         )
-        backgroundScope.launch { player.run() }
+        playing = backgroundScope.launch { player.run() }
         return player
     }
 
@@ -388,6 +392,37 @@ class RecordingPlayerTest {
         player.endScrub(215 * s)
         settle()
         assertEquals(1, player.past.gaps)
+    }
+
+    /** As when the app is left with the past playing, and come back to. */
+    @Test
+    fun whileItIsNotRunThePlayheadMovesOnAndTheScreenStandsStillUntilItsMomentHasBeenRead() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.Past(110 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
+        settle()
+
+        playing.cancel()
+        delay(30.seconds)
+        assertEquals(110, player.shown.value.playback.positionNs(nowNs()) / s)
+        assertEquals(bpmAt(110), player.past.heartRate?.bpm)
+
+        playing = backgroundScope.launch { player.run() }
+        settle()
+        assertEquals(140, player.shown.value.playback.positionNs(nowNs()) / s)
+        assertEquals(bpmAt(140), player.past.heartRate?.bpm)
+        delay(3.seconds)
+        assertEquals(bpmAt(143), player.past.heartRate?.bpm)
+
+        // Past the end meanwhile, it is paused there.
+        playing.cancel()
+        delay(200.seconds)
+        playing = backgroundScope.launch { player.run() }
+        settle()
+        assertEquals(bpmAt(260), player.past.heartRate?.bpm)
+        assertEquals(260 * s, player.shown.value.playback.positionNs(nowNs()))
+        assertEquals(true, player.playback.value.paused)
     }
 
     /** How far back the ECG shown reaches, in seconds. */

@@ -14,16 +14,19 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The monotonic clock, updated once a second, for an elapsed time and for readings that go stale: the
- * monitor's, and the running recording's panel on Main.
+ * The monotonic clock, updated once a second while the screen is started, for an elapsed time and for
+ * readings that go stale: the monitor's, and the running recording's panel on Main.
  */
 @Composable
 fun rememberSecondsClock(): State<Long> {
     val clock = remember { mutableLongStateOf(SystemClock.elapsedRealtimeNanos()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            clock.longValue = SystemClock.elapsedRealtimeNanos()
-            delay(1_000.milliseconds)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                clock.longValue = SystemClock.elapsedRealtimeNanos()
+                delay(1_000.milliseconds)
+            }
         }
     }
     return clock

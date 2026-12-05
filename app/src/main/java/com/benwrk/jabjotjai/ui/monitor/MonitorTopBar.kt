@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
@@ -271,11 +274,14 @@ private fun DeviceStatus() {
     val context = LocalContext.current
     val clock = remember(context) { clockFormat(context) }
     val clockCells = remember(clock) { widestTime(clock) }
-    val status by produceState(readDeviceStatus(context, clock), context, clock) {
-        while (true) {
-            value = readDeviceStatus(context, clock)
-            // Just after the next second starts, so the seconds change when the device's clock does.
-            delay((1_000L - System.currentTimeMillis() % 1_000L).milliseconds)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val status by produceState(readDeviceStatus(context, clock), context, clock, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = readDeviceStatus(context, clock)
+                // Just after the next second starts, so the seconds change when the device's clock does.
+                delay((1_000L - System.currentTimeMillis() % 1_000L).milliseconds)
+            }
         }
     }
     Column {

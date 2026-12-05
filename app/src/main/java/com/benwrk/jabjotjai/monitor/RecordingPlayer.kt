@@ -87,8 +87,8 @@ class RecordingPlayer(
     /** What is on the screen, which after a jump is the moment before it until the one jumped to has been read. */
     val shown: StateFlow<Shown> = mutableShown.asStateFlow()
 
-    /** Whether the screen is still at the moment before a jump. */
-    private var jumping = false
+    /** Whether the screen holds still at an earlier moment, until the one the playhead is at has been read. */
+    private var holding = false
 
     /** Changes whenever the past has to be read from somewhere else: a jump, leaving live, or another recording. */
     private val restarts = MutableStateFlow(0)
@@ -106,14 +106,26 @@ class RecordingPlayer(
     fun open(playback: Playback) {
         beforeScrub = null
         scrubTarget.value = null
-        jumping = false
+        holding = false
         mutablePlayback.value = playback
         mutableShown.value = Shown(playback, if (playback is Playback.Live) null else MonitorSnapshot.EMPTY)
         restarts.value++
     }
 
-    /** Reads the past up to the playhead, and keeps the playhead within the recording, until cancelled. */
-    suspend fun run(): Unit = coroutineScope {
+    /**
+     * Reads the past up to the playhead, and keeps the playhead within the recording, until cancelled,
+     * as when the monitor leaves the screen. The playhead moves on all the same. Run again, this reads
+     * the moment it has come to, and until then the screen holds still at the last one read.
+     */
+    suspend fun run() {
+        try {
+            readToPlayhead()
+        } finally {
+            holdStill()
+        }
+    }
+
+    private suspend fun readToPlayhead(): Unit = coroutineScope {
         launch {
             combine(restarts, history, ::Pair).collectLatest { (restart, history) ->
                 if (beforeScrub == null) {
@@ -197,7 +209,7 @@ class RecordingPlayer(
     private fun carryOn(playback: Playback) {
         val leavingLive = mutablePlayback.value is Playback.Live && playback is Playback.Past
         mutablePlayback.value = playback
-        if (!jumping) mutableShown.value = mutableShown.value.copy(playback = playback)
+        if (!holding) mutableShown.value = mutableShown.value.copy(playback = playback)
         if (leavingLive) restarts.value++
     }
 
@@ -207,15 +219,17 @@ class RecordingPlayer(
      */
     private fun jumpTo(playback: Playback) {
         mutablePlayback.value = playback
-        jumping = playback is Playback.Past
+        if (playback is Playback.Live) mutableShown.value = Shown(playback, past = null)
+        holdStill()
+        restarts.value++
+    }
+
+    /** Keeps the past on the screen at the moment it has come to until the playhead's has been read; live goes on. */
+    private fun holdStill() {
+        holding = mutablePlayback.value is Playback.Past
         val now = nowNs()
         val on = mutableShown.value
-        mutableShown.value = when {
-            playback is Playback.Live -> Shown(Playback.Live, past = null)
-            on.playback is Playback.Past -> on.copy(playback = on.playback.pausedAt(on.playback.positionNs(now), now))
-            else -> on
-        }
-        restarts.value++
+        if (on.playback is Playback.Past) mutableShown.value = on.copy(playback = on.playback.pausedAt(on.playback.positionNs(now), now))
     }
 
     /**
@@ -224,7 +238,7 @@ class RecordingPlayer(
      */
     private fun show(past: MonitorSnapshot, restart: Int, playback: Playback = mutablePlayback.value) {
         if (restart != restarts.value) return
-        jumping = false
+        holding = false
         mutablePlayback.value = playback
         mutableShown.value = Shown(playback, past)
     }

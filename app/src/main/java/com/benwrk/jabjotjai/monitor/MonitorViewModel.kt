@@ -62,6 +62,9 @@ data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long,
  *
  * In the past, everything comes from a [RecordingPlayer], which each gives a description of its
  * recording's segments.
+ *
+ * Both instances are kept for as long as the activity is, behind Main and all night in the background,
+ * so they read only while the monitor is on screen ([onScreen]).
  */
 class MonitorViewModel private constructor(application: Application, private val viewer: Boolean) : AndroidViewModel(application) {
 
@@ -88,8 +91,11 @@ class MonitorViewModel private constructor(application: Application, private val
 
     private val mutableSnapshot = MutableStateFlow(MonitorSnapshot.EMPTY)
 
-    /** The live waveforms and their timing; read the rest from [live]. */
+    /** The live waveforms and their timing; read the rest from [live]. Collected only by the screen, while it is started. */
     val snapshot: StateFlow<MonitorSnapshot> = mutableSnapshot.asStateFlow()
+
+    /** Whether the monitor is on screen, which is when [snapshot] is collected. */
+    private val onScreen: Flow<Boolean> = mutableSnapshot.subscriptionCount.map { it > 0 }.distinctUntilChanged()
 
     /**
      * The running segment as the capture service's reader has read it from its first line. A
@@ -131,6 +137,11 @@ class MonitorViewModel private constructor(application: Application, private val
         onPassedOver = { file, e -> Log.w(TAG, "passing over ${file.name}, which cannot be read", e) },
     )
 
+    /** Whether the past is being played with the beep following it, set to go on in the background: it is then read off screen too. */
+    private val heardInBackground: Flow<Boolean> = combine(displaySettings, player.playback) { settings, playback ->
+        !viewer && settings.beep && settings.beepInBackground && playback is Playback.Past && !playback.paused
+    }
+
     /** See [RecordingPlayer.playback] and [RecordingPlayer.shown]. */
     val playback: StateFlow<Playback> = player.playback
     val shown: StateFlow<Shown> = player.shown
@@ -151,11 +162,13 @@ class MonitorViewModel private constructor(application: Application, private val
         }
         viewModelScope.launch {
             // Read again from further back when a trace of more rows needs more kept.
-            combine(source, history.distinctUntilChangedBy { it.keepNs }, ::Pair).collectLatest { (source, history) ->
-                if (source is Source.Running) follow(source.file, history)
+            combine(source, history.distinctUntilChangedBy { it.keepNs }, onScreen, ::Triple).collectLatest { (source, history, onScreen) ->
+                if (onScreen && source is Source.Running) follow(source.file, history)
             }
         }
-        viewModelScope.launch { player.run() }
+        viewModelScope.launch {
+            combine(onScreen, heardInBackground) { onScreen, heard -> onScreen || heard }.distinctUntilChanged().collectLatest { if (it) player.run() }
+        }
         // The beep follows the running recording only, never a finished one being viewed.
         if (!viewer) {
             viewModelScope.launch {
@@ -252,6 +265,8 @@ class MonitorViewModel private constructor(application: Application, private val
     fun goLive() = player.goLive()
 
     private suspend fun follow(file: File, history: ChartHistory) {
+        // An error from when the monitor was last on screen; reading starts again.
+        mutableReadError.value = null
         val model = MonitorModel(history.keepNs)
         try {
             model.setHeader(awaitHeader(file))
