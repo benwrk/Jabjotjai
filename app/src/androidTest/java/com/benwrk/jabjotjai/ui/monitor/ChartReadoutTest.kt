@@ -133,10 +133,12 @@ class ChartReadoutTest {
             assertEquals("٧٢", String.format("%d", 72))
             // 72 bpm once a second for the last minute; scrolling, so the newest is at the trace's right edge.
             val heartRate = TrendSnapshot(LongArray(60) { it * s }, IntArray(60) { 72 }, BooleanArray(60) { true }, 60)
+            // Made outside the composition, so it is not made again at each recomposition.
+            val atMinute = mutableLongStateOf(60 * s)
             compose.setContent {
                 TrendReadout(
                     trends = { listOf(heartRate) },
-                    nowMonoNs = mutableLongStateOf(60 * s),
+                    nowMonoNs = atMinute,
                     heldX = heldX,
                     trace = ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL),
                     row = 0,

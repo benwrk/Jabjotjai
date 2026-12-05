@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import androidx.compose.runtime.Composable
@@ -29,8 +30,13 @@ import java.util.Locale
  *   [LOW_SCREEN_FONT_SCALE]. At the largest, the bars above and below left each trace a sliver (seen
  *   on the test phone, 2026-12-01). Held upright, a phone has room for it.
  *
+ * Lint's AppBundleLocaleChanges warns that an app bundle split by language may lack the resources of a
+ * language set at run time. The language set here is the device's own, with only its digits changed,
+ * whose resources any split for the device holds; and the app is distributed as APKs, not as a bundle.
+ *
  * @param height the height the monitor has on the screen
  */
+@SuppressLint("AppBundleLocaleChanges")
 @Composable
 internal fun MonitorText(height: Dp, content: @Composable () -> Unit) {
     val context = LocalContext.current
