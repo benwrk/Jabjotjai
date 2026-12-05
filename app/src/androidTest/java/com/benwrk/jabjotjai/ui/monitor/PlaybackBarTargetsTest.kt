@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 /**
  * Every control on the playback bar takes a finger: at least 48 by 48 dp of its own, whole, and not
  * shared with another, on a phone held either way, at the default text size and the largest; and a
- * screen reader can name each. Run on a device or an emulator; CI runs only the unit tests.
+ * screen reader can name each.
  */
 @RunWith(AndroidJUnit4::class)
 class PlaybackBarTargetsTest {

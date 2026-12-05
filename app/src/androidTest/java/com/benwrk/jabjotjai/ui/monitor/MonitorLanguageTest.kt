@@ -34,8 +34,7 @@ import java.util.Locale
 
 /**
  * The monitor's bars, the viewer's among them, in a language written from right to left in digits the
- * app's font does not have, as on the test phone set to Arabic, Egypt, on 2026-12-01. Run on a device or
- * an emulator; CI runs only the unit tests.
+ * app's font does not have, as on the test phone set to Arabic, Egypt, on 2026-12-01.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorLanguageTest {

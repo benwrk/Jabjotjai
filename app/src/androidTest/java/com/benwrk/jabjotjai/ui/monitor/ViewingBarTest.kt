@@ -21,8 +21,7 @@ import java.util.Calendar
 
 /**
  * The bar that names a finished recording being viewed: Back takes a finger and its title is shown
- * whole, on a phone held either way, at the default text size and the largest. Run on a device or an
- * emulator; CI runs only the unit tests.
+ * whole, on a phone held either way, at the default text size and the largest.
  */
 @RunWith(AndroidJUnit4::class)
 class ViewingBarTest {
