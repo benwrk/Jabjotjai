@@ -318,11 +318,14 @@ jobs:
           Both APKs are signed with the project's key, whose certificate has the SHA-256 digest \`$SIGNING_CERT_SHA256\`.
 
           - \`jabjotjai-$version.apk\` is the release build, optimised with R8.
-          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit.
+          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit. It is here because the app cannot export a recording yet: installed over the release build it keeps the recordings, and, being debuggable, it lets them be copied off the phone over USB with \`adb shell run-as com.benwrk.jabjotjai\`. Anyone who has the phone unlocked, with USB debugging on and a computer it accepts, can do the same, so unless you need to copy recordings off, install the release build.
           - \`jabjotjai-$version-mapping.txt.gz\` gives the names R8 shortened in the release build, for reading its crash traces.
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
 
+      # Kept, as each release keeps it, while it is the only way to copy recordings off a phone: it is
+      # debuggable, so `adb shell run-as` can read the app's files (decision 0069). Dropping it from
+      # releases closes nothing while this one stays, since either installs over the release build.
       - name: Keep the debug APK
         if: github.ref_type != 'tag' && steps.keystore.outputs.one-off != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
