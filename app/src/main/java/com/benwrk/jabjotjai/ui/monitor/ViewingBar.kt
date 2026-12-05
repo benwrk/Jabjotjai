@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +41,9 @@ internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, 
     val (date, time) = remember(context, startWallMs, timeSettings) { RecordingText.date(context, startWallMs) to RecordingText.time(context, startWallMs) }
     val title = stringResource(R.string.monitor_viewing, date, time)
     Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = MonitorColors.Text) }
+        // As tall as every other target on the monitor's bars: Material keeps 48 dp clear around a text button,
+        // but the button itself is 40 dp tall.
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = TARGET_SIZE)) { Text(stringResource(R.string.back), color = MonitorColors.Text) }
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(title, color = MonitorColors.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 12.dp))
             if (unreadable > 0) {
