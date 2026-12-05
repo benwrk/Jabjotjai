@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureService
@@ -99,9 +100,12 @@ import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.time.LocalDate
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Main: the start, or the running recording's card, above the list of recordings by day, newest
@@ -193,7 +197,7 @@ fun MainScreen(
     // Notifications off (`docs/spec.md` 0.12 item 10): said for as long as they are, recording or not.
     val notificationsOff = rememberNotificationsOff()
     val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, inBin.sumOf { binned -> binned.contents.recordings.sumOf { it.bytes } }) else null
-    val today = RecordingText.day(System.currentTimeMillis())
+    val today = rememberToday()
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
     // The day of each of the list's items, in the order the list below emits them, for the fast
@@ -385,6 +389,29 @@ fun MainScreen(
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
     }
+}
+
+/**
+ * Today, as Main's days are counted by [now], kept current for as long as Main is composed: looked at
+ * again whenever the screen comes back, as after a night with the app left open behind a recording,
+ * and as each day starts while it shows. Computed once, it headed the day before's recordings "Today"
+ * until something else changed the screen. A wait for midnight may end late on a device that has
+ * slept, so coming back is what keeps it right after a night.
+ */
+@Composable
+internal fun rememberToday(now: () -> Long = System::currentTimeMillis): LocalDate {
+    var today by remember { mutableStateOf(RecordingText.day(now())) }
+    LifecycleResumeEffect(Unit) {
+        today = RecordingText.day(now())
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(RecordingText.untilNextDayMs(now()).milliseconds)
+            today = RecordingText.day(now())
+        }
+    }
+    return today
 }
 
 /**

@@ -30,6 +30,10 @@ internal object RecordingText {
     /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
 
+    /** How long from [wallMs] until the next day starts in [zone], at its own midnight, however long that day is. */
+    fun untilNextDayMs(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+        day(wallMs, zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - wallMs
+
     /** Which day a moment fell on, seen from today: the day words can name, or another. */
     enum class RelativeDay { TODAY, YESTERDAY, OTHER }
 

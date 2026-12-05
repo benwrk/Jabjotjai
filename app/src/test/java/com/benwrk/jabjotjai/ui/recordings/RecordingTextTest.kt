@@ -44,6 +44,23 @@ class RecordingTextTest {
         assertEquals(0, RecordingText.daysLater(start, end, bangkok))
     }
 
+    // When Main looks again at which day is today, while it stays on screen past midnight.
+
+    @Test
+    fun theNextDayStartsAtTheZonesOwnMidnight() {
+        assertEquals(30 * 60_000L, RecordingText.untilNextDayMs(wallMs("2026-11-27T23:30+07:00"), bangkok))
+        assertEquals(86_400_000L, RecordingText.untilNextDayMs(wallMs("2026-11-28T00:00+07:00"), bangkok))
+        // The same instant is 16:30 in UTC, seven and a half hours before UTC's midnight.
+        assertEquals(450 * 60_000L, RecordingText.untilNextDayMs(wallMs("2026-11-27T23:30+07:00"), ZoneOffset.UTC))
+    }
+
+    @Test
+    fun aDayThatAClockChangeShortensEndsAtItsOwnMidnight() {
+        // In London the clocks went forward an hour at 01:00 on 29 March 2026, so that day was 23 hours.
+        val london = ZoneId.of("Europe/London")
+        assertEquals(23 * 3_600_000L, RecordingText.untilNextDayMs(wallMs("2026-03-29T00:00Z"), london))
+    }
+
     // The day the fast scroller's bubble names for an item of Main's list (docs/spec.md 0.9 item 10).
 
     private val nov27 = LocalDate.of(2026, 11, 27)
