@@ -9,11 +9,14 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
@@ -132,6 +135,32 @@ class RecordingWithFakeSensorTest {
         assertTrue("at least three ECG frames", ecg.size >= 3)
         assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
         assertEquals(CaptureService.STOP_BY_USER, (written.last() as EndRecord).reason)
+    }
+
+    /**
+     * Storage that fails during a recording, as when it is full, ends the recording and the app says
+     * so, rather than going on saying it records while nothing is written.
+     */
+    @Test
+    fun aRecordingThatCanNoLongerBeWrittenEndsAndSaysSo() {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        val file = startRecording()
+        await("a frame before storage fails") { records(file).firstOrNull { it is EcgRecord } }
+        try {
+            failEveryWriteTo(file)
+            val failed = await("the recording to end as failed") { Capture.state.value as? CaptureState.Failed }
+            assertTrue("why it ended: ${failed.message}", "EBADF" in failed.message)
+            val notice = await("the notice that it stopped") {
+                notifications.activeNotifications.firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID }
+            }
+            assertEquals(context.getString(R.string.stopped_title), notice.notification.extras.getString(Notification.EXTRA_TITLE))
+            await("the running recording's notification to go") {
+                notifications.activeNotifications.none { it.notification.channelId == CaptureService.CHANNEL_ID }.takeIf { it }
+            }
+        } finally {
+            // Its `end` could not be written, so it is still remembered, as one the app did not end.
+            RunningCaptureStore.clear(context)
+        }
     }
 
     @Test
@@ -432,6 +461,26 @@ class RecordingWithFakeSensorTest {
         await("the end record") { records(file).lastOrNull() as? EndRecord }
         await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
         assertEquals("what the sensor was asked for by", setOf(sensor.address), synchronized(sensor.askedFor) { sensor.askedFor.toSet() })
+    }
+
+    /**
+     * Makes every write the app makes to [file] from now on fail, by putting a descriptor that can only
+     * read in place of the one the app writes it through. The test runs in the app's process, so it
+     * reaches that descriptor without any switch in the app.
+     */
+    private fun failEveryWriteTo(file: File) {
+        val writing = File("/proc/self/fd").list().orEmpty().filter { descriptor ->
+            // One closed meanwhile cannot be looked at, and is not it.
+            runCatching {
+                // The flags are octal; O_WRONLY makes the last digit 1 (open(2)).
+                val flags = File("/proc/self/fdinfo/$descriptor").readLines().first { it.startsWith("flags:") }
+                File(Os.readlink("/proc/self/fd/$descriptor")).name == file.name && flags.endsWith('1')
+            }.getOrDefault(false)
+        }
+        assertEquals("descriptors writing ${file.name}", 1, writing.size)
+        val readOnly = Os.open(file.path, OsConstants.O_RDONLY, 0)
+        Os.dup2(readOnly, writing.single().toInt())
+        Os.close(readOnly)
     }
 
     /** The file's records as written so far; a last line still being written is left out. */
