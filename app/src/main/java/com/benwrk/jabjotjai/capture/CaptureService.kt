@@ -26,6 +26,7 @@ import com.benwrk.jabjotjai.monitor.RunningSegmentReader
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.beepAtBeats
 import com.benwrk.jabjotjai.monitor.beepGain
+import com.benwrk.jabjotjai.monitor.malformedLineLogger
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -499,6 +500,7 @@ class CaptureService : Service() {
                 header,
                 onProgress = { fraction -> if (context.isActive) Capture.publishEarlierTrends(EarlierTrends.Reading(segment, fraction)) },
                 keepGoing = { context.isActive },
+                onMalformed = malformedLineLogger(TAG),
             )
             if (!read.finished || !context.isActive) return
             if (read.segments == 0) {
@@ -506,9 +508,14 @@ class CaptureService : Service() {
                 return
             }
             val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
-            Log.i(TAG, "read the trends of ${read.segments} earlier segments, ${read.bytes / 1_000_000} MB, in $ms ms; ${read.unreadable} could not be read")
+            Log.i(
+                TAG,
+                "read the trends of ${read.segments} earlier segments, ${read.bytes / 1_000_000} MB, in $ms ms; " +
+                    "${read.unreadable} could not be read, and ${read.malformedLines} lines",
+            )
             val snapshot = earlier.snapshot()
-            Capture.publishEarlierTrends(EarlierTrends.Read(segment, snapshot.heartRateTrend, snapshot.rrTrend, read.unreadable, read.read))
+            val trends = EarlierTrends.Read(segment, snapshot.heartRateTrend, snapshot.rrTrend, read.unreadable, read.read, read.malformedLines)
+            Capture.publishEarlierTrends(trends)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -529,7 +536,8 @@ class CaptureService : Service() {
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
         // Mapped as it is read, so the monitor can jump back to any moment.
-        val reader = RunningSegmentReader(file, pollIntervalMs = LIVE_TAIL_POLL_MS)
+        val logMalformed = malformedLineLogger(TAG)
+        val reader = RunningSegmentReader(file, pollIntervalMs = LIVE_TAIL_POLL_MS, onMalformed = { offset -> logMalformed(file, offset) })
         Capture.publishLive(LiveReading.EMPTY.copy(timeline = reader.timeline))
         try {
             reader.read { snapshot -> Capture.publishLive(LiveReading(snapshot, readError = null, timeline = reader.timeline)) }

@@ -11,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.isWholeObject
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -82,7 +83,8 @@ class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long
 /**
  * How much [readSegments] read: [segments] segments of [bytes] in all, and [unreadable] that
  * could not be read, wholly or in part, or were missing from the chain; whether it [finished]
- * rather than being stopped; and the segments read, oldest first, for the past reader.
+ * rather than being stopped; the segments read, oldest first, for the past reader; and
+ * [malformedLines], the lines in them that were not records it could read.
  */
 data class EarlierTrendsRead(
     val segments: Int,
@@ -90,6 +92,7 @@ data class EarlierTrendsRead(
     val unreadable: Int,
     val finished: Boolean,
     val read: List<EarlierSegment> = emptyList(),
+    val malformedLines: Int = 0,
 )
 
 /**
@@ -102,7 +105,8 @@ fun readEarlierTrends(
     current: HeaderRecord,
     onProgress: (Float) -> Unit = {},
     keepGoing: () -> Boolean = { true },
-): EarlierTrendsRead = readSegments(model, earlierSegments(directory, current), current, onProgress, keepGoing)
+    onMalformed: (File, Long) -> Unit = { _, _ -> },
+): EarlierTrendsRead = readSegments(model, earlierSegments(directory, current), current, onProgress, keepGoing, onMalformed)
 
 /**
  * Reads every segment of a finished [recording] into [model], its last included, each placed on the
@@ -116,10 +120,11 @@ fun readRecordingTrends(
     recording: Recording,
     onProgress: (Float) -> Unit = {},
     keepGoing: () -> Boolean = { true },
+    onMalformed: (File, Long) -> Unit = { _, _ -> },
 ): EarlierTrendsRead {
     val missing = recording.segments.first().header.continues.takeIf { recording.beginningMissing }
     val chain = EarlierChain(recording.segments.map { it.file to it.header }, brokenAt = missing)
-    return readSegments(model, chain, recording.segments.last().header, onProgress, keepGoing)
+    return readSegments(model, chain, recording.segments.last().header, onProgress, keepGoing, onMalformed)
 }
 
 /**
@@ -134,10 +139,17 @@ fun readRecordingTrends(
  * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
  * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
  * broke ([EarlierChain.brokenAt]); the rest are still read. A segment that could not be read at all
- * is not passed on to the past reader. A line that cannot be decoded is passed over, as the capture
- * service's reader passes it over. [onProgress] is told the share of all the segments' bytes read
- * so far, from 0 to 1, at most a hundred times; reading stops, unfinished, as soon as [keepGoing]
- * says no.
+ * is not passed on to the past reader.
+ *
+ * A line that is not a record it can read, as storage could leave one damaged in the middle of a
+ * file, is reported, as `docs/raw-format.md` asks of a reader: counted in
+ * [EarlierTrendsRead.malformedLines] and told to [onMalformed], with its file and its offset in it,
+ * then passed over, as the capture service's reader passes it over. A waveform frame, not decoded, is
+ * taken for one when its text is not one whole object ([isWholeObject]). A line of a record type this
+ * build does not know is not one: the format has readers pass over those.
+ *
+ * [onProgress] is told the share of all the segments' bytes read so far, from 0 to 1, at most a
+ * hundred times; reading stops, unfinished, as soon as [keepGoing] says no.
  */
 private fun readSegments(
     model: MonitorModel,
@@ -145,6 +157,7 @@ private fun readSegments(
     clock: HeaderRecord,
     onProgress: (Float) -> Unit,
     keepGoing: () -> Boolean,
+    onMalformed: (File, Long) -> Unit,
 ): EarlierTrendsRead {
     val earlier = chain.segments
     val segments = earlier.size + if (chain.brokenAt != null) 1 else 0
@@ -152,9 +165,11 @@ private fun readSegments(
     var before = 0L
     var reported = -1
     var unreadable = if (chain.brokenAt != null) 1 else 0
+    var malformed = 0
     val read = mutableListOf<EarlierSegment>()
+    fun unfinished() = EarlierTrendsRead(segments, total, unreadable, finished = false, read, malformed)
     for ((file, header) in earlier) {
-        if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
+        if (!keepGoing()) return unfinished()
         val shift = clockShiftNs(header, clock)
         // Mapped by the same indexer as the running segment, so rewinding finds the same places.
         val index = SegmentIndex(shift)
@@ -167,14 +182,22 @@ private fun readSegments(
                 for (line in lines) {
                     headerRead = true
                     if (++count % CHECK_EVERY_LINES == 0) {
-                        if (!keepGoing()) return EarlierTrendsRead(segments, total, unreadable, finished = false, read)
+                        if (!keepGoing()) return unfinished()
                         val percent = ((before + line.offset) * 100 / total).toInt()
                         if (percent > reported) {
                             reported = percent
                             onProgress(percent / 100f)
                         }
                     }
-                    val decoded = if (line.type in WAVEFORMS) null else line.decoded
+                    val decoded = when {
+                        line.type !in WAVEFORMS -> line.decoded
+                        isWholeObject(line.text) -> null
+                        else -> RawLine.Malformed(line.text, "not one whole JSON object")
+                    }
+                    if (decoded is RawLine.Malformed) {
+                        malformed++
+                        onMalformed(file, line.offset)
+                    }
                     index.accept(line, decoded)
                     if (decoded != null) model.acceptEarlier(decoded, shift)
                 }
@@ -192,7 +215,7 @@ private fun readSegments(
         if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline)
     }
     onProgress(1f)
-    return EarlierTrendsRead(segments, total, unreadable, finished = true, read)
+    return EarlierTrendsRead(segments, total, unreadable, finished = true, read, malformed)
 }
 
 /** How many lines pass between looks at whether to stop and how far reading has got. */
@@ -217,13 +240,17 @@ sealed interface EarlierTrends {
     /** Being read in the background; [fraction] of the segments' bytes read so far. */
     data class Reading(override val segment: String, val fraction: Float) : EarlierTrends
 
-    /** Read: the history, oldest first, ending in a break; how many segments could not be read; and the segments, for the past reader. */
+    /**
+     * Read: the history, oldest first, ending in a break; how many segments could not be read; the
+     * segments, for the past reader; and how many lines in them could not be read (see [readSegments]).
+     */
     data class Read(
         override val segment: String,
         val heartRate: TrendSnapshot,
         val rr: TrendSnapshot,
         val unreadable: Int,
         val segments: List<EarlierSegment> = emptyList(),
+        val malformedLines: Int = 0,
     ) : EarlierTrends
 }
 

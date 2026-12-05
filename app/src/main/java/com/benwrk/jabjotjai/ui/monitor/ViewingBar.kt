@@ -31,11 +31,12 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
  * the date and time it started in the device's formats ("Viewing 28 Nov 2026, 04:51"), so it is
  * never taken for live (`docs/spec.md` 0.8 item 11). Back returns to the recording's page. If part
  * of the recording could not be read, it says so here too, whichever rows the chart shows, so the
- * time that part would have filled never passes for a quiet one. What does not fit beside Back on one
- * line takes another.
+ * time that part would have filled never passes for a quiet one: [unreadable] segments, and
+ * [unreadableLines] lines in those read, which leave a blank where nothing says a gap. What does not
+ * fit beside Back on one line takes another.
  */
 @Composable
-internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier, unreadableLines: Int = 0) {
     val context = LocalContext.current
     val timeSettings = rememberTimeSettings()
     val (date, time) = remember(context, startWallMs, timeSettings) {
@@ -52,6 +53,14 @@ internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, 
             if (unreadable > 0) {
                 Text(
                     pluralStringResource(R.plurals.monitor_trend_unreadable, unreadable, unreadable),
+                    color = MonitorColors.Warning,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            }
+            if (unreadableLines > 0) {
+                Text(
+                    pluralStringResource(R.plurals.monitor_lines_unreadable, unreadableLines, unreadableLines),
                     color = MonitorColors.Warning,
                     style = MaterialTheme.typography.labelSmall,
                 )

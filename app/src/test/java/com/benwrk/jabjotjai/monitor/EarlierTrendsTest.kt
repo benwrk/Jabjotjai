@@ -329,6 +329,53 @@ class EarlierTrendsTest {
         assertEquals(listOf("b.jsonl", "c.jsonl"), running.read.map { it.file.name })
     }
 
+    /**
+     * Storage could damage a line in the middle of a file. Reading a recording to view it passed over
+     * such a line without a word, and a frame of ECG was not even decoded to find out, so the blank it
+     * left read as samples the sensor never sent.
+     */
+    @Test
+    fun aLineThatCannotBeReadIsCountedAndToldWhereItIsRatherThanPassedOverInSilence() {
+        val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)
+        val ecg = EcgRecord(0, 101 * s, listOf(1L, 2L), listOf(10, 20))
+        val whole = listOf(
+            a,
+            ecg,
+            hr(102 * s, 61),
+            ecg.copy(monoNs = 103 * s),
+            hr(104 * s, 62),
+            ecg.copy(monoNs = 105 * s),
+            hr(106 * s, 63),
+        ).map { RawCodec.encode(it) }
+        val lines = listOf(
+            whole[0],
+            whole[1],
+            whole[2],
+            // The frame at 103 s with zero bytes in it.
+            whole[3].replaceRange(40, 44, "\u0000\u0000\u0000\u0000"),
+            // The heart rate at 104 s run into the frame after it, as a lost newline would leave them.
+            whole[4] + whole[5],
+            // A heart rate cut short.
+            "{\"type\":\"hr\",\"wall_ms\":0,\"mono_ns\":${105 * s + 1},\"bpm\":",
+            // A record type this build does not know, which a reader passes over.
+            "{\"type\":\"annotation\",\"mono_ns\":${106 * s - 1}}",
+            whole[6],
+        )
+        val file = File(folder.root, "a.jsonl").apply { writeText(lines.joinToString("\n", postfix = "\n")) }
+        val offsets = lines.runningFold(0L) { offset, line -> offset + line.toByteArray().size + 1 }
+
+        val told = mutableListOf<Pair<String, Long>>()
+        val model = MonitorModel()
+        val recording = RecordingIndex.read(folder.root).recordings.single()
+        val read = readRecordingTrends(model, recording, onMalformed = { f, offset -> told += f.name to offset })
+
+        assertEquals(3, read.malformedLines)
+        assertEquals(listOf("a.jsonl" to offsets[3], "a.jsonl" to offsets[4], "a.jsonl" to offsets[5]), told)
+        // The heart rates either side are read.
+        assertEquals(listOf(61, 63), model.snapshot().heartRateTrend.let { trend -> trend.values.take(trend.size).filter { it != TrendSnapshot.BREAK } })
+        assertEquals(106 * s, read.read.single().endNs)
+    }
+
     @Test
     fun anEarlierFileReadFromPartWayThroughALineStartsAtTheNextAndLeavesOutATornLastLine() {
         val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)

@@ -68,7 +68,11 @@ data class MonitorSnapshot(
     val heartRateTrend: TrendSnapshot,
     /** Each RR interval in ms, at the time it ended (see [rrEndTimes]), for the RR rows. */
     val rrTrend: TrendSnapshot,
-    val unknownLines: Int,
+    /**
+     * The lines read that were not records this build could read, as storage could leave one damaged:
+     * reported, as `docs/raw-format.md` asks of a reader, and otherwise passed over. A line of a record
+     * type this build does not know is not one, since the format has readers pass over those.
+     */
     val malformedLines: Int,
     val ended: Boolean,
 ) {
@@ -88,7 +92,6 @@ data class MonitorSnapshot(
             beats = emptyList(),
             heartRateTrend = TrendSnapshot.EMPTY,
             rrTrend = TrendSnapshot.EMPTY,
-            unknownLines = 0,
             malformedLines = 0,
             ended = false,
         )
@@ -131,7 +134,6 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      */
     private var lastRr: LastRr? = null
     private val captureState = CaptureStateTracker()
-    private var unknownLines = 0
     private var malformedLines = 0
     private var ended = false
 
@@ -150,7 +152,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
     fun accept(line: RawLine) {
         when (line) {
-            is RawLine.Unknown -> unknownLines++
+            is RawLine.Unknown -> Unit
             is RawLine.Malformed -> malformedLines++
             // The state and the history by the rules kept once for this segment's lines and earlier ones'.
             is RawLine.Record -> when (val record = line.record.also(captureState::accept).also { acceptTrends(it, shiftNs = 0) }) {
@@ -279,7 +281,6 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
         rrTrend = rrTrend.snapshot(),
-        unknownLines = unknownLines,
         malformedLines = malformedLines,
         ended = ended,
     )

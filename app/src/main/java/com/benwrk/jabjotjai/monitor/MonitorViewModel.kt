@@ -49,6 +49,20 @@ data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long,
 }
 
 /**
+ * Logs, under [tag], where each line that could not be read is, by its file and its offset in it, so a
+ * damaged file can be found and looked at; the first [MAX_MALFORMED_LOGGED] of one read, so a file
+ * damaged throughout does not flood the log. How many there were in all is the read's to say.
+ */
+internal fun malformedLineLogger(tag: String): (File, Long) -> Unit {
+    var logged = 0
+    return { file, offset ->
+        if (logged++ < MAX_MALFORMED_LOGGED) Log.w(tag, "passing over a line of ${file.name} at byte $offset, which could not be read")
+    }
+}
+
+private const val MAX_MALFORMED_LOGGED = 20
+
+/**
  * Feeds the monitor screen from raw files. It never receives data from the capture service
  * directly: the file is the only source (`AGENTS.md`, "Live is a reader tailing the raw file").
  *
@@ -223,6 +237,7 @@ class MonitorViewModel private constructor(application: Application, private val
                     recording,
                     onProgress = { fraction -> if (context.isActive) updateViewing(recording) { it.copy(read = EarlierTrends.Reading(segment, fraction)) } },
                     keepGoing = { context.isActive },
+                    onMalformed = malformedLineLogger(TAG),
                 )
             }
         } catch (e: CancellationException) {
@@ -234,12 +249,17 @@ class MonitorViewModel private constructor(application: Application, private val
         }
         if (!read.finished) return
         val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
-        Log.i(TAG, "read ${read.segments} segments, ${read.bytes / 1_000_000} MB, in $ms ms, to view them; ${read.unreadable} could not be read")
+        Log.i(
+            TAG,
+            "read ${read.segments} segments, ${read.bytes / 1_000_000} MB, in $ms ms, to view them; " +
+                "${read.unreadable} could not be read, and ${read.malformedLines} lines",
+        )
         val trends = model.snapshot()
         updateViewing(recording) { viewing ->
             // The last line found by reading, if later than the one the list of recordings found.
             val endNs = maxOf(viewing.endNs, read.read.maxOfOrNull { it.endNs } ?: viewing.endNs)
-            viewing.copy(endNs = endNs, read = EarlierTrends.Read(segment, trends.heartRateTrend, trends.rrTrend, read.unreadable, read.read))
+            val trendsRead = EarlierTrends.Read(segment, trends.heartRateTrend, trends.rrTrend, read.unreadable, read.read, read.malformedLines)
+            viewing.copy(endNs = endNs, read = trendsRead)
         }
         val viewing = mutableViewing.value?.takeIf { it.recording.id == recording.id } ?: return
         // Read: it plays from its start, as a video does once it has loaded.

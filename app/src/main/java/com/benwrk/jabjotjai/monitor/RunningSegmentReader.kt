@@ -11,8 +11,15 @@ import java.io.File
  * grows (`AGENTS.md`, "Live is a reader tailing the raw file"), into a model that keeps no waveform,
  * and maps it with the [SegmentIndex] every other segment is mapped with. Plain Kotlin, so what the
  * service does with each line is what the tests check.
+ *
+ * @param onMalformed told the offset of each line that is not a record it can read, which it counts
+ *   ([MonitorSnapshot.malformedLines]) and passes over
  */
-class RunningSegmentReader(private val file: File, private val pollIntervalMs: Long = RawReader.DEFAULT_POLL_INTERVAL_MS) {
+class RunningSegmentReader(
+    private val file: File,
+    private val pollIntervalMs: Long = RawReader.DEFAULT_POLL_INTERVAL_MS,
+    private val onMalformed: (Long) -> Unit = {},
+) {
 
     private val model = MonitorModel(keepNs = 0)
 
@@ -42,6 +49,7 @@ class RunningSegmentReader(private val file: File, private val pollIntervalMs: L
         var toldOfNs: Long? = null
         RawReader(file).follow(pollIntervalMs = pollIntervalMs).collect { line ->
             val decoded = line.decoded
+            if (decoded is RawLine.Malformed) onMalformed(line.offset)
             model.accept(decoded)
             index.accept(line, decoded)
             val record = (decoded as? RawLine.Record)?.record ?: return@collect

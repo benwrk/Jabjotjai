@@ -1,8 +1,11 @@
 package com.benwrk.jabjotjai.raw
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * A reader passes over lines by the type and time [RecordType] and [monoNsOf] find in their text,
@@ -59,6 +62,48 @@ class RecordTypeTest {
         for (line in listOf("", "not json", "{ \"type\": \"hr\"}", "{\"wall_ms\":1,\"type\":\"hr\"}", "{\"type\":\"annotation\"}", "{\"type\":\"hrv\"}")) {
             assertNull(line, RecordType.of(line))
         }
+    }
+
+    /** Every line the codec writes is whole, the header's nested objects and an event's text included. */
+    @Test
+    fun everyLineTheCodecWritesIsOneWholeObject() {
+        val noted = EventRecord(wallMs = 5, monoNs = 6, event = RawEvents.DISCONNECTED, reason = "said \"lost\" \\ {here}, [then] gone")
+        for (record in listOf(Samples.header, Samples.ecg, Samples.acc, Samples.hr, Samples.disconnected, Samples.gap, Samples.end, noted)) {
+            val line = RawCodec.encode(record)
+            assertTrue(line, isWholeObject(line))
+        }
+    }
+
+    /** Every line the app's versions have written, so none of them is taken for a damaged one. */
+    @Test
+    fun everyLineOfTheReferenceRecordingsIsOneWholeObject() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        var lines = 0
+        for (file in reference.walk().filter { it.name.endsWith(".jsonl") }) {
+            file.forEachLine { line ->
+                lines++
+                assertTrue("${file.name}: $line", isWholeObject(line))
+            }
+        }
+        // Every one of them read, 1,961 when this was written.
+        assertTrue("$lines lines", lines > 1_900)
+    }
+
+    /** How storage could damage a line after it was written, which a reader passing over frames undecoded must still notice. */
+    @Test
+    fun aDamagedLineIsNotWhole() {
+        val ecg = RawCodec.encode(Samples.ecg)
+        val next = RawCodec.encode(Samples.ecg.copy(monoNs = Samples.ecg.monoNs + 1))
+        val damaged = mapOf(
+            "zero bytes in the middle" to ecg.substring(0, 40) + "\u0000\u0000\u0000\u0000" + ecg.substring(44),
+            "run into the next line" to ecg + next,
+            "the start of one and the end of another" to ecg.substring(0, 60) + next.substring(70),
+            "cut short" to ecg.dropLast(1),
+            "an object closed early" to ecg.replaceFirst("]", "}"),
+            "a string left open" to ecg.replaceFirst("\"uV\"", "\"uV"),
+            "empty" to "",
+        )
+        for ((what, line) in damaged) assertFalse("$what: $line", isWholeObject(line))
     }
 
     @Test

@@ -277,7 +277,8 @@ private fun Monitor(
                 Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
                     if (viewed != null) {
                         ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
-                            ViewingBar(viewed.startWallMs, unreadable = (earlier.value as? EarlierTrends.Read)?.unreadable ?: 0, onBack = onBack)
+                            val read = earlier.value as? EarlierTrends.Read
+                            ViewingBar(viewed.startWallMs, unreadable = read?.unreadable ?: 0, onBack = onBack, unreadableLines = read?.malformedLines ?: 0)
                         }
                     }
                     ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
@@ -911,7 +912,7 @@ private fun TrendBand(
                 ),
                 modifier = Modifier.fillMaxSize(),
             )
-            if (row == 0) EarlierTrendsNote(bands.earlier.value, color, showReading = !bands.finished)
+            if (row == 0) EarlierTrendsNote(bands.earlier.value, bands.trends.value.malformedLines, color, showReading = !bands.finished)
         }
     }
 }
@@ -921,12 +922,13 @@ private const val TREND_JOIN_NS = 10_000_000_000L
 /**
  * How the history of the segments a recording continues stands, on a heart-rate or RR graph: while
  * it is read, how far, as a bar and a percentage, unless not [showReading]; once read, how many
- * earlier segments could not be, so a stretch missing for that reason never passes for a quiet one.
+ * earlier segments could not be, so a stretch missing for that reason never passes for a quiet one;
+ * and how many lines could not be read, in those segments and the running one's [runningMalformedLines].
  */
 @Composable
-private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color, showReading: Boolean) {
-    when (earlier) {
-        is EarlierTrends.Reading -> if (showReading) {
+private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, runningMalformedLines: Int, color: Color, showReading: Boolean) {
+    if (earlier is EarlierTrends.Reading) {
+        if (showReading) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     stringResource(R.string.monitor_trend_reading, (earlier.fraction * 100).roundToInt()),
@@ -942,16 +944,26 @@ private fun BoxScope.EarlierTrendsNote(earlier: EarlierTrends, color: Color, sho
                 )
             }
         }
-
-        is EarlierTrends.Read -> if (earlier.unreadable > 0) {
+        return
+    }
+    val read = earlier as? EarlierTrends.Read
+    val unreadable = read?.unreadable ?: 0
+    val malformedLines = (read?.malformedLines ?: 0) + runningMalformedLines
+    if (unreadable == 0 && malformedLines == 0) return
+    Column(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 2.dp)) {
+        if (unreadable > 0) {
             Text(
-                pluralStringResource(R.plurals.monitor_trend_unreadable, earlier.unreadable, earlier.unreadable),
+                pluralStringResource(R.plurals.monitor_trend_unreadable, unreadable, unreadable),
                 color = MonitorColors.Warning,
                 style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 2.dp),
             )
         }
-
-        EarlierTrends.None -> Unit
+        if (malformedLines > 0) {
+            Text(
+                pluralStringResource(R.plurals.monitor_lines_unreadable, malformedLines, malformedLines),
+                color = MonitorColors.Warning,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
 }

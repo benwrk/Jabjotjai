@@ -98,6 +98,11 @@
         <item quantity="one">%d part of this recording could not be read</item>
         <item quantity="other">%d parts of this recording could not be read</item>
     </plurals>
+    <!-- Lines of the raw files that are not records the app can read, as storage could leave one damaged. -->
+    <plurals name="monitor_lines_unreadable">
+        <item quantity="one">%d line of this recording could not be read</item>
+        <item quantity="other">%d lines of this recording could not be read</item>
+    </plurals>
     <!-- Across the top of the monitor playing back a finished recording: the date and the time it started. -->
     <string name="monitor_viewing">Viewing %1$s, %2$s</string>
     <string name="monitor_viewing_reading">Reading this recording · %1$d%%</string>
