@@ -41,11 +41,14 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -63,6 +66,7 @@ import com.benwrk.jabjotjai.monitor.elapsedText
 import com.benwrk.jabjotjai.monitor.paused
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.speed
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -130,6 +134,22 @@ fun PlaybackBar(
     val endDragNow by rememberUpdatedState(endDrag)
     LifecycleStartEffect(Unit) { onStopOrDispose { endDragNow() } }
 
+    // The playhead's time from the recording's start, and back from its end, in whole seconds: the
+    // moment the knob stands for, which while dragging is the one under the finger.
+    val fromStartNs = if (startNs == null) 0L else (positionNs - startNs).coerceIn(0L, lengthNs)
+    val fromStart = fromStartNs / 1_000_000_000L
+    val behind = (lengthNs - fromStartNs) / 1_000_000_000L
+    val resources = LocalResources.current
+    val spokenFromStart = Durations.spoken(resources, fromStart * 1_000)
+    val spokenLength = Durations.spoken(resources, (recordingSeconds ?: 0) * 1_000)
+    val timeline = stringResource(R.string.playback_timeline)
+    val timelineAt = if (live &&
+        dragging == null
+    ) {
+        stringResource(R.string.spoken_live)
+    } else {
+        stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
+    }
     Column(modifier) {
         ThinSlider(
             value = fraction,
@@ -148,7 +168,10 @@ fun PlaybackBar(
             // The line reaches the screen's edges, where a swipe in is the operating system's back
             // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
             // 2026-11-28).
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion().semantics {
+                contentDescription = timeline
+                stateDescription = timelineAt
+            },
         )
         PlaybackControls(
             transport = {
@@ -168,19 +191,25 @@ fun PlaybackBar(
                 ) {
                     onJump(JUMP_NS)
                 }
-                val fromStartNs = if (startNs == null) 0L else (positionNs - startNs).coerceIn(0L, lengthNs)
-                val time = if (settings.timeFromStart || finished) {
-                    elapsedText(fromStartNs / 1_000_000_000L)
+                val countsFromStart = settings.timeFromStart || finished
+                val time = if (countsFromStart) elapsedText(fromStart) else stringResource(R.string.playback_behind, elapsedText(behind))
+                val spokenTime = if (countsFromStart) {
+                    stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
                 } else {
-                    stringResource(R.string.playback_behind, elapsedText((lengthNs - fromStartNs) / 1_000_000_000L))
+                    stringResource(R.string.spoken_time_behind, Durations.spoken(resources, behind * 1_000), spokenLength)
                 }
                 // The playhead's time, and under it how long the recording has run. A finished
-                // recording has no live to count back from.
-                Column(
+                // recording has no live to count back from, so its time is no control.
+                val switch = if (finished) {
                     Modifier
-                        .clickable(enabled = !finished, onClickLabel = stringResource(R.string.playback_time_switch)) {
-                            onSettings { it.copy(timeFromStart = !it.timeFromStart) }
-                        }
+                } else {
+                    Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.playback_time_switch)) {
+                        onSettings { it.copy(timeFromStart = !it.timeFromStart) }
+                    }
+                }
+                Column(
+                    switch
+                        .semantics(mergeDescendants = true) { contentDescription = spokenTime }
                         .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
                         .padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.Center,
@@ -388,11 +417,18 @@ private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit,
     }
 }
 
-/** The volume slider's width when there is room for it. */
-internal val VOLUME_SLIDER_WIDTH = 72.dp
+/**
+ * Left clear at each end of the volume slider: Material's slider reaches that far past itself for a
+ * screen reader, over the speaker's target (`IncreaseHorizontalSemanticsBounds`, material3 1.5.0
+ * source, read 2026-12-05; `uiautomator dump` on an emulator the same day gave the speaker 38 dp).
+ */
+private val SLIDER_REACH = 10.dp
+
+/** The volume slider's width when there is room for it, the room at its ends included. */
+internal val VOLUME_SLIDER_WIDTH = 72.dp + SLIDER_REACH * 2
 
 /** The narrowest the volume slider is drawn; with less room the speaker shows alone. */
-internal val MIN_VOLUME_SLIDER_WIDTH = TARGET_SIZE
+internal val MIN_VOLUME_SLIDER_WIDTH = TARGET_SIZE + SLIDER_REACH * 2
 
 /**
  * The volume slider's width when the speaker and the slider have [available] between them: the full
@@ -431,7 +467,7 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
             onSettings { if (volume > 0f) it.copy(beep = true, beepVolume = volume) else it.copy(beep = false) }
         },
         dot = 8.dp,
-        modifier = Modifier.width(sliderWidth).semantics { contentDescription = description },
+        modifier = Modifier.width(sliderWidth).padding(horizontal = SLIDER_REACH).semantics { contentDescription = description },
     )
 }
 
@@ -439,14 +475,21 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
 @Composable
 private fun SpeedButton(playback: Playback, onSpeed: (Float) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val speed = stringResource(R.string.playback_speed, plainNumber(playback.speed))
+    val spoken = stringResource(R.string.spoken_speed, speed)
     Box {
         Text(
-            stringResource(R.string.playback_speed, plainNumber(playback.speed)).inCells(SPEED_CELLS),
+            speed.inCells(SPEED_CELLS),
             color = MonitorColors.Secondary,
             fontFamily = MonitorMono,
             style = MaterialTheme.typography.labelMedium,
             softWrap = false,
-            modifier = Modifier.clickable { open = true }.sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE).wrapContentSize().padding(horizontal = 10.dp),
+            modifier = Modifier
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.playback_speed_change)) { open = true }
+                .semantics { contentDescription = spoken }
+                .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
+                .wrapContentSize()
+                .padding(horizontal = 10.dp),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (speed in Playback.SPEEDS) {
@@ -467,7 +510,10 @@ private fun SpeedButton(playback: Playback, onSpeed: (Float) -> Unit) {
 @Composable
 private fun LiveButton(live: Boolean, onLive: () -> Unit) {
     Row(
-        Modifier.clickable(enabled = !live, onClick = onLive).sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE).padding(horizontal = 10.dp),
+        Modifier
+            .clickable(enabled = !live, role = Role.Button, onClickLabel = stringResource(R.string.playback_go_live), onClick = onLive)
+            .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
+            .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

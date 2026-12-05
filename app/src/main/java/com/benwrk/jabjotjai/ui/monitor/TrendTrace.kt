@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.ChartTrace
+import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
@@ -38,6 +39,7 @@ import com.benwrk.jabjotjai.monitor.trendStrip
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import java.util.Date
+import java.util.Locale
 
 /**
  * Row [row] of a heart-rate or RR [trace]: [trends], each a series oldest first, such as the history
@@ -46,7 +48,8 @@ import java.util.Date
  * way, or scrolls with the newest value at the right edge of its last row (see `TraceStrip`). Its
  * rows are read as one strip: the scale is the trace's fixed range, or one that covers what the
  * whole strip shows (see `trendRangeAt`), so every row of it reads alike; the scale's ends are
- * written at the right. Values join into a line, or with [dots] stand alone, one per beat; a line
+ * written at the right, in room of their own that the trace does not reach (see
+ * [rememberScaleWidth]). Values join into a line, or with [dots] stand alone, one per beat; a line
  * never crosses a break (a gap or a disconnection) or [maxJoinNs] without a value. [filter] decides
  * which values set an automatic scale and which are drawn: one beyond the scale is marked at its
  * edge, and one sent without skin contact is drawn dimmed, if it is drawn at all. With [hold], an
@@ -69,9 +72,11 @@ fun TrendTrace(
 ) {
     val textMeasurer = rememberTextMeasurer()
     val cutout = LocalCutout.current
+    val scaleWidth = rememberScaleWidth(trace.signal)
     Canvas(modifier) {
         val series = trends()
-        if (series.all { it.size == 0 } || size.width <= 0f) return@Canvas
+        val width = size.width - scaleWidth
+        if (series.all { it.size == 0 } || width <= 0f) return@Canvas
         val now = nowMonoNs.value
         val strip = trace.trendStrip(now)
         val earliest = strip.fromNs
@@ -102,7 +107,7 @@ fun TrendTrace(
                     drawing = false
                     continue
                 }
-                val x = (along - valueRow) * size.width
+                val x = (along - valueRow) * width
                 // Beyond the scale: a marker pinned at the edge it is beyond, in the clipped colour,
                 // so an outlier shows without setting the scale; a line breaks there.
                 if (value !in low..high) {
@@ -143,10 +148,12 @@ fun TrendTrace(
             drawPath(path, color, style = stroke)
         }
 
-        val style = TextStyle(color = MonitorColors.Secondary, fontSize = 10.sp, fontFamily = MonitorMono)
+        // Smaller where the row is too low for one end above the other, so they never change places.
+        val margin = scaleMargin(size.height, SCALE_MARGIN.toPx())
+        val lineHeight = textMeasurer.measure(high.toString(), SCALE_STYLE).size.height
+        val style = SCALE_STYLE.copy(fontSize = SCALE_STYLE.fontSize * scaleShrink(size.height, lineHeight.toFloat(), margin))
         val top = textMeasurer.measure(high.toString(), style)
         val bottom = textMeasurer.measure(low.toString(), style)
-        val margin = 4.dp.toPx()
         val outline = Stroke(width = TEXT_OUTLINE.toPx(), join = StrokeJoin.Round)
         // Each moved left of the camera cut-out if it would be under it, and outlined in black like
         // the row's label, so the values drawn under it cannot hide it.
@@ -163,6 +170,31 @@ fun TrendTrace(
     }
 }
 
+/** The ends of a heart-rate or RR row's scale, at its right. */
+private val SCALE_STYLE = TextStyle(color = MonitorColors.Secondary, fontSize = 10.sp, fontFamily = MonitorMono)
+private val SCALE_MARGIN = 4.dp
+
+/**
+ * How much of the right of a row of [signal] its scale takes, in px: room for the most digits it may
+ * have, so the trace does not move as the scale changes.
+ */
+@Composable
+private fun rememberScaleWidth(signal: TraceSignal): Float {
+    val textMeasurer = rememberTextMeasurer()
+    val margins = with(LocalDensity.current) { (SCALE_MARGIN * 2).toPx() }
+    val digits = if (signal == TraceSignal.RR) 4 else 3
+    return textMeasurer.measure("0".repeat(digits), SCALE_STYLE).size.width + margins
+}
+
+/** The space above and below a scale's ends in a row [height] px tall: [usual], or less in a very low row. */
+internal fun scaleMargin(height: Float, usual: Float): Float = minOf(usual, height / 10)
+
+/**
+ * What to multiply the size of a scale's ends by, so that two lines, each [lineHeight] px at their
+ * usual size, stand one above the other within a row [height] px tall, [margin] from its edges.
+ */
+internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float): Float = ((height - 2 * margin) / (2 * lineHeight)).coerceAtMost(1f)
+
 /**
  * While a finger is held on the chart, at [heldX] across it, a line there on row [row] of this
  * heart-rate or RR [trace] and the value of [trends] nearest it, followed by [unit], with the time it
@@ -171,7 +203,10 @@ fun TrendTrace(
  * [inTrendBreak]), and otherwise gives only the time. [wallMsAt] turns a time on the device's
  * monotonic clock into wall-clock time.
  *
- * The text is also the row's content description while the finger is held, as in `WaveReadout`.
+ * Over the scale, at the row's right, the finger reads the trace's right edge.
+ *
+ * The text is also the row's content description while the finger is held, in place of
+ * [description], as in `WaveReadout`.
  */
 @Composable
 fun TrendReadout(
@@ -184,6 +219,7 @@ fun TrendReadout(
     filter: TrendFilter,
     wallMsAt: (Long) -> Long?,
     color: Color,
+    description: String,
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -192,9 +228,11 @@ fun TrendReadout(
     val inGapText = stringResource(R.string.monitor_readout_gap)
     val timeOnly = stringResource(R.string.monitor_readout_time)
     val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
-    var widthPx by remember { mutableIntStateOf(0) }
+    val scaleWidth = rememberScaleWidth(trace.signal)
+    var rowWidthPx by remember { mutableIntStateOf(0) }
+    val widthPx = (rowWidthPx - scaleWidth).coerceAtLeast(0f)
 
-    /** What the row reads at [x] across its [width], or null while it has no time to give. */
+    /** What the row reads at [x] across its trace's [width], or null while it has no time to give. */
     fun textAt(x: Float, width: Float): String? {
         val now = nowMonoNs.value
         val strip = trace.trendStrip(now)
@@ -204,16 +242,17 @@ fun TrendReadout(
         val point = nearestTrendPoint(shown, t, strip.fromNs, now, reachNs, filter)
         val time = wallMsAt(point?.tNs ?: t)?.let { timeFormat.format(Date(it)) } ?: return null
         return when {
-            point != null -> String.format(withValue, point.value, unit, time)
+            // The root locale writes the value in the digits 0 to 9, as the rest of the monitor does (see MonitorText).
+            point != null -> String.format(Locale.ROOT, withValue, point.value, unit, time)
             inTrendBreak(shown, t) -> String.format(inGapText, time)
             else -> String.format(timeOnly, time)
         }
     }
 
     val held = heldX.value
-    val text = if (held == null || widthPx <= 0) null else textAt(held.coerceIn(0f, widthPx.toFloat()), widthPx.toFloat())
-    Canvas(modifier.onSizeChanged { widthPx = it.width }.semantics { if (text != null) contentDescription = text }) {
-        val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
+    val text = if (held == null || widthPx <= 0) null else textAt(held.coerceIn(0f, widthPx), widthPx)
+    Canvas(modifier.onSizeChanged { rowWidthPx = it.width }.semantics { contentDescription = text ?: description }) {
+        val x = heldX.value?.coerceIn(0f, widthPx) ?: return@Canvas
         drawReadout(x, text, color, textMeasurer)
     }
 }

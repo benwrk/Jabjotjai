@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -193,18 +194,20 @@ internal fun LockLayer(slot: Rect, onUnlock: () -> Unit, modifier: Modifier = Mo
                 )
                 drawCircle(MonitorColors.Secondary, radius = ringRadius, center = target, style = Stroke(RING_WIDTH.toPx()))
             }
-            // The hint, to the left of the ring.
+            // The hint, to the left of the ring, in the room there is there.
             Text(
                 hint,
                 color = MonitorColors.Text,
                 style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.End,
                 modifier = Modifier
                     .alpha(shown)
                     .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        val end = (target.x - ringRadius - hintGap).coerceAtLeast(0f)
+                        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = minOf(constraints.maxWidth, end.toInt())))
                         layout(placeable.width, placeable.height) {
                             placeable.place(
-                                (target.x - ringRadius - hintGap - placeable.width).roundToInt(),
+                                (end - placeable.width).roundToInt(),
                                 (target.y - placeable.height / 2f).roundToInt(),
                             )
                         }

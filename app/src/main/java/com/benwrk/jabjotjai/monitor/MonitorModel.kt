@@ -11,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import java.util.Locale
 
 /** One channel's samples, oldest first: sensor timestamps and values as the file holds them. */
 class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
@@ -356,8 +357,8 @@ internal class SensorGaps {
     fun snapshot(): List<SensorGap> = gaps.toList()
 }
 
-/** [seconds] as `h:mm:ss`. */
-fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+/** [seconds] as `h:mm:ss`, in the digits 0 to 9 whatever the device's language. */
+fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
 
 /**
  * The least delay seen, over the last [WINDOW_NS] of frames, between a stream's last sample being

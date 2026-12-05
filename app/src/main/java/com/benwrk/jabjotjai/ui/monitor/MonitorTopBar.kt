@@ -34,10 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -73,9 +72,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
  * hides: the sensor's id and connection, the device's time and battery, warnings, the sensor's
  * contact, battery, gaps and last RR interval, heart rate with the beat heart, Stop, which asks
- * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held. Where it does
- * not fit on one row it takes two (see [planTopBar]). Numbers are in a monospaced face, as on a
- * bedside monitor, so they do not shift as they change.
+ * first, and Lock (see [LockButton]). Every icon says what it is when tapped or held; those too small
+ * for a finger to tell apart say it together. Where it does not fit on one row it takes as many as it
+ * needs (see [planTopBar]). Numbers are in a monospaced face, as on a bedside monitor, so they do not
+ * shift as they change.
  *
  * For the running recording the connection is always as it is now; the vitals are at the playhead.
  * A finished recording being played back has no now: its connection is at the playhead too, and
@@ -104,144 +104,126 @@ fun MonitorTopBar(
 ) {
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
-    val start: @Composable () -> Unit = {
-        SensorLabel(sensorId, sensorName, (live ?: snapshot).connection)
-        DeviceStatus()
-    }
-    val warnings: @Composable () -> Unit = {
-        beepError?.let { BeepWarning(it) }
-    }
-    val vitalsGrid: @Composable () -> Unit = {
-        VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.gaps, heartRate?.lastRrMs)
-    }
-    val heart: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HeartRateReadout(heartRate?.bpm)
-            WithTip(stringResource(R.string.tip_heart), Modifier.padding(start = 4.dp)) {
-                BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp))
-            }
-        }
-    }
-    val spacing = Arrangement.spacedBy(TOP_BAR_GAP)
-    val controls: @Composable () -> Unit = {
-        onStop?.let { StopButton(it) }
-        LockButton(locked, onLock, onLockPlaced)
-    }
-    // Each part is one node, however many it holds or none, so the layout finds them in this order.
     Layout(
         content = {
-            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { start() }
-            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { warnings() }
-            Box { vitalsGrid() }
-            Box { heart() }
-            Row(horizontalArrangement = spacing, verticalAlignment = Alignment.CenterVertically) { controls() }
+            // One node for each of TopBarPart, in its order, though a part may hold nothing.
+            Box { SensorLabel(sensorId, sensorName, (live ?: snapshot).connection) }
+            Box { DeviceStatus() }
+            Box { beepError?.let { BeepWarning(it) } }
+            VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.gaps, heartRate?.lastRrMs)
+            HeartRateReadout(heartRate?.bpm) { BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP)) {
+                onStop?.let { StopButton(it) }
+                LockButton(locked, onLock, onLockPlaced)
+            }
         },
         modifier = modifier.fillMaxWidth(),
     ) { measurables, constraints ->
-        val (startPart, warningsPart, vitalsPart, heartPart, controlsPart) = measurables
+        val parts = TopBarPart.entries.zip(measurables).toMap()
         val side = TOP_BAR_SIDE.roundToPx()
-        val edge = TOP_BAR_EDGE.roundToPx()
         val gap = TOP_BAR_GAP.roundToPx()
-
-        // A width each part needs to stay on one line, asked without measuring it, since a part can
-        // be measured only once.
-        fun Measurable.natural() = maxIntrinsicWidth(Constraints.Infinity)
         // Unbounded only when the bar's own intrinsic width is asked for, which is its one row.
-        val plan = planTopBar(
-            width = if (constraints.hasBoundedWidth) (constraints.maxWidth - 2 * side).coerceAtLeast(0) else Constraints.Infinity,
-            gap = gap,
-            start = startPart.natural(),
-            warnings = warningsPart.natural(),
-            vitals = vitalsPart.natural(),
-            heart = heartPart.natural(),
-            controls = controlsPart.natural(),
-        )
+        val width = if (constraints.hasBoundedWidth) (constraints.maxWidth - 2 * side).coerceAtLeast(0) else Constraints.Infinity
+        val rows = planTopBar(width, gap) { part ->
+            // Asked without measuring, since a part can be measured only once.
+            val measurable = parts.getValue(part)
+            if (part == TopBarPart.DEVICE) measurable.minIntrinsicWidth(Constraints.Infinity) else measurable.naturalWidth()
+        }
 
-        fun Measurable.within(width: Int) = measure(Constraints(maxWidth = width))
-        val all = plan.width
-        val start = startPart.within(plan.startRoom)
-        val warnings = warningsPart.within(all)
-        val vitals = vitalsPart.within(plan.vitalsRoom)
-        val heart = heartPart.within(all)
-        val controls = controlsPart.within(all)
+        // The parts against a row's end have their width before those at its start, so on a screen
+        // too narrow for any plan it is the start's text that is cut, never Stop and the lock.
+        val placed = rows.map { row ->
+            var room = width
+            fun measure(part: TopBarPart) = parts.getValue(part).measure(Constraints(maxWidth = room)).also {
+                if (it.width > 0 && room != Constraints.Infinity) room = (room - it.width - gap).coerceAtLeast(0)
+            }
+            val end = row.end.asReversed().map(::measure)
+            row.start.map(::measure) to end
+        }
         val outer = if (constraints.hasBoundedWidth) {
             constraints.maxWidth
         } else {
-            2 * side +
-                listOf(start, warnings, vitals, heart, controls).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) }
+            placed.maxOf { (start, end) -> (start + end).filter { it.width > 0 }.let { shown -> shown.sumOf { it.width } + gap * (shown.size - 1) } } + 2 * side
         }
-
-        // From the right edge leftwards, each after a gap from the last, skipping a part with nothing in it.
-        fun Placeable.PlacementScope.fromRight(parts: List<Placeable>, top: Int, height: Int) {
-            var right = outer - side
-            for (part in parts.filter { it.width > 0 }) {
-                right -= part.width
-                part.placeRelative(right, top + (height - part.height) / 2)
-                right -= gap
-            }
-        }
-        if (plan.oneRow) {
-            val height = maxOf(start.height, warnings.height, vitals.height, heart.height, controls.height)
-            layout(outer, constraints.constrainHeight(height + 2 * edge)) {
-                start.placeRelative(side, edge + (height - start.height) / 2)
-                fromRight(listOf(controls, heart, vitals, warnings), edge, height)
-            }
-        } else {
-            val first = maxOf(start.height, warnings.height, controls.height)
-            val second = maxOf(vitals.height, heart.height)
-            val secondTop = first + 3 * edge
-            layout(outer, constraints.constrainHeight(first + second + 4 * edge)) {
-                start.placeRelative(side, edge + (first - start.height) / 2)
-                fromRight(listOf(controls, warnings), edge, first)
-                vitals.placeRelative(side, secondTop + (second - vitals.height) / 2)
-                fromRight(listOf(heart), secondTop, second)
+        val heights = placed.map { (start, end) -> (start + end).maxOf { it.height } }
+        layout(outer, constraints.constrainHeight(heights.sum())) {
+            var top = 0
+            for ((row, height) in placed.zip(heights)) {
+                val (start, end) = row
+                var left = side
+                for (part in start.filter { it.width > 0 }) {
+                    part.placeRelative(left, top + (height - part.height) / 2)
+                    left += part.width + gap
+                }
+                var right = outer - side
+                for (part in end.filter { it.width > 0 }) {
+                    part.placeRelative(right - part.width, top + (height - part.height) / 2)
+                    right -= part.width + gap
+                }
+                top += height
             }
         }
     }
 }
+
+/** The top bar's parts, in the order its layout is given them. */
+internal enum class TopBarPart { SENSOR, DEVICE, WARNINGS, VITALS, HEART, CONTROLS }
+
+/** One of the top bar's rows: the parts from its start, and those against its end. */
+internal data class TopBarRow(val start: List<TopBarPart>, val end: List<TopBarPart>)
+
+/** How the top bar may be laid out, each taking more height than the last and less width. */
+internal val TOP_BAR_PLANS = listOf(
+    listOf(
+        TopBarRow(
+            start = listOf(TopBarPart.SENSOR, TopBarPart.DEVICE),
+            end = listOf(TopBarPart.WARNINGS, TopBarPart.VITALS, TopBarPart.HEART, TopBarPart.CONTROLS),
+        ),
+    ),
+    listOf(
+        TopBarRow(start = listOf(TopBarPart.SENSOR, TopBarPart.DEVICE), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS, TopBarPart.HEART)),
+    ),
+    listOf(
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.DEVICE), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.HEART)),
+    ),
+    listOf(
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.DEVICE), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = emptyList()),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
+    ),
+)
 
 /**
- * Where the top bar's parts go, from the widths they need on one line, in px: on one row if all of
- * them fit in [width] with a [gap] between each, and otherwise on two, the start, the warnings and
- * the controls above, the vitals and heart rate below.
+ * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with a [gap] between parts, or the last
+ * where none does. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
+ * which takes no gap either: the device's is with its date over its time, which is how it is short of
+ * room, and every other part's is its full width.
  *
- * The parts are given their room in order of what must stay whole. On two rows the warnings and
- * Stop and the lock are given theirs before the start, and heart rate before the vitals, so only
- * the start's text and the vitals can be short of room: they then wrap onto more lines rather than
- * being cut off or running under the controls. A fixed screen width could not choose the rows,
- * since what one row needs changes with the text size, the date and time the device's language
- * writes, and which warnings show. With one row from a fixed 600 dp, a US English date and time at
- * the default text size left Stop no width at all at 650 dp (`MonitorTopBarTest`).
- *
- * @param warnings 0 while no warning shows, when it takes no gap either
- * @return [TopBarPlan.startRoom] and [TopBarPlan.vitalsRoom], the widths those may take
+ * A fixed screen width could not choose the rows, since what they need changes with the text size,
+ * the date and time the device's language writes, and which warnings show. With one row from a fixed
+ * 600 dp, a US English date and time at the default text size left Stop no width at all at 650 dp
+ * (`MonitorTopBarTest`).
  */
-internal fun planTopBar(width: Int, gap: Int, start: Int, warnings: Int, vitals: Int, heart: Int, controls: Int): TopBarPlan {
-    fun row(vararg parts: Int): Int {
-        val shown = parts.filter { it > 0 }
-        return shown.sum() + gap * (shown.size - 1).coerceAtLeast(0)
+internal fun planTopBar(width: Int, gap: Int, needs: (TopBarPart) -> Int): List<TopBarRow> {
+    fun TopBarRow.fits(): Boolean {
+        val shown = (start + end).map(needs).filter { it > 0 }
+        return shown.sum() + gap * (shown.size - 1) <= width
     }
-    if (row(start, warnings, vitals, heart, controls) <= width) return TopBarPlan(oneRow = true, width = width, startRoom = width, vitalsRoom = width)
-    val beside = row(warnings, controls)
-    return TopBarPlan(
-        oneRow = false,
-        width = width,
-        startRoom = (width - beside - if (beside > 0) gap else 0).coerceAtLeast(0),
-        vitalsRoom = (width - heart - if (heart > 0) gap else 0).coerceAtLeast(0),
-    )
+    return TOP_BAR_PLANS.firstOrNull { rows -> rows.all { it.fits() } } ?: TOP_BAR_PLANS.last()
 }
-
-/** How [planTopBar] lays out the top bar; every width is in px, within the bar's side padding. */
-internal data class TopBarPlan(val oneRow: Boolean, val width: Int, val startRoom: Int, val vitalsRoom: Int)
 
 /** Between the screen's sides and the bar's parts. */
 private val TOP_BAR_SIDE = 12.dp
 
-/** Above and below each of the bar's rows. */
-private val TOP_BAR_EDGE = 2.dp
-
-/** Between two of the bar's parts, and between the items within one. */
+/** Between two of the bar's parts. */
 private val TOP_BAR_GAP = 16.dp
+
+/** Between Stop's target and the lock's, whose circles stand further apart. */
+private val CONTROL_GAP = 8.dp
 
 /** The sensor's id, without the model name every sensor shares, which its tip gives; and its connection as an icon. */
 @Composable
@@ -252,24 +234,23 @@ private fun SensorLabel(sensorId: String, sensorName: String, connection: String
         RawEvents.DISCONNECTED -> Triple(R.drawable.ic_link_lost, MonitorColors.Alarm, R.string.monitor_disconnected)
         else -> Triple(R.drawable.ic_link_searching, MonitorColors.Warning, R.string.monitor_waiting)
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        WithTip(sensorName) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_sensor), contentDescription = null, tint = MonitorColors.Text, modifier = Modifier.size(18.dp))
-                Text(
-                    sensorId,
-                    color = MonitorColors.Text,
-                    fontFamily = MonitorMono,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
-        }
-        WithTip(stringResource(state), Modifier.padding(start = 6.dp), tint = color) {
+    WithTip(lines(sensorName, stringResource(state)), tint = color) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_sensor), contentDescription = null, tint = MonitorColors.Text, modifier = Modifier.size(18.dp))
+            Text(
+                sensorId,
+                color = MonitorColors.Text,
+                fontFamily = MonitorMono,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(start = 4.dp, end = 6.dp),
+            )
             Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         }
     }
 }
+
+/** A tip for several icons: what each says, on a line of its own. */
+private fun lines(vararg tips: String): String = tips.joinToString("\n")
 
 /** The device's date, time and battery, which the hidden system status bar would otherwise show. */
 @Composable
@@ -291,17 +272,19 @@ private fun DeviceStatus() {
             }
         }
     }
-    Column {
-        WithTip(stringResource(R.string.tip_clock)) {
-            IconValue(R.drawable.ic_clock, status.time, clockCells, MonitorColors.Secondary)
-        }
-        val level = percent(status.batteryPercentage)
-        val (tip, mark) = when (status.power) {
-            DevicePower.BATTERY -> R.string.tip_device_battery to BatteryMark.NONE
-            DevicePower.CHARGING -> R.string.tip_device_battery_charging to BatteryMark.CHARGING
-            DevicePower.PLUGGED -> R.string.tip_device_battery_plugged to BatteryMark.PLUGGED
-        }
-        WithTip(stringResource(tip, level)) {
+    val level = percent(status.batteryPercentage)
+    val (batteryTip, mark) = when (status.power) {
+        DevicePower.BATTERY -> R.string.tip_device_battery to BatteryMark.NONE
+        DevicePower.CHARGING -> R.string.tip_device_battery_charging to BatteryMark.CHARGING
+        DevicePower.PLUGGED -> R.string.tip_device_battery_plugged to BatteryMark.PLUGGED
+    }
+    val battery = stringResource(batteryTip, level)
+    WithTip(
+        tip = lines(stringResource(R.string.tip_clock), battery),
+        description = lines(stringResource(R.string.spoken_clock, status.time), battery),
+    ) {
+        Column {
+            IconValue(R.drawable.ic_clock, status.time, clockCells, MonitorColors.Secondary, alignEnd = false)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconSlot { BatteryGlyph(status.batteryPercentage, mark, batteryColor(status.batteryPercentage), cutOut = MonitorColors.Background) }
                 Value(level, PERCENT_CELLS, batteryColor(status.batteryPercentage), alignEnd = false)
@@ -335,14 +318,25 @@ internal fun devicePower(plugged: Int, status: Int): DevicePower = when {
  * `DateFormat.getDateFormat` gives "the date in short form according to the context's locale", and
  * `is24HourFormat` the user's clock preference (`android.text.format.DateFormat`, SDK 37 source,
  * read 2026-11-27). Seconds need a pattern of their own, since the system's time format has none.
+ * Where there is no room for both on one line, the line breaks between them and nowhere else.
  */
 private fun clockFormat(context: Context): SimpleDateFormat {
     val locale = context.resources.configuration.locales[0]
     val date = (DateFormat.getDateFormat(context) as? SimpleDateFormat)?.toPattern()
         ?: DateFormat.getBestDateTimePattern(locale, "yMd")
     val time = DateFormat.getBestDateTimePattern(locale, if (DateFormat.is24HourFormat(context)) "Hms" else "hms")
-    return SimpleDateFormat("$date $time", locale)
+    return SimpleDateFormat("${date.unbroken()} ${time.unbroken()}", locale)
 }
+
+/**
+ * This with every space one that a line does not break at, and that the app's font has; and without the
+ * marks that a language written from right to left puts around a date's parts, which turned its order
+ * round between the bar's other numbers.
+ */
+private fun String.unbroken(): String = filterNot { it in DIRECTION_MARKS }.map { if (Character.isSpaceChar(it)) '\u00A0' else it }.joinToString("")
+
+/** Left-to-right mark, right-to-left mark, Arabic letter mark. */
+private const val DIRECTION_MARKS = "\u200E\u200F\u061C"
 
 /** The most characters [format] takes: every month, a one- and a two-digit day, and two-digit hours. */
 private fun widestTime(format: SimpleDateFormat): Int {
@@ -393,30 +387,25 @@ private fun BeepWarning(error: String) {
 @Composable
 private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, lastRrMs: Int?) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            val (contactTip, contactWord, contactColor) = when (contact) {
-                true -> Triple(R.string.monitor_contact_ok, R.string.monitor_contact_ok_short, MonitorColors.Text)
-                false -> Triple(R.string.monitor_contact_none, R.string.monitor_contact_off_short, MonitorColors.Warning)
-                null -> Triple(R.string.monitor_contact_unknown, R.string.monitor_no_value, MonitorColors.Faint)
-            }
-            WithTip(stringResource(contactTip)) {
+        val (contactTip, contactWord, contactColor) = when (contact) {
+            true -> Triple(R.string.monitor_contact_ok, R.string.monitor_contact_ok_short, MonitorColors.Text)
+            false -> Triple(R.string.monitor_contact_none, R.string.monitor_contact_off_short, MonitorColors.Warning)
+            null -> Triple(R.string.monitor_contact_unknown, R.string.monitor_no_value, MonitorColors.Faint)
+        }
+        WithTip(lines(stringResource(contactTip), stringResource(R.string.tip_gaps, gaps))) {
+            Column {
                 IconValue(R.drawable.ic_contact, stringResource(contactWord), CONTACT_CELLS, contactColor)
-            }
-            val gapColor = if (gaps > 0) MonitorColors.Warning else MonitorColors.Secondary
-            WithTip(stringResource(R.string.tip_gaps, gaps)) {
-                IconValue(R.drawable.ic_gap, gaps.toString(), GAP_CELLS, gapColor)
+                IconValue(R.drawable.ic_gap, gaps.toString(), GAP_CELLS, if (gaps > 0) MonitorColors.Warning else MonitorColors.Secondary)
             }
         }
-        Column {
-            val level = percent(batteryPercentage)
-            WithTip(stringResource(R.string.tip_sensor_battery, level)) {
+        val level = percent(batteryPercentage)
+        val rr = lastRrMs?.toString() ?: stringResource(R.string.monitor_no_value)
+        WithTip(lines(stringResource(R.string.tip_sensor_battery, level), stringResource(R.string.tip_rr, rr))) {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconSlot { BatteryGlyph(batteryPercentage, BatteryMark.SENSOR, batteryColor(batteryPercentage), cutOut = MonitorColors.Background) }
                     Value(level, PERCENT_CELLS, batteryColor(batteryPercentage))
                 }
-            }
-            val rr = lastRrMs?.toString() ?: stringResource(R.string.monitor_no_value)
-            WithTip(stringResource(R.string.tip_rr, rr)) {
                 IconValue(R.drawable.ic_rr, rr, RR_CELLS, MonitorColors.Ecg)
             }
         }
@@ -424,10 +413,10 @@ private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, la
 }
 
 @Composable
-private fun IconValue(icon: Int, value: String, cells: Int, color: Color) {
+private fun IconValue(icon: Int, value: String, cells: Int, color: Color, alignEnd: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconSlot { Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(ICON)) }
-        Value(value, cells, color)
+        Value(value, cells, color, alignEnd)
     }
 }
 
@@ -465,9 +454,13 @@ private fun batteryColor(percentage: Int?): Color = if (percentage != null &&
 private fun percent(percentage: Int?): String =
     if (percentage == null) stringResource(R.string.monitor_no_value) else stringResource(R.string.monitor_percent, percentage)
 
+/** The heart rate, and [heart], which flashes at each beat. */
 @Composable
-private fun HeartRateReadout(bpm: Int?) {
-    WithTip(stringResource(R.string.tip_hr)) {
+private fun HeartRateReadout(bpm: Int?, heart: @Composable () -> Unit) {
+    WithTip(
+        tip = lines(stringResource(R.string.tip_hr), stringResource(R.string.tip_heart)),
+        description = if (bpm == null) stringResource(R.string.spoken_heart_rate_none) else pluralStringResource(R.plurals.spoken_heart_rate, bpm, bpm),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 (bpm?.toString() ?: stringResource(R.string.monitor_no_value)).inCells(HEART_RATE_CELLS),
@@ -478,10 +471,11 @@ private fun HeartRateReadout(bpm: Int?) {
                 fontWeight = FontWeight.Light,
             )
             // The labels sit between the number and the beat heart.
-            Column(Modifier.padding(start = 6.dp)) {
+            Column(Modifier.padding(start = 6.dp, end = 4.dp)) {
                 Text(stringResource(R.string.monitor_hr), color = MonitorColors.Ecg, style = MaterialTheme.typography.labelMedium)
                 Text(stringResource(R.string.monitor_bpm), color = MonitorColors.Ecg, style = MaterialTheme.typography.labelSmall)
             }
+            heart()
         }
     }
 }

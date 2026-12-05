@@ -78,6 +78,12 @@
     <string name="monitor_acc_label">ACC</string>
     <string name="monitor_acc_scale">· %1$s mm/g</string>
     <string name="monitor_speed">· %1$s mm/s</string>
+    <string name="spoken_chart_ecg">ECG chart</string>
+    <string name="spoken_chart_acc">Accelerometer chart</string>
+    <string name="spoken_chart_hr">Heart rate chart</string>
+    <string name="spoken_chart_rr">RR interval chart</string>
+    <!-- One row of a chart folded across several: "ECG chart, row 2 of 3". -->
+    <string name="spoken_chart_row">%1$s, row %2$d of %3$d</string>
     <string name="monitor_hr_trend">HR · bpm · %1$s</string>
     <string name="monitor_rr_trend">RR · ms · %1$s</string>
     <string name="monitor_trend_reading">Reading the earlier part of this recording · %1$d%%</string>
@@ -92,6 +98,8 @@
     <string name="monitor_read_error">Cannot read this recording: %1$s</string>
     <string name="monitor_beep_unavailable">No beep: %1$s</string>
     <string name="tip_clock">Device date and time</string>
+    <!-- Read out in place of the tip, which does not give the time itself. -->
+    <string name="spoken_clock">Device date and time: %1$s</string>
     <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
     <string name="sensor_spoken">Sensor</string>
     <string name="tip_device_battery">Device battery %1$s</string>
@@ -101,7 +109,12 @@
     <string name="tip_gaps">Gaps in this recording: %1$d</string>
     <string name="tip_rr">Last RR interval: %1$s ms</string>
     <string name="tip_hr">Heart rate as the sensor reports it, in beats per minute</string>
-    <string name="tip_heart">Flashes at each beat the sensor reports</string>
+    <string name="tip_heart">The heart flashes at each beat the sensor reports</string>
+    <plurals name="spoken_heart_rate">
+        <item quantity="one">Heart rate %1$d beat per minute</item>
+        <item quantity="other">Heart rate %1$d beats per minute</item>
+    </plurals>
+    <string name="spoken_heart_rate_none">No heart rate</string>
     <string name="monitor_percent">%1$d%%</string>
     <string name="monitor_stop_title">Stop recording?</string>
     <string name="monitor_stop_body">The sensor will be disconnected and this recording will end. Starting again starts a new recording.</string>
@@ -129,6 +142,14 @@
     <string name="playback_beep_unmute">Beep at each beat</string>
     <string name="playback_beep_volume">Beat beep volume</string>
     <string name="playback_time_switch">Switch between time behind live and time from the start</string>
+    <string name="playback_go_live">Go to live</string>
+    <string name="playback_speed_change">Change the speed</string>
+    <string name="playback_timeline">Recording timeline</string>
+    <string name="spoken_live">Live</string>
+    <!-- Where the playhead is, then how long the recording is, both in words: "4 minutes 2 seconds into 1 hour". -->
+    <string name="spoken_timeline_at">%1$s into %2$s</string>
+    <string name="spoken_time_behind">%1$s behind live, in a recording of %2$s</string>
+    <string name="spoken_speed">Playback speed %1$s</string>
 
     <string name="display_open">Display settings</string>
     <string name="display_title">Display</string>

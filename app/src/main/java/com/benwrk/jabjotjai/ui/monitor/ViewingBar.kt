@@ -1,7 +1,9 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,7 +30,8 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
  * the date and time it started in the device's formats ("Viewing 28 Nov 2026, 04:51"), so it is
  * never taken for live (`docs/spec.md` 0.8 item 11). Back returns to the recording's page. If part
  * of the recording could not be read, it says so here too, whichever rows the chart shows, so the
- * time that part would have filled never passes for a quiet one.
+ * time that part would have filled never passes for a quiet one. What does not fit beside Back on one
+ * line takes another.
  */
 @Composable
 internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -38,14 +41,15 @@ internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, 
     val title = stringResource(R.string.monitor_viewing, date, time)
     Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.back), color = MonitorColors.Text) }
-        Text(title, color = MonitorColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
-        if (unreadable > 0) {
-            Text(
-                pluralStringResource(R.plurals.monitor_trend_unreadable, unreadable, unreadable),
-                color = MonitorColors.Warning,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(start = 12.dp),
-            )
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = MonitorColors.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 12.dp))
+            if (unreadable > 0) {
+                Text(
+                    pluralStringResource(R.plurals.monitor_trend_unreadable, unreadable, unreadable),
+                    color = MonitorColors.Warning,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
     }
 }

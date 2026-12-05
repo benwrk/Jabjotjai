@@ -79,6 +79,7 @@ class ChartReadoutTest {
                 rows = 1,
                 display = TraceDisplay.SWEEP,
                 color = Color.Green,
+                description = "ECG chart",
                 modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),
             )
         }

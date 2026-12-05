@@ -1,0 +1,56 @@
+package com.benwrk.jabjotjai.ui.monitor
+
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Locale
+
+/** How the monitor's text follows the device's settings, and what it does where it has too little room. */
+class MonitorTextTest {
+
+    /** The test phone, upright and on its side, less its system bars. */
+    @Test
+    fun onAPhoneOnItsSideTextGrowsToAThirdLargerAtMost() {
+        assertEquals(2f, monitorFontScale(device = 2f, height = 830.dp))
+        assertEquals(1.3f, monitorFontScale(device = 2f, height = 387.dp))
+        assertEquals(1.15f, monitorFontScale(device = 1.15f, height = 387.dp))
+        assertEquals(0.8f, monitorFontScale(device = 0.8f, height = 387.dp))
+    }
+
+    @Test
+    fun numbersAreWrittenInTheFontsOwnDigitsInEveryLanguage() {
+        val egypt = Locale.forLanguageTag("ar-EG")
+        // What makes the rest mean something: in this language a number is otherwise written in other digits.
+        assertEquals("٨٧", String.format(egypt, "%d", 87))
+        assertEquals("87", String.format(egypt.withWesternDigits(), "%d", 87))
+        assertEquals("the language is kept", "ar", egypt.withWesternDigits().language)
+        assertEquals(Locale.US, Locale.US.withWesternDigits())
+    }
+
+    @Test
+    fun theCalibrationPulseStaysUnderALabelOfAnyHeight() {
+        val room = pulseRoom(height = 100f, labelBottom = 40f, gap = 2f)!!
+        assertEquals(42f, room.start)
+        assertEquals(98f, room.endInclusive)
+    }
+
+    /** It was 20 dp whatever the label's height, and a row lower than that stopped the app as it was drawn. */
+    @Test
+    fun aRowWithNoRoomUnderItsLabelHasNoPulse() {
+        assertNull(pulseRoom(height = 40f, labelBottom = 40f, gap = 2f))
+        assertNull(pulseRoom(height = 44f, labelBottom = 40f, gap = 2f))
+    }
+
+    @Test
+    fun theScalesEndsShrinkOnlyInARowTooLowForBoth() {
+        assertEquals(1f, scaleShrink(height = 100f, lineHeight = 30f, margin = 10f))
+        val low = 50f
+        val margin = scaleMargin(low, usual = 10f)
+        val shrink = scaleShrink(low, lineHeight = 30f, margin = margin)
+        assertTrue("$shrink", shrink > 0f && shrink < 1f)
+        // Both lines and the margins just fill the row, so the lower starts no higher than the upper ends.
+        assertEquals(low, 2 * 30f * shrink + 2 * margin, 0.01f)
+    }
+}

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -16,9 +17,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -34,14 +37,18 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * [content] with a tip that a tap or a long press shows below it for a few seconds, longer for a
- * longer tip, and that also describes it to a screen reader. With [onClick], a tap does that
- * instead and only a long press shows the tip.
+ * longer tip. With [onClick], a tap does that instead and only a long press shows the tip. It takes
+ * a tap over [TARGET_SIZE] either way, however small [content] is.
+ *
+ * @param description what a screen reader says in place of [content]: the tip, unless [content]
+ *   shows a value the tip does not give
  */
 @Composable
 fun WithTip(
     tip: String,
     modifier: Modifier = Modifier,
     tint: Color = MonitorColors.Text,
+    description: String = tip,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -58,8 +65,10 @@ fun WithTip(
     }
     Box(
         modifier
-            .combinedClickable(onLongClick = { shown = true }) { if (onClick != null) onClick() else toggle() }
-            .semantics { contentDescription = tip },
+            .combinedClickable(role = Role.Button.takeIf { onClick != null }, onLongClick = { shown = true }) { if (onClick != null) onClick() else toggle() }
+            .semantics { contentDescription = description }
+            .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE),
+        contentAlignment = Alignment.Center,
     ) {
         content()
         if (shown) {

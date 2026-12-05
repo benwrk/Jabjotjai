@@ -5,8 +5,11 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -17,7 +20,6 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -73,8 +75,12 @@ class MonitorTopBarTest {
     private fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }
 
-    /** The bar at [width], whatever the screen's own width, so a test can ask for a wider one. */
-    private fun show(width: Dp) {
+    private var width by mutableStateOf(411.dp)
+    private var fontScale by mutableStateOf(1f)
+
+    /** The bar at [across], whatever the screen's own width, so a test can ask for a wider one. */
+    private fun show(across: Dp) {
+        width = across
         val usEnglish = Configuration(context.resources.configuration).apply {
             setLocale(Locale.US)
             fontScale = 1f
@@ -83,8 +89,8 @@ class MonitorTopBarTest {
         val vitals = mutableStateOf(MonitorSnapshot.EMPTY)
         val frameClock = mutableLongStateOf(0L)
         rule.setContent {
-            val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalContext provides usContext, LocalDensity provides Density(density, fontScale = 1f)) {
+            val density = remember(fontScale) { densityAt(usContext, fontScale) }
+            CompositionLocalProvider(LocalContext provides usContext, LocalDensity provides density) {
                 Box(Modifier.requiredWidth(width).testTag(BAR)) {
                     MonitorTopBar(
                         sensorId = "A1B2C3D4",
@@ -108,10 +114,11 @@ class MonitorTopBarTest {
         assertTrue("the clock reads \"$clock\", not a US English date and 12-hour time", clock.contains('/') && (clock.contains("AM") || clock.contains("PM")))
     }
 
-    private fun clock(): String = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock)).fetchSemanticsNode()
+    /** What the clock shows, with the device's battery, which is under it and says what it is with it. */
+    private fun clock(): String = rule.onNodeWithContentDescription(context.getString(R.string.tip_clock), substring = true).fetchSemanticsNode()
         .config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString()
 
-    private fun bounds(tip: Int): DpRect = rule.onNodeWithContentDescription(context.getString(tip)).getUnclippedBoundsInRoot()
+    private fun bounds(tip: Int): DpRect = rule.onNodeWithContentDescription(context.getString(tip), substring = true).getUnclippedBoundsInRoot()
 
     private fun bar(): DpRect = rule.onNodeWithTag(BAR).getUnclippedBoundsInRoot()
 
@@ -131,7 +138,7 @@ class MonitorTopBarTest {
         val clock = bounds(R.string.tip_clock)
         val stop = bounds(R.string.monitor_stop_tip)
         assertTrue("the clock at $clock runs under Stop at $stop", clock.right <= stop.left)
-        assertTrue("heart rate is beside Stop, though a phone has no room for one row", !bounds(R.string.tip_heart).isLevelWith(stop))
+        assertTrue("heart rate is beside Stop, though a phone has no room for one row", !bounds(HEART_RATE).isLevelWith(stop))
     }
 
     /** Wide enough for the old fixed threshold to choose one row, too narrow for the row to fit. */
@@ -140,7 +147,7 @@ class MonitorTopBarTest {
         show(650.dp)
         assertWhole(R.string.monitor_stop_tip)
         assertWhole(R.string.monitor_lock_tip)
-        assertTrue("heart rate is beside the lock, in a row too long for 650 dp", !bounds(R.string.tip_heart).isLevelWith(bounds(R.string.monitor_lock_tip)))
+        assertTrue("heart rate is beside the lock, in a row too long for 650 dp", !bounds(HEART_RATE).isLevelWith(bounds(R.string.monitor_lock_tip)))
     }
 
     @Test
@@ -148,8 +155,24 @@ class MonitorTopBarTest {
         show(1000.dp)
         assertWhole(R.string.monitor_stop_tip)
         assertWhole(R.string.monitor_lock_tip)
-        assertTrue("heart rate is not on the lock's row", bounds(R.string.tip_heart).isLevelWith(bounds(R.string.monitor_lock_tip)))
+        assertTrue("heart rate is not on the lock's row", bounds(HEART_RATE).isLevelWith(bounds(R.string.monitor_lock_tip)))
         assertTrue("the clock is not on the lock's row", bounds(R.string.tip_clock).isLevelWith(bounds(R.string.monitor_lock_tip)))
+    }
+
+    /** On the test phone at 2.0 on 2026-12-01 the clock broke every few characters, and icons took taps over 43 dp. */
+    @Test
+    fun everyControlTakesAFingerAndOnlyTheClockWrapsOnAPhoneAtEveryTextSize() {
+        show(411.dp)
+        for (scale in listOf(0.8f, 1f, 1.3f, 2f)) {
+            for (across in PHONE_WIDTHS) {
+                width = across
+                fontScale = scale
+                val case = "$across at a text size of $scale"
+                // The sensor, the clock and battery, the warning, two pairs of vitals, heart rate, Stop and the lock.
+                rule.assertEveryControlTakesAFinger(BAR, case, count = 8)
+                rule.assertTextIsWhole(BAR, case, mayWrap = { it.contains('/') })
+            }
+        }
     }
 
     /** On the test phone on 2026-12-01 neither showed until the screen was rebuilt. */
@@ -184,7 +207,10 @@ class MonitorTopBarTest {
     private companion object {
         const val BAR = "bar"
 
-        /** Stop's and the lock's circles. */
-        val CONTROL_SIZE = 40.dp
+        /** What heart rate says here, where none has come in. */
+        val HEART_RATE = R.string.spoken_heart_rate_none
+
+        /** Stop's and the lock's targets, around their circles. */
+        val CONTROL_SIZE = 48.dp
     }
 }

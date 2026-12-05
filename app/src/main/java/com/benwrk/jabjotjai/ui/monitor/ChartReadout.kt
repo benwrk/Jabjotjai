@@ -111,8 +111,9 @@ internal class WaveChannel(val name: String?, val trace: (MonitorSnapshot) -> Tr
  * nothing is read across a gap; where there is none, the row says gap if one of [gaps] covers that
  * time, and otherwise gives only the time.
  *
- * The text is also the row's content description while the finger is held, so a test and a
- * screen reader can read it (decision `0021`). It is worked out as the readout composes, which,
+ * The text is also the row's content description while the finger is held, so a test and a screen
+ * reader can read it (decision `0021`); otherwise that is [description], what the row shows. The text
+ * is worked out as the readout composes, which,
  * while a finger is held, happens at every frame, because it reads the frame clock; with no finger
  * held it reads neither the clock nor the samples.
  */
@@ -131,6 +132,7 @@ internal fun WaveReadout(
     rows: Int,
     display: TraceDisplay,
     color: Color,
+    description: String,
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -164,7 +166,7 @@ internal fun WaveReadout(
 
     val held = heldX.value
     val text = if (held == null || widthPx <= 0) null else textAt(held.coerceIn(0f, widthPx.toFloat()), widthPx.toFloat())
-    Canvas(modifier.onSizeChanged { widthPx = it.width }.semantics { if (text != null) contentDescription = text }) {
+    Canvas(modifier.onSizeChanged { widthPx = it.width }.semantics { contentDescription = text ?: description }) {
         val x = heldX.value?.coerceIn(0f, size.width) ?: return@Canvas
         // With no text, nothing is drawn yet to read: the line alone shows the finger is seen.
         drawReadout(x, text, color, textMeasurer)
