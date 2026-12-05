@@ -27,6 +27,57 @@ every build, the test phone's installed build has updated to it without an unins
 device, with the date), CI's secrets and expected certificate digest name the new key, and a
 decision records it.
 
+## Decide whether CI signs Dependabot's pull requests with a key made for the run
+
+Decision `0059`, Proposed, amends `0010` and `0011`: a pull request without the signing secrets, as
+Dependabot's are, is built with a key made for that run, and its APK is not kept, so Dependabot's
+pull requests can pass CI; Dependabot's commits are checked again once on master. Not yet run on
+GitHub. The options:
+
+- **Accept it.**
+- **Store the signing key as Dependabot secrets too**, which hands it to updates no one has
+  reviewed.
+- **Leave Dependabot's pull requests red.**
+
+Whichever is chosen, a Dependabot pull request is merged with Squash and merge and its description
+deleted, and an update to a library the app ships still fails until `THIRD_PARTY_NOTICES.md` is
+regenerated. Done when the owner has chosen, and `0059` says Accepted or a new entry replaces it.
+
+## Decide whether to rewrite history to take out the test sensor's real identifiers
+
+The tree now names the test sensor only by placeholders (`AGENTS.md`), but git history, the tags
+and any clone keep its real id and Bluetooth addresses, and the id gives the address away. The
+options: accept that, or rewrite the history, which means force-pushing and every clone being made
+again. Done when the owner has chosen.
+
+## See CI's new checks run on GitHub
+
+Each was checked on the development machine only, and takes effect once pushed:
+
+- **The emulator job** builds the release APK and drives it through `scripts/interruptions.sh`
+  (decision `0060`, Proposed), with lint's check of the release build left to the build job. Its
+  first run is the first of the release build there, of `adb reboot` on the runner's emulator, and
+  of the job's time against its 45-minute limit. It is also the first connected run under the guard
+  that lets connected and uninstall tasks run only where `ANDROID_SERIAL` names emulators, which the
+  job sets to its emulator's serial.
+- **The permission check** fails CI when either APK asks for a permission not listed in `ci.yml`.
+- **R8's mapping**, compressed, is attached to the draft release at the next version tag.
+
+Done when each has run on GitHub, and the owner has accepted decision `0060` or replaced it.
+
+## Get ready to release 0.13
+
+- **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
+  held upright (`docs/spec.md` 0.13 item 23).
+- **The README says uninstalling deletes every recording.** From Android 15 the operating system
+  offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
+- **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
+  frames on the emulator, so nothing else shows what R8's rewritten libraries do with real frames.
+  Installing the release build over the debug one stops `adb run-as` working until the debug build
+  goes back on.
+
+Done when 0.13 is released with each done.
+
 ## Say what the stored times measure
 
 - ECG, accelerometer and heart-rate frames are stamped on the intake thread as the SDK's flow
@@ -47,10 +98,10 @@ decision records it.
   checked again since).
 
 Done when how long a write and a sync take on the test phone has been measured, which bounds how
-late an earlier build's frames may be stamped, and `docs/raw-format.md` says which of `t_ns` is
-measured, that frames from builds before the intake thread may be stamped late, and that lines of
-different streams need not be in `mono_ns` order, in a note that leaves the 1.0 section as written
-(`docs/rules/raw-format.md`).
+late an earlier build's frames may be stamped, and `docs/raw-format.md` says, in its "Notes for a
+reader", which of `t_ns` is measured, that frames from builds before the intake thread may be
+stamped late, and that lines of different streams need not be in `mono_ns` order, leaving the 1.0
+section as written (`docs/rules/raw-format.md`).
 
 ## Find why an update sometimes leaves a recording stopped with the app not in front
 
@@ -72,46 +123,98 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
+## Decide whether to accept decision 0058 on resuming
+
+Decision `0058` is Proposed. What rests on it, built and tested, seen on an emulator only:
+
+- **Only a stop an update made within the last hour resumes by itself** after the update
+  (`RESUME_AFTER_UPDATE_MS`, `docs/spec.md` 0.13 item 11); any older one is offered. The hour leaves
+  room for an update whose broadcast never came and an app opened soon after; it was not the
+  owner's choice.
+- **A stop for breaking one of Android 17's resource anomaly rules resumes by itself** (0.13
+  item 10), as the existing treatment of excessive resource use does, which no decision records.
+  The owner may want an anomaly offered rather than resumed, since it could come again.
+- **Every end by an error, or by the operating system stopping the service, is offered** (0.13
+  item 13), so New recording waits for that offer to be answered (0.11 item 6).
+
+Done when the owner has accepted `0058` or chosen otherwise, and the code and spec agree.
+
+## Decide what happens after a write or a sync fails
+
+Today a recording ended by a failed write or sync stays remembered and is offered on Main and in
+its notice (`docs/spec.md` 0.13 item 13). The options:
+
+- **As now**: the recording ends and is offered.
+- **Keep trying in the same file for a while**, then end it.
+- **End the segment and start one that continues it**, after a pause that grows, deleting any file
+  that never got its header.
+
+Also open, whichever is chosen: if a full device keeps the `end` record out of the file, the
+recording's row says "cause unknown" while the offer and the notice say an error ended it; and
+while the device is still full, the notice's Resume only dismisses it, because recovery cannot yet
+tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
+is built.
+
+## Close the smaller gaps left in resuming
+
+Each read from the code or reasoned out when resuming was reworked on 2026-12-05, not seen:
+
+- **A process killed between remembering a new segment and writing its first line** still loses
+  the earlier recording's offer, or offers an empty file.
+- **A segment remembered by 0.12**, which has no start-up count, can be announced once more by the
+  broadcast that comes when the app is reopened after a force-stop, while the offer shows too.
+- **A device too full to save the app's preferences** cannot keep the mark that a recording that
+  may have stopped was said, so the notice can repeat each time the app is reopened after a
+  force-stop.
+- **A recording that ends with nothing recorded** is released for offering just before it goes to
+  the bin, so a look at that moment could offer it; Main looks only after the state is published,
+  so it is not normally reached. Moving the bin step ahead of the release would close it, with a
+  `try`/`finally` so an exception cannot hold recovery off.
+- **When a resume cannot make its file**, the notice repeats the earlier stop's why and when rather
+  than saying the resume failed; its Resume still works.
+- **The start sent as the app comes on screen** (decision `0056`) can reach a service already
+  destroyed in the same process just after a recording an error ended, and then says that stop
+  again, as the operating system re-creating the service would.
+
+Done when each is fixed or shown not to matter.
+
+## See the sensor link's recoveries on a phone
+
+Since decision `0057` the app keeps the sensor connected itself, and restarts streams that fail or
+fall silent (`docs/spec.md` 0.13 items 4 to 8), all tested against the SDK's own connection
+handling or the fake sensor, none seen on a phone:
+
+- **A sensor that takes more than 30 s to appear** connects on a phone that gives an attempt 30 s.
+- **A long wait on the test phone**, where the app now makes a 10 s direct attempt each minute, and
+  what those attempts cost in battery overnight, which decision `0057` left unmeasured when it
+  rejected longer pauses.
+- **Stop, then New recording within 10 s**, with ECG starting within a couple of seconds.
+- **A silent stream started again**, if one ever falls silent again.
+- **Streaming the SDK finds unavailable**, which has never been seen to happen.
+
+Read from the SDK, not run: if a dropout cuts off a settings or start command, the SDK still holds
+its lock for up to 30 s, and ECG and motion wait for it after the reconnection, which the app cannot
+shorten. The link lets out no failure of a request to connect again, so none is recorded; in
+practice the SDK has nothing to throw there. After disconnecting the sensor itself for streaming
+found unavailable, it relies on the SDK reporting the disconnection before it asks to connect
+again; the SDK's state flow holds 65 reports before it can drop one. Done when each case has been
+seen on a phone, or shown not to happen.
+
 ## Say plainly while a recording waits for its sensor
 
-A recording started while its sensor is asleep or out of range waits for it, and looks almost like
-one that records. On the test phone on 2026-12-01 at 21:02, New recording with the H10 asleep:
-Main's card read "Recording now" with its length running, 530 B, and only the connection's icon
-said "Connecting"; the notification read "— bpm · Connecting", "Gaps 0 · Contact —"; the file held
-only `ble_power` and `connecting`. Polar's SDK tried a direct connection, which timed out after
-10 s (`GATT_CONNECTION_TIMEOUT` in logcat), then waited in the background with no limit, and
-connected at 21:05:46, within seconds of the strap going on, 3m11s after the start. So a recording
-started before the strap is on, or with the sensor out of range, can wait all night and record
-nothing, with only a small icon to say so.
+Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with a fake sensor on
+2026-12-05. Still open:
 
-Refusing New recording while the sensor is not heard, which the owner raised, is rejected in
-decision `0051`. The owner chose this instead on 2026-12-01, to be built later:
+- **Seen on the test phone**: the H10 asleep from the start of a recording, and the strap taken off
+  during one, each until the notice 5 minutes later.
+- **With the device's Bluetooth off**, the card, the notification and the notice still say to put
+  the strap on, though nothing can connect (read from the code, not tried). Bluetooth being off is
+  written to the raw file (`ble_power`), but nothing on screen reads it.
+- **Main's "You won't be told if a recording stops"**, shown while notices are off, does not say
+  that the notice that nothing is received is lost too.
 
-- **Waiting means no frame yet**: no ECG, accelerometer or heart-rate frame since the recording
-  started or resumed, rather than the connection's state, so a connected sensor that sends nothing
-  is not taken for one that records.
-- **Said in words while it lasts**: Main's card, in place of its readings, "Waiting for the sensor:
-  put the strap on, electrodes moistened", in amber; the notification titled "Waiting for the
-  sensor", "Put the strap on to start recording", in place of "— bpm · Connecting"; and the same
-  across the monitor's waveforms. The start and the length stay as they are.
-- **Said once, heard, after 5 minutes of it**, on the channel the stopped notices use (decisions
-  `0044` and `0045`), such as "Nothing recorded since 21:02: the sensor has not connected. Put the
-  strap on, or stop the recording."
-- **The same notice after 5 minutes with nothing received during a recording** that had been
-  receiving, as when the strap slips off at night.
-- **The recording is never stopped by it**: the SDK keeps waiting with no limit and connects when
-  the sensor wakes.
-
-Done when that is built, a decision records it, and it has been seen on the test phone with the
-sensor asleep from the start and taken off during a recording.
-
-## Word the notification from the content Main's card reads
-
-`NotificationContent.connectionText` words the connection for Main's card, and `CaptureService`
-words it again for the notification, the two kept the same by hand. The gap count, battery and
-contact are worded in `CaptureService` alone. Done when the notification's text is built by
-`NotificationContent`, so the notification and the card cannot drift apart, with a test on the
-wording each connection state gets.
+Done when both cases have been seen on the test phone, and what the screen says with Bluetooth off
+and with notices off has been settled.
 
 ## Decide whether the recording's notification shows icons
 
@@ -139,40 +242,53 @@ are in decision `0047`'s Evidence.
 Still open:
 
 - **How long unused puts an app to sleep or deep sleep by itself** has not been tried.
-- **A restart is blamed on battery optimisation.** After the owner restarted the phone during a
-  recording at 18:51 on 2026-12-01, Main showed at 18:55, and still at 19:06: "The app was stopped
-  during a recording today at 18:51, which battery optimisation may have caused". A restart leaves
-  no record of the process's exit, so its stop counts as one of unknown cause, which the suggestion
-  follows.
-- **A stop of unknown cause is worded two ways**: "Stopped unexpectedly (cause unknown)" in the
-  notice and on its row, "the app was stopped" in the offer to resume (seen 18:50 on 2026-12-01).
+- **A restart of only Android's system process is still put down to battery optimisation**, read
+  from the code when the two changes were put together on 2026-12-05, not tried. Main's suggestion
+  and the offer to resume tell a restart by the device's uptime (`EndingNote.batteryMayBeWhy`),
+  which such a restart leaves running on, while resuming tells it by Android's count of start-ups
+  (`StartUp`, decision `0058`). Its stop leaves no record of the process's exit, so it counts as one
+  of unknown cause, which the suggestion follows.
 
-Done when the restart and the wording are fixed.
+Done when the first has been tried on the test phone, and the second is told apart as resuming
+tells it.
 
 ## Fit the monitor at the default text size and larger
 
-At the default text size the monitor and the viewer nearly fit on the test phone; at the largest,
-2.0, they do not, though Stop and the lock stay whole. What was seen on 2026-12-01, and the top
-bar's earlier squeeze:
-`docs/observations/the-monitor-at-larger-text-sizes.md`.
+Built (`docs/spec.md` 0.13 item 24) and seen on an emulator on 2026-12-05 with a reference
+recording in the viewer, in portrait at 1.0 and 2.0 and in landscape at 2.0. What was seen on the
+test phone before, on 2026-12-01: `docs/observations/the-monitor-at-larger-text-sizes.md`. Still
+open:
 
-What is missing:
-
-- **At 1.0**, in landscape, the heart-rate row's "70" sits on its trace.
-- **At 2.0**, the clock wraps a few characters a line in portrait, and the viewer's title and clock
-  are cut. The row labels run onto their traces or are clipped: the ECG label, and the
-  accelerometer and heart-rate rows, which shrink to slivers. The heart-rate row's axis labels
-  overlap or come in the wrong order. "1×" wraps, and the bottom bar loses the volume slider and
-  the cog.
-- **The calibration pulse** keeps below the label by `LABEL_SPACE = 20.dp`, but the label is 11 sp
-  text on a 16 sp line with 2 dp of padding, so from a font scale of about 1.15 the pulse's top
-  passes the label's bottom (from the code).
 - **What the viewer's top bar shows** (see "Make it plain what on the monitor is live and what is
   past").
+- **Text held at 1.3 times the default on a screen lower than 480 dp** rests on decision `0054`
+  (see "Decide on decision 0054's proposals for the monitor").
+- **An RR scale end of five digits** stands one digit into the trace. It takes an automatic range
+  of 10,000 ms or more, as when values sent without skin contact are shown.
 
 Done when the monitor and the viewer have been seen in portrait and landscape on the test phone at
 the default and the largest font scale, and in US English, with the beep failing and battery
 optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole.
+
+## Decide on decision 0054's proposals for the monitor
+
+Decision `0054` is Proposed. Built on it and seen on an emulator only (`docs/spec.md` 0.13 items 23,
+24 and 28):
+
+- **Neighbouring top-bar icons share one target and one tip**, or each gets a target of its own,
+  which costs about 96 dp of chart height. The shared tip takes the connection's colour for the
+  whole tip, so the sensor's name is drawn green, amber or red with it.
+- **The timeline takes touches 24 dp over the foot of the chart**, so a tap there seeks and leaves
+  live where it used to read the chart under the finger; or it takes touches only within the bar,
+  which takes 24 dp more from the traces.
+- **Text grows no larger than 1.3 times the default on a screen lower than 480 dp**; or the largest
+  text there too; or a cap however the phone is held.
+- **The monitor runs left to right and writes its numbers in 0 to 9 in every language**; or the
+  language's own digits, in another font, with digits that shift; or the traces mirrored too; or a
+  monospaced font that has those digits too, which `0054` does not list and would mean finding one
+  for each script, and its licence.
+
+Done when the owner has chosen, and `0054` says Accepted or a new entry replaces it.
 
 ## Decide what the gap count counts
 
@@ -210,20 +326,23 @@ gap count of 0.
 Done when the owner has chosen what it shows, and the top bar, the notification, Main's card, the
 tip and `docs/spec.md` agree.
 
-## Let the user hide heart rate from the lock screen
+## Decide how the monitor shows an interruption between segments in the past
 
-The recording's notification shows heart rate on the lock screen, the owner's chosen default
-(`docs/spec.md`, 0.1 item 4). Done when a setting switches the notification to showing only that
-a recording is running and for how long, with the full content after unlocking.
+Playing a finished recording, or the running one's past, through the time between two of its
+segments, the waveform rows go blank as it passes (decision `0053`), but the top bar's connection
+icon still shows Connected, and the waveform readout gives only a time there, not "gap". Setting
+the connection to unknown would show "Waiting for the sensor" in amber, which is wrong for a
+recording that is over, so an interruption needs a wording, an icon and a colour of its own. The
+options:
 
-## Show the third-party licences inside the app
+- **A connection state of its own**, such as "Not recording" or "Interrupted", with an icon and a
+  colour chosen under decision `0043`, where amber is for warnings and faults.
+- **No connection icon at all** over an interruption.
+- **The last state, greyed out.**
 
-The licences of the software the app includes go with each release as `THIRD_PARTY_NOTICES.md`,
-beside the APKs (decision `0015`), but the app itself does not show them. Polar's SDK licence asks
-for "adequate copyright markings" on the product, and Apache 2.0 for the licence to go to whoever
-receives the binaries. Done when the app has a screen, reachable from the display settings, that
-shows the same notices the release carries, generated from the same source so the two cannot
-differ.
+Under any of these, the waveform readout would say "gap" over the interruption, as the heart-rate
+row does. Whether the gap count includes interruptions stays with "Decide what the gap count
+counts". Done when the owner has chosen and it is built.
 
 ## Confirm the `SessionStart` hook in a fresh Claude Code session
 
@@ -238,21 +357,11 @@ The other mechanism this entry used to track, the path-scoped pointer, was seen 
 
 ## Make scrubbing hold up when interrupted
 
-Found by reading `MonitorViewModel`, then tried on the test phone on 2026-12-01
-(`docs/observations/scrubbing-the-monitor-on-the-test-phone.md`):
-
-- **A drag cut short by rotating the device leaves the monitor stuck in the past**, as read: LIVE
-  stayed paused and Play moved the cursor over a frozen trace until another drag finished. The
-  activity is recreated and the view model kept, with `beforeScrub` and `scrubTarget` still set;
-  whether Material 3's `Slider` skips `onValueChangeFinished` when it leaves the screen is
-  unverified.
-- **A drag held near "now" with the sensor disconnected froze the screen**, and a later position
-  showed only once the finger lifted, as read: `readMoment` waits for the first line after the
-  target, and the scrub targets are collected one after another.
-- **A quick drag from live** showed live's readouts beside empty traces for under 0.4 s, not an
-  earlier visit's moment as read.
-
-Done when each is fixed, with a test, and none leaves the monitor stuck or showing another moment.
+Fixed (`docs/spec.md` 0.13 item 18), with tests, and seen on an emulator only. Done when each case
+in `docs/observations/scrubbing-the-monitor-on-the-test-phone.md` has been tried again on the test
+phone, none leaving the monitor stuck or showing another moment: a drag cut short by turning the
+device, scrubbing near now with Bluetooth off, and a quick drag from live; and letting go of the
+timeline inside a dropout that is still going on.
 
 ## Make scrubbing finer as the finger moves up from the timeline
 
@@ -270,9 +379,9 @@ After a day of using 0.7.0 the owner found it confusing, while scrubbed back, wh
 screen shows the past and which shows now (2026-11-28). In the past, the waveforms, the heart-rate
 and RR rows, the heart rate, the heart's flash, contact, the sensor's battery, the gap count and
 the last RR show the playhead's moment (`docs/spec.md` 0.2 item 3), but the top bar's clock and the
-device's battery show now (`readPhoneStatus` in `MonitorTopBar.kt`), in the same style beside them.
-The only sign of being in the past is the grey LIVE at the bottom. A sweeping row adds to it: even
-live, the part right of the cursor is the sweep before.
+device's battery show now (`readDeviceStatus` in `MonitorTopBar.kt`), in the same style beside
+them. The only sign of being in the past is the grey LIVE at the bottom. A sweeping row adds to it:
+even live, the part right of the cursor is the sweep before.
 
 Proposed:
 
@@ -290,80 +399,43 @@ knob to live. Done when the owner has chosen, a glance tells past from live on t
 
 ## Keep the monitor's indicators current
 
-Both seen on the test phone on 2026-12-01
-(`docs/observations/the-monitors-indicators-on-the-test-phone.md`):
-
-- **A stop question opened from the notification and left unanswered greets the next recording's
-  monitor**: `StopQuestion` is process-wide and cleared only when answered.
-- **Changing the clock's 12- or 24-hour format, or the time zone, shows only after the screen is
-  rebuilt**: the format is remembered.
-
-Done when each follows its source while the monitor is open, tried on the test phone.
+Both fixed (`docs/spec.md` 0.13 item 27), with tests, and seen on an emulator only. Done when each
+has been tried on the test phone, as in
+`docs/observations/the-monitors-indicators-on-the-test-phone.md`: the clock's 12- or 24-hour format
+and the time zone changed in Settings while the monitor shows, and a stop question opened from the
+notification left unanswered before a new recording.
 
 ## Fix smaller inconsistencies in the monitor
 
-- **A waveform row playing through a gap holds a sweep and shows nothing that says so**, seen on
-  the test phone on 2026-12-01 at 18:56: at 1× through the restart's gap (18:51:02 to 18:52:32),
-  the ECG and accelerometer rows held a whole sweep, unchanged for 26 s, while heart rate, contact
-  and the last RR showed "—". Whether the sweep held was the last before the gap, or one left from
-  the moment shown before, was not told apart.
-
-Found by reading, not yet tried on the phone:
-
-- The gap count shown in the past depends on how the playhead got there: playing from an earlier
-  segment into the current one adds the two segments' counts, while jumping straight into the
-  current one shows only its own.
-- On opening, the monitor reads back 256 KB (`TAIL_START_BYTES`), about 25 s at the measured
-  10 KB/s, less than the 40 s a slow sweep shows.
-- The past reader is not restarted when the number of sweeps kept changes, and a scrub reads 10 s
-  ahead, less than one sweep at 6.25 mm/s.
-
-Done when each is fixed or shown not to happen.
+The four found are fixed (`docs/spec.md` 0.13 items 19 to 21, decision `0053`), with tests, and
+seen on an emulator only. Done when a waveform row has been watched playing through a gap on the
+test phone, at live and in the past, and the monitor opened there with a trace of five rows draws
+at once.
 
 ## Give every control on the monitor's playback bar a 48 dp target
 
-`docs/rules/ui.md` asks for every target to be at least 48 dp. In the viewer on the test phone, in
-portrait at a font scale of 0.8 (411 dp across), five of the playback bar's controls take taps over
-less than 48 dp of width (`uiautomator dump`, the clickable nodes' bounds at 420 dpi, 2026-12-01):
-
-| Control            | Target          |
-| ------------------ | --------------- |
-| Back 15 seconds    | 34.7 by 48.0 dp |
-| Pause              | 36.2 by 48.0 dp |
-| Forward 15 seconds | 41.9 by 48.0 dp |
-| The speed, "1×"    | 40.4 by 48.0 dp |
-| Display settings   | 46.1 by 48.0 dp |
-
-Mid-workout these are the controls a finger reaches for. Contact and the sensor's battery on the top
-bar take 48 by 43 dp. Done when every control on the monitor's and the viewer's bars takes at least
-48 by 48 dp in portrait and landscape at the default and the largest font scale, read the same way
-on the test phone.
+Built (`docs/spec.md` 0.13 item 23): on an emulator, with a reference recording in the viewer in
+landscape at a font scale of 2.0, every clickable node took at least 48 by 48 dp (uiautomator,
+2026-12-05). Sharing a target between neighbouring icons, and the timeline's reach over the chart,
+rest on decision `0054` (see "Decide on decision 0054's proposals for the monitor"). Done when every
+control on the live monitor's and the viewer's bars takes at least 48 by 48 dp in portrait and
+landscape at the default and the largest font scale, read with uiautomator on the test phone.
 
 ## Make the monitor usable with TalkBack and readable in low light
 
-The timeline has no description (TalkBack reads "slider, 100 percent"), Stop and the speed, time
-and LIVE controls are not marked as buttons, and the charts have no description. By the WCAG
-contrast formula, the red tip text on its grey is 4.05:1, below the 4.5:1 that text of 12 sp
-needs; the elapsed time is 3.14:1 and the dash for unknown contact 1.85:1. Done when TalkBack can
-reach and name every control on the test phone, and every text and symbol meets 4.5:1 (3:1 for
-large text and icons).
+Built (`docs/spec.md` 0.13 items 25 and 26), with tests; not tried with TalkBack anywhere. Done when
+TalkBack reaches and names every control of the live monitor and the viewer on the test phone.
 
 ## Smaller fixes on the picker and resume screens
 
-Each seen on the test phone on 2026-12-01
-(`docs/observations/the-picker-and-a-right-to-left-locale-on-the-test-phone.md`):
-
-- **Bluetooth granted in Settings still shows the gate on return**: `BluetoothPermissionGate`
-  checks again only after Allow is tapped.
-- **Turning the device restarts the picker's scan.** Whether its list empties meanwhile was not
-  caught.
-- **A right-to-left locale with other digits** (Arabic, Egypt): times, the batteries and the
-  playback bar's times are formatted for the locale and leave the monospaced font, while the heart
-  rate, the RR and the gap count stay in Western digits; the top bar, the playback bar and the
-  timeline are mirrored while the waveforms still run left to right; and the heart-rate row's label
-  gains a stray mark.
-
-Done when each is fixed and tried on the test phone.
+All three seen on the test phone on 2026-12-01
+(`docs/observations/the-picker-and-a-right-to-left-locale-on-the-test-phone.md`) are fixed, and
+each seen on an emulator only: the picker goes on once Bluetooth is allowed in Settings and keeps
+its scan as the device is turned (`docs/spec.md` 0.13 item 31), and in a right-to-left language
+with other digits the monitor runs left to right with 0 to 9 (0.13 item 28), which rests on
+decision `0054`. Done when tried on the test phone: Bluetooth granted in Settings, the device
+turned with an H10 listed, and, in Arabic (Egypt), the live monitor's top bar, playback bar,
+timeline and heart-rate label.
 
 ## Measure the monitor's work and take it off the main thread
 
@@ -373,22 +445,24 @@ Found by reading, not measured:
   thread, about 350 KB a line for one 40 s sweep by arithmetic; replay at 8× and a cascade of
   several rows multiply that. Only reading and decoding run elsewhere (`flowOn(Dispatchers.IO)`).
   The service's own reader folds on the main thread too.
-- The view model starts those readers from `init`, so they keep tailing the file all night while
-  the app is in the background and nothing is drawn.
+- Opening the monitor runs two reads of the file's end, of what the traces show and of all that is
+  kept, both folded on the main thread.
 - Each frame, each trace allocates two `Path`s and a list of runs, and each trend row scans its
   whole history, earlier segments included, although at 15 to 60 minutes a row moves about a pixel
   every few seconds.
-- `PhoneStatus` makes two `BatteryManager` calls every second, also in the background.
 
-Done when an allocation and CPU trace of the monitor on the test phone, live and replaying, has
-been recorded before and after; nothing runs for the monitor while it is not on screen; and
-folding and copying happen off the main thread, at most once per frame.
+Nothing is read for the monitor while it is not on screen any more (`docs/spec.md` 0.13 item 22).
+One version of that work folded on `Dispatchers.IO` with `conflate`, and the traces filled 352 to
+498 ms after opening on an emulator, against 160 to 810 ms with folding left on the main thread
+(measured while it was built, 2026-12-05, and not since). Done when an allocation and CPU trace of the
+monitor on the test phone, live and replaying, has been recorded before and after, and folding and
+copying happen off the main thread, at most once per frame.
 
 ## Prove a recording holds up on a low-end phone, and keep a frozen screen from ending it
 
 On a slow phone the screen should lag before the recording does. Capture writes on its own
 thread and the screens only read the file, so a slow screen does not hold up a write, and the
-load is light: about 8 lines and 10 KB a second. Not measured, and two risks remain:
+load is light: about 8 lines and 10 KB a second. Not measured, and three risks remain:
 
 - **A frozen screen can end the recording.** The screens and the capture service share one
   process. Android declares an app not responding when a touch waits 5 s; in the foreground "the
@@ -403,13 +477,23 @@ load is light: about 8 lines and 10 KB a second. Not measured, and two risks rem
   Capture". Capture in its own process could not be ended by the screen at all, but the screens
   share `Capture`'s state, the service's `CaptureTimeline` and `DisplaySettingsStore` with it in
   memory, so that is a decision to make with measurements, not a quick fix.
+- **A busy main thread holds up reconnecting.** SDK 9.0.0 calls `deviceConnecting`,
+  `deviceConnected` and `deviceDisconnected` on the main thread, and checks the features that start
+  the streams only once `deviceConnected` has returned there (`BDBleApiImpl.startDevicesStateMonitor`,
+  read from its bytecode, review of 2026-12-05). So a main thread stalled at the moment the sensor
+  connects or reconnects delays ECG, motion and heart rate by as long, and the connection is stamped
+  that late, since the link stamps a callback on the thread that calls it. The gap record still
+  covers the stretch, and frames already streaming arrive on Bluetooth's own thread, unaffected. How
+  long the main thread stalls on a slow phone is not measured. Capture in its own process would
+  remove this; moving the service's readers off the main thread only lessens it.
 - **Nothing has run on a low-end phone.** The test phone is a flagship.
 
 Done when the service runs nothing on the main thread; the fake-sensor recording test passes on
 an emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
-monitor replaying at 8×; a low-end phone has recorded a night whose `t_ns` has no hole outside a
-gap record; no run's exit records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`)
-show an ANR; and whether capture moves to its own process has been decided from those results.
+monitor replaying at 8×, including a dropout while the main thread is busy; a low-end phone has
+recorded a night whose `t_ns` has no hole outside a gap record; no run's exit records
+(`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`) show an ANR; and whether capture
+moves to its own process has been decided from those results.
 
 ## Decide how far back a resumed recording's timeline reaches
 
@@ -421,8 +505,9 @@ whole (`readRecordingTrends`). The bound exists because every resume reads the e
 again: 60 to 70 MB a second on the test phone, so six hours, about 220 MB, takes 3 to 4 s. Whether
 a restart came between two segments is guessed from their clocks differing by more than 60 s, so
 setting the device's clock by more than that without a restart would misplace an earlier segment.
-A boot counter in the header would replace the guess; whether `Settings.Global.BOOT_COUNT` serves
-is unverified.
+A count of start-ups in the header would replace the guess. `Settings.Global.BOOT_COUNT` counted a
+restart of only the system process as well on an API 37 emulator, and the app now keeps it beside
+the segment it remembers, not in the header (`StartUp`, decision `0058`).
 None of this is in a decision. A test pins the 6 h bound for a running recording and its absence
 for a finished one (`EarlierTrendsTest`); none pins the restart test's 60 s.
 
@@ -457,8 +542,10 @@ Done when the owner has chosen, per measure, before either is built.
 ## Decide whether the notification shows the time since the start
 
 `docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out, and a comment in
-`CaptureService` ("The elapsed time is part of the text") still describes it. The spec also does
-not say that heart rate and RR leave the notification while the screen is off
+`CaptureService` ("The elapsed time is part of the text") still describes it. Only with the heart
+rate hidden on the lock screen (0.13 item 2) does the notification say how long the recording has
+run, "Recording for 2h15m", and only while the device is locked or its screen off. The spec also
+does not say that heart rate and RR leave the notification while the screen is off
 (`NotificationContent.of`). Done when the owner has chosen, and the spec, the code and its
 comments agree.
 
@@ -479,16 +566,40 @@ permission, and the page does not restrict it. Done when the app is published on
 either that list in place of the request and the permission dropped, or the request accepted by
 Play's review; nothing is needed while it is released only on GitHub.
 
-## Check the beat beep in the background against Android 17's audio rules
+## Hear the beat beep in the background on Android 17
 
-A review on 2026-12-01 noted that Android 17, for an app targeting it, hardens audio played in the
-background, which may need a foreground service with while-in-use capabilities or the exact-alarm
-permission; the beat beep can play in the background (`docs/spec.md` 0.7). Since decision `0050`
-the beep keeps one track playing for as long as it is on, in the background too where the user
-keeps it going there, rather than starting a short track at each beat, so whatever the rule asks
-applies to a track that plays throughout. Not read at the source, and not tried. Done when the rule
-has been read with a receipt, and the beep in the background has been heard on the test phone, or
-the gap is fixed.
+Android 17 silences what an app plays in the background unless its foreground service was started
+by the user or while the app was on screen (developer.android.com/about/versions/17/changes/bg-audio,
+read 2026-12-05). The app now starts the capture service again whenever it comes on screen during a
+recording (`docs/spec.md` 0.13 item 16, decision `0056`), and on an emulator Android stopped muting
+the beep's track once the app had been opened; no sensor was attached, so nothing was heard.
+Still open:
+
+- **Heard on the test phone** (Android 17, One UI 9), which may differ from Google's emulator
+  image: a recording started from the app, and one that resumed by itself after an update, after
+  opening the app once and leaving it; and whether one resumed after a restart of the device beeps
+  once the app has been opened, since the page says audio from a service started at boot "will be
+  suppressed".
+- **Android's source notes that background audio may later be limited to certain foreground
+  service types**, and the capture service's type, `connectedDevice`, may then stop being enough.
+
+Done when heard so on the test phone.
+
+## Decide whether to say that a resumed recording's beep waits for the app to be opened
+
+A recording that resumed by itself beeps in the background only once the app has been opened
+(`docs/spec.md` 0.13 item 16), and nothing says so; the setting's hint
+(`display_beep_background_hint`) and 0.1 item 2 say the beep goes on in the background "until the
+recording stops". The options:
+
+- **Leave it as it is.**
+- **Say so on Android 17 and later**, in the setting's hint, the "Recording resumed" notice, or
+  both. An update, or Android re-creating the service, posts no such notice today.
+- **Play the beep as an alarm.** Android waives the rule for `USAGE_ALARM` when the app holds the
+  exact-alarm permission, so it would sound without the app being opened, but it would follow the
+  alarm volume instead of the media volume, against decision `0009`.
+
+Done when the owner has chosen, and the hint and the spec agree with what the app does.
 
 ## Decide whether releases carry the debug APK
 
@@ -498,6 +609,29 @@ app's private files, the recordings included, can be read over USB with `adb run
 recordings have been copied off the test phone so far. That may be the intended way out until the
 app can export (decision `0008` is open on moving recordings), but the release notes do not say
 so. Done when the owner has chosen, and the notes say why it is there, or it is gone.
+
+## See the offer to keep the app's data on uninstalling, on the test phone
+
+From Android 15 uninstalling offers Keep app data (`docs/spec.md` 0.13 item 17), seen on an API 37
+emulator with a backup to restore. Not seen: One UI's uninstall dialog, Android 13 or 14 on a device
+(read in AOSP only), and reinstalling after uninstalling during a recording, which by the code
+offers that recording rather than resuming it. Try it with a copy of the app that holds no real
+recordings: the box starts unticked, `adb uninstall` does not ask, Clear data still deletes
+everything, and data kept needs a reinstall signed with the same key and not an older version.
+Done when seen on the test phone.
+
+## Decide whether Android 13 and 14 get the offer to keep data
+
+There, installing the app again counts as a new install, and Android clears a new install's data
+before restoring its cloud backup, which holds only the display settings, so every recording kept
+would go; so the offer is made only from Android 15. Two ways to make it there too, each changing
+how backup works:
+
+- **Give the app its own backup agent**, so a restore does not clear its data first.
+- **Stop the cloud backup of the display settings** (decision `0019`), so a reinstall has nothing
+  to restore.
+
+Done when the owner has chosen, or left it as it is.
 
 ## Decide the notification channel's importance
 
@@ -519,23 +653,9 @@ a minimum SDK of 33 the adaptive icon in `mipmap-anydpi` is the one drawn, so th
 they are still packaged. Done when the owner has chosen a designed icon, it reads at the launcher's
 small sizes and in a themed launcher, and the template's bitmaps are gone.
 
-## Take the past reader out of the monitor's view model and test it
-
-The running recording's past and a finished recording being viewed (`docs/spec.md` 0.8 item 11)
-are played by one reader in `MonitorViewModel` (`replay`, `readMoment`, `readFrom`, `linesFrom`),
-which crosses from segment to segment. A running recording's segments come from the capture
-service (`Capture.live`, `Capture.earlierTrends`), a finished one's from `readRecordingTrends`.
-`Playback`, with a finished recording's end, and the reading of segments are unit-tested; the
-reader is not, since the view model reads `SystemClock`, hard-codes `Dispatchers.IO` and, for the
-running recording, reads process-wide state, and the project has no `kotlinx-coroutines-test`. It
-was seen working on an emulator only. Done when a plain Kotlin player over a description of a
-recording's segments (each segment, its clock shift, start and timeline, and whether it is still
-growing), given its clock and dispatcher, serves both, with tests for scrubbing, crossing segments
-and playing to a finished recording's end.
-
 ## Split CaptureService and narrow Capture
 
-`CaptureService` (514 lines) holds the service's life and wake lock, the header, the live reader
+`CaptureService` (772 lines) holds the service's life and wake lock, the header, the live reader
 and the earlier-file reader, the notification and the beep, and loads display settings before
 `startForeground`. `Capture` carries monitor types (`MonitorSnapshot`, a mutable
 `CaptureTimeline`), and the screen writes into it for the service to read (monitor visibility,
@@ -544,12 +664,23 @@ through `SensorApi`, which the `Application` supplies, so tests give it a fake s
 `0021`). The segment-to-file-name mapping is written in four places.
 `UpdateReceiver` and `onStartCommand` read files and the operating system's exit records on the
 main thread,
-and `onDestroy` waits for the capture thread with no time limit. Done when the service composes a
-live reader, a notifier and a beep loop, each plain Kotlin and tested; `Capture` holds only the
-capture's state and live reading, with no dependency back from `capture` to `monitor`; one class
-names the raw directory's files; the SDK is supplied from outside the service (a decision says
-how, under `AGENTS.md`'s rule against switches in shipped builds); and that main-thread work
-moves off it.
+and `onDestroy` waits for the capture thread with no time limit. The watchdog's alarm is moved on
+from the capture thread, and `AlarmManager` waits on Android's system process, which can hang for a
+minute before it is restarted, as one did on an emulator on 2026-12-05; the minute's note that the
+segment is still captured is written first, but the alarm call belongs off the capture thread.
+Nothing tests that a second Stop leaves the first to finish (`CaptureService.stopping`). Done when
+the service composes a live reader, a notifier and a beep loop, each plain Kotlin and tested;
+`Capture` holds only the capture's state and live reading, with no dependency back from `capture`
+to `monitor`; one class names the raw directory's files; the SDK is supplied from outside the
+service (a decision says how, under `AGENTS.md`'s rule against switches in shipped builds); and
+that main-thread and capture-thread work moves off them.
+
+## Let the fake sensor's clock start again on cue
+
+Decision `0021` promises a fake sensor whose clock can restart on cue, as an H10's does whenever it
+shuts down (`docs/raw-format.md`, "Three clocks"). The fake sensors can now fail a stream and drop
+out, but not that. Done when a test can restart the fake sensor's clock during a recording and
+check what the file and the monitor make of it.
 
 ## Shape how recordings are stored and described, reach the user's own cloud, and stream live
 
@@ -564,8 +695,19 @@ The direction so far:
 
 - **Writing stays as it is**: plain `.jsonl`, written through, so a crash costs seconds and the
   monitor reads the file being written (decision `0004`).
-- **A segment is cut into one-minute chunks** (decision `0022`), chained as a resumed recording's
-  segments are today, so the past reader and rewinding already know how to follow them.
+- **A segment is cut into one-minute chunks** (decision `0022`), which are not yet something the
+  app knows. Today one file is one segment, and a boundary between files is an interruption, so
+  chunks chained as a resumed recording's segments are would each count as one (review of
+  2026-12-05): Main would count every boundary (`Recording.interruptions`), heart-rate and RR rows
+  would break at each, a running recording's timeline would reach back only 200 files, each new
+  running file would put a rewinding monitor back to live, and each new file's reader would read
+  every earlier one again. A connection dropped in a new file before its first frame would get no
+  gap record; one already open at a boundary is listed in the old file's `end` record, `open_gaps`,
+  but its closing `gap` record would be missing. The past reader does follow chained files, so a
+  finished recording would play through. So a chunk would first need to be its own thing: the
+  segment's id with a chunk number rather than `continues`, one reader that walks a segment's files
+  as one, and gap state carried across the boundary. The other way is to keep one `.jsonl` per
+  segment and compress and upload closed ranges of it, which needs no change to the readers.
 - **Each closed chunk is compressed** with zstd -19, checked to decompress to the same bytes, and
   only then is its `.jsonl` deleted.
 - **Closed chunks upload to storage the user brings**, each a small file that can be retried on its
@@ -624,11 +766,11 @@ with another user of the app will need it:
 Still open: who a recording is of, and where that is stored; zstd, which would bring a native
 library into the app (whether Android's public API offers zstd has not been checked), or gzip,
 which needs nothing added; where live comes from, and through what kind of tunnel; whether chunks
-are one minute or ten, which would do if live always comes from the device; deleting a `.jsonl`
-once its compressed copy is verified, which `AGENTS.md`'s rule that a written file is never
-changed should then allow in words; the internet permission and the README's "No internet
-access"; and encrypting chunks before they leave the device. Done when the owner has settled these
-and a decision records them.
+are one minute or ten, which would do if live always comes from the device, or whether there are
+chunks at all; deleting a `.jsonl` once its compressed copy is verified, which `AGENTS.md`'s rule
+that a written file is never changed should then allow in words; the internet permission and the
+README's "No internet access"; and encrypting chunks before they leave the device. Done when the
+owner has settled these and a decision records them.
 
 ## Choose the time base for derived output before the first detector
 
@@ -645,20 +787,21 @@ clock is set, and `mono_ns` starts again when the device restarts (`clockShiftNs
 Whichever clock is chosen, the mapping has to be carried across each of these breaks, or derived
 output has to stop at them as analysis stops at a gap.
 
+Where a reader starts changes what it works out, too. Each `MonitorModel` places beats with a
+`BeatSchedule` of its own, whose placing of a beat depends on the beats before it, and the capture
+service's reader starts at the file's first line, the past reader 40 s before the playhead and a
+scrub step 10 s before. Run on the reference recordings, the last beats placed from the first line
+and from 10 s back differed by 48, 101 and 129 ms in the three 1.2 files, and after a made-up 1.5 s
+stall the reader from the first line was still about 1.2 s late some 500 s later, while one started
+48 s before the end was on time (review of 2026-12-05). The effect today is small: the 10 s reader
+shows a paused moment, where the heart does not flash and the beep is silent, and decision `0009`
+accepts beats staying late after a late report. But a detector added where beats are worked out
+today would be one implementation with several answers, its filters and thresholds depending on
+where it started. Decision `0009` and `docs/spec.md` ("Later") already make detectors
+version-stamped overlays; what is missing is that derived output is worked out once per segment,
+from its first line, by one reader that writes the overlay, which every screen then reads, with
+detectors kept out of `MonitorModel`.
+
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
-derived overlays are stamped in.
-
-## Animate moving between screens, and preview the screen a back gesture returns to
-
-The owner asked for both on 2026-12-05. `MainActivity` shows whichever page it holds with a `when`,
-so a screen replaces the one before it at once, and each page's `BackHandler` acts only when a back
-gesture has finished, with nothing shown while the finger moves. Wanted: a Material transition
-between screens, forward and back, and Android's predictive back, where sliding in from the edge
-draws the current screen away to show the one it goes back to, and letting go early puts it back.
-Android's guides are at developer.android.com/guide/navigation/custom-back/predictive-back-gesture
-and developer.android.com/develop/ui/compose/system/predictive-back-progress, not yet read.
-
-Locked, the monitor still takes no back gesture (decision `0049`), and while selecting, Back still
-only ends the selection. Done when every move between screens is animated, the gesture previews the
-screen it returns to from every page, animations follow the device's setting to remove them, and it
-has been seen on a device or an emulator.
+derived overlays are stamped in, and that each is worked out once per segment, from its first line,
+by one writer.
