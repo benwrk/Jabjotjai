@@ -151,16 +151,25 @@ class CaptureService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Does at once what the watchdog would do once its alarm went off, 4 minutes later or more: resumes a
+     * stop that resumes by itself, and says any other, or one it could not resume.
+     */
     private fun resumeAfterRestart(startId: Int) {
-        val unclean = (CaptureRecovery.find(this) as? Recovery.Found)?.unclean
-        if (unclean == null || !unclean.resumesByItself) {
-            // Nothing to resume, or something the user is asked about, or told could not be
-            // checked, when they next open the app.
-            stopSelf(startId)
-            return
+        when (val action = WatchdogAction.of(CaptureRecovery.find(this), mayStart = true)) {
+            WatchdogAction.None -> Unit
+            is WatchdogAction.Resume -> {
+                val previous = action.unclean.running
+                start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment)
+                if (running) return
+                StoppedNotification.stopped(this, action.unclean)
+            }
+            is WatchdogAction.Notify -> StoppedNotification.stopped(this, action.unclean)
+            is WatchdogAction.NotifyUnknown -> StoppedNotification.unknown(this)
         }
-        val previous = unclean.running
-        start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment)
+        // Said, so the watchdog need not say it again.
+        Watchdog.disarm(this)
+        stopSelf(startId)
     }
 
     /**
@@ -286,8 +295,10 @@ class CaptureService : Service() {
                 // ending, which cancels it.
                 sinceWatchdogMs += SYNC_TICK_MS
                 if (sinceWatchdogMs >= Watchdog.MOVE_EVERY_MS && ending == null) {
-                    Watchdog.arm(this@CaptureService)
+                    // First, since it needs no other process: arming waits for the system process, which
+                    // can hang for a minute before it is restarted.
                     RunningCaptureStore.stillCapturing(this@CaptureService, clock.wallMs())
+                    Watchdog.arm(this@CaptureService)
                     sinceWatchdogMs = 0L
                 }
             }

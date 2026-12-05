@@ -81,7 +81,10 @@ object Watchdog {
     )
 }
 
-/** What the watchdog does about what recovery found, decided apart from Android so it can be tested. */
+/**
+ * What the watchdog does about what recovery found, and so does the capture service when the operating
+ * system re-creates it, decided apart from Android so it can be tested.
+ */
 sealed interface WatchdogAction {
     /** Nothing stopped: a recording runs in this process, or none is remembered. */
     data object None : WatchdogAction

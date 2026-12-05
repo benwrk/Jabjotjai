@@ -356,9 +356,8 @@ object CaptureRecovery {
     fun stopped(context: Context) = guard.release { RunningCaptureStore.clear(context) }
 
     /**
-     * The segment this process captured ended for [reason], other than Stop, or its `end` record could
-     * not be written: it stays remembered, for [find] to offer. The reason is kept with it, since a full
-     * disk can keep it out of the file.
+     * The segment this process captured ended for [reason], other than Stop: it stays remembered, for
+     * [find] to offer. The reason is kept with it, since a full disk can keep it out of the file.
      */
     fun ended(context: Context, reason: String) = guard.release {
         RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(endReason = reason)) }
