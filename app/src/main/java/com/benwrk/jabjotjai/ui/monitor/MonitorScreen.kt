@@ -286,9 +286,10 @@ private fun Monitor(
                     Waveforms(bands, traces, scales, Modifier.fillMaxSize())
                     val reading = earlier.value as? EarlierTrends.Reading
                     if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
-                    // Only at live: an earlier segment of the same recording may be on screen otherwise.
+                    // Only while the live readings are drawn: an earlier segment of the same recording may
+                    // be on screen otherwise.
                     val waiting = live.value.readError == null && live.value.snapshot.waitingForSensor
-                    if (!finished && showLive.value && waiting) WaitingForSensor(traces)
+                    if (!finished && shown.value.past == null && waiting) WaitingForSensor(traces)
                 }
                 ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                     PlaybackBar(
