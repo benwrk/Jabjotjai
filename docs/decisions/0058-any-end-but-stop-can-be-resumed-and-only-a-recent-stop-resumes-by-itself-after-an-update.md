@@ -1,7 +1,7 @@
 ---
 number: 0058
 title: 'Any end but Stop can be resumed, and only a recent stop resumes by itself after an update'
-status: Accepted
+status: Proposed
 component: app
 area: capture
 date: 2026-12-05
@@ -51,10 +51,12 @@ offer it, or went on when nobody wanted it. Traced from the code, except where s
 - **A stop found by the service Android re-creates is said at once**, rather than by the watchdog some
   minutes later.
 
-## Rejected
+## Left to the owner
 
-**Resuming by itself after a failed write.** The owner's to decide, and not decided here. A device that is
-full would fail the next segment too.
+Whether a recording goes on by itself after a failed write, in the same file or in a new segment, and
+for how long it is tried: a device that is full fails the next write too.
+
+## Rejected
 
 **Telling a force-stop's boot broadcast by `ApplicationStartInfo.wasForceStopped`.** It exists only from
 Android 15, and does not tell whether a stop was already said.
