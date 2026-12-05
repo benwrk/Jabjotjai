@@ -14,6 +14,8 @@
     <!-- The warning that the device is running out of space, before a recording starts (docs/spec.md 0.12 item 6). -->
     <string name="main_space_title">Little space left</string>
     <string name="main_space_body">This device has %1$s free, about %2$s of recording.</string>
+    <!-- Under an hour's worth, %2$s being an hour, written "1h". -->
+    <string name="main_space_body_under_hour">This device has %1$s free, less than %2$s of recording.</string>
     <string name="main_space_bin">Emptying the bin would free %1$s.</string>
     <string name="main_space_free_up">Free up space</string>
     <string name="main_start_after_offer">Resume or dismiss the stopped recording first</string>

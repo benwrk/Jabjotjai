@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.DiskSpace
 import com.benwrk.jabjotjai.ui.Durations
@@ -29,6 +31,12 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * @param binBytes what the recordings in the bin take, which emptying it would free
  */
 class SpaceWarning(val freeBytes: Long, val binBytes: Long) {
+    /**
+     * About how long a recording the space would hold, at about what an hour takes, in whole hours, an
+     * estimate not to be read to the minute; null under an hour, which whole hours would write as none.
+     */
+    val holdsMs: Long? get() = (freeBytes / DiskSpace.BYTES_PER_HOUR * HOUR_MS).takeIf { it > 0 }
+
     companion object {
         fun of(freeBytes: Long?, binBytes: Long): SpaceWarning? =
             freeBytes?.takeIf { it < DiskSpace.WARN_BEFORE_START_BYTES }?.let { SpaceWarning(it, binBytes) }
@@ -37,9 +45,10 @@ class SpaceWarning(val freeBytes: Long, val binBytes: Long) {
 
 /**
  * The warning in a panel titled in amber, as a warning: the space left, about how many hours of
- * recording it holds, what emptying the bin would free when the bin holds anything, and the
- * operating system's screen for freeing space, tonal, since New recording stays the screen's main
- * action. [onReturned] is called on coming back from that screen, whatever it freed, to look again.
+ * recording it holds, or that it holds less than an hour, what emptying the bin would free when the
+ * bin holds anything, and the operating system's screen for freeing space, tonal, since New recording
+ * stays the screen's main action. [onReturned] is called on coming back from that screen, whatever it
+ * freed, to look again.
  */
 @Composable
 internal fun SpaceWarningPanel(warning: SpaceWarning, onReturned: () -> Unit, modifier: Modifier = Modifier) {
@@ -47,14 +56,21 @@ internal fun SpaceWarningPanel(warning: SpaceWarning, onReturned: () -> Unit, mo
     val resources = LocalResources.current
     val spacing = MaterialTheme.spacing
     val freeUp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onReturned() }
-    // How long a recording the space would hold, at about what an hour takes, in whole hours, an
-    // estimate not to be read to the minute.
-    val holdsMs = warning.freeBytes / DiskSpace.BYTES_PER_HOUR * HOUR_MS
+    val size = RecordingText.size(context, warning.freeBytes)
+    val holdsMs = warning.holdsMs
+
+    // As shown, and as a screen reader says it, a length in words (`docs/rules/ui.md`).
+    fun body(length: (Long) -> String) = if (holdsMs != null) {
+        resources.getString(R.string.main_space_body, size, length(holdsMs))
+    } else {
+        resources.getString(R.string.main_space_body_under_hour, size, length(HOUR_MS))
+    }
+    val spoken = body { Durations.spoken(resources, it) }
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.main_space_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
         Text(
-            stringResource(R.string.main_space_body, RecordingText.size(context, warning.freeBytes), Durations.short(resources, holdsMs)),
-            modifier = Modifier.padding(top = spacing.small),
+            body { Durations.short(resources, it) },
+            modifier = Modifier.padding(top = spacing.small).semantics { contentDescription = spoken },
         )
         if (warning.binBytes > 0) {
             Text(stringResource(R.string.main_space_bin, RecordingText.size(context, warning.binBytes)), modifier = Modifier.padding(top = spacing.small))
