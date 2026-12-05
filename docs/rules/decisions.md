@@ -76,8 +76,10 @@ The decision should be **hard to reverse**, **surprising without context**, or *
 a real tradeoff**, preferably more than one. A log full of trivia stops being read.
 
 Record **rejected** options with the reasoning; those are the ones that get re-proposed a year
-later. Record **open questions** with `status: Open` rather than silently resolving an ambiguity
-in whichever direction is convenient today.
+later. Record **open questions** rather than silently resolving an ambiguity in whichever
+direction is convenient today: a question whose options are known as a "Decide …" entry in
+`docs/backlog.md`, with the options written out, and a question a decision leaves open in an
+"## Open" section of that decision. That is where an agent looks for them (`AGENTS.md`).
 
 Write it when the decision is made, not at the end of the task.
 
@@ -136,7 +138,7 @@ The filename is `NNNN-kebab-case-title.md`, and `number` matches it. Keep both t
 **coarse**; add a `component` only when a new part of the tree (a viewer, an analysis package)
 appears.
 
-There is no index to maintain. Find entries by searching the frontmatter (`status: Open`,
+There is no index to maintain. Find entries by searching the frontmatter (`status: Proposed`,
 `area: capture`) or the text.
 
 ## Never import the decision log

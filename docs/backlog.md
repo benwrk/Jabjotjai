@@ -4,9 +4,9 @@ Work that is known to be outstanding. **Curated, not accumulated**: delete an en
 done or stops being true (git keeps the history), so every entry here is still true.
 
 An entry says what is missing, why it matters, and what done looks like. A question whose options
-are already known goes in `docs/decisions/` with `status: Open` instead, and work that waits on
-one links to it. A design still taking shape stays here, where it can change in place, until it is
-decided.
+are already known is an entry titled "Decide …", its options written out, until the owner has
+chosen; work that waits on one links to it, and the decision that answers it is written then. A
+design still taking shape stays here, where it can change in place, until it is decided.
 
 ## Back up the signing keystore somewhere that survives losing the machine
 

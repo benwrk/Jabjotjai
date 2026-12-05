@@ -49,8 +49,9 @@ same paths and a one-line pointer to the rule, which appears when a matching fil
 ## Decisions — search, do not load
 
 `docs/decisions/` is an archive, so it is not imported. **Before changing anything
-non-obvious, search it for a prior decision**, and check `status: Open` entries before assuming
-an answer to a question they record. When you make a decision that earns an entry, write one.
+non-obvious, search it for a prior decision**, and before assuming an answer to an open question,
+check the backlog's "Decide …" entries and the "## Open" sections of decisions, where the open
+questions are. When you make a decision that earns an entry, write one.
 
 ## Words
 
