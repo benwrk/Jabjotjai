@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class CaptureRecoveryTest {
 
@@ -41,9 +42,28 @@ class CaptureRecoveryTest {
 
     @Test
     fun aFileWithItsEndRecordEndedAndGetsNoNote() {
-        val file = raw(Samples.header, Samples.ecg, EndRecord(wallMs = 1, monoNs = 2, reason = "user_stop"))
-        assertEquals(Inspection.Ended, inspect(file).first)
+        val end = EndRecord(wallMs = 1, monoNs = 2, reason = "user_stop")
+        val file = raw(Samples.header, Samples.ecg, end)
+        assertEquals(Inspection.Ended(end), inspect(file).first)
         assertFalse(note(file).exists())
+    }
+
+    /** As on a full disk, which is also what ends a recording with an error: freeing space must bring the offer back. */
+    @Test
+    fun aNoteThatCannotBeWrittenWholeLeavesNoneAndIsWrittenOnceItCan() {
+        val file = raw(Samples.header, Samples.ecg)
+        val full = CaptureRecovery.inspect(
+            file,
+            segment,
+            notedWallMs = 42,
+            write = { note, text ->
+                note.writeText(text.take(20))
+                throw IOException("No space left on device")
+            },
+        ) { updated }
+        assertEquals(Inspection.Failed("No space left on device"), full)
+        assertFalse(note(file).exists())
+        assertTrue(inspect(file).first is Inspection.Unclean)
     }
 
     @Test

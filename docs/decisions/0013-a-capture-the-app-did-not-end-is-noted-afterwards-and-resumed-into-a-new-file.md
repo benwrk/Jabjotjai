@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0013 — A capture the app did not end is noted afterwards and resumed into a new file
 
+Amended by: `0058`
+
 ## Context
 
 When Android kills the app's process (to free memory, to install an update, on Force stop, from

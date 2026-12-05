@@ -205,7 +205,7 @@ class CaptureService : Service() {
             // to resume the recording when next opened (decision 0013).
             Log.w(TAG, "could not start in the foreground", e)
             running = false
-            if (holdingRecovery.getAndSet(false)) CaptureRecovery.release(this, ended = false)
+            if (holdingRecovery.getAndSet(false)) CaptureRecovery.release()
             if (resumedNotice != null && continues != null) StoppedNotification.couldNotResume(this, continues)
             stopSelf()
             return
@@ -341,19 +341,33 @@ class CaptureService : Service() {
             problem = problem ?: e.message ?: e.toString()
         } finally {
             if (holdingRecovery.getAndSet(false)) {
-                // Forgotten only once its `end` is written; a segment whose ending failed stays
-                // remembered, for recovery to note and offer.
-                CaptureRecovery.release(this, ended = currentSegment?.ended == true)
-                if (currentSegment?.ended == true && currentFile != null) binIfNothingRecorded(currentFile)
+                val written = currentSegment?.ended == true
+                when {
+                    written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
+                    currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
+                    // A start that failed has nothing of its own to remember, and a segment Stop could
+                    // not end stays remembered, for recovery to note and offer.
+                    else -> CaptureRecovery.release()
+                }
+                if (written && currentFile != null) binIfNothingRecorded(currentFile)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said
                 // here, as the watchdog would say it, a start that failed before its segment was made
                 // among them (decision `0045`).
                 Watchdog.disarm(this)
-                if (reason != STOP_BY_USER) StoppedNotification.ended(this, reason)
+                if (reason != STOP_BY_USER) sayEnded(reason)
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // segment to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
+        }
+    }
+
+    /** Says that the recording ended for [reason], other than Stop, with Resume if there is one to resume (decision `0058`). */
+    private fun sayEnded(reason: String) {
+        when (val found = CaptureRecovery.find(this)) {
+            is Recovery.Found -> StoppedNotification.stopped(this, found.unclean)
+            is Recovery.Failed -> StoppedNotification.ended(this, reason, resume = found.running.segment)
+            Recovery.None -> StoppedNotification.ended(this, reason, resume = null)
         }
     }
 

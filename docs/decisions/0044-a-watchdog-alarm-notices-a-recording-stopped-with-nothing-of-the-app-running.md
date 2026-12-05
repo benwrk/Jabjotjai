@@ -9,7 +9,7 @@ date: 2026-12-01
 
 # 0044 — A watchdog alarm notices a recording stopped with nothing of the app running
 
-Amended by: `0045`
+Amended by: `0045`, `0058`
 
 Corrected 2026-12-01: three things this entry said of the platform were wrong. An exact alarm is
 quicker in Doze ("at a nearly precise time in the future, even if battery-saving measures are in

@@ -110,6 +110,9 @@ internal object RecordingText {
                     StopCause.PERMISSION_CHANGED -> R.string.ending_permission_changed
                     StopCause.PUT_TO_SLEEP -> R.string.ending_put_to_sleep
                     StopCause.CRASHED -> R.string.ending_crashed
+                    // A note never gives these two, which the app ends with an `end` record, as above.
+                    StopCause.CAPTURING_FAILED -> R.string.ending_error
+                    StopCause.SERVICE_STOPPED -> R.string.ending_service
                     StopCause.UNKNOWN -> R.string.ending_unknown
                 },
             )

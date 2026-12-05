@@ -11,6 +11,8 @@ date: 2026-12-01
 
 Amends: `0044`
 
+Amended by: `0058`
+
 ## Context
 
 An independent review of decision `0044`'s watchdog and restart resume, on 2026-12-01, found facts

@@ -12,18 +12,32 @@ import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.raw.receivedAt
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import java.io.File
 import java.io.IOException
 
 /**
- * The segment being captured, as remembered across the app's process dying (decision `0013`), with
- * the [pid] of the process capturing it, so the operating system's record of that process's own
- * exit can be found among the app's ([exitOf]); null when it was remembered before the pid was.
+ * The segment being captured, as remembered across the app's process dying (decision `0013`), or the
+ * last one, if its recording can be resumed.
+ *
+ * @param pid the process capturing it, so the operating system's record of that process's own exit
+ *   can be found among the app's ([exitOf]); null when it was remembered before the pid was
+ * @param endReason why the app ended it itself, other than Stop, as the `end` record has it; null
+ *   while it is captured, and for one the app did not end
  */
-data class RunningCapture(val segment: String, val file: File, val sensorId: String, val sensorName: String, val sensorAddress: String, val pid: Int? = null)
+data class RunningCapture(
+    val segment: String,
+    val file: File,
+    val sensorId: String,
+    val sensorName: String,
+    val sensorAddress: String,
+    val pid: Int? = null,
+    val endReason: String? = null,
+)
 
-/** Remembers the segment being captured in shared preferences, from its start until it ends properly. */
+/** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
 object RunningCaptureStore {
     private const val PREFERENCES_FILE = "capture"
 
@@ -36,6 +50,8 @@ object RunningCaptureStore {
     /** The capturing process's id; absent from what an earlier version remembered. */
     private const val PID = "pid"
 
+    private const val END_REASON = "end_reason"
+
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
         // the point.
@@ -46,6 +62,7 @@ object RunningCaptureStore {
             putString("sensor_name", running.sensorName)
             putString("sensor_address", running.sensorAddress)
             if (running.pid != null) putInt(PID, running.pid) else remove(PID)
+            putString(END_REASON, running.endReason)
         }
     }
 
@@ -58,6 +75,7 @@ object RunningCaptureStore {
             sensorName = preferences.getString("sensor_name", null) ?: return null,
             sensorAddress = preferences.getString("sensor_address", null) ?: return null,
             pid = if (preferences.contains(PID)) preferences.getInt(PID, 0) else null,
+            endReason = preferences.getString(END_REASON, null),
         )
     }
 
@@ -153,6 +171,15 @@ enum class StopCause(val resumesByItself: Boolean) {
     /** A crash, a native crash or an ANR. */
     CRASHED(false),
 
+    /** The app ended the segment itself when capturing failed, such as when a write did. */
+    CAPTURING_FAILED(false),
+
+    /**
+     * The operating system stopped the capture service, and the app ended the segment: One UI's
+     * Restricted battery setting does this a minute after the app leaves the screen (decision `0047`).
+     */
+    SERVICE_STOPPED(false),
+
     /** Any other reason, one this build cannot name, or no record of the exit at all. */
     UNKNOWN(false),
     ;
@@ -177,6 +204,9 @@ enum class StopCause(val resumesByItself: Boolean) {
             else -> UNKNOWN
         }
 
+        /** The cause of an end the app wrote itself for [reason], as the `end` record has it, other than Stop. */
+        fun ofEnd(reason: String): StopCause = if (reason == CaptureService.STOP_SERVICE_DESTROYED) SERVICE_STOPPED else CAPTURING_FAILED
+
         /**
          * What marks a stop for going over the app's memory limit before API 37.2 gave it a reason of
          * its own: "`getReason()` returns `REASON_OTHER` and `getDescription()` contains
@@ -189,23 +219,44 @@ enum class StopCause(val resumesByItself: Boolean) {
     }
 }
 
-/** A segment that ended without its `end` record, as noted afterwards. */
+/**
+ * A segment that ended by any way but Stop, whose recording can be resumed: without its `end` record,
+ * as noted afterwards, or ended by the app itself, for [RunningCapture.endReason].
+ *
+ * @param note the ending note beside the segment's file; for one with its `end` record, which has
+ *   none, what that record says in its place, written nowhere ([of])
+ */
 data class UncleanEnd(val running: RunningCapture, val note: EndingNote) {
-    val cause: StopCause get() = StopCause.of(note.exit)
+    val cause: StopCause get() = running.endReason?.let(StopCause::ofEnd) ?: StopCause.of(note.exit)
     val resumesByItself: Boolean get() = cause.resumesByItself
+
+    /** How the segment ended, for saying so. */
+    val ending: SegmentEnding get() = running.endReason?.let(SegmentEnding::Ended) ?: SegmentEnding.Noted(note)
+
+    companion object {
+        /** [running] as ended by its `end` record [end]: null if Stop ended it, which leaves nothing to resume. */
+        fun of(running: RunningCapture, end: EndRecord): UncleanEnd? = if (end.reason == CaptureService.STOP_BY_USER) {
+            null
+        } else {
+            UncleanEnd(
+                running.copy(endReason = end.reason),
+                EndingNote(segment = running.segment, notedWallMs = end.wallMs, lastLine = Stamp(end.wallMs, end.monoNs)),
+            )
+        }
+    }
 }
 
-/** What looking for a segment the app did not end found. */
+/** What looking for a segment that ended by any way but Stop found. */
 sealed interface Recovery {
     /** The remembered segment it is about, or null for [None]. */
     val running: RunningCapture?
 
-    /** No remembered segment was left unfinished, or this process is capturing it. */
+    /** None is remembered, Stop ended it, or this process is capturing it. */
     data object None : Recovery {
         override val running get() = null
     }
 
-    /** A segment that ended without its `end` record, its note written. */
+    /** A segment whose recording can be resumed, its note written if it has no `end` record. */
     data class Found(val unclean: UncleanEnd) : Recovery {
         override val running get() = unclean.running
     }
@@ -245,8 +296,8 @@ internal class RecoveryGuard {
 }
 
 /**
- * Looks, when the app runs again, for a remembered segment whose file has no `end` record, and
- * notes how it ended beside it (`docs/raw-format.md`, "The ending note"). While this process is
+ * Looks for a remembered segment that Stop did not end. One whose file has no `end` record gets a
+ * note beside it of how it ended (`docs/raw-format.md`, "The ending note"). While this process is
  * capturing a segment, from [hold] to [release], [find] finds nothing.
  */
 object CaptureRecovery {
@@ -259,11 +310,20 @@ object CaptureRecovery {
     /** A segment is starting in this process: [find] finds nothing until [release]. */
     fun hold() = guard.hold()
 
+    /** This process captures no segment any more: it did not start one, or [stopped] or [ended] says how it ended. */
+    fun release() = guard.release()
+
+    /** Stop ended the segment this process captured, its `end` record written: it is forgotten. */
+    fun stopped(context: Context) = guard.release { RunningCaptureStore.clear(context) }
+
     /**
-     * The segment this process captured has ended: forgotten if its `end` record was written ([ended]),
-     * otherwise left remembered, for [find] to note and offer as one the app did not end.
+     * The segment this process captured ended for [reason], other than Stop, or its `end` record could
+     * not be written: it stays remembered, for [find] to offer. The reason is kept with it, since a full
+     * disk can keep it out of the file.
      */
-    fun release(context: Context, ended: Boolean) = guard.release { if (ended) RunningCaptureStore.clear(context) }
+    fun ended(context: Context, reason: String) = guard.release {
+        RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(endReason = reason)) }
+    }
 
     /**
      * Forgets the remembered segment if it is the one [declined], and returns whether it did. Asked
@@ -276,9 +336,9 @@ object CaptureRecovery {
     } != null
 
     /**
-     * The segment that ended uncleanly, its note written if it was not already; [Recovery.None] if
-     * there is none, or while this process is running one; [Recovery.Failed] if its file or note
-     * could not be read or written, so whether it ended cannot be told.
+     * The segment that ended by any way but Stop, its note written if it needs one and has none yet;
+     * [Recovery.None] if there is none, or while this process is running one; [Recovery.Failed] if
+     * its file or note could not be read or written, so whether it ended cannot be told.
      */
     fun find(context: Context): Recovery = guard.unlessHeld { look(context) } ?: Recovery.None
 
@@ -293,10 +353,11 @@ object CaptureRecovery {
             return Recovery.None
         }
         return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
-            Inspection.Ended -> {
-                // It ended properly after all, and only forgetting it was cut short.
-                RunningCaptureStore.clear(context)
-                Recovery.None
+            is Inspection.Ended -> {
+                val unclean = UncleanEnd.of(running, inspected.end)
+                // Stop ended it after all, and only forgetting it was cut short.
+                if (unclean == null) RunningCaptureStore.clear(context)
+                unclean?.let { Recovery.Found(it) } ?: Recovery.None
             }
 
             is Inspection.Unclean -> {
@@ -313,7 +374,7 @@ object CaptureRecovery {
 
     /** What [inspect] found in a remembered segment's file. */
     internal sealed interface Inspection {
-        data object Ended : Inspection
+        data class Ended(val end: EndRecord) : Inspection
         data class Unclean(val note: EndingNote) : Inspection
         data class Failed(val message: String) : Inspection
     }
@@ -323,15 +384,22 @@ object CaptureRecovery {
      * already there, or a new one written now with [exitAfter]'s record of how the process ended
      * after the segment's start. The last lines are decoded as the file's header says (decision
      * `0006`). A header, file or note that cannot be read, or a note that cannot be written, is a
-     * failure; an existing note is never written over.
+     * failure, which leaves no note; an existing note is never written over.
      */
-    internal fun inspect(file: File, segment: String, notedWallMs: Long, exitAfter: (startWallMs: Long?) -> ProcessExit?): Inspection = try {
+    internal fun inspect(
+        file: File,
+        segment: String,
+        notedWallMs: Long,
+        write: (File, String) -> Unit = { note, text -> note.writeText(text) },
+        exitAfter: (startWallMs: Long?) -> ProcessExit?,
+    ): Inspection = try {
         val reader = RawReader(file)
         val header = reader.header()
         val lines = if (header == null) emptyList() else reader.lastLines().map { it.decoded }
         val noteFile = ending(file)
+        val end = lines.firstNotNullOfOrNull { (it as? RawLine.Record)?.record as? EndRecord }
         when {
-            lines.any { it is RawLine.Record && it.record is EndRecord } -> Inspection.Ended
+            end != null -> Inspection.Ended(end)
             noteFile.isFile -> RawCodec.decodeEnding(noteFile.readText().trim())?.let { Inspection.Unclean(it) }
                 ?: Inspection.Failed("the ending note ${noteFile.name} cannot be read")
 
@@ -342,7 +410,14 @@ object CaptureRecovery {
                     lastLine = lines.asReversed().firstNotNullOfOrNull { (it as? RawLine.Record)?.record?.receivedAt() },
                     exit = exitAfter(header?.start?.wallMs),
                 )
-                noteFile.writeText(RawCodec.encode(note) + "\n")
+                try {
+                    write(noteFile, RawCodec.encode(note) + "\n")
+                } catch (e: IOException) {
+                    // As on a full disk. Part of a note would be taken for one that cannot be read, and
+                    // the recording would not be offered even once there is space again.
+                    noteFile.delete()
+                    throw e
+                }
                 Inspection.Unclean(note)
             }
         }

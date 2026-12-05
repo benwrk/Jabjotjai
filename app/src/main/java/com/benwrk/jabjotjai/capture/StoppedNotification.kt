@@ -24,7 +24,7 @@ import java.time.LocalDate
  * `0052`, [nothingReceived]), until it receives something or ends.
  */
 object StoppedNotification {
-    /** A recording the watchdog found stopped, with why and when, and Resume. */
+    /** A recording found stopped, with why and when, and Resume. */
     fun stopped(context: Context, unclean: UncleanEnd) {
         val text = context.getString(R.string.stopped_text, why(context, unclean), at(context, unclean))
         post(context, context.getString(R.string.stopped_title), text, resume = unclean.running.segment)
@@ -63,10 +63,14 @@ object StoppedNotification {
         post(context, context.getString(R.string.stopped_unknown_title), context.getString(R.string.stopped_unknown_text), resume = null)
     }
 
-    /** A recording the capture service ended itself, for [reason] as its `end` record has it, other than Stop. */
-    fun ended(context: Context, reason: String) {
+    /**
+     * A recording the capture service ended itself, for [reason] as its `end` record has it, other
+     * than Stop, and which recovery does not find to resume: its start failed, nothing was recorded in
+     * it, or its file cannot be told from now.
+     */
+    fun ended(context: Context, reason: String, resume: String?) {
         val why = RecordingText.ending(context, SegmentEnding.Ended(reason))
-        post(context, context.getString(R.string.stopped_title), context.getString(R.string.stopped_ended_text, why), resume = null)
+        post(context, context.getString(R.string.stopped_title), context.getString(R.string.stopped_ended_text, why), resume)
     }
 
     fun cancel(context: Context) {
@@ -88,7 +92,7 @@ object StoppedNotification {
         context.getSystemService(NotificationManager::class.java).cancel(NOTHING_RECEIVED_ID)
     }
 
-    private fun why(context: Context, unclean: UncleanEnd): String = RecordingText.ending(context, SegmentEnding.Noted(unclean.note))
+    private fun why(context: Context, unclean: UncleanEnd): String = RecordingText.ending(context, unclean.ending)
 
     /** When it stopped, with its day, as the offer to resume says it; or, with no line to date it, when it was noted. */
     private fun at(context: Context, unclean: UncleanEnd): String =

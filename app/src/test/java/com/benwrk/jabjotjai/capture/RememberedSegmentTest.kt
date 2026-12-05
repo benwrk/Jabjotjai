@@ -1,5 +1,10 @@
 package com.benwrk.jabjotjai.capture
 
+import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.EndingNote
+import com.benwrk.jabjotjai.raw.ProcessExit
+import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +19,7 @@ class RememberedSegmentTest {
     private val context = FakeContext()
 
     @After
-    fun letGo() = CaptureRecovery.release(context, ended = false)
+    fun letGo() = CaptureRecovery.release()
 
     private fun remember(segment: String) = RunningCapture(segment, File("$segment.jsonl"), "600D732D", "Polar H10 600D732D", "00:11:22:33:44:55", pid = 42)
         .also { RunningCaptureStore.save(context, it) }
@@ -40,8 +45,47 @@ class RememberedSegmentTest {
         assertFalse(CaptureRecovery.forget(context) { it.segment == "resumed" })
         assertEquals(resumed, RunningCaptureStore.load(context))
 
-        CaptureRecovery.release(context, ended = false)
+        CaptureRecovery.release()
         assertFalse(CaptureRecovery.forget(context) { it.segment == "stopped" })
         assertEquals(resumed, RunningCaptureStore.load(context))
+    }
+
+    @Test
+    fun theSegmentStopEndedIsForgotten() {
+        remember("captured")
+        CaptureRecovery.hold()
+        CaptureRecovery.stopped(context)
+        assertNull(RunningCaptureStore.load(context))
+    }
+
+    /** Until 2026-12-05 it was forgotten as Stop's is, and its recording could not be resumed. */
+    @Test
+    fun theSegmentAnErrorEndedStaysRememberedWithWhy() {
+        val captured = remember("captured")
+        CaptureRecovery.hold()
+        CaptureRecovery.ended(context, "error")
+        assertEquals(captured.copy(endReason = "error"), RunningCaptureStore.load(context))
+    }
+
+    @Test
+    fun anEndTheAppWroteItselfIsOfferedAndNeverResumesByItselfAndStopsLeavesNothingToOffer() {
+        val running = remember("captured")
+        for ((reason, cause) in mapOf("error" to StopCause.CAPTURING_FAILED, "service_destroyed" to StopCause.SERVICE_STOPPED)) {
+            val unclean = UncleanEnd.of(running, EndRecord(wallMs = 7_000, monoNs = 8, reason = reason))
+            assertEquals(cause, unclean?.cause)
+            assertEquals(false, unclean?.resumesByItself)
+            assertEquals(SegmentEnding.Ended(reason), unclean?.ending)
+            assertEquals(Stamp(7_000, 8), unclean?.note?.lastLine)
+        }
+        assertNull(UncleanEnd.of(running, EndRecord(wallMs = 7_000, monoNs = 8, reason = "user_stop")))
+    }
+
+    /** A full disk can keep the `end` record out of the file, which is then noted later, with no exit or a later one's. */
+    @Test
+    fun whyTheAppEndedItOutweighsHowItsProcessEndedLater() {
+        val ended = remember("captured").copy(endReason = "error")
+        val note = EndingNote(segment = "captured", notedWallMs = 9_000, exit = ProcessExit("PACKAGE_UPDATED", 16, wallMs = 8_000))
+        assertEquals(StopCause.CAPTURING_FAILED, UncleanEnd(ended, note).cause)
+        assertFalse(UncleanEnd(ended, note).resumesByItself)
     }
 }

@@ -1,0 +1,133 @@
+package com.benwrk.jabjotjai.capture
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.recordings.RecordingStorage
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** A recording that ended by any way but Stop can be resumed, whatever else fails (decision `0058`). */
+@RunWith(AndroidJUnit4::class)
+class ResumableRecordingTest {
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val sensor: FakeSensor get() = (context.applicationContext as FakeSensorApplication).fakeSensor
+    private val rawDirectory = RecordingStorage.rawDirectory(context)
+
+    @Before
+    fun startClean() {
+        for (permission in listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        CaptureRecovery.forget(context) { true }
+    }
+
+    @After
+    fun stopAnyRecording() {
+        rawDirectory.setWritable(true)
+        if (Capture.state.value is CaptureState.Running) {
+            Capture.stop(context)
+            await("the recording to stop") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        }
+        CaptureRecovery.forget(context) { true }
+        StoppedNotification.cancel(context)
+    }
+
+    /** As One UI's Restricted battery setting does a minute after the app leaves the screen (decision `0047`). */
+    @Test
+    fun oneWhoseServiceTheOperatingSystemStoppedIsOfferedAndResumesIntoTheSameRecording() {
+        val first = startRecording()
+        stopService()
+        assertEquals(CaptureService.STOP_SERVICE_DESTROYED, endReason(first))
+
+        val found = CaptureRecovery.find(context) as Recovery.Found
+        assertEquals(first.nameWithoutExtension, found.unclean.running.segment)
+        assertEquals(StopCause.SERVICE_STOPPED, found.unclean.cause)
+        assertEquals(listOf(context.getString(R.string.resume_resume)), stoppedNoticeActions())
+
+        Capture.resume(context, found.unclean.running)
+        val second = awaitRunning()
+        assertEquals(first.nameWithoutExtension, RawReader(second).header()?.continues)
+        // Stop leaves nothing to resume, of either segment.
+        Capture.stop(context)
+        await("the recording to stop") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        assertEquals(Recovery.None, CaptureRecovery.find(context))
+    }
+
+    /** As on a full device: the segment it was to continue must not be forgotten for one that was never made. */
+    @Test
+    fun oneWhoseResumeCannotMakeItsFileIsStillOffered() {
+        val first = startRecording()
+        stopService()
+        val stopped = (CaptureRecovery.find(context) as Recovery.Found).unclean.running
+
+        val files = rawDirectory.list().orEmpty().toSet()
+        assertTrue("the raw directory made read-only", rawDirectory.setWritable(false))
+        Capture.resume(context, stopped)
+        await("the resume to fail") { Capture.state.value as? CaptureState.Failed }
+        rawDirectory.setWritable(true)
+
+        assertEquals(files, rawDirectory.list().orEmpty().toSet())
+        assertEquals(first.nameWithoutExtension, CaptureRecovery.find(context).running?.segment)
+    }
+
+    private fun startRecording(): File {
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        val file = awaitRunning()
+        // Without a frame, the recording would go to the bin when it ends.
+        await("a frame") { file.readLines().firstOrNull { it.startsWith("{\"type\":\"ecg\"") } }
+        return file
+    }
+
+    private fun awaitRunning(): File = await("the recording to start") { (Capture.state.value as? CaptureState.Running)?.file }
+
+    /** Stops the service without the app's own Stop, as the operating system does to one it finds idle. */
+    private fun stopService() {
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+    }
+
+    private fun endReason(file: File): String? = RawReader(file).lastLines().firstNotNullOfOrNull {
+        ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason
+    }
+
+    private fun stoppedNoticeActions(): List<String> {
+        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
+            .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID }
+        assertFalse("no notice that it stopped", notices.isEmpty())
+        return notices.single().actions.orEmpty().map { it.title.toString() }
+    }
+
+    /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
+    private fun <T : Any> await(what: String, check: () -> T?): T {
+        val deadline = SystemClock.elapsedRealtime() + WAIT_MS
+        while (true) {
+            check()?.let { return it }
+            if (SystemClock.elapsedRealtime() > deadline) fail("waited $WAIT_MS ms for $what; the state is ${Capture.state.value}")
+            Thread.sleep(POLL_MS)
+        }
+    }
+
+    private companion object {
+        const val WAIT_MS = 20_000L
+        const val POLL_MS = 100L
+    }
+}
