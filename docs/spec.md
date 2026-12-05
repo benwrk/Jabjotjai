@@ -59,11 +59,13 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    they start looking. The files are kept. There is no list of recordings yet, and no export.
 4. **The connection stays up when the app is in the background**, in a foreground service, until
    the user stops it. Its notification shows the sensor's heart rate, the connection, the gap
-   count, the sensor's battery and the time since the start, read by tailing the raw file like the
-   monitor. It shows all of that on the lock screen (unless the heart rate is hidden there, 0.13
-   item 2), and while the heart rate is current its
-   status-bar icon is a heart with the heart rate in it. It asks to be shown as a Live Update,
-   with the heart rate as the status-bar chip where the device draws one.
+   count (the recording's dropouts since 0.13 item 49), the sensor's battery and the time since the
+   start, read by tailing the raw file like the monitor. It shows all of that on the lock screen
+   (unless the heart rate is hidden there, 0.13 item 2), and while the heart rate is current its
+   status-bar icon is a heart with the heart rate in it. Its channel makes no sound (decision
+   `0066`), so on a device that lets the user hide silent notifications' icons, hiding them can hide
+   this one too. It asks to be shown as a Live Update, with the heart rate as the status-bar chip
+   where the device draws one.
 5. **The layout adapts to orientation.** Landscape is the monitor layout, with waveforms on the
    left and numerics on the right; portrait stacks the numerics above the waveforms. 0.3 replaces
    this layout (0.3, item 8).
@@ -82,7 +84,8 @@ running, the way a live video stream can be rewound.
 3. **The monitor shows the playhead's moment**: waveforms, heart rate, heart flash, contact,
    battery and gaps, as they were then. The beep follows it up to 2× and is silent faster than
    that or while paused. The status bar and the notification always show the recording as it is
-   now.
+   now. (In the running recording's past the connection and the top bar's clock show the playhead's
+   moment too since 0.13 item 46, and the gaps are the recording's dropouts since 0.13 item 49.)
 4. **The past is read from the raw file**, like the live view: starting a little before the
    playhead, at a point the capture service's reader noted while reading the file from its first
    line, and never further than the playhead has reached, so the screen holds exactly what had
@@ -136,10 +139,12 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    Numbers are in a monospaced font that ships with the app, so the monitor looks the same on
    every device, and each keeps a fixed width, so nothing moves as values change. On a narrow
    screen the bar takes two rows. How long the recording has run is shown under the timeline's
-   time, aligned to it.
+   time, aligned to it. (The device's battery stands at the bar's end, apart from the rest, since
+   0.13 item 46, and the gap count is the recording's dropouts since 0.13 item 49.)
 9. **The notification** (also in 0.3): its first line is the heart rate, the last RR interval
    and the connection, its second the gap count, the sensor's battery and its skin contact. Its
-   Stop opens the app and asks first, as the monitor's stop does.
+   Stop opens the app and asks first, as the monitor's stop does. (The gap count is the recording's
+   dropouts since 0.13 item 49.)
 
 ## 0.4: chart rows
 
@@ -290,6 +295,8 @@ it on an emulator (Android 37) too, except:
    "11 short recordings", which opens to list them; none is left out (replaced by 0.9 item 5).
    Recorded data that cannot be read is said to be so under the list, and the files it is in are
    named only once that is tapped. Files are never otherwise shown in the list (decision `0022`).
+   (The time not recorded runs to the resumed segment's first frame since 0.13 item 51, and a row
+   says its dropouts too since 0.13 item 50.)
 5. **While a recording runs, the app opens on the monitor**, as before, and Back goes to Main, where
    the running recording is a row at the top that opens the monitor again. The other recordings
    stay listed and can be opened while it runs. (Opening on the monitor replaced by 0.11 item 1.)
@@ -297,7 +304,8 @@ it on an emulator (Android 37) too, except:
    interruptions and the time they lost, and how it ended. Its files, each with its size and how it
    ended, are listed only in a section that stays closed until opened. View opens it in the
    monitor (item 11); sharing it and exporting it are later (see "Later"). (A tap on Main opens the
-   monitor since 0.10 item 8, and View and Delete are icons since 0.10 item 9.)
+   monitor since 0.10 item 8, View and Delete are icons since 0.10 item 9, and the page says its
+   dropouts too since 0.13 item 50.)
 7. **A recording can be deleted, into a bin that keeps it for 30 days** (decisions `0020`, `0022`).
    Delete, on a recording's page or by holding its row, moves the whole recording, every segment it
    was resumed into with their ending notes, to the bin, and Main says so, with Undo. Holding a row
@@ -536,14 +544,16 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
    running. Its files' section opens and closes with Material's expand icon at its end.
 10. **What a recording lost is in amber**, on Main and on its page: its interruptions and the time
     they lost, a missing beginning, and nothing recorded, where only nothing recorded was before.
+    (Its dropouts and the time they lost too since 0.13 item 50.)
 11. **Main shows the running recording live**, on a panel in place of the words "Recording since
     02:51" and an Open the monitor button. A strip of the last four seconds of ECG runs from edge to
     edge across its top (moved under its first lines by 0.12 item 1). Under it the panel is laid
     out as a list row. Its title is the row's, when it started and for how long, with a red dot that
     flashes before it, as LIVE has on the monitor's playback bar; at its end are the heart rate, its number alone, and the monitor's heart that
     lights at each beat, as the monitor lays them out. Its details are the row's but for how it
-    ended, with the size growing as it records. Under them are the connection, the gap count, the
-    sensor's battery and skin contact, with the monitor's icons. A value that changes keeps the room
+    ended, with the size growing as it records. Under them are the connection, the gap count (the
+    recording's dropouts since 0.13 item 49), the sensor's battery and skin contact, with the
+    monitor's icons. A value that changes keeps the room
     of its widest, so nothing beside it moves. A tap opens the monitor, as a row's does. It is for a
     glance: a heart rate gone stale is a dash, and the strip breaks where samples are missing and is
     left empty when frames stop, never drawn flat. It reads the raw file only while the app is on
@@ -743,8 +753,9 @@ device:
 
 Built on 2026-12-05 and not yet released. None of it has yet been tried on the test phone. An item
 that says no more about where it was seen was seen in tests, on the JVM or on an emulator
-(API 37). Items 9, 11, 13 and 15 rest on decision `0058`, and items 23, 24 and 28 on decision
-`0054`, both still Proposed (`docs/backlog.md`).
+(API 37). Items 9, 11, 13 and 15 rest on decision `0058`; items 23, 24 and 28 on decision `0054`;
+item 32 on decision `0061`; item 46 on decision `0062`; items 47 and 48 on decision `0063`; items 49
+and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`docs/backlog.md`).
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
@@ -755,7 +766,8 @@ that says no more about where it was seen was seen in tests, on the JVM or on an
    said once, heard, on the channel of the notices that a recording stopped: since when nothing has
    been recorded, whether the sensor is connected, and to put the strap on or stop the recording.
    The notice goes once something is received or the recording ends. The recording is never stopped
-   by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone.
+   by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone. (With the
+   device's Bluetooth off, each says so instead since item 32.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -827,7 +839,8 @@ that says no more about where it was seen was seen in tests, on the JVM or on an
     in the past. A row that has had nothing for as long as it shows is empty.
 20. **The past reads the same however the playhead got there.** The gap count, the connection and
     the sensor's battery are a segment's own, whether the playhead played into it from the segment
-    before or jumped to it.
+    before or jumped to it. (The gap count is the recording's dropouts up to the playhead, earlier
+    segments included, since item 49.)
 21. **Opening the monitor draws what the traces show first.** It then reads back as far as the
     slowest speed would show for the trace of the most rows, so slowing a trace or folding it across
     more rows fills it at once, at live, in the past and while dragging.
@@ -842,7 +855,8 @@ that says no more about where it was seen was seen in tests, on the JVM or on an
     target each share one with a neighbour, under one tip that names each on its own line: the
     sensor and its connection; the device's clock and battery; skin contact and the gap count; the
     sensor's battery and the last RR interval; heart rate and the beat heart (decision `0054`). The
-    top bar takes as many rows as it needs, up to four.
+    top bar takes as many rows as it needs, up to four. (The device's clock and battery each have a
+    target of their own since item 46, and the gap count is the recording's dropouts since item 49.)
 24. **Nothing on the monitor is cut off or overlaps at any text size.**
     - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
     - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
@@ -882,6 +896,101 @@ that says no more about where it was seen was seen in tests, on the JVM or on an
 31. **The picker goes on by itself once Bluetooth is allowed in Settings, and keeps its scan as the
     device is turned**, where it still asked for Bluetooth until Allow was tapped, and each turn
     started the scan again. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+32. **Bluetooth that is off is asked to be turned on, and said while a recording waits for it**
+    (decision `0061`). New recording, and Resume on Main or in a notice, show the operating system's
+    request to turn Bluetooth on, and the recording starts whatever is answered; a resume the app
+    makes by itself asks nothing. While the device's Bluetooth is off during a recording, whatever was
+    received before, Main's card and the monitor say in amber "Waiting for the sensor: Bluetooth is
+    off on this device, turn it on", the notification says "Waiting for the sensor", "Turn on
+    Bluetooth to record", and the notice after 5 minutes "Bluetooth is off on this device. Turn it on,
+    or stop the recording." The picker says Bluetooth is off, with Turn on Bluetooth, in place of its
+    scan, and scans once it is on. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+33. **A recording asked for just before the device is turned still starts once its question is
+    answered**, whether the operating system was asking for a permission or to turn Bluetooth on, or
+    the app about notifications, where the answer reached a screen that had forgotten what was asked
+    and nothing started.
+34. **Main's days follow the date**: "Today" and "Yesterday" are looked at again whenever the app
+    comes back and as each day starts while Main shows, where they kept the day Main was first shown
+    until something else changed the screen.
+35. **A recording's page brought back after the operating system ended the app shows the
+    recording**, reading the list first, rather than saying the recording is no longer on the device.
+36. **Main with nothing listed, and the cards that ask for Bluetooth, scroll when taller than the
+    screen**, as with a first run's warnings in landscape or at a large text size, so New recording
+    stays reachable; where they fit, the card stands in the middle of the screen as before.
+37. **The question before deleting one recording permanently names it**, by when it started, with
+    its date, and how long it is, its length heard in words; one that cannot be read is called so,
+    and several are counted.
+38. **While selecting, a screen reader hears each recording's panel as one checkbox** that names the
+    recording and says whether it is chosen, on Main and in the bin, where it heard an unnamed
+    checkbox and then a row that did not say.
+39. **The battery suggestion's Not now stays whole at a large text size**, going under the request
+    where both do not fit on one line.
+40. **Right after Stop, Main leaves the recording just stopped out of its list until it has been read
+    again**, rather than showing it for a moment as stopped with no record of how.
+41. **With under an hour's recording of space left, Main's warning says less than 1h**, not about 0s,
+    and a screen reader hears its length in words.
+42. **The last RR interval holds between beats more than a second apart.** The sensor sends a
+    heart-rate record about once a second, so below 60 bpm some bring no interval. The top bar and the
+    notification keep the last one until 5 s after it was reported, or until a heart-rate gap or a
+    disconnection, where they showed a dash every few seconds.
+43. **A finished recording plays to a second past its last line**, so the waveforms, drawn a second
+    behind the playhead, show the last second it holds. Its timeline and its length run to there.
+44. **The viewer's bar and the heart-rate and RR rows say how many lines of a recording could not be
+    read**, since storage could leave one damaged. They say it beside the parts that could not be
+    read, so a blank such a line leaves never passes for samples the sensor did not send. Each such
+    line is logged with its file and where it is in it.
+45. **While the sensor reports no skin contact, the heart rate and the last RR interval are
+    dimmed**, on the monitor and on Main's card, as the heart-rate and RR rows dim such values. A
+    finger on a stretch the rows leave out for that reason reads "no contact".
+46. **While the running recording's monitor shows the past, it says so** (decision `0062`). A banner
+    across the top of the chart reads REPLAY, the playhead's time of day and how far behind live it
+    is, and goes live when tapped. The traces, their labels and the reading under a finger take their
+    own colours, muted. The top bar shows the moment shown: its clock gives the recording's date and
+    time at the playhead, with a history icon, and its connection is the playhead's. At live there is
+    no banner, the traces keep their full colours and the clock is the device's. Live or not, the
+    device's battery stands at the bar's end with the beep's warning, Stop and the lock, apart from
+    the rest. The viewer has no banner and keeps its colours, and its clock always gives the moment
+    shown. (This replaces in part 0.2 item 3, which left the connection and the clock at now; 0.3
+    item 8, which put the device's battery beside its clock; and item 23's shared target of the
+    device's clock and battery, which now have a target each.)
+47. **The timeline breaks at every gap** (decision `0063`): between segments, across a part that
+    could not be read, and across every dropout, one still under way included, each break at least
+    3 dp wide so that a dropout of seconds in a night still shows. The second a finished recording
+    plays on past its last line (item 43) is not a gap. A screen reader hears "in a gap" after where
+    the knob is, when it is in one. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+48. **Scrubbing is finer as the finger moves up from the timeline** (decision `0063`), as in Apple's
+    iPod app on the iPhone: within 50 dp of the line the knob is under the finger, and in each 50 dp
+    band above it moves a half, a quarter and an eighth as far as the finger. While dragging, a tip
+    above the finger says the speed in words and, below the finest, that sliding up makes it finer.
+    Coming back down brings the knob back under the finger without a jump, so a drag still reaches
+    the end, and a key or a screen reader moves the knob to where it says, whatever height a drag
+    ended at. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+49. **The gap count is the recording's dropouts** (decision `0064`), in place of the number of gap
+    records in the segment being written. A dropout is the connection lost or a stream failed while
+    recording. Streams that go out together count once, a dropout is counted as it begins, one still
+    going on is included, and every segment of a resumed recording counts. Interruptions are not in
+    it. The monitor's top bar, its tip ("Dropouts in this recording: 2"), the notification and Main's
+    card call it "Dropouts". In the past, the monitor shows the recording's dropouts up to the
+    playhead, in place of item 20's "a segment's own" for this count. The gap count named in 0.1
+    item 4, 0.2 item 3, 0.3 items 8 and 9, 0.10 item 11 and item 23 is this count.
+50. **A recording says what its dropouts lost** (decision `0064`), in amber beside its interruptions,
+    on Main's rows, the running recording's card, the bin and its page: "dropped out 2 times, 4h00m
+    not recorded". Before, only interruptions were said (0.8 items 4 and 6, 0.10 item 10, 0.12
+    item 4). The time runs from the last frame before the dropout to the first after it, streams out
+    together counted once. Each file is read once in the background to count them, and the count is
+    kept. Until then a row says nothing of them and the page says "Being counted". A file that cannot
+    be read, including an earlier segment of the running recording, makes them "dropouts not known".
+51. **An interruption lasts until the resumed segment's first frame**, or to its end if it received
+    none, in place of until its header (0.8 item 4), so the time spent connecting to the sensor again
+    is said as not recorded.
+52. **Restoring a recording whose files in the bin cannot be listed fails and deletes nothing**, and
+    a recordings folder that cannot be listed is said as data that cannot be read, never as no
+    recordings.
+53. **The beep's setting and the notice that a recording resumed say that its beep waits for the app
+    to be opened**, on Android 17 and later (decision `0067`). The hint under Keep beeping in the
+    background says that after a recording resumes by itself its beep stays silent until the app has
+    been opened, and the notice "Recording resumed" says the same while the beep is on in the
+    background too. Before Android 17 neither says it. Seen in tests on an API 37 emulator.
 
 ## Later
 
