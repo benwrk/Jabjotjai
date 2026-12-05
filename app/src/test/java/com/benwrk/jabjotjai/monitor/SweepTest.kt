@@ -39,12 +39,29 @@ class SweepTest {
         assertEquals(listOf(0..1, 2..3), Sweep.runs(t, cursorNs = 410, windowNs = window, eraseNs = noErase, maxJoinNs = 50))
     }
 
+    /** It once stopped at the newest sample, which left the last sweep standing through a whole gap. */
     @Test
-    fun theCursorRunsBehindTheNewestSampleAndCatchesUpWithoutPassingIt() {
+    fun theCursorRunsBehindTheNewestSampleAndGoesOnPastItWhileNothingArrives() {
         val timing = FrameTiming(lastSampleTNs = 10_000, receivedMonoNs = 500)
         assertEquals(9_000, Sweep.cursorNs(timing, nowMonoNs = 500, latencyNs = 1_000))
         assertEquals(9_400, Sweep.cursorNs(timing, nowMonoNs = 900, latencyNs = 1_000))
-        assertEquals(10_000, Sweep.cursorNs(timing, nowMonoNs = 5_000, latencyNs = 1_000))
+        assertEquals(13_500, Sweep.cursorNs(timing, nowMonoNs = 5_000, latencyNs = 1_000))
+    }
+
+    @Test
+    fun aGapIsDrawnBlankForAsLongAsItLastsWhetherSweepingOrScrolling() {
+        // A sample every 0.1 s up to 10 s, the last arriving at once, and then nothing.
+        val samples = LongArray(100) { (it + 1) * s / 10 }
+        val timing = FrameTiming(lastSampleTNs = 10 * s, receivedMonoNs = 100 * s)
+        for (display in TraceDisplay.entries) {
+            fun drawnAfter(seconds: Long): Double {
+                val cursor = Sweep.cursorNs(timing, nowMonoNs = (100 + seconds) * s)
+                return TraceStrip(cursor, rowNs = 4 * s, rows = 1, display).runs(samples).sumOf { it.count() }.toDouble()
+            }
+            assertEquals("$display: the gap is a quarter of the row", 30.0, drawnAfter(2), 1.0)
+            assertEquals("$display: and then three quarters", 10.0, drawnAfter(4), 1.0)
+            assertEquals("$display: and then all of it", 0.0, drawnAfter(6), 0.0)
+        }
     }
 
     @Test

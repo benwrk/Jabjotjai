@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0034 — The sweep places each frame by the least arrival delay of the last 30 s
 
+Amended by: `0053`
+
 Recorded on 2026-12-01, from the commit that made it (`ca4fa64`, 2026-11-27) and the code's own
 comments (`ArrivalDelay` in `MonitorModel.kt`).
 

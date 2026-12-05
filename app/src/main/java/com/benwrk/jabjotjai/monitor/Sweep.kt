@@ -25,10 +25,12 @@ object Sweep {
 
     /**
      * The sensor time the cursor is at: the newest sample's time plus the time elapsed since its
-     * frame arrived, less [latencyNs], and never ahead of the newest sample.
+     * frame arrived, less [latencyNs]. While nothing arrives it goes on past the newest sample, so a
+     * gap is drawn as blank as it is long, rather than the last sweep standing there as if it were
+     * current (decision `0053`).
      */
     fun cursorNs(timing: FrameTiming, nowMonoNs: Long, latencyNs: Long = DISPLAY_LATENCY_NS): Long =
-        minOf(timing.lastSampleTNs, timing.lastSampleTNs + (nowMonoNs - timing.receivedMonoNs) - latencyNs)
+        timing.lastSampleTNs + (nowMonoNs - timing.receivedMonoNs) - latencyNs
 
     /** Where a sample at [tNs] falls across the window, from 0 (left edge) to just under 1. */
     fun xFraction(tNs: Long, windowNs: Long): Float = Math.floorMod(tNs, windowNs).toFloat() / windowNs
