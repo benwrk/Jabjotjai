@@ -43,6 +43,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
@@ -140,7 +141,10 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
     }
 
-    confirming?.let { asked ->
+    // Not once the bin gives way to another page, as it does when the running recording ends or the
+    // notification's Stop opens the monitor: the question's window is over every page.
+    val pageShown = LocalPageShown.current
+    confirming?.takeIf { pageShown }?.let { asked ->
         val count = asked.chosen.size
         val empty = asked is BinConfirmation.Empty
         AlertDialog(

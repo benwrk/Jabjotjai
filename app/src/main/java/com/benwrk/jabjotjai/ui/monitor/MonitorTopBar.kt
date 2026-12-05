@@ -55,6 +55,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
 import com.benwrk.jabjotjai.ui.components.LOW_BATTERY_PERCENTAGE
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import com.benwrk.jabjotjai.ui.theme.inCells
@@ -517,7 +518,8 @@ private fun StopButton(onStop: () -> Unit) {
             Icon(painterResource(R.drawable.ic_stop), contentDescription = null, tint = MonitorColors.Alarm, modifier = Modifier.size(20.dp))
         }
     }
-    if (asking || askedFromOutside) {
+    // Not once its recording has ended and the monitor gives way to Main: the question's window is over every page.
+    if ((asking || askedFromOutside) && LocalPageShown.current) {
         AlertDialog(
             onDismissRequest = close,
             title = { Text(stringResource(R.string.monitor_stop_title)) },
