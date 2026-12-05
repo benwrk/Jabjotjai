@@ -11,6 +11,12 @@ date: 2026-12-05
 
 Amends: `0011`
 
+Corrected 2026-12-05: backup is on (`android:allowBackup="true"`, decision `0019`), not off as this
+entry said, citing `0008`; `adb backup` still takes no data from the release build, by Android 12's
+restriction for apps that target it (developer.android.com/about/versions/12/behavior-changes-12, read
+2026-12-05). And the debug build is the only way to copy recordings to a computer, not the only way
+they leave a phone: a device-to-device transfer moves them to another (decision `0019`).
+
 ## Context
 
 Each release carries `jabjotjai-<version>-debug.apk` beside the release build, and CI keeps the same
@@ -29,14 +35,17 @@ The debug build is debuggable, which is what lets its private files be read over
 - It needs the phone unlocked, USB debugging on and the computer accepted: Android "ensures that USB
   debugging and other adb commands cannot be executed unless you're able to unlock the device and
   acknowledge the dialog" (developer.android.com/tools/adb, read 2026-12-05).
-- `adb backup` is no way out: with `android:allowBackup="false"` (decision `0008`) "no backup or restore
-  of the application is ever performed ... even by a full-system backup that otherwise causes all
-  application data to save using adb"
-  (developer.android.com/guide/topics/manifest/application-element, read 2026-12-05).
+- `adb backup` is no way out of the release build, though backup is on (`android:allowBackup="true"`,
+  decision `0019`): "For apps that target Android 12 (API level 31) or higher, when a user runs the
+  `adb backup` command, app data is excluded from any other system data that is exported from the
+  device", unless the app sets `android:debuggable` to `true`
+  (developer.android.com/about/versions/12/behavior-changes-12, "ADB backup restriction", read
+  2026-12-05). The app targets Android 17.
 
-The app cannot export a recording yet, so the debug build is the only way a recording leaves a phone
-(`README.md`, "Not there yet"). The release notes said only that it is "the debug build of the same
-commit".
+The app cannot export a recording yet, so the debug build is the only way to copy a recording to a
+computer (`README.md`, "Not there yet"). A device-to-device transfer moves recordings only to another
+phone, and is not relied on past about six nights of them (decisions `0019` and `0042`). The release
+notes said only that it is "the debug build of the same commit".
 
 A review of the app on 2026-12-05 added that dropping the debug APK from releases alone would close
 nothing: CI's artifact is the same APK, signed with the same key.
@@ -48,21 +57,36 @@ Taken by an agent while the owner was away, so proposed, not accepted.
 - **The debug APK stays on every release, and in CI's artifacts, while it is the only way to copy
   recordings off a phone.** Both places are kept or dropped together.
 - **Each release's notes say why it is there and what it allows**: installed over the release build
-  it keeps the recordings, and lets them be copied off over USB with `adb shell run-as`; the same goes
-  for anyone who has the phone unlocked with USB debugging on and a computer it accepts; a tester who
-  does not need that installs the release build. `README.md` says the same in short.
+  it keeps the recordings, and lets them be copied off over USB with `adb shell run-as`; and anyone who
+  has the phone unlocked, with USB debugging on and a computer it accepts, can do the same even where
+  only the release build is installed, since the debug APK installs over it. `README.md` says the same
+  in short.
 
 ## Rejected
+
+**Telling testers to install the release build to keep their recordings from being read.** Anyone who
+can use adb on the phone can install the debug APK over the release build first, so the release build
+alone keeps no one out.
 
 **Dropping it from releases only.** CI's artifact of every push to master is the same APK and installs
 the same way.
 
-**Dropping it from both now.** Recordings could then not leave the phone at all until the app can export
-them (`docs/backlog.md`, "Shape how recordings are stored and described, reach the user's own cloud, and
+**Dropping it from both now.** Recordings could then not be copied to a computer at all until the app
+can export them (`docs/backlog.md`, "Shape how recordings are stored and described, reach the user's own cloud, and
 stream live").
 
 **Leaving the notes as they were.** A tester picking between two APKs was not told that one of them
 opens the recordings to a computer.
+
+## Evidence
+
+On an API 37 emulator, 2026-12-05 (Google's image, a `user` build with `ro.debuggable=0`,
+17/CE2A.260420.051.A2), with both APKs of 0.12.0 built from one commit and signed with the stable key:
+the release build installed, `adb shell run-as com.benwrk.jabjotjai ls` answered "package not
+debuggable", and the app was opened once, which wrote two files under `files/`. `adb install -r` of the
+debug build then succeeded as an update: the package kept its `firstInstallTime` and gained the
+`DEBUGGABLE` flag, and `run-as` listed and read the files the release build had written. No recording
+was made, so it was the app's own files that were read, not a raw file.
 
 ## To undo it
 
