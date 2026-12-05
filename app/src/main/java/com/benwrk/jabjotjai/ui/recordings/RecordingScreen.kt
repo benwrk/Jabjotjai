@@ -17,6 +17,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,10 @@ fun RecordingScreen(
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
+    val loaded by viewModel.loaded.collectAsState()
+    // Brought back straight onto this page after the operating system ended the app, the list has not
+    // been read yet, and until it is, no recording can be found in it.
+    LaunchedEffect(Unit) { if (!loaded) viewModel.refresh() }
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val recording = list.recordings.firstOrNull { it.id == recordingId }
     var filesOpen by remember { mutableStateOf(false) }
@@ -103,7 +108,8 @@ fun RecordingScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.medium),
             ) {
                 if (recording == null) {
-                    Text(stringResource(R.string.recording_gone), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Gone only once the list has been read without it.
+                    if (loaded) Text(stringResource(R.string.recording_gone), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     return@Column
                 }
                 if (recording.beginningMissing) Text(stringResource(R.string.recording_beginning_missing), color = MaterialTheme.clinicalColors.warning)
