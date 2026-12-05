@@ -102,6 +102,16 @@ class PageHostTest {
     }
 
     @Test
+    fun theGestureLetGoBackAtTheEdgeLeavesNothingOfItsPreview() {
+        show()
+        gesture(0f)
+        assertEquals(setOf(Page.Bin, Page.Main), composed)
+
+        gesture(null, letGoEarly)
+        assertEquals(setOf<Page>(Page.Bin), composed)
+    }
+
+    @Test
     fun theGestureLetGoLaterClosesThePage() {
         show()
         gesture(0.5f)

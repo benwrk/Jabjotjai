@@ -79,8 +79,9 @@ fun PageHost(stack: PageStack, onBack: () -> Unit, modifier: Modifier = Modifier
         LaunchedEffect(stack) {
             if (state.currentState != stack) {
                 state.animateTo(stack)
-            } else if (state.fraction > 0f) {
-                // A gesture let go early. animateTo would play a move forward from the page previewed,
+            } else if (state.targetState != stack) {
+                // A gesture let go early, even one back at the edge, where it has drawn nothing away but
+                // still holds the page it previewed. animateTo would play a move forward from that page,
                 // so the gesture's own move is run back to its start.
                 animate(state.fraction, 0f) { fraction, _ -> launch { state.seekTo(fraction.coerceIn(0f, 1f)) } }
                 state.snapTo(stack)
