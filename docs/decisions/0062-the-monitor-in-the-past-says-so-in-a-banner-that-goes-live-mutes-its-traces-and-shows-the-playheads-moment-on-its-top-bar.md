@@ -74,7 +74,8 @@ drawn alike, and the axes on one row could not be told apart.
 heart-rate and RR rows (`docs/spec.md` 0.7 item 5), and the two would be read for each other.
 
 **Amber, red or light blue for the banner or the traces.** Amber and red mean a warning and an
-alarm, and light blue was taken out of the app for reading like a link (decision `0043`).
+alarm, and light blue was taken out of the app because nobody would know what it meant and it read
+like a link (decision `0043`).
 
 **The connection kept as it is now, moved beside Stop.** The proposal names only the device's battery
 and Stop as about now. At the playhead the connection matches the traces under it, so a dropout in the
