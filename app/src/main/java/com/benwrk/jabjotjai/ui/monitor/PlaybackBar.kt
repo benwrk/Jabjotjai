@@ -103,14 +103,19 @@ fun PlaybackBar(
 ) {
     val live = playback is Playback.Live
     val lengthNs = if (startNs == null) 0L else (endNs - startNs).coerceAtLeast(1L)
-    val positionNs = playback.positionNs(nowNs)
     val atEnd = playback.atEnd(nowNs)
     var dragging by remember { mutableStateOf<Float?>(null) }
+    // The moment dragged to. A running recording's line grows under a finger held still, so where the
+    // knob is comes to mean a later moment, while the screen still shows this one.
+    var draggedToNs by remember { mutableStateOf<Long?>(null) }
+    val positionNs = draggedToNs ?: if (live) endNs else playback.positionNs(nowNs)
     val fraction = dragging ?: if (startNs == null || live) 1f else ((positionNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)
     val endDrag = {
-        val target = dragging
+        // At the line's very end it means the end itself, which for a running recording is live.
+        val target = if (dragging == 1f) endNs else draggedToNs
         dragging = null
-        if (startNs != null && target != null) onSeek(startNs + (target * lengthNs).toLong())
+        draggedToNs = null
+        if (target != null) onSeek(target)
     }
     // The slider never says a drag has finished when it leaves the screen during one, as it does when
     // the device is turned: the monitor then stayed paused in the past, out of reach of Play and LIVE
@@ -124,8 +129,12 @@ fun PlaybackBar(
             ThinSlider(
                 value = fraction,
                 onValueChange = {
-                    dragging = it
-                    if (startNs != null) onScrub(startNs + (it * lengthNs).toLong())
+                    if (startNs != null) {
+                        val target = startNs + (it * lengthNs).toLong()
+                        dragging = it
+                        draggedToNs = target
+                        onScrub(target)
+                    }
                 },
                 onValueChangeFinished = endDrag,
                 enabled = startNs != null,
@@ -152,10 +161,11 @@ fun PlaybackBar(
                 ) {
                     onJump(JUMP_NS)
                 }
+                val fromStartNs = if (startNs == null) 0L else (positionNs - startNs).coerceIn(0L, lengthNs)
                 val time = if (settings.timeFromStart || finished) {
-                    elapsedText((fraction * lengthNs).toLong() / 1_000_000_000L)
+                    elapsedText(fromStartNs / 1_000_000_000L)
                 } else {
-                    stringResource(R.string.playback_behind, elapsedText(((1f - fraction) * lengthNs).toLong() / 1_000_000_000L))
+                    stringResource(R.string.playback_behind, elapsedText((lengthNs - fromStartNs) / 1_000_000_000L))
                 }
                 // The playhead's time, and under it how long the recording has run. A finished
                 // recording has no live to count back from.

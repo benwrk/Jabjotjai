@@ -25,7 +25,6 @@ import com.benwrk.jabjotjai.monitor.paused
 import com.benwrk.jabjotjai.monitor.positionNs
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,17 +66,22 @@ class MonitorPlaybackTest {
         touch(MotionEvent.ACTION_DOWN, timeline.right - EDGE_CLEAR_PX, y, downAt)
         for (step in 1..DRAG_STEPS) touch(MotionEvent.ACTION_MOVE, timeline.right - EDGE_CLEAR_PX - step * timeline.width() / 2f / DRAG_STEPS, y, downAt)
         await("the past, held under the finger") { (playback() as? Playback.Past)?.takeIf { it.paused } }
-        SystemClock.sleep(SETTLE_MS)
-        val dragged = playback() as Playback.Past
+        // Each moment dragged to shows once it has been read, the last of them once nothing new shows.
+        val dragged = await("the moment under the finger") {
+            val before = playback()
+            SystemClock.sleep(SETTLE_MS)
+            before.takeIf { it == playback() } as? Playback.Past
+        }
 
         val before = activity()
         automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
         await("the activity recreated") { resumedActivity()?.takeIf { it !== before } }
         touch(MotionEvent.ACTION_UP, 10f, 10f, downAt)
 
-        // Live before the drag, so playing on from the moment it ended at, as when the finger lifts.
+        // Live before the drag, so playing on from the moment it ended at, as when the finger lifts: the
+        // one shown, though the line has grown under the finger since.
         val playing = await("playing on") { (playback() as? Playback.Past)?.takeIf { !it.paused } }
-        assertTrue("from ${dragged.anchorNs}, not ${playing.anchorNs}", kotlin.math.abs(playing.anchorNs - dragged.anchorNs) < 1_000_000_000L)
+        assertEquals(dragged.anchorNs, playing.anchorNs)
         await("what had been received by the playhead, on screen") {
             val shown = onMain { viewModel().shown.value }
             val latest = shown.past?.ecgTiming?.receivedMonoNs ?: return@await null
@@ -172,7 +176,7 @@ class MonitorPlaybackTest {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 100L
 
-        /** Long enough for the last moment dragged to to have been read. */
+        /** Long enough for a moment dragged to to have been read, or for something to have been recorded. */
         const val SETTLE_MS = 1_000L
 
         /** Long enough that half of the timeline is well behind live. */
