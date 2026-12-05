@@ -9,6 +9,7 @@ import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
@@ -374,6 +375,41 @@ class EarlierTrendsTest {
         // The heart rates either side are read.
         assertEquals(listOf(61, 63), model.snapshot().heartRateTrend.let { trend -> trend.values.take(trend.size).filter { it != TrendSnapshot.BREAK } })
         assertEquals(106 * s, read.read.single().endNs)
+    }
+
+    /**
+     * The viewer's bar and the heart-rate and RR rows say how many lines could not be read. A line the
+     * app wrote taken for a damaged one would have them say so of a whole recording that is not, so
+     * every line every version has written is read, as the viewer and the capture service's reader
+     * read it, and none is counted.
+     */
+    @Test
+    fun noLineOfTheReferenceRecordingsIsCountedAsOneThatCouldNotBeRead() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        val told = mutableListOf<Pair<String, Long>>()
+        var segments = 0
+        var heartRates = 0
+        for (schema in reference.listFiles { file -> file.isDirectory }.orEmpty().sorted()) {
+            val copy = File(folder.root, schema.name).apply { mkdirs() }
+            schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
+            for (recording in RecordingIndex.read(copy).recordings) {
+                val model = MonitorModel()
+                val read = readRecordingTrends(model, recording, onMalformed = { file, offset -> told += file.name to offset })
+                assertEquals("${recording.id}: lines counted as not read", 0, read.malformedLines)
+                segments += read.read.size
+                heartRates += model.snapshot().heartRateTrend.let { trend -> (0 until trend.size).count { trend.values[it] != TrendSnapshot.BREAK } }
+            }
+            // As the capture service's reader takes the running segment's lines: each decoded.
+            for (file in copy.listFiles { file -> file.name.endsWith(".jsonl") }.orEmpty()) {
+                val model = MonitorModel()
+                RawReader(file).lines().use { lines -> for (line in lines) model.accept(line.decoded) }
+                assertEquals("${file.name}: lines counted as not read, decoded", 0, model.snapshot().malformedLines)
+            }
+        }
+        assertEquals(emptyList<Pair<String, Long>>(), told)
+        // Every segment was read, and with heart rates in it, so a reader that read nothing cannot pass.
+        assertEquals(8, segments)
+        assertTrue("$heartRates heart rates read", heartRates > 100)
     }
 
     @Test
