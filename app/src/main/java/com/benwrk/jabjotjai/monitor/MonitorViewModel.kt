@@ -300,6 +300,9 @@ class MonitorViewModel private constructor(application: Application, private val
     /**
      * The running recording as the player reads it: the segments the running one continues, once the
      * capture service has read them, then the running one; null until that one's header has been read.
+     * Its dropouts count from the recording's first segment, as the live count does (decision
+     * `0065`): the capture service counts every earlier segment, and those before the ones read here
+     * are what that count holds beyond theirs.
      */
     private fun runningRecording(): PlayedRecording? {
         val file = (Capture.state.value as? CaptureState.Running)?.file ?: return null
@@ -307,7 +310,10 @@ class MonitorViewModel private constructor(application: Application, private val
         val header = live.snapshot.header ?: return null
         val timeline = live.timeline ?: return null
         val earlier = (Capture.earlierTrends.value as? EarlierTrends.Read)?.takeIf { it.segment == header.segment }?.segments.orEmpty()
-        val segments = earlier.map { it.played() } + PlayedSegment(file, shiftNs = 0, header.start.monoNs, timeline, growing = true)
+        val inThoseRead = earlier.sumOf { it.dropouts }
+        val beforeThoseRead = ((live.earlierDropouts?.count ?: inThoseRead) - inThoseRead).coerceAtLeast(0)
+        val running = PlayedSegment(file, shiftNs = 0, header.start.monoNs, timeline, growing = true, dropoutsBefore = beforeThoseRead + inThoseRead)
+        val segments = earlier.played(dropoutsBefore = beforeThoseRead) + running
         return PlayedRecording(header, segments.first().startNs, segments)
     }
 
@@ -315,7 +321,7 @@ class MonitorViewModel private constructor(application: Application, private val
     private fun finishedRecording(): PlayedRecording? {
         val viewing = mutableViewing.value ?: return null
         val read = viewing.read as? EarlierTrends.Read ?: return null
-        return PlayedRecording(viewing.recording.segments.last().header, viewing.startNs, read.segments.map { it.played() })
+        return PlayedRecording(viewing.recording.segments.last().header, viewing.startNs, read.segments.played())
     }
 
     private fun showReadError(e: Exception) {

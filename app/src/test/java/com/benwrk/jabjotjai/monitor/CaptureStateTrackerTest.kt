@@ -6,18 +6,20 @@ import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
+import com.benwrk.jabjotjai.recordings.DropoutState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The rules for the recording's connection, battery and gap count, kept once for the running
+ * The rules for the recording's connection, battery and dropouts, kept once for the running
  * segment's model and the reader of earlier segments, so rewinding into either shows the same state.
+ * How dropouts are told apart is `DropoutsTest`'s; here, how they sit in the state.
  */
 class CaptureStateTrackerTest {
 
-    private fun event(name: String, levelPct: Int? = null) = EventRecord(0, 0, name, levelPct = levelPct)
+    private fun event(name: String, levelPct: Int? = null, monoNs: Long = 0) = EventRecord(0, monoNs, name, levelPct = levelPct)
 
     private val heartRate =
         HrRecord(0, 0, 60, listOf(1024), listOf(1000), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0)
@@ -56,39 +58,81 @@ class CaptureStateTrackerTest {
         assertFalse(tracker.state.bluetoothOff)
     }
 
+    /**
+     * Counted when the connection is lost, not when the streams come back with their gap records,
+     * which each used to count one: a disconnection of three streams read as three, and only once it
+     * was over.
+     */
     @Test
-    fun everyGapCountsOneWhateverItsStream() {
+    fun aDisconnectionCountsOnceAsItHappens() {
         val tracker = CaptureStateTracker()
-        assertTrue(tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1)))
-        assertTrue(tracker.accept(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1)))
-        assertEquals(2, tracker.state.gaps)
+        tracker.accept(heartRate)
+        tracker.accept(Samples.ecg.copy(monoNs = 0))
+        assertTrue(tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 1)))
+        assertEquals(1, tracker.state.dropoutCount)
+        tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
+        tracker.accept(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
+        assertEquals(1, tracker.state.dropoutCount)
+        assertEquals(emptySet<String>(), tracker.state.dropouts.out)
     }
 
+    /**
+     * A new segment starts with none of the connection or battery the one before it ended in, but its
+     * dropouts count on after the earlier segment's, since the count is the whole recording's: it
+     * used to start again at 0 in each segment of a resumed recording.
+     */
     @Test
-    fun eachSegmentStartsWithNothingOfTheOneBefore() {
+    fun eachSegmentStartsWithNothingOfTheOneBeforeButItsDropouts() {
         val tracker = CaptureStateTracker()
         tracker.accept(event(RawEvents.CONNECTED))
         tracker.accept(event(RawEvents.BATTERY, levelPct = 80))
-        tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1))
+        tracker.accept(heartRate)
+        tracker.accept(event(RawEvents.DISCONNECTED))
         assertTrue(tracker.accept(Samples.header))
-        assertEquals(CaptureStateAt.INITIAL, tracker.state)
+        assertEquals(CaptureStateAt.INITIAL.copy(dropoutsBefore = 1), tracker.state)
+        assertEquals(1, tracker.state.dropoutCount)
         // A segment's own header, its first line, changes nothing.
-        assertFalse(tracker.accept(Samples.header))
+        assertFalse(tracker.accept(Samples.header.copy(segment = "20261127T091530Z-3f9a")))
+        assertFalse(CaptureStateTracker().accept(Samples.header))
     }
 
     @Test
     fun otherRecordsAndOtherEventsChangeNothing() {
         val tracker = CaptureStateTracker()
+        tracker.accept(heartRate)
+        val before = tracker.state
         assertFalse(tracker.accept(heartRate))
         assertFalse(tracker.accept(event(RawEvents.STREAM_STARTED)))
-        assertEquals(CaptureStateAt.INITIAL, tracker.state)
+        assertEquals(before, tracker.state)
+    }
+
+    @Test
+    fun aWaveformFramePassedOverUndecodedStillCountsTowardsDropouts() {
+        val tracker = CaptureStateTracker()
+        assertTrue(tracker.frame(RawStreams.ECG, monoNs = 0))
+        assertFalse(tracker.frame(RawStreams.ECG, monoNs = 1))
+        tracker.accept(event(RawEvents.STREAM_ERROR).copy(stream = RawStreams.ECG, monoNs = 2))
+        assertEquals(1, tracker.state.dropoutCount)
     }
 
     @Test
     fun aReaderStartingPartWayGoesOnFromTheStateItIsGiven() {
         val tracker = CaptureStateTracker()
-        tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 3, bluetoothOff = true))
-        tracker.accept(GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1))
-        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 4, bluetoothOff = true), tracker.state)
+        val partWay = DropoutState(count = 3, delivered = setOf(RawStreams.HR, RawStreams.ACC), out = setOf(RawStreams.ACC))
+        tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, dropouts = partWay, dropoutsBefore = 2, bluetoothOff = true))
+        // The dropout going on ends, and the next is a fourth.
+        tracker.accept(GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2))
+        assertEquals(5, tracker.state.dropoutCount)
+        tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 3))
+        assertEquals(
+            CaptureStateAt(
+                RawEvents.DISCONNECTED,
+                batteryPercentage = 50,
+                dropouts = partWay.copy(count = 4, out = partWay.delivered),
+                dropoutsBefore = 2,
+                bluetoothOff = true,
+            ),
+            tracker.state,
+        )
     }
 }

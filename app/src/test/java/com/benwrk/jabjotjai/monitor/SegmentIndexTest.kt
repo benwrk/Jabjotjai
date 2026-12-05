@@ -17,6 +17,7 @@ import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -134,8 +135,12 @@ class SegmentIndexTest {
         assertEquals(running.endNs, finished.endNs)
         // Not two empty maps: a place for most seconds, and the dropout's state.
         assertTrue(times.map { finished.timeline.markAtOrBefore(it) }.distinct().size >= 10)
-        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 80, gaps = 0), finished.timeline.stateAt(105 * s))
-        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, gaps = 2), finished.timeline.stateAt(115 * s))
+        // The dropout is counted from the disconnection, while every stream is out, and once: the gap
+        // records used to be counted as they came, 0 during the dropout and 2 after it.
+        val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+        val during = DropoutState(count = 1, delivered = streams, out = streams)
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 80, dropouts = during), finished.timeline.stateAt(105 * s))
+        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, dropouts = during.copy(out = emptySet())), finished.timeline.stateAt(115 * s))
     }
 
     /**
@@ -155,7 +160,7 @@ class SegmentIndexTest {
         )
         val file = write(lines)
         val gapOffset = lines.take(2).sumOf { it.length + 1 }.toLong()
-        assertGapsAfterRewind(file, toNs = 105 * s, expectedMark = CaptureTimeline.Mark(105 * s, gapOffset), expectedGaps = 1)
+        assertDropoutsAfterRewind(file, toNs = 105 * s, expectedMark = CaptureTimeline.Mark(105 * s, gapOffset), expectedDropouts = 1)
     }
 
     /**
@@ -177,20 +182,20 @@ class SegmentIndexTest {
         )
         val file = write(lines)
         val ecgAt101 = lines.take(2).sumOf { it.length + 1 }.toLong()
-        assertGapsAfterRewind(file, toNs = 101 * s, expectedMark = CaptureTimeline.Mark(101 * s, ecgAt101), expectedGaps = 1)
+        assertDropoutsAfterRewind(file, toNs = 101 * s, expectedMark = CaptureTimeline.Mark(101 * s, ecgAt101), expectedDropouts = 1)
     }
 
     /**
      * Rewinds [file], mapped as the running segment and as a finished one, to [toNs] as the past
      * reader does: from the place at or before it, starting from the state just before that place.
      */
-    private fun assertGapsAfterRewind(file: File, toNs: Long, expectedMark: CaptureTimeline.Mark, expectedGaps: Int) {
+    private fun assertDropoutsAfterRewind(file: File, toNs: Long, expectedMark: CaptureTimeline.Mark, expectedDropouts: Int) {
         for ((path, timeline) in listOf("running" to mappedAsRunning(file).timeline, "finished" to mappedAsFinished().timeline)) {
             val mark = requireNotNull(timeline.markAtOrBefore(toNs)) { path }
             assertEquals(path, expectedMark, mark)
             val model = MonitorModel().apply { startFrom(timeline.stateAt(mark.monoNs - 1)) }
             runBlocking { earlierLines(file, mark.offset, shiftNs = 0).toList() }.forEach(model::accept)
-            assertEquals(path, expectedGaps, model.snapshot().gaps)
+            assertEquals(path, expectedDropouts, model.snapshot().dropouts)
         }
     }
 

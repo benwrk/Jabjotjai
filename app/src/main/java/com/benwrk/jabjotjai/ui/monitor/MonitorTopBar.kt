@@ -73,12 +73,12 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * The one bar above the full-width waveforms, standing in for the system status bar the monitor
  * hides. All but its end is the moment the monitor shows (decision `0062`): the sensor's id and
- * connection, the date and time, the sensor's contact, battery, gaps and last RR interval, and heart
- * rate with the beat heart. At its end, set apart by a wider gap, is what is about now: the beep's
- * warning, the device's battery, Stop, which asks first, and Lock (see [LockButton]). Every icon says
- * what it is when tapped or held; those too small for a finger to tell apart say it together. Where it
- * does not fit on one row it takes as many as it needs (see [planTopBar]). Numbers are in a monospaced
- * face, as on a bedside monitor, so they do not shift as they change.
+ * connection, the date and time, the sensor's contact, battery, dropouts and last RR interval, and
+ * heart rate with the beat heart. At its end, set apart by a wider gap, is what is about now: the
+ * beep's warning, the device's battery, Stop, which asks first, and Lock (see [LockButton]). Every icon
+ * says what it is when tapped or held; those too small for a finger to tell apart say it together.
+ * Where it does not fit on one row it takes as many as it needs (see [planTopBar]). Numbers are in a
+ * monospaced face, as on a bedside monitor, so they do not shift as they change.
  *
  * At live the moment shown is now, and the clock is the device's own. In the past, and always for a
  * finished recording, the clock gives the recording's date and time at the playhead, [shownWallMs],
@@ -116,7 +116,7 @@ fun MonitorTopBar(
             Box { SensorLabel(sensorId, sensorName, snapshot.connection) }
             Box { ShownClock(device.value, shownWallMs) }
             Box { beepError?.let { BeepWarning(it) } }
-            VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.gaps, heartRate?.lastRrMs)
+            VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.dropouts, heartRate?.lastRrMs)
             HeartRateReadout(heartRate?.bpm, withoutContact = heartRate?.contact == false) {
                 BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp))
             }
@@ -453,20 +453,21 @@ private fun BeepWarning(error: String) {
 
 /**
  * Skin contact as the sensor with OK, OFF when the sensor reports none, or a dash while unknown.
- * The gap count, amber when there are any; the sensor's battery; the last RR interval.
+ * The recording's dropouts (decision `0065`), amber when there are any; the sensor's battery; the
+ * last RR interval.
  */
 @Composable
-private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, lastRrMs: Int?) {
+private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, dropouts: Int, lastRrMs: Int?) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val (contactTip, contactWord, contactColor) = when (contact) {
             true -> Triple(R.string.monitor_contact_ok, R.string.monitor_contact_ok_short, MonitorColors.Text)
             false -> Triple(R.string.monitor_contact_none, R.string.monitor_contact_off_short, MonitorColors.Warning)
             null -> Triple(R.string.monitor_contact_unknown, R.string.monitor_no_value, MonitorColors.Faint)
         }
-        WithTip(lines(stringResource(contactTip), stringResource(R.string.tip_gaps, gaps))) {
+        WithTip(lines(stringResource(contactTip), stringResource(R.string.tip_dropouts, dropouts))) {
             Column {
                 IconValue(R.drawable.ic_contact, stringResource(contactWord), CONTACT_CELLS, contactColor)
-                IconValue(R.drawable.ic_gap, gaps.toString(), GAP_CELLS, if (gaps > 0) MonitorColors.Warning else MonitorColors.Secondary)
+                IconValue(R.drawable.ic_gap, dropouts.toString(), DROPOUT_CELLS, if (dropouts > 0) MonitorColors.Warning else MonitorColors.Secondary)
             }
         }
         val level = percent(batteryPercentage)
@@ -622,9 +623,9 @@ private fun StopButton(onStop: () -> Unit) {
 private val ICON = 16.dp
 private val ICON_SLOT = 18.dp
 
-/** Room for 3-digit heart rates, 100%, 4-digit RR intervals in ms and 3-digit gap counts. */
+/** Room for 3-digit heart rates, 100%, 4-digit RR intervals in ms and 3-digit dropout counts. */
 private const val HEART_RATE_CELLS = 3
 private const val PERCENT_CELLS = 4
 private const val RR_CELLS = 4
-private const val GAP_CELLS = 3
+private const val DROPOUT_CELLS = 3
 private const val CONTACT_CELLS = 3

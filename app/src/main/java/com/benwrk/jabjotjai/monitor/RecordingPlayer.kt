@@ -26,12 +26,31 @@ import kotlin.time.Duration.Companion.milliseconds
  * A segment of a recording, as [RecordingPlayer] reads it: [shiftNs] places its times on the
  * recording's clock (see [clockShiftNs]), on which it starts at [startNs]; [timeline] maps those
  * times to places in [file]; and [growing] says whether it is still being written, as the running
- * recording's last segment is, or ends where its file does.
+ * recording's last segment is, or ends where its file does. [dropoutsBefore] is how many dropouts the
+ * recording's segments before it had, so the count shown runs across the whole recording (decision
+ * `0065`).
  */
-class PlayedSegment(val file: File, val shiftNs: Long, val startNs: Long, val timeline: CaptureTimeline, val growing: Boolean)
+class PlayedSegment(
+    val file: File,
+    val shiftNs: Long,
+    val startNs: Long,
+    val timeline: CaptureTimeline,
+    val growing: Boolean,
+    val dropoutsBefore: Int = 0,
+)
 
-/** This segment, which is no longer being written, as the player reads it. */
-fun EarlierSegment.played(): PlayedSegment = PlayedSegment(file, shiftNs, startNs, timeline, growing = false)
+/** This segment, which is no longer being written, as the player reads it, after [dropoutsBefore] dropouts in the segments before it. */
+fun EarlierSegment.played(dropoutsBefore: Int): PlayedSegment = PlayedSegment(file, shiftNs, startNs, timeline, growing = false, dropoutsBefore)
+
+/**
+ * These segments, oldest first, as the player reads them, none still being written: each after the
+ * dropouts of those before it, counted on from [dropoutsBefore] in segments earlier still, so the
+ * count shown runs across the whole recording (decision `0065`).
+ */
+fun List<EarlierSegment>.played(dropoutsBefore: Int = 0): List<PlayedSegment> {
+    var counted = dropoutsBefore
+    return map { segment -> segment.played(counted).also { counted += segment.dropouts } }
+}
 
 /**
  * A recording as [RecordingPlayer] plays it: its [segments], oldest first, all on the clock that
@@ -300,10 +319,16 @@ class RecordingPlayer(
         val model = MonitorModel(keepNs)
         model.setHeader(played.header)
         val index = played.segments.indexOfLast { it.startNs <= fromNs }.coerceAtLeast(0)
-        val timeline = played.segments.getOrNull(index)?.timeline
+        val segment = played.segments.getOrNull(index)
+        // The segment's own state, after the dropouts of the segments before it.
+        val before = CaptureStateAt.INITIAL.copy(dropoutsBefore = segment?.dropoutsBefore ?: 0)
+        val timeline = segment?.timeline
         val mark = timeline?.markAtOrBefore(fromNs)
-        if (mark == null) return ReadStart(model, played.segments, index, RawReader.Start.Beginning)
-        model.startFrom(timeline.stateAt(mark.monoNs - 1))
+        if (mark == null) {
+            model.startFrom(before)
+            return ReadStart(model, played.segments, index, RawReader.Start.Beginning)
+        }
+        model.startFrom(timeline.stateAt(mark.monoNs - 1).copy(dropoutsBefore = before.dropoutsBefore))
         return ReadStart(model, played.segments, index, RawReader.Start.At(mark.offset))
     }
 

@@ -11,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.recordings.Dropouts
 import java.util.Locale
 
 /** One channel's samples, oldest first: sensor timestamps and values as the file holds them. */
@@ -59,7 +60,16 @@ data class MonitorSnapshot(
     val batteryPercentage: Int?,
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
     val connection: String?,
-    val gaps: Int,
+    /**
+     * The recording's dropouts up to the last line read, one still going on included (decision
+     * `0065`): its earlier segments' too, as far as they are known to the reader (see
+     * [CaptureStateAt.dropoutCount]).
+     */
+    val dropouts: Int,
+    /** The time lost to the dropouts that have ended, from where reading started (see [dropoutsLostNs]). */
+    val dropoutsEndedLostNs: Long = 0,
+    /** When the dropout going on began, on the device's monotonic clock; null while none is. */
+    val dropoutSinceNs: Long? = null,
     /** Whether the device's Bluetooth is off, by the last [RawEvents.BLE_POWER] seen; nothing can be received until it is on. */
     val bluetoothOff: Boolean = false,
     /** When to signal the sensor's recent beats, on the device's monotonic clock, oldest first (see [BeatSchedule]). */
@@ -88,7 +98,7 @@ data class MonitorSnapshot(
             heartRate = null,
             batteryPercentage = null,
             connection = null,
-            gaps = 0,
+            dropouts = 0,
             beats = emptyList(),
             heartRateTrend = TrendSnapshot.EMPTY,
             rrTrend = TrendSnapshot.EMPTY,
@@ -143,7 +153,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     }
 
     /**
-     * For a reader that starts part-way through the file: the connection, battery and gap count
+     * For a reader that starts part-way through the file: the connection, battery and dropouts
      * as they stood there, from what was read before it (see [CaptureTimeline]).
      */
     fun startFrom(state: CaptureStateAt) {
@@ -276,7 +286,9 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         heartRate = heartRate,
         batteryPercentage = captureState.state.batteryPercentage,
         connection = captureState.state.connection,
-        gaps = captureState.state.gaps,
+        dropouts = captureState.state.dropoutCount,
+        dropoutsEndedLostNs = captureState.dropoutsEndedLostNs,
+        dropoutSinceNs = captureState.dropoutSinceNs,
         bluetoothOff = captureState.state.bluetoothOff,
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
@@ -299,6 +311,17 @@ const val HR_STALE_NS: Long = 5_000_000_000L
 /** The heart rate to show at [nowMonoNs]: the latest report, or null once it is [HR_STALE_NS] old. */
 fun MonitorSnapshot.currentHeartRate(nowMonoNs: Long): HeartRate? =
     heartRate?.takeIf { nowMonoNs - it.receivedMonoNs < HR_STALE_NS }
+
+/** The time the dropouts read so far lost by [nowMonoNs], one still going on counted up to then. */
+fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long = dropoutsEndedLostNs + (dropoutSinceNs?.let { (nowMonoNs - it).coerceAtLeast(0L) } ?: 0L)
+
+/**
+ * This reading of a segment with [earlier], what the recording's segments before it lost to
+ * dropouts, added in, so its count is the whole recording's (decision `0065`); as it is while
+ * [earlier] is not yet known.
+ */
+fun MonitorSnapshot.after(earlier: Dropouts?): MonitorSnapshot =
+    if (earlier == null) this else copy(dropouts = dropouts + earlier.count, dropoutsEndedLostNs = dropoutsEndedLostNs + earlier.lostNs)
 
 /**
  * Whether the segment still waits for its sensor: no ECG, accelerometer or heart-rate frame has been

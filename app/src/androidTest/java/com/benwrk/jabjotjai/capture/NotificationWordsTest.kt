@@ -22,7 +22,7 @@ class NotificationWordsTest {
         rrMs = 830,
         contact = true,
         connection = RawEvents.CONNECTED,
-        gaps = 2,
+        dropouts = 2,
         batteryPercentage = 90,
         readFailed = false,
     )
@@ -45,10 +45,10 @@ class NotificationWordsTest {
 
     @Test
     fun theReadingsAreWordedAndADashStandsForWhatIsNotKnown() {
-        assertEquals(NotificationWords("72 bpm · RR 830 ms · Connected", "Gaps 2 · Battery 90% · Contact OK", bpm = 72), content.words(context))
-        assertEquals("Gaps 2 · Battery 90% · Contact OFF", content.copy(contact = false).words(context).text)
-        val unknown = content.copy(bpm = null, rrMs = null, contact = null, gaps = 0, batteryPercentage = null)
-        assertEquals(NotificationWords("— bpm · Connected", "Gaps 0 · Contact —", bpm = null), unknown.words(context))
+        assertEquals(NotificationWords("72 bpm · RR 830 ms · Connected", "Dropouts 2 · Battery 90% · Contact OK", bpm = 72), content.words(context))
+        assertEquals("Dropouts 2 · Battery 90% · Contact OFF", content.copy(contact = false).words(context).text)
+        val unknown = content.copy(bpm = null, rrMs = null, contact = null, dropouts = 0, batteryPercentage = null)
+        assertEquals(NotificationWords("— bpm · Connected", "Dropouts 0 · Contact —", bpm = null), unknown.words(context))
     }
 
     @Test
@@ -92,7 +92,7 @@ class NotificationWordsTest {
     @Test
     fun whatMostNeedsDoingComesFirstAndAFileThatCannotBeReadShowsNoHeartRateInItsIcon() {
         val left = Formatter.formatShortFileSize(context, 500_000_000)
-        assertEquals("$left left on this device · Gaps 2 · Battery 90% · Contact OK", content.copy(spaceLeftBytes = 500_000_000).words(context).text)
+        assertEquals("$left left on this device · Dropouts 2 · Battery 90% · Contact OK", content.copy(spaceLeftBytes = 500_000_000).words(context).text)
         val unread = content.copy(readFailed = true, spaceLeftBytes = 500_000_000).words(context)
         assertEquals("$left left on this device · Cannot read the recording", unread.text)
         assertEquals(null, unread.bpm)

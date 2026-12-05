@@ -90,7 +90,7 @@ class RecordingPlayerTest {
         val read = readRecordingTrends(MonitorModel(keepNs = 0), recording).read
         val first = recording.segments.first().header
         val last = recording.segments.last().header
-        return PlayedRecording(last, first.start.monoNs + clockShiftNs(first, last), read.map { it.played() })
+        return PlayedRecording(last, first.start.monoNs + clockShiftNs(first, last), read.played())
     }
 
     /** A segment still being written, mapped as it grows by the index the capture service's reader uses. */
@@ -117,7 +117,7 @@ class RecordingPlayerTest {
 
         /** The running recording, with the segments this one continues, read as the capture service reads them. */
         fun recording(): PlayedRecording {
-            val earlier = readEarlierTrends(MonitorModel(keepNs = 0), folder.root, header).read.map { it.played() }
+            val earlier = readEarlierTrends(MonitorModel(keepNs = 0), folder.root, header).read.played()
             val segments = earlier + PlayedSegment(file, shiftNs = 0, header.start.monoNs, index.timeline, growing = true)
             return PlayedRecording(header, segments.first().startNs, segments)
         }
@@ -446,8 +446,13 @@ class RecordingPlayerTest {
         assertTrue("each visit was seen: ${seen.size}", seen.size >= 8)
     }
 
+    /**
+     * The dropouts are the whole recording's up to the playhead (decision `0065`): in the second
+     * segment, the first one's two and its own. Each segment used to count only its own, so this read
+     * 2 and then 1.
+     */
     @Test
-    fun theGapCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
+    fun theDropoutCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
         fun gapEndingAt(second: Long): RawRecord =
             GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
         write(header("a", startS = 100), received(101L..120) + gapEndingAt(120) + gapEndingAt(140) + received(141L..160))
@@ -457,17 +462,17 @@ class RecordingPlayerTest {
 
         player.open(Playback.Past(158 * s, 5_000 * s, speed = 1f, paused = false, endNs = 260 * s))
         settle()
-        assertEquals(2, player.past.gaps)
+        assertEquals(2, player.past.dropouts)
         // Played on into the second segment, which has one of its own, 57 s later.
         delay(57.seconds)
-        assertEquals(1, player.past.gaps)
+        assertEquals(3, player.past.dropouts)
         // Jumped to from outside it, and from inside.
         player.endScrub(255 * s)
         settle()
-        assertEquals(1, player.past.gaps)
+        assertEquals(3, player.past.dropouts)
         player.endScrub(215 * s)
         settle()
-        assertEquals(1, player.past.gaps)
+        assertEquals(3, player.past.dropouts)
     }
 
     /** As when the app is left with the past playing, and come back to. */

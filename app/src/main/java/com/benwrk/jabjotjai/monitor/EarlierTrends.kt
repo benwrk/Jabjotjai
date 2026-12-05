@@ -51,10 +51,11 @@ data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val broken
 
 /**
  * The segments the one in [current] continues: each header's `continues` followed back through
- * [directory] until one started more than [historyNs] before [current], on its clock; at most
- * [MAX_EARLIER_SEGMENTS], so a chain that loops cannot run forever.
+ * [directory] until one started more than [historyNs] before [current], on its clock, or to the
+ * recording's first segment where [historyNs] is null; at most [MAX_EARLIER_SEGMENTS], so a chain
+ * that loops cannot run forever.
  */
-fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long = TREND_HISTORY_NS): EarlierChain {
+fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long? = TREND_HISTORY_NS): EarlierChain {
     val found = mutableListOf<Pair<File, HeaderRecord>>()
     var segment = current.continues
     while (segment != null && found.size < MAX_EARLIER_SEGMENTS) {
@@ -62,7 +63,7 @@ fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long = TR
         val header = file.takeIf { it.isFile }?.let { runCatching { RawReader(it).header() }.getOrNull() }
             ?: return EarlierChain(found.reversed(), brokenAt = segment)
         found += file to header
-        if (header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) break
+        if (historyNs != null && header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) break
         segment = header.continues
     }
     return EarlierChain(found.reversed())
@@ -76,9 +77,17 @@ private const val MAX_EARLIER_SEGMENTS = 200
  * [timeline] maps those times to places in the file, by the [SegmentIndex] the capture service's
  * reader maps the running segment with, so the past reader can start part-way through it. For the
  * running recording it is one of the segments the running one continues; for a finished one, any
- * of its segments.
+ * of its segments. [dropouts] is how many began in it (decision `0065`), as its reading counted them.
  */
-class EarlierSegment(val file: File, val header: HeaderRecord, val shiftNs: Long, val startNs: Long, val endNs: Long, val timeline: CaptureTimeline)
+class EarlierSegment(
+    val file: File,
+    val header: HeaderRecord,
+    val shiftNs: Long,
+    val startNs: Long,
+    val endNs: Long,
+    val timeline: CaptureTimeline,
+    val dropouts: Int = 0,
+)
 
 /**
  * How much [readSegments] read: [segments] segments of [bytes] in all, and [unreadable] that
@@ -212,7 +221,7 @@ private fun readSegments(
         val endNs = maxOf(startNs, index.endNs ?: startNs)
         model.endEarlier(endNs)
         // A segment whose header could not be read has nothing the past reader could read either.
-        if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline)
+        if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline, index.state.dropouts.count)
     }
     onProgress(1f)
     return EarlierTrendsRead(segments, total, unreadable, finished = true, read, malformed)

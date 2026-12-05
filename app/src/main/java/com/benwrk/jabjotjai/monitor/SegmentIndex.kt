@@ -13,7 +13,7 @@ import com.benwrk.jabjotjai.raw.RecordType
 
 /**
  * Maps one segment's raw file as its lines are read in order from its first: where in the file each
- * second starts, how the connection, battery and gap count change, by the rules
+ * second starts, how the connection, battery and dropout count change, by the rules
  * [CaptureStateTracker] keeps, where its dropouts are ([timeline]), and when the segment's last line
  * was received ([endNs]). The capture service's reader maps the running segment with one, and
  * [readEarlierTrends] and [readRecordingTrends] map every other, so rewinding into any segment finds
@@ -43,6 +43,9 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
 
     private val captureState = CaptureStateTracker()
 
+    /** The state as of the last line noted: at the segment's end, its own dropouts among it. */
+    val state: CaptureStateAt get() = captureState.state
+
     /** The latest time of any line so far, moved by the shift; null until a line with a time. */
     var endNs: Long? = null
         private set
@@ -50,19 +53,30 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     /** The receive time of each stream's last frame, moved by the shift, as a dropout starts from it. */
     private val lastFrameNs = LinkedHashMap<String, Long>()
 
-    /** Notes [line], [decoded] being what it decodes to, or null for a line passed over undecoded. */
+    /**
+     * Notes [line], [decoded] being what it decodes to, or null for a line passed over undecoded. A
+     * waveform frame passed over still counts towards the dropouts, as the stream it is of has
+     * delivered (see [com.benwrk.jabjotjai.recordings.DropoutTracker]).
+     */
     fun accept(line: RawReader.Line, decoded: RawLine?) {
         val record = (decoded as? RawLine.Record)?.record
-        val time = (record?.timeMonoNs() ?: line.monoNs ?: return) + shiftNs
+        val receivedNs = record?.timeMonoNs() ?: line.monoNs ?: return
+        val time = receivedNs + shiftNs
         timeline.addLine(line.offset, time)
         if (endNs.let { it == null || time > it }) endNs = time
-        if (record != null && captureState.accept(record)) timeline.addState(time, captureState.state)
+        val changed = when {
+            record != null -> captureState.accept(record)
+            decoded == null -> streamOf(line.type)?.let { captureState.frame(it, receivedNs) } ?: false
+            else -> false
+        }
+        if (changed) timeline.addState(time, captureState.state)
         noteDropouts(line.type, record, time)
     }
 
     /**
-     * Notes what [record], of a line of [type] at [time], says of the segment's dropouts. A waveform
-     * frame may be passed over undecoded, so a frame's stream is told from its line's type.
+     * Notes what [record], of a line of [type] at [time], says of where the segment's dropouts are,
+     * for the timeline to mark. A waveform frame may be passed over undecoded, so a frame's stream is
+     * told from its line's type.
      */
     private fun noteDropouts(type: RecordType?, record: RawRecord?, time: Long) {
         when (record) {
@@ -87,17 +101,19 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
             }
 
             else -> {
-                val stream = when (type) {
-                    RecordType.ECG -> RawStreams.ECG
-                    RecordType.ACC -> RawStreams.ACC
-                    RecordType.HR -> RawStreams.HR
-                    else -> return
-                }
+                val stream = streamOf(type) ?: return
                 lastFrameNs[stream] = time
                 // The writer records a stream's gap just before the frame that ends it, which has
                 // closed it already. Were that record missing, the dropout still ends here.
                 timeline.endDropout(stream, time)
             }
         }
+    }
+
+    private fun streamOf(type: RecordType?): String? = when (type) {
+        RecordType.ECG -> RawStreams.ECG
+        RecordType.ACC -> RawStreams.ACC
+        RecordType.HR -> RawStreams.HR
+        else -> null
     }
 }

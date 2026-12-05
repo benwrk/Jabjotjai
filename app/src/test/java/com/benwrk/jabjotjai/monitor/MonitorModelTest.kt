@@ -126,7 +126,7 @@ class MonitorModelTest {
     }
 
     @Test
-    fun tracksConnectionBatteryGapsAndLinesItCouldNotUse() {
+    fun tracksConnectionBatteryDropoutsAndLinesItCouldNotUse() {
         val model = MonitorModel()
         model.feed(
             EventRecord(0, 1, RawEvents.CONNECTED),
@@ -139,7 +139,8 @@ class MonitorModelTest {
         val snapshot = model.snapshot()
         assertEquals(RawEvents.DISCONNECTED, snapshot.connection)
         assertEquals(87, snapshot.batteryPercentage)
-        assertEquals(1, snapshot.gaps)
+        // Nothing had delivered when the connection was lost, so the gap record alone says there was a dropout.
+        assertEquals(1, snapshot.dropouts)
         assertEquals(1, snapshot.malformedLines)
     }
 

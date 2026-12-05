@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.monitor
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.recordings.DropoutState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,23 +36,23 @@ class CaptureTimelineTest {
     @Test
     fun theStateAtATimeIsTheLastChangeAtOrBeforeIt() {
         val timeline = CaptureTimeline()
-        timeline.addState(5 * s, CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 100, gaps = 0))
-        timeline.addState(6 * s, CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 100, gaps = 0))
-        timeline.addState(9 * s, CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 1))
+        timeline.addState(5 * s, CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 100, dropouts = DropoutState(count = 0)))
+        timeline.addState(6 * s, CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 100, dropouts = DropoutState(count = 0)))
+        timeline.addState(9 * s, CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, dropouts = DropoutState(count = 1)))
 
         assertEquals(CaptureStateAt.INITIAL, timeline.stateAt(5 * s - 1))
-        assertEquals(CaptureStateAt(RawEvents.CONNECTED, 100, 0), timeline.stateAt(8 * s))
-        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, 100, 1), timeline.stateAt(9 * s))
+        assertEquals(CaptureStateAt(RawEvents.CONNECTED, 100, DropoutState(count = 0)), timeline.stateAt(8 * s))
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, 100, DropoutState(count = 1)), timeline.stateAt(9 * s))
     }
 
     @Test
     fun aStateNotedWithAnEarlierTimeStillSortsAfterThePreviousOne() {
         val timeline = CaptureTimeline()
-        timeline.addState(10 * s, CaptureStateAt(RawEvents.CONNECTED, 100, 0))
-        timeline.addState(9 * s, CaptureStateAt(RawEvents.DISCONNECTED, 100, 1))
+        timeline.addState(10 * s, CaptureStateAt(RawEvents.CONNECTED, 100, DropoutState(count = 0)))
+        timeline.addState(9 * s, CaptureStateAt(RawEvents.DISCONNECTED, 100, DropoutState(count = 1)))
         // Nothing was noted before 10 s; from 10 s the later-noted state is the current one.
         assertEquals(CaptureStateAt.INITIAL, timeline.stateAt(9 * s))
-        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, 100, 1), timeline.stateAt(10 * s))
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, 100, DropoutState(count = 1)), timeline.stateAt(10 * s))
     }
 
     /**
@@ -65,11 +66,11 @@ class CaptureTimelineTest {
         timeline.addLine(offset = 0, monoNs = 9 * s)
         timeline.addLine(offset = 100, monoNs = 10 * s)
         timeline.addLine(offset = 200, monoNs = 9_990_000_000L)
-        timeline.addState(9_990_000_000L, CaptureStateAt(connection = null, batteryPercentage = null, gaps = 1))
+        timeline.addState(9_990_000_000L, CaptureStateAt(connection = null, batteryPercentage = null, dropouts = DropoutState(count = 1)))
 
         assertEquals(CaptureTimeline.Mark(10 * s, 100), timeline.markAtOrBefore(10 * s))
         assertEquals(CaptureStateAt.INITIAL, timeline.stateAt(10 * s - 1))
-        assertEquals(1, timeline.stateAt(10 * s).gaps)
+        assertEquals(1, timeline.stateAt(10 * s).dropoutCount)
     }
 
     @Test

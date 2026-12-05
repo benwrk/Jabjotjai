@@ -10,7 +10,9 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.monitor.after
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
+import com.benwrk.jabjotjai.recordings.Dropouts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,11 +35,27 @@ sealed interface CaptureState {
 /**
  * What the capture service's reader has read so far.
  *
+ * @param snapshot the running segment as read so far, with [earlierDropouts] already in its dropouts
  * @param readError why the reader stopped, if the raw file could not be read
+ * @param earlierDropouts what the segments the running one continues lost to dropouts, every one of
+ *   them, once counted; null until then, and for a segment that continues none
  */
-data class LiveReading(val snapshot: MonitorSnapshot, val readError: String?, val timeline: CaptureTimeline? = null) {
+data class LiveReading(
+    val snapshot: MonitorSnapshot,
+    val readError: String?,
+    val timeline: CaptureTimeline? = null,
+    val earlierDropouts: Dropouts? = null,
+) {
     companion object {
         val EMPTY = LiveReading(MonitorSnapshot.EMPTY, readError = null)
+
+        /**
+         * The running segment's reading, [own], with [earlierDropouts] added to its dropouts, so the
+         * count the monitor, the notification and Main's card show is the whole recording's
+         * (decision `0065`).
+         */
+        fun of(own: MonitorSnapshot, readError: String?, timeline: CaptureTimeline?, earlierDropouts: Dropouts?): LiveReading =
+            LiveReading(own.after(earlierDropouts), readError, timeline, earlierDropouts)
     }
 }
 
@@ -51,7 +69,7 @@ object Capture {
 
     /**
      * The running segment's raw file as read from its first line, by one reader in the capture
-     * service. Connection, heart rate, battery, gaps and beats come from here, so every part of the
+     * service. Connection, heart rate, battery, dropouts and beats come from here, so every part of the
      * app sees the same values whenever it starts looking; waveforms are read by the monitor itself.
      */
     val live: StateFlow<LiveReading> = mutableLive.asStateFlow()

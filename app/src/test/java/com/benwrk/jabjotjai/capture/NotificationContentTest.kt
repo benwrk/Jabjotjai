@@ -4,6 +4,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.monitor.dropoutsLostNs
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -14,6 +15,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.Dropouts
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,13 +53,38 @@ class NotificationContentTest {
         return model.snapshot()
     }
 
+    /**
+     * The dropouts shown are the whole recording's (decision `0065`): the running segment's own, with
+     * what the segments it continues lost added once the capture service has counted them, the time
+     * included, and one going on counted up to now.
+     */
+    @Test
+    fun theDropoutsShownAreTheWholeRecordings() {
+        val own = snapshot().copy(dropouts = 1, dropoutsEndedLostNs = 0, dropoutSinceNs = startMonoNs)
+        val now = startMonoNs + 2 * second
+        val notCountedYet = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = null)
+        assertEquals(1, NotificationContent.of(notCountedYet.snapshot, now, readFailed = false, screenOn = true).dropouts)
+        val counted = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = Dropouts(count = 3, lostNs = 60 * second))
+        assertEquals(4, NotificationContent.of(counted.snapshot, now, readFailed = false, screenOn = true).dropouts)
+        assertEquals(62 * second, counted.snapshot.dropoutsLostNs(now))
+        assertEquals(Dropouts(count = 3, lostNs = 60 * second), counted.earlierDropouts)
+    }
+
     // The notification used to show the time since the start; it now shows the last RR interval
     // instead, which follows the heart rate: there while the heart rate is current and the screen on.
     @Test
     fun withTheScreenOnItShowsTheHeartRateAndTheLastRrInterval() {
         val fresh = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 2 * second, readFailed = false, screenOn = true)
         assertEquals(
-            NotificationContent(bpm = 72, rrMs = 830, contact = true, connection = RawEvents.CONNECTED, gaps = 0, batteryPercentage = 90, readFailed = false),
+            NotificationContent(
+                bpm = 72,
+                rrMs = 830,
+                contact = true,
+                connection = RawEvents.CONNECTED,
+                dropouts = 0,
+                batteryPercentage = 90,
+                readFailed = false,
+            ),
             fresh,
         )
 
@@ -69,7 +96,7 @@ class NotificationContentTest {
                 rrMs = null,
                 contact = null,
                 connection = RawEvents.CONNECTED,
-                gaps = 0,
+                dropouts = 0,
                 batteryPercentage = 90,
                 readFailed = false,
             ),
@@ -86,7 +113,7 @@ class NotificationContentTest {
                 rrMs = null,
                 contact = true,
                 connection = RawEvents.CONNECTED,
-                gaps = 0,
+                dropouts = 0,
                 batteryPercentage = 90,
                 readFailed = false,
             ),
@@ -105,7 +132,7 @@ class NotificationContentTest {
     fun beforeAnythingIsReadOnlyTheFailureIsKnown() {
         val content = NotificationContent.of(MonitorSnapshot.EMPTY, nowMonoNs = 5 * second, readFailed = true, screenOn = true)
         assertEquals(
-            NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, gaps = 0, batteryPercentage = null, readFailed = true),
+            NotificationContent(bpm = null, rrMs = null, contact = null, connection = null, dropouts = 0, batteryPercentage = null, readFailed = true),
             content,
         )
     }

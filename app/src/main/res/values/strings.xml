@@ -78,7 +78,8 @@
     <string name="monitor_contact_ok_short">OK</string>
     <string name="monitor_contact_off_short">OFF</string>
     <string name="monitor_battery">Battery %1$d%%</string>
-    <string name="monitor_gaps">Gaps %1$d</string>
+    <!-- The dropouts in the recording, each loss of the connection or a stream counted once as it begins, across every segment, interruptions apart (decision 0065): on the monitor, Main's card and the notification. -->
+    <string name="monitor_dropouts">Dropouts %1$d</string>
     <string name="monitor_waiting">Waiting for the sensor</string>
     <string name="monitor_connecting">Connecting</string>
     <string name="monitor_connected">Connected</string>
@@ -127,7 +128,7 @@
     <string name="tip_device_battery_charging">Device battery %1$s, charging</string>
     <string name="tip_device_battery_plugged">Device battery %1$s, plugged in but not charging</string>
     <string name="tip_sensor_battery">Sensor battery %1$s</string>
-    <string name="tip_gaps">Gaps in this recording: %1$d</string>
+    <string name="tip_dropouts">Dropouts in this recording: %1$d</string>
     <string name="tip_rr">Last RR interval: %1$s ms</string>
     <string name="tip_hr">Heart rate as the sensor reports it, in beats per minute</string>
     <string name="tip_heart">The heart flashes at each beat the sensor reports</string>

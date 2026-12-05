@@ -19,13 +19,16 @@ import android.os.SystemClock
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorModel
+import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.RunningSegmentReader
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.beepAtBeats
 import com.benwrk.jabjotjai.monitor.beepGain
+import com.benwrk.jabjotjai.monitor.earlierSegments
 import com.benwrk.jabjotjai.monitor.malformedLineLogger
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.raw.Device
@@ -35,6 +38,8 @@ import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.DropoutCounts
+import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.recordings.nothingRecorded
@@ -527,7 +532,7 @@ class CaptureService : Service() {
     /**
      * Reads the raw file from its first line, as it grows, and publishes what it has read as
      * [Capture.live]: the one reader behind the notification, the beat beep, and the monitor's
-     * connection, heart rate, battery, gaps and beats (see [RunningSegmentReader]). Reading the
+     * connection, heart rate, battery, dropouts and beats (see [RunningSegmentReader]). Reading the
      * file, not the capturing, means a segment that stops being written shows as one.
      */
     private suspend fun readLive(file: File) = coroutineScope {
@@ -538,15 +543,74 @@ class CaptureService : Service() {
         // Mapped as it is read, so the monitor can jump back to any moment.
         val logMalformed = malformedLineLogger(TAG)
         val reader = RunningSegmentReader(file, pollIntervalMs = LIVE_TAIL_POLL_MS, onMalformed = { offset -> logMalformed(file, offset) })
-        Capture.publishLive(LiveReading.EMPTY.copy(timeline = reader.timeline))
+        val live = LivePublisher(reader.timeline)
+        live.read(MonitorSnapshot.EMPTY, readError = null)
+        // What the segments this one continues lost to dropouts, counted alongside, so the count
+        // shown is the whole recording's (decision 0065).
+        launch(Dispatchers.IO) {
+            val earlier = countEarlierDropoutsOf(file)
+            // Not once the recording has ended, which cancels this while the files are still being read.
+            if (earlier != null && isActive) live.earlier(earlier)
+        }
         try {
-            reader.read { snapshot -> Capture.publishLive(LiveReading(snapshot, readError = null, timeline = reader.timeline)) }
+            reader.read { snapshot -> live.read(snapshot, readError = null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "cannot read the raw file", e)
-            Capture.publishLive(LiveReading(reader.snapshot(), readError = e.message ?: e.toString(), timeline = reader.timeline))
+            live.read(reader.snapshot(), readError = e.message ?: e.toString())
         }
+    }
+
+    /**
+     * Publishes the running segment's reading as [Capture.live], with what the segments it continues
+     * lost to dropouts added once they have been counted (see [LiveReading.of]). The reader and the
+     * counting each tell it from a thread of their own, so it publishes from one place at a time.
+     */
+    private class LivePublisher(private val timeline: CaptureTimeline) {
+        private var own = MonitorSnapshot.EMPTY
+        private var readError: String? = null
+        private var earlier: Dropouts? = null
+
+        @Synchronized
+        fun read(snapshot: MonitorSnapshot, readError: String?) {
+            own = snapshot
+            this.readError = readError
+            Capture.publishLive(LiveReading.of(own, this.readError, timeline, earlier))
+        }
+
+        @Synchronized
+        fun earlier(dropouts: Dropouts) {
+            earlier = dropouts
+            Capture.publishLive(LiveReading.of(own, readError, timeline, earlier))
+        }
+    }
+
+    /**
+     * What the segments [file]'s segment continues lost to dropouts, every one back to the
+     * recording's first, each read once and then kept (see [DropoutCounts]); none for a segment
+     * that continues nothing, and null if its header cannot be read, so its earlier segments
+     * cannot be found. A segment that cannot be read is left out, as its trend rows count it as not
+     * read (see [readEarlierTrends]).
+     */
+    private fun countEarlierDropoutsOf(file: File): Dropouts? {
+        val header = runCatching { RawReader(file).header() }.getOrNull() ?: return null
+        val directory = file.parentFile ?: return null
+        if (header.continues == null) return Dropouts.NONE
+        val counts = RecordingStorage.dropoutCounts(this)
+        val startedNs = SystemClock.elapsedRealtimeNanos()
+        val chain = earlierSegments(directory, header, historyNs = null)
+        val total = chain.segments.fold(Dropouts.NONE) { total, (earlierFile, _) ->
+            try {
+                total + counts.of(earlierFile)
+            } catch (e: IOException) {
+                Log.w(TAG, "cannot count the dropouts of ${earlierFile.name}", e)
+                total
+            }
+        }
+        val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
+        Log.i(TAG, "counted ${total.count} dropouts in ${chain.segments.size} earlier segments in $ms ms")
+        return total
     }
 
     /**

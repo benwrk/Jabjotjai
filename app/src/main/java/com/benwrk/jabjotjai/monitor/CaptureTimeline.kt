@@ -9,6 +9,8 @@ import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.recordings.DropoutState
+import com.benwrk.jabjotjai.recordings.DropoutTracker
 
 /** When a record happened on the device's monotonic clock: its receive time, or a gap's end, else its start. */
 fun RawRecord.timeMonoNs(): Long = when (this) {
@@ -22,41 +24,65 @@ fun RawRecord.timeMonoNs(): Long = when (this) {
 }
 
 /**
- * The recording's connection, sensor battery and gap count as they stood at some moment, and whether
+ * The recording's connection, sensor battery and dropouts as they stood at some moment, and whether
  * the device's Bluetooth was off then.
  */
-data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, val gaps: Int, val bluetoothOff: Boolean = false) {
+data class CaptureStateAt(
+    val connection: String?,
+    val batteryPercentage: Int?,
+    /** The segment's own dropouts so far, and what counting on from here needs (see [DropoutTracker]). */
+    val dropouts: DropoutState = DropoutState(),
+    /** The dropouts of the recording's segments before this one, so the count runs across all of it. */
+    val dropoutsBefore: Int = 0,
+    val bluetoothOff: Boolean = false,
+) {
+    /** The recording's dropouts up to this moment, one still going on included (decision `0065`). */
+    val dropoutCount: Int get() = dropoutsBefore + dropouts.count
+
     companion object {
-        val INITIAL = CaptureStateAt(connection = null, batteryPercentage = null, gaps = 0)
+        val INITIAL = CaptureStateAt(connection = null, batteryPercentage = null)
     }
 }
 
 /**
- * The recording's connection, sensor battery and gap count, and whether the device's Bluetooth is
+ * The recording's connection, sensor battery and dropouts, and whether the device's Bluetooth is
  * off, as its records change them. The one place these rules are kept, so the running segment's
- * model and the reader of earlier segments agree on the state at every moment.
+ * model and the reader of earlier segments agree on the state at every moment; the dropouts
+ * themselves are counted by [DropoutTracker].
  */
 class CaptureStateTracker {
+
+    private val dropouts = DropoutTracker()
 
     var state: CaptureStateAt = CaptureStateAt.INITIAL
         private set
 
+    /** When the dropout going on began, on the device's monotonic clock, or null (see [DropoutTracker.outSinceNs]). */
+    val dropoutSinceNs: Long? get() = dropouts.outSinceNs
+
+    /** The time the segment's dropouts that have ended lost, counted from where reading started (see [DropoutTracker.endedLostNs]). */
+    val dropoutsEndedLostNs: Long get() = dropouts.endedLostNs
+
     /** For a reader that starts part-way through a file: the state as it stood just before. */
     fun startFrom(state: CaptureStateAt) {
         this.state = state
+        dropouts.startFrom(state.dropouts)
     }
 
     /**
      * Takes [record]'s effect: a connection event sets the connection, a battery event the battery,
-     * a Bluetooth power event whether Bluetooth is off, and each gap counts one. A header starts a
-     * segment, with none of the state the one before it ended in, so reading on from one segment into
-     * the next gives the state that starting in the next does. Returns whether the state changed.
+     * a Bluetooth power event whether Bluetooth is off, and the dropouts are counted on. A header
+     * starts a segment, with none of the connection, battery or Bluetooth power the one before it
+     * ended in, so reading on from one segment into the next gives the state that starting in the next
+     * does; its dropouts are counted on after the last segment's, as the count is the whole
+     * recording's. Returns whether the state changed.
      *
      * A segment's first event is normally its Bluetooth power: Polar's SDK reports it as soon as the
      * app gives it a callback, and again whenever it changes (`BDBleApiImpl.setApiCallback` and
      * `stateChanged`, SDK 9.0.0, read from its decompiled bytecode on 2026-12-05).
      */
     fun accept(record: RawRecord): Boolean {
+        dropouts.accept(record)
         val next = when (record) {
             is EventRecord -> when (record.event) {
                 RawEvents.CONNECTING, RawEvents.CONNECTED, RawEvents.DISCONNECTED -> state.copy(connection = record.event)
@@ -65,24 +91,33 @@ class CaptureStateTracker {
                 else -> state
             }
 
-            is GapRecord -> state.copy(gaps = state.gaps + 1)
-
-            is HeaderRecord -> CaptureStateAt.INITIAL
+            is HeaderRecord -> CaptureStateAt.INITIAL.copy(dropoutsBefore = state.dropoutCount)
 
             else -> state
-        }
+        }.copy(dropouts = dropouts.state)
         val changed = next != state
         state = next
         return changed
+    }
+
+    /**
+     * A frame of [stream] received at [monoNs], for a reader that passes over waveform frames without
+     * decoding them, so that their part in counting dropouts is still taken. Returns whether the state
+     * changed.
+     */
+    fun frame(stream: String, monoNs: Long): Boolean {
+        if (!dropouts.frame(stream, monoNs)) return false
+        state = state.copy(dropouts = dropouts.state)
+        return true
     }
 }
 
 /**
  * A map of a segment's raw file, built by the one reader that reads it from its first line:
- * where in the file each second of the segment starts, how the connection, battery and gap count
- * changed, and where its dropouts are ([dropouts]). A reader that jumps to an earlier moment starts
- * at [markAtOrBefore] and takes the state from [stateAt], rather than reading the whole file again,
- * which takes more time the longer the segment runs.
+ * where in the file each second of the segment starts, how the connection, battery and dropout
+ * count changed, and where its dropouts are ([dropouts]). A reader that jumps to an earlier moment
+ * starts at [markAtOrBefore] and takes the state from [stateAt], rather than reading the whole file
+ * again, which takes more time the longer the segment runs.
  *
  * Thread-safe: one reader adds to it while others look things up.
  */

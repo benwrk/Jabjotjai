@@ -8,15 +8,20 @@ import java.io.IOException
  * Where the app keeps recordings, in its private storage: raw files in `files/raw/`
  * (`docs/raw-format.md`, "Where files live"), and deleted recordings in the bin, `files/bin/`
  * (decisions `0020`, `0022`), which neither a backup nor a device-to-device transfer takes (decision
- * `0019`).
+ * `0019`); and in its cache, `cache/dropouts/`, what each segment lost to dropouts, which can be
+ * worked out again from the raw files.
  */
 object RecordingStorage {
     private const val RAW_DIRECTORY = "raw"
     private const val BIN_DIRECTORY = "bin"
+    private const val DROPOUTS_DIRECTORY = "dropouts"
 
     fun rawDirectory(context: Context): File = File(context.filesDir, RAW_DIRECTORY)
 
     fun bin(context: Context): RecordingBin = RecordingBin(rawDirectory(context), File(context.filesDir, BIN_DIRECTORY))
+
+    /** What each segment lost to dropouts, kept in the app's cache once counted (see [DropoutCounts]). */
+    fun dropoutCounts(context: Context): DropoutCounts = DropoutCounts(File(context.cacheDir, DROPOUTS_DIRECTORY))
 }
 
 /**

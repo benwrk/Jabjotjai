@@ -12,6 +12,7 @@ import com.benwrk.jabjotjai.monitor.lineTimes
 import com.benwrk.jabjotjai.monitor.mappedAsRunning
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.monitor.readRecordingTrends
+import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import kotlinx.serialization.json.Json
@@ -156,7 +157,8 @@ class ReferenceRecordingsTest {
     fun aRealDropoutIsShownWhereItsGapRecordsPutIt() {
         val shown = readLive().snapshot()
 
-        assertEquals(3, shown.gaps)
+        // Two dropouts, the second still open at Stop, where the three gap records each used to count one.
+        assertEquals(2, shown.dropouts)
         assertEquals(RawEvents.DISCONNECTED, shown.connection)
         assertTrue(shown.ended)
         // Each waveform's gap, from its last sample before to its first after, on the sensor's clock.
@@ -198,7 +200,7 @@ class ReferenceRecordingsTest {
     /**
      * A finished recording, and a running one's earlier segments, are read by other code than the
      * running segment (`readSegments`), which passes over waveform frames undecoded, though with the
-     * same rules for connection, battery and gaps and the same indexer; on the same file the two
+     * same rules for connection, battery and dropouts and the same indexer; on the same file the two
      * must agree.
      */
     @Test
@@ -213,8 +215,17 @@ class ReferenceRecordingsTest {
 
         assertEquals(0, read.unreadable)
         val segment = read.read.single()
+        val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
         // Bluetooth was off at Stop, which the file's last ble_power says.
-        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3, bluetoothOff = true), segment.timeline.stateAt(segment.endNs))
+        assertEquals(
+            CaptureStateAt(
+                RawEvents.DISCONNECTED,
+                batteryPercentage = 100,
+                dropouts = DropoutState(count = 2, delivered = streams, out = streams),
+                bluetoothOff = true,
+            ),
+            segment.timeline.stateAt(segment.endNs),
+        )
         val running = mappedAsRunning(bluetoothOff)
         assertSameTimeline(lineTimes(bluetoothOff), running.timeline, segment.timeline)
         assertEquals(running.endNs, segment.endNs)

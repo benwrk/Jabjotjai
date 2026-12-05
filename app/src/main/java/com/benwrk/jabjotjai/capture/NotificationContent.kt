@@ -26,6 +26,8 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  * @param contact whether the sensor reports skin contact, or null while unknown or the heart rate is
  *   stale; kept while the screen is off, since it changes rarely
  * @param connection the last connection event, one of the `RawEvents` connection values, or null
+ * @param dropouts the recording's dropouts, across all its segments, one still going on included
+ *   (decision `0065`)
  * @param readFailed the reader could not read the file
  * @param spaceLeftBytes the space left where recordings are kept, down to the megabyte, so that the
  *   notification is posted again about once a megabyte rather than every second; null while there is
@@ -41,7 +43,7 @@ data class NotificationContent(
     val rrMs: Int?,
     val contact: Boolean?,
     val connection: String?,
-    val gaps: Int,
+    val dropouts: Int,
     val batteryPercentage: Int?,
     val readFailed: Boolean,
     val spaceLeftBytes: Long? = null,
@@ -65,8 +67,8 @@ data class NotificationContent(
         },
     )
 
-    /** The gap count in words, which a screen reader hears for the card's icon and number. */
-    fun gapsText(resources: Resources): String = resources.getString(R.string.monitor_gaps, gaps)
+    /** The dropouts in words, which a screen reader hears for the card's icon and number. */
+    fun dropoutsText(resources: Resources): String = resources.getString(R.string.monitor_dropouts, dropouts)
 
     /** Skin contact, as the card shows it beside its icon: "OK", "OFF", or a dash while unknown. */
     fun contactText(resources: Resources): String = resources.getString(
@@ -82,7 +84,7 @@ data class NotificationContent(
         spaceLeftBytes?.let { context.getString(R.string.capture_space_left, Formatter.formatShortFileSize(context, it)) }
 
     /**
-     * The notification: the heart rate, the last RR interval and the connection, then the gap count,
+     * The notification: the heart rate, the last RR interval and the connection, then the dropouts,
      * the sensor's battery and skin contact; or, while [readingsGiveWay], that the recording waits for
      * its sensor and what to do about it. Space running out comes before those, as what most needs
      * doing (`docs/spec.md` 0.12 item 6).
@@ -102,7 +104,7 @@ data class NotificationContent(
             listOf(resources.getString(R.string.capture_notification_read_error))
         } else {
             listOfNotNull(
-                gapsText(resources),
+                dropoutsText(resources),
                 batteryPercentage?.let { resources.getString(R.string.monitor_battery, it) },
                 resources.getString(R.string.capture_notification_contact, contactText(resources)),
             )
@@ -159,7 +161,7 @@ data class NotificationContent(
                 rrMs = heartRate?.lastRrMs,
                 contact = snapshot.currentHeartRate(nowMonoNs)?.contact,
                 connection = snapshot.connection,
-                gaps = snapshot.gaps,
+                dropouts = snapshot.dropouts,
                 batteryPercentage = snapshot.batteryPercentage,
                 readFailed = readFailed,
                 spaceLeftBytes = freeBytes?.takeIf { it < DiskSpace.WARN_WHILE_RECORDING_BYTES }?.let { it / MEGABYTE * MEGABYTE },

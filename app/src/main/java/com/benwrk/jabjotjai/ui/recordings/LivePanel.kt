@@ -106,7 +106,7 @@ import kotlin.math.abs
  * The running recording on Main (`docs/spec.md` 0.10, laid out as 0.12 item 1 has it): as a list row
  * has it, when it started, with a red mark that flashes before it, and for how long, and its sensor,
  * size and what it lost, with a chevron at the top right for the monitor a tap opens; then a strip
- * of the last seconds of ECG from edge to edge; and under it the connection, the gap count, the
+ * of the last seconds of ECG from edge to edge; and under it the connection, the dropouts, the
  * sensor's battery and skin contact as the monitor shows them, judged stale as the notification's
  * are ([NotificationContent]), with the heart rate at the row's end and the monitor's heart after
  * it, lit at each beat. Until the sensor has sent anything, the strip's and the readings' place says
@@ -313,7 +313,7 @@ private fun runningDetails(
 
 /**
  * The connection, with the monitor's Bluetooth icons in its colours: green while connected, amber
- * while connecting and red once lost. The gap count, amber when there are any; the sensor's
+ * while connecting and red once lost. The dropouts, amber when there are any; the sensor's
  * battery, amber when low; and skin contact, amber when the sensor reports none and a dash while
  * unknown: each with the monitor's icon, and said in words to a screen reader.
  */
@@ -333,8 +333,8 @@ private fun Readings(content: NotificationContent, modifier: Modifier = Modifier
         Reading(value = null, content.connectionText(resources), linkColour) {
             Icon(painterResource(linkIcon), contentDescription = null, tint = it, modifier = iconSize)
         }
-        val gapsColour = if (content.gaps > 0) warning else secondary
-        Reading(content.gaps.toString(), content.gapsText(resources), gapsColour, widest = WIDEST_GAPS) {
+        val dropoutsColour = if (content.dropouts > 0) warning else secondary
+        Reading(content.dropouts.toString(), content.dropoutsText(resources), dropoutsColour, widest = WIDEST_DROPOUTS) {
             Icon(painterResource(R.drawable.ic_gap), contentDescription = null, tint = it, modifier = iconSize)
         }
         val battery = content.batteryPercentage
@@ -635,8 +635,8 @@ private const val LONGEST_HOURS_MS = 86_399_000L
 /** A heart rate of three digits, the most the card keeps room for. */
 private const val WIDEST_BPM = 888
 
-/** Two digits of gap count, the room the card keeps for it. */
-private const val WIDEST_GAPS = "88"
+/** Two digits of dropout count, the room the card keeps for it. */
+private const val WIDEST_DROPOUTS = "88"
 
 /** About the last few seconds of a running raw file, where the card starts reading. */
 private const val TAIL_START_BYTES = 64L * 1024
