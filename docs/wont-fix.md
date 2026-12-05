@@ -21,12 +21,12 @@ not seen; closed by the owner on 2026-12-01.
 
 Recovery writes the ending note with a plain `writeText` (`CaptureRecovery.inspect`), so a process
 killed or a power cut in that instant leaves a torn note, and a note that exists is never written
-again: that segment stays "cannot tell" for good, never offered, and the watchdog says only that it
-cannot tell. Left because the note is a few hundred bytes written once per stopped segment, the
-recording itself is untouched and listed, and what is lost is the one-tap resume. Would change if a
-torn note is ever found. Found by the same review, traced from the code, not seen; closed by the
+again: that segment stays "cannot tell" for good, never offered, and the app says only that it
+cannot tell, when the watchdog, the re-created capture service or a start-up first finds it
+(decision `0058`). Left because the note is a few hundred bytes written once per stopped segment,
+the recording itself is untouched and listed, and what is lost is the one-tap resume. Would change
+if a torn note is ever found. Found by the same review, traced from the code, not seen; closed by the
 owner on 2026-12-01.
-
 
 ## Two files with the same segment id are listed as one, silently
 
