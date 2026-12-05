@@ -45,8 +45,8 @@ class MonitorTextTest {
     /** The viewer's title as Arabic (Egypt) wrote it, which the monitor's left-to-right line turned round. */
     @Test
     fun aDateLosesTheMarksThatTurnItRoundAndNothingElse() {
-        assertEquals("30/11/2026, 11:02 م", "30‏/11‏/2026, 11:02 م".withoutDirectionMarks())
-        assertEquals("", "‎‏؜".withoutDirectionMarks())
+        assertEquals("30/11/2026, 11:02 م", "30\u200F/11\u200F/2026, 11:02 م".withoutDirectionMarks())
+        assertEquals("", "\u200E\u200F\u061C".withoutDirectionMarks())
         assertEquals("Nov 30, 2026", "Nov 30, 2026".withoutDirectionMarks())
     }
 

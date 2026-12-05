@@ -22,7 +22,7 @@ import java.util.Locale
  * - **Direction:** left to right in every language, since the traces, and so the timeline, run that way.
  *   A date written for a language read from right to left comes with marks that turn its parts round in a
  *   line read from left to right, so the monitor writes its dates without them (see [withoutDirectionMarks]).
- * - **Digits:**0 to 9 in every language. The font that ships with the app, which keeps the numbers from
+ * - **Digits:** 0 to 9 in every language. The font that ships with the app, which keeps the numbers from
  *   shifting as they change, has no others, so a number in others was drawn in another font, beside
  *   numbers that were not.
  * - **Text size:** the device's, but on a screen as low as a phone's on its side no more than
@@ -70,8 +70,8 @@ internal fun Locale.withWesternDigits(): Locale =
  */
 internal fun String.withoutDirectionMarks(): String = filterNot { it in DIRECTION_MARKS }
 
-/** Left-to-right mark, right-to-left mark, Arabic letter mark. */
-private const val DIRECTION_MARKS = "‎‏؜"
+/** Left-to-right mark, right-to-left mark, Arabic letter mark, written as escapes since none of them shows. */
+private const val DIRECTION_MARKS = "\u200E\u200F\u061C"
 
 /**
  * Below this a screen is as low as a phone's on its side: Android's compact height, which holds "99.78%
