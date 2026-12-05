@@ -8,11 +8,14 @@ import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.benwrk.jabjotjai.raw.Stamp
+import java.io.File
+import java.io.IOException
 
 /**
  * Turns what happens during one run into raw records, including the gap bookkeeping: when the
@@ -141,5 +144,30 @@ class SegmentCapture(private val writer: RawWriter) {
     private fun write(record: RawRecord) {
         check(!ended) { "the segment has ended; nothing more may be written" }
         writer.write(record)
+    }
+
+    companion object {
+        /**
+         * Starts a segment in [file], which [create] makes, with [header] as its first line. If that
+         * line cannot be written whole, the file holds nothing of a recording and could only ever be
+         * listed as one that cannot be read, so it is deleted again; one whose header did reach it is
+         * a segment, and stays.
+         *
+         * @throws IOException if the file cannot be made or its header cannot be written
+         */
+        fun startIn(file: File, header: HeaderRecord, create: (File) -> RawWriter): SegmentCapture {
+            val writer = create(file)
+            try {
+                return SegmentCapture(writer).also { it.start(header) }
+            } catch (e: IOException) {
+                try {
+                    writer.close()
+                } catch (closing: IOException) {
+                    e.addSuppressed(closing)
+                }
+                if (RawReader(file).header() == null) file.delete()
+                throw e
+            }
+        }
     }
 }

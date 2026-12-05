@@ -228,14 +228,21 @@ class CaptureService : Service() {
         val segmentId = SegmentNames.newId(start.wallMs)
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
+        val remembered = RunningCaptureStore.load(this)
         RunningCaptureStore.save(this, RunningCapture(segmentId, file, sensorId, sensorName, sensorAddress, pid = Process.myPid()))
         // Kept ahead while this segment is captured, moved on by the capture loop below, so that its
         // stopping with nothing of the app left to notice is noticed (decision `0044`).
         Watchdog.arm(this)
 
         scope.launch {
-            val newSegment = SegmentCapture(RawWriter.create(file, clock::monoNs))
-            newSegment.start(header)
+            val newSegment = try {
+                SegmentCapture.startIn(file, header) { RawWriter.create(it, clock::monoNs) }
+            } catch (e: IOException) {
+                // With no file there is no segment, so what was remembered before it, such as the
+                // stopped segment this one was to continue, is remembered again, and offered.
+                if (remembered != null && !file.exists()) RunningCaptureStore.save(this@CaptureService, remembered)
+                throw e
+            }
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
             liveScope.launch { recordingStartWallMs = startOfRecording(file, header) }

@@ -18,6 +18,7 @@ import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,6 +64,48 @@ class SegmentCaptureTest {
     private fun streamError(monoNs: Long, stream: String) = EventRecord(monoNs / 1_000_000, monoNs, RawEvents.STREAM_ERROR, stream = stream, message = "x")
 
     private fun written(): List<RawRecord> = file.readLines().map { (RawCodec.decode(it) as RawLine.Record).record }
+
+    /**
+     * As on a full disk. A file left without its header would be taken for an interrupted segment, and
+     * one resumed from it would continue a segment that cannot be read, splitting its recording.
+     */
+    @Test
+    fun aSegmentWhoseHeaderCannotBeWrittenLeavesNoFile() {
+        val failure = assertThrows(IOException::class.java) {
+            SegmentCapture.startIn(file, header) {
+                RawWriter.createWithSync(
+                    it,
+                    monoNs = { 0L },
+                    syncIntervalNs = 0,
+                    writeBytes = { out, bytes ->
+                        out.write(bytes, 0, 40)
+                        throw IOException("No space left on device")
+                    },
+                    sync = {},
+                )
+            }
+        }
+        assertEquals("No space left on device", failure.message)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun aSegmentWhoseHeaderWasWrittenIsKeptThoughItsStartFailed() {
+        assertThrows(IOException::class.java) {
+            SegmentCapture.startIn(file, header) {
+                RawWriter.createWithSync(it, monoNs = { 0L }, syncIntervalNs = 0, sync = { throw IOException("the sync failed") })
+            }
+        }
+        assertEquals(listOf<RawRecord>(header), written())
+    }
+
+    /** A raw file is never reopened, so one already there is not the failed start's to delete. */
+    @Test
+    fun aFileAlreadyThereIsRefusedAndKept() {
+        file.writeText("kept")
+        assertThrows(IOException::class.java) { SegmentCapture.startIn(file, header) { RawWriter.create(it, monoNs = { 0L }) } }
+        assertEquals("kept", file.readText())
+    }
 
     @Test
     fun aDisconnectBecomesAGapWrittenWithBothEndsBeforeTheNextFrame() {

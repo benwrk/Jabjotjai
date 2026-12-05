@@ -27,15 +27,6 @@ recording itself is untouched and listed, and what is lost is the one-tap resume
 torn note is ever found. Found by the same review, traced from the code, not seen; closed by the
 owner on 2026-12-01.
 
-## A resume whose file is never made loses the offer for the segment it continued
-
-Resuming saves the new segment as the running one before its file exists (`CaptureService.start`);
-if the file is never made, as when `RawWriter.create` throws, recovery clears what it remembered,
-and the segment it continued is no longer offered. Left because the failure is said, in a
-"Recording stopped" notice with its reason (decision `0045`), and the earlier segment's file stays
-and is listed; only the one-tap resume is lost.
-Would change if it is ever seen. Found by the same review, traced from the code, not seen; closed
-by the owner on 2026-12-01.
 
 ## Two files with the same segment id are listed as one, silently
 
