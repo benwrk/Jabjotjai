@@ -28,7 +28,9 @@ trace standing there reads as the trace of the moment shown, which it is not.
 - A frame that arrives later than the second the cursor runs behind is drawn behind the cursor when
   it comes. Before, the cursor waited for it.
 
-Seen in unit tests, not yet watched on a phone.
+Seen on an emulator (API 37) on 2026-12-05 with the sensor dropping out at live: after 4 s one of the
+ECG's two rows was blank, after 12 s both, and the trace went on once the sensor was back. Not yet
+watched on a phone.
 
 ## Rejected
 
