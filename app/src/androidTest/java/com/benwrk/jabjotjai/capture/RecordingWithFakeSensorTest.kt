@@ -117,8 +117,17 @@ class RecordingWithFakeSensorTest {
 
         val hr = written.filterIsInstance<HrRecord>()
         val sentHr = synchronized(sensor.sentHr) { sensor.sentHr.drop(hrSentBefore).take(hr.size) }
-        assertEquals(sentHr.map { it.samples.single().hr }, hr.map { it.bpm })
-        assertEquals(sentHr.map { it.samples.single().rrsMs }, hr.map { it.rrMs })
+        assertEquals(
+            sentHr.map { it.samples.single() }
+                .map { listOf(it.hr, it.rrs, it.rrsMs, it.rrAvailable, it.contactStatus, it.contactStatusSupported, it.correctedHr, it.ppgQuality) },
+            hr.map { listOf(it.bpm, it.rr1024, it.rrMs, it.rrAvailable, it.contact, it.contactSupported, it.correctedBpm, it.ppgQuality) },
+        )
+
+        // Each stream was started with the settings the file says were selected, the accelerometer's
+        // the highest of the several it offers (`docs/spec.md`).
+        val selected = written.filterIsInstance<EventRecord>().filter { it.event == RawEvents.SETTINGS }.associate { it.stream to it.selected }
+        assertEquals(sensor.startedWith.toMap(), selected)
+        assertEquals(mapOf("rate_hz" to 200, "bits" to 16, "range_g" to 8), selected[RawStreams.ACC])
 
         assertTrue("at least three ECG frames", ecg.size >= 3)
         assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
@@ -165,6 +174,39 @@ class RecordingWithFakeSensorTest {
             "the ECG gap spans ${gapNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
             gapNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
         )
+    }
+
+    /**
+     * A stream that fails while the sensor stays connected is started again, after a gap; and one that
+     * fails just before the sensor disconnects, as ECG and the accelerometer did in a real dropout (see
+     * `FakeSensor.fail`), has one gap for the two.
+     */
+    @Test
+    fun aStreamThatFailsHasOneGapWhetherOrNotADisconnectionFollows() {
+        val file = startRecording()
+        await("frames of every stream") {
+            records(file).takeIf { written -> written.any { it is EcgRecord } && written.any { it is AccRecord } && written.any { it is HrRecord } }
+        }
+        fun gaps() = records(file).filterIsInstance<GapRecord>().map { it.stream to it.reason }
+        sensor.fail(RawStreams.ECG)
+        await("ECG to start again") { gaps().takeIf { it.isNotEmpty() } }
+        assertEquals(listOf(RawStreams.ECG to RawEvents.STREAM_ERROR), gaps())
+
+        sensor.fail(RawStreams.ECG)
+        sensor.fail(RawStreams.ACC)
+        await("ECG and the accelerometer to fail") {
+            records(file).count { it is EventRecord && it.event == RawEvents.STREAM_ERROR }.takeIf { it == 3 }
+        }
+        sensor.dropOut()
+        Thread.sleep(DROPOUT_MS)
+        sensor.comeBack()
+        await("a gap in every stream") { gaps().drop(1).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
+        stopAndWait(file)
+        assertEquals(
+            setOf(RawStreams.ECG to RawEvents.STREAM_ERROR, RawStreams.ACC to RawEvents.STREAM_ERROR, RawStreams.HR to RawEvents.DISCONNECTED),
+            gaps().drop(1).toSet(),
+        )
+        assertEquals("one gap per stream", STREAMS.size, gaps().drop(1).size)
     }
 
     /**

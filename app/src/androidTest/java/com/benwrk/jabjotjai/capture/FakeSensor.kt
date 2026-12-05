@@ -37,13 +37,14 @@ import java.util.Collections
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * A reference file's frames, oldest first, with when each arrived on the test phone, and the
- * settings each stream ran with there.
+ * A reference file's frames, oldest first, with when each arrived on the test phone, and for each
+ * stream the settings the sensor had [available] there and the ones [selected].
  */
 class ReferenceFrames(
     val ecg: List<EcgRecord>,
     val acc: List<AccRecord>,
     val hr: List<HrRecord>,
+    val available: Map<String, Map<String, List<Int>>>,
     val selected: Map<String, Map<String, Int>>,
 ) {
     companion object {
@@ -54,6 +55,7 @@ class ReferenceFrames(
             val ecg = mutableListOf<EcgRecord>()
             val acc = mutableListOf<AccRecord>()
             val hr = mutableListOf<HrRecord>()
+            val available = mutableMapOf<String, Map<String, List<Int>>>()
             val selected = mutableMapOf<String, Map<String, Int>>()
             for (line in iterator) {
                 if (line.isBlank()) continue
@@ -61,8 +63,10 @@ class ReferenceFrames(
                     is EcgRecord -> ecg += record
                     is AccRecord -> acc += record
                     is HrRecord -> hr += record
-                    is EventRecord -> if (record.event == RawEvents.SETTINGS && record.stream != null && record.selected != null) {
-                        selected[record.stream] = record.selected
+                    is EventRecord -> if (record.event == RawEvents.SETTINGS) {
+                        val stream = requireNotNull(record.stream)
+                        available[stream] = requireNotNull(record.available)
+                        selected[stream] = requireNotNull(record.selected)
                     }
 
                     else -> Unit
@@ -70,7 +74,7 @@ class ReferenceFrames(
             }
             require(ecg.isNotEmpty() && acc.isNotEmpty() && hr.isNotEmpty()) { "the reference file lacks frames of some stream" }
             require(RawStreams.ECG in selected && RawStreams.ACC in selected) { "the reference file lacks a stream's settings" }
-            return ReferenceFrames(ecg, acc, hr, selected)
+            return ReferenceFrames(ecg, acc, hr, available, selected)
         }
     }
 }
@@ -79,17 +83,17 @@ class ReferenceFrames(
  * A Polar H10 for the tests that need one (decision `0021`). It replays [reference]'s frames at the
  * pace they arrived on the test phone, over and over, and tells the app's callback what the SDK told
  * it there: connecting, connected, its features ready, battery and device information. A test can
- * make it [dropOut] and [comeBack]. Its clock keeps running while it is away, as the H10's did when
- * Bluetooth was switched off on the test phone: in raw file `20261128T121407Z-ea1f`
- * (2026-11-28), the ECG gap spans 12.23 s of sensor time and 12.79 s of receive time.
+ * make it [dropOut] and [comeBack], or [fail] a stream. Its clock keeps running while it is away, as
+ * the H10's did when Bluetooth was switched off on the test phone: in raw file
+ * `20261128T121407Z-ea1f` (2026-11-28), the ECG gap spans 12.23 s of sensor time and 12.79 s of
+ * receive time.
  *
  * Every frame it sends is kept, in [sentEcg], [sentAcc] and [sentHr], so a test can compare what
  * the app wrote with exactly what arrived.
  *
- * Each stream offers only the settings it ran with on the test phone, which the app then chooses
- * again. The SDK's constructor for a setting with several values to choose from is internal to it
- * (SDK 9.0.0), so the `settings` event a test recording writes lists those values alone as
- * available, where the H10 offered more.
+ * It answers only to the address it advertises, as a sensor paired at two addresses does (decision
+ * `0007`), offers each stream the settings the H10 offered there, and keeps the ones the app started
+ * it with, in [startedWith].
  */
 class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
 
@@ -133,6 +137,12 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     @Volatile
     var disconnectMs = 0L
 
+    /** Streams that fail as their next frame falls due (see [fail]). */
+    private val failing: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    /** The settings each stream was last started with, named as the raw file names them. */
+    val startedWith: MutableMap<String, Map<String, Int>> = Collections.synchronizedMap(mutableMapOf())
+
     /** When replaying began, on the device's monotonic clock; the reference's first frame is due then. */
     @Volatile
     private var replayStartNs = 0L
@@ -147,40 +157,62 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     }
 
     override fun connectToDevice(identifier: String) {
+        requireAddress(identifier)
         scope.launch { announceConnection() }
     }
 
     override fun disconnectFromDevice(identifier: String) {
+        requireAddress(identifier)
         Thread.sleep(disconnectMs)
         connected = false
         reportDisconnection()
     }
 
+    private fun requireAddress(identifier: String) = require(identifier == address) { "asked for $identifier; the fake sensor is at $address" }
+
     override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
+        requireAddress(identifier)
         val stream = when (feature) {
             PolarDeviceDataType.ECG -> RawStreams.ECG
             PolarDeviceDataType.ACC -> RawStreams.ACC
             else -> throw IllegalArgumentException("the fake sensor has no $feature stream")
         }
-        return PolarSensorSetting(reference.selected.getValue(stream).mapKeys { (name, _) -> settingType(name) })
+        return offering(reference.available.getValue(stream).map { (name, values) -> settingType(name) to values.toSet() })
     }
 
-    override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> =
-        replay(RawStreams.ECG, reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
+    /**
+     * A setting with several values to choose from, as the SDK makes from the sensor's answer. Its
+     * constructor is internal to the SDK's own Kotlin, and public in its bytecode (SDK 9.0.0).
+     */
+    private fun offering(values: List<Pair<SettingType, Set<Int>>>): PolarSensorSetting =
+        PolarSensorSetting::class.java.getConstructor(List::class.java).newInstance(values)
+
+    private fun started(stream: String, identifier: String, sensorSetting: PolarSensorSetting) {
+        requireAddress(identifier)
+        startedWith[stream] = reference.available.getValue(stream).keys.associateWith { sensorSetting.settings.getValue(settingType(it)).single() }
+    }
+
+    override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> {
+        started(RawStreams.ECG, identifier, sensorSetting)
+        return replay(RawStreams.ECG, reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
             PolarEcgData(frame.tNs.indices.map { EcgSample(frame.tNs[it] + shiftNs, frame.uV[it]) }).also { sentEcg += it }
         }
+    }
 
-    override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
-        replay(RawStreams.ACC, reference.acc, AccRecord::monoNs) { frame, shiftNs ->
+    override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> {
+        started(RawStreams.ACC, identifier, sensorSetting)
+        return replay(RawStreams.ACC, reference.acc, AccRecord::monoNs) { frame, shiftNs ->
             PolarAccelerometerData(
                 frame.tNs.indices.map {
                     PolarAccelerometerData.PolarAccelerometerDataSample(frame.tNs[it] + shiftNs, frame.xMg[it], frame.yMg[it], frame.zMg[it])
                 },
             ).also { sentAcc += it }
         }
+    }
 
-    override fun startHrStreaming(identifier: String): Flow<PolarHrData> =
-        replay(RawStreams.HR, reference.hr, HrRecord::monoNs) { frame, _ ->
+    override fun startHrStreaming(identifier: String): Flow<PolarHrData> {
+        requireAddress(identifier)
+        return replay(RawStreams.HR, reference.hr, HrRecord::monoNs) { frame, _ ->
             PolarHrData(
                 listOf(
                     PolarHrData.PolarHrSample(
@@ -196,6 +228,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
                 ),
             ).also { sentHr += it }
         }
+    }
 
     /** How many scans have looked for it. */
     var searches = 0
@@ -225,6 +258,15 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     /** Sends [stream] again after [hold], from the frame now due. */
     fun release(stream: String) {
         held -= stream
+    }
+
+    /**
+     * Fails [stream] as its next frame falls due, while staying connected. Failing ECG and the
+     * accelerometer before [dropOut] gives the order the first dropout in
+     * `raw-reference/2.1/20261130T160236Z-f075.jsonl` came in; [dropOut] alone gives the second's.
+     */
+    fun fail(stream: String) {
+        failing += stream
     }
 
     private suspend fun announceConnection() {
@@ -283,6 +325,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             val waitMs = (dueNs - SystemClock.elapsedRealtimeNanos()) / 1_000_000
             if (waitMs > 0) delay(waitMs.milliseconds)
             check(connected && connection == startedOn) { "the fake sensor's connection has gone" }
+            check(!failing.remove(stream)) { "the fake sensor's $stream stream was made to fail" }
             if (stream !in held) emit(toSdk(frame, pass * loopNs))
             if (++index == frames.size) {
                 index = 0

@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.GapRecord
+import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
@@ -50,6 +51,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
@@ -451,6 +453,76 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
+    /** The accelerometer runs at the highest rate and range it offers, and the file says what it was started with. */
+    @Test
+    fun eachStreamIsStartedWithTheSettingsTheFileSaysWereSelected() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (sensor.startedWith.size < 2 && System.nanoTime() < deadline) Thread.sleep(1)
+        linked.stop()
+        assertEquals(
+            mapOf(
+                RawStreams.ECG to mapOf(SettingType.SAMPLE_RATE to setOf(130), SettingType.RESOLUTION to setOf(14)),
+                RawStreams.ACC to mapOf(SettingType.SAMPLE_RATE to setOf(200), SettingType.RESOLUTION to setOf(16), SettingType.RANGE to setOf(8)),
+            ),
+            sensor.startedWith.toMap(),
+        )
+        assertEquals(
+            mapOf(
+                RawStreams.ECG to mapOf("rate_hz" to 130, "bits" to 14),
+                RawStreams.ACC to mapOf("rate_hz" to 200, "bits" to 16, "range_g" to 8),
+            ),
+            written(linked.file).filterIsInstance<EventRecord>().filter { it.event == RawEvents.SETTINGS }.associate { it.stream to it.selected },
+        )
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
+     * The numbers all differ, and between the three samples each flag differs from the other two, so no
+     * two of the eight fields can be crossed.
+     */
+    @Test
+    fun everyHeartRateFieldIsStoredUnderItsOwnName() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
+        fun sample(hr: Int, rrAvailable: Boolean, contactStatus: Boolean, contactStatusSupported: Boolean) = PolarHrData.PolarHrSample(
+            hr = hr,
+            correctedHr = hr + 100,
+            ppgQuality = hr + 200,
+            rrs = listOf(hr + 1000),
+            rrsMs = listOf(hr + 2000),
+            rrAvailable = rrAvailable,
+            contactStatus = contactStatus,
+            contactStatusSupported = contactStatusSupported,
+        )
+        sensor.awaitHeartRateCollection(1)
+            .send(PolarHrData(listOf(sample(1, true, false, false), sample(2, false, true, false), sample(3, false, false, true))))
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (linked.file.readLines().count { it.startsWith(HR_LINE) } < 3 && System.nanoTime() < deadline) Thread.sleep(10)
+        linked.stop()
+
+        val stored = written(linked.file).filterIsInstance<HrRecord>()
+        fun expected(hr: Int, rrAvailable: Boolean, contact: Boolean, contactSupported: Boolean) = HrRecord(
+            wallMs = stored.first().wallMs,
+            monoNs = stored.first().monoNs,
+            bpm = hr,
+            rr1024 = listOf(hr + 1000),
+            rrMs = listOf(hr + 2000),
+            rrAvailable = rrAvailable,
+            contact = contact,
+            contactSupported = contactSupported,
+            correctedBpm = hr + 100,
+            ppgQuality = hr + 200,
+        )
+        assertEquals(listOf(expected(1, true, false, false), expected(2, false, true, false), expected(3, false, false, true)), stored)
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
     /** A [ScriptedSensor], a link to it, and the file the link writes. */
     private inner class Linked {
         val file = File(temp.root, "segment.jsonl")
@@ -661,9 +733,12 @@ class PolarH10LinkTest {
             this.callback = callback as PolarBleApiCallback
         }
 
-        override fun connectToDevice(identifier: String) = Unit
+        override fun connectToDevice(identifier: String) = requireAddress(identifier)
 
-        override fun disconnectFromDevice(identifier: String) = disconnectAsked.countDown()
+        override fun disconnectFromDevice(identifier: String) {
+            requireAddress(identifier)
+            disconnectAsked.countDown()
+        }
 
         /** Counted down for the sensor to answer a request for a stream's settings; null to answer each at once. */
         @Volatile
@@ -672,15 +747,21 @@ class PolarH10LinkTest {
 
         /** Waits for the answer as the SDK does, on a thread of its own that cancelling does not interrupt. */
         override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
+            requireAddress(identifier)
             settingsAsked.countDown()
             settingsAnswer?.let { withContext(Dispatchers.IO) { it.await() } }
             return settingsFor(feature)
         }
 
         override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> {
+            requireAddress(identifier)
+            startedWith[RawStreams.ECG] = sensorSetting.settings
             ecgStarts.incrementAndGet()
             return keptIn(ecgCollections)
         }
+
+        /** The settings each stream was last started with. */
+        val startedWith = ConcurrentHashMap<String, Map<SettingType, Set<Int>>>()
 
         /** A stream that adds each of its collections to [collections]. */
         private fun <T> keptIn(collections: MutableList<StreamCollection<T>>): Flow<T> = callbackFlow {
@@ -689,10 +770,14 @@ class PolarH10LinkTest {
             awaitClose { collection.ended.countDown() }
         }
 
-        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> =
-            flow { awaitCancellation() }
+        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> {
+            requireAddress(identifier)
+            startedWith[RawStreams.ACC] = sensorSetting.settings
+            return flow { awaitCancellation() }
+        }
 
         override fun startHrStreaming(identifier: String): Flow<PolarHrData> {
+            requireAddress(identifier)
             heartRateStarted.countDown()
             return keptIn(heartRateCollections)
         }
@@ -704,6 +789,7 @@ class PolarH10LinkTest {
         const val DEVICE_ID = "0FA4E001"
         const val ADDRESS = "02:00:00:00:00:01"
         const val ECG_LINE = "{\"type\":\"ecg\""
+        const val HR_LINE = "{\"type\":\"hr\""
 
         val SENSOR = PolarDeviceInfo(
             DEVICE_ID,
@@ -716,10 +802,28 @@ class PolarH10LinkTest {
             hasSAGRFCFileSystem = false,
         )
 
+        /** What the H10 offers, as every reference recording's `settings` lists it. */
         fun settingsFor(feature: PolarDeviceDataType): PolarSensorSetting = when (feature) {
-            PolarDeviceDataType.ECG -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 130, SettingType.RESOLUTION to 14))
-            else -> PolarSensorSetting(mapOf(SettingType.SAMPLE_RATE to 200, SettingType.RESOLUTION to 16, SettingType.RANGE to 8))
+            PolarDeviceDataType.ECG -> offering(SettingType.SAMPLE_RATE to setOf(130), SettingType.RESOLUTION to setOf(14))
+            else -> offering(
+                SettingType.SAMPLE_RATE to setOf(25, 50, 100, 200),
+                SettingType.RESOLUTION to setOf(16),
+                SettingType.RANGE to setOf(2, 4, 8),
+            )
         }
+
+        /**
+         * A setting with several values to choose from, as the SDK makes from the sensor's answer. Its
+         * constructor is internal to the SDK's own Kotlin, and public in its bytecode (SDK 9.0.0).
+         */
+        private fun offering(vararg values: Pair<SettingType, Set<Int>>): PolarSensorSetting =
+            PolarSensorSetting::class.java.getConstructor(List::class.java).newInstance(values.toList())
+
+        /**
+         * A device that has paired the sensor at two addresses gets no connection by its device id
+         * (decision `0007`), so every call has to name the address it advertises.
+         */
+        fun requireAddress(identifier: String) = require(identifier == ADDRESS) { "asked for $identifier; the sensor is at $ADDRESS" }
 
         /** 200 frames in all, while the first is being written: well past the SDK's 64. */
         const val BATCHES = 4
