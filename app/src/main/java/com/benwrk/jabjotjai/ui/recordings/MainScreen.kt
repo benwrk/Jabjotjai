@@ -10,12 +10,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
@@ -48,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -316,21 +320,8 @@ fun MainScreen(
         // Not while the recording just stopped is left out: the list is about to be read again with it.
         val empty = loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null && readWhileRunning == null
         Box(Modifier.weight(1f)) {
-            if (empty) {
-                // Nothing to list: the card in the middle of the screen, and under it, in the middle
-                // of the space left, that there are no recordings, "yet" unless the bin holds some.
-                Column(Modifier.fillMaxSize().padding(horizontal = spacing.large)) {
-                    Spacer(Modifier.weight(1f))
-                    top()
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(
-                            stringResource(if (inBin.isEmpty()) R.string.main_empty else R.string.main_empty_binned),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            // Nothing to list: that there are no recordings, "yet" unless the bin holds some.
+            if (empty) EmptyMain(top, stringResource(if (inBin.isEmpty()) R.string.main_empty else R.string.main_empty_binned))
             if (!empty) {
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -387,6 +378,41 @@ fun MainScreen(
                 Modifier.align(Alignment.TopEnd),
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
+        }
+    }
+}
+
+/**
+ * Main with nothing to list (`docs/spec.md` 0.10 item 16): [top], the card, in the middle of the
+ * screen, and under it, in the middle of the space left, [saying]. Where they do not fit, as with a
+ * first run's warnings above New recording in landscape or at a large text size, they stand one under
+ * the other and scroll. A plain column gave what came last, New recording, only the height left over,
+ * none once the warnings filled the screen, and could not scroll to it.
+ */
+@Composable
+internal fun EmptyMain(top: @Composable () -> Unit, saying: String, modifier: Modifier = Modifier) {
+    val spacing = MaterialTheme.spacing
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Inside the scroll there is no height to share out, so the screen's is taken from here.
+        val screenHeight = constraints.maxHeight
+        Layout(
+            content = {
+                Box { top() }
+                Text(saying, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = spacing.large),
+        ) { (card, words), limits ->
+            val width = limits.maxWidth
+            val placedCard = card.measure(Constraints(minWidth = width, maxWidth = width))
+            val placedWords = words.measure(Constraints(maxWidth = width))
+            val gap = spacing.large.roundToPx()
+            val cardTop = ((screenHeight - placedCard.height) / 2).coerceAtLeast(0)
+            val cardBottom = cardTop + placedCard.height
+            val wordsTop = cardBottom + ((screenHeight - cardBottom - placedWords.height) / 2).coerceAtLeast(gap)
+            layout(width, maxOf(screenHeight, wordsTop + placedWords.height + gap)) {
+                placedCard.place(0, cardTop)
+                placedWords.place((width - placedWords.width) / 2, wordsTop)
+            }
         }
     }
 }

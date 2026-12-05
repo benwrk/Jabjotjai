@@ -2,10 +2,16 @@ package com.benwrk.jabjotjai.ui
 
 import android.bluetooth.BluetoothManager
 import android.os.ParcelFileDescriptor
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
@@ -66,6 +72,15 @@ class BluetoothOnGateTest {
         switchBluetooth(on = true)
         rule.waitUntil(SWITCH_MS) { shown(PICKER) > 0 }
         rule.onNodeWithText(off).assertDoesNotExist()
+    }
+
+    /** Shorter than the card, as a phone on its side at a large text size, the card scrolls to its action. */
+    @Test
+    fun aCardTallerThanTheScreenScrollsToTurnOnBluetooth() {
+        assertNotNull("the device has a Bluetooth adapter", adapter)
+        switchBluetooth(on = false)
+        rule.setContent { Box(Modifier.height(120.dp)) { BluetoothOnGate(onOff = {}) { Text(PICKER) } } }
+        rule.onNodeWithText(context.getString(R.string.bluetooth_turn_on)).performScrollTo().assertIsDisplayed()
     }
 
     /** How many nodes show [text]. */

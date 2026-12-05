@@ -13,11 +13,15 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,28 +156,35 @@ private fun rememberBluetoothOn(): Boolean {
 
 /**
  * One card in the middle of the screen, as Main's while nothing is listed: what is asked and why,
- * [action] across it as its main action, and [below] under that.
+ * [action] across it as its main action, and [below] under that. Taller than the screen, as at a large
+ * text size in landscape, it scrolls, where a plain column left the last of it out of reach.
  */
 @Composable
 private fun GateCard(title: String, body: String, action: String, onAction: () -> Unit, below: @Composable ColumnScope.() -> Unit = {}) {
     val spacing = MaterialTheme.spacing
-    Column(Modifier.fillMaxSize().padding(horizontal = spacing.large), verticalArrangement = Arrangement.Center) {
-        Panel(Modifier.fillMaxWidth()) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = spacing.small, bottom = spacing.large),
-            )
-            CardMainAction(AnnotatedString(action), onClick = onAction)
-            below()
+    // At least as tall as the screen, so a card that fits stands in its middle.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = spacing.large),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Panel(Modifier.fillMaxWidth()) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
+                )
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.small, bottom = spacing.large),
+                )
+                CardMainAction(AnnotatedString(action), onClick = onAction)
+                below()
+            }
         }
     }
 }
