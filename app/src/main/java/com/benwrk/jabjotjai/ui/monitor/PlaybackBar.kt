@@ -579,8 +579,9 @@ private fun Credit() {
     val version = rememberAppVersion()
     val text = stringResource(R.string.credit, stringResource(R.string.app_name), version)
     val style = MaterialTheme.typography.labelSmall.copy(color = MonitorColors.Secondary.copy(alpha = CREDIT_ALPHA), fontSize = CREDIT_FONT_SIZE)
+    // A new measurer comes with a new density, so the width is measured again when the text size changes.
     val measurer = rememberTextMeasurer()
-    val width = remember(text, style) { measurer.measure(text, style).size.width }
+    val width = remember(text, style, measurer) { measurer.measure(text, style).size.width }
     BoxWithConstraints(contentAlignment = Alignment.Center) {
         val room = constraints.maxWidth - with(LocalDensity.current) { (CREDIT_MARGIN * 2).roundToPx() }
         if (width <= room) Text(text, style = style, maxLines = 1)
