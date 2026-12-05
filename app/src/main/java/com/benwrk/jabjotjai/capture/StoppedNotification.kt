@@ -9,6 +9,7 @@ import android.content.Intent
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import java.time.LocalDate
@@ -38,9 +39,14 @@ object StoppedNotification {
     fun resumedAfterRestartText(context: Context, unclean: UncleanEnd): String =
         context.getString(R.string.stopped_restart_resumed_text, at(context, unclean))
 
-    /** A recording resumed, said by the capture service once its new segment has started. */
+    /**
+     * A recording resumed, said by the capture service once its new segment has started, with whether its
+     * beep waits for the app to be opened ([ResumedBeep]).
+     */
     fun resumed(context: Context, text: String) {
-        post(context, context.getString(R.string.stopped_resumed_title), text, resume = null)
+        DisplaySettingsStore.init(context)
+        val said = ResumedBeep.noticeText(context.resources, text, DisplaySettingsStore.settings.value)
+        post(context, context.getString(R.string.stopped_resumed_title), said, resume = null)
     }
 
     /** A resume that did not start, of the recording [segment] continues, with Resume. */
