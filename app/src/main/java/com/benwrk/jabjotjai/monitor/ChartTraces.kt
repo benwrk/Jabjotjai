@@ -168,12 +168,16 @@ fun ChartTrace.rowShare(traces: List<ChartTrace>): Float = height.toFloat() / tr
 /**
  * How much waveform a chart needs read: [keepNs], what its traces would show at the slowest speed,
  * which the models keep, so a trace slowed down fills at once; and [shownNs], what they show at the
- * speeds they are at, which is all that each step of a drag reads.
+ * speeds they are at, which is all that each step of a drag reads, and what opening the monitor shows
+ * before the rest has been read.
  */
 data class ChartHistory(val keepNs: Long, val shownNs: Long) {
 
     /** How much of the end of a segment's file holds [keepNs]. */
     val keepBytes: Long get() = keepNs / 1_000_000_000L * MOST_BYTES_PER_SECOND
+
+    /** How much of the end of a segment's file holds [shownNs]. */
+    val shownBytes: Long get() = shownNs / 1_000_000_000L * MOST_BYTES_PER_SECOND
 
     companion object {
         /** More than a segment's file takes: the reference recordings take up to 10.5 kB a second. */

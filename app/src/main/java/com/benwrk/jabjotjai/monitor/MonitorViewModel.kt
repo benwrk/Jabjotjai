@@ -51,9 +51,9 @@ data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long,
  *
  * One instance shows the running recording: the activity's default view model. At live, the
  * waveforms come from its own tail of the running segment's file, which starts near the end of the
- * file so a sweep fills at once, and everything that depends on the whole file (connection, heart
- * rate, battery, gaps, beats) comes from [Capture.live], read from the first line by the capture
- * service.
+ * file so a sweep fills at once ([liveWaves]), and everything that depends on the whole file
+ * (connection, heart rate, battery, gaps, beats) comes from [Capture.live], read from the first line
+ * by the capture service.
  *
  * Another, made by [VIEWER_FACTORY], plays back a finished recording given to [view]
  * (`docs/spec.md` 0.8 item 11): it reads every segment first, then shows it from its start, paused,
@@ -267,13 +267,8 @@ class MonitorViewModel private constructor(application: Application, private val
     private suspend fun follow(file: File, history: ChartHistory) {
         // An error from when the monitor was last on screen; reading starts again.
         mutableReadError.value = null
-        val model = MonitorModel(history.keepNs)
         try {
-            model.setHeader(awaitHeader(file))
-            RawReader(file).followWithEnds(RawReader.Start.NearEnd(history.keepBytes)).collect { followed ->
-                // Shown once everything written so far has been read, so the sweep fills at once.
-                if (followed is RawReader.Line) model.accept(followed.decoded) else mutableSnapshot.value = model.snapshot()
-            }
+            liveWaves(file, awaitHeader(file), history.keepNs, history.shownBytes, history.keepBytes).collect { mutableSnapshot.value = it }
         } catch (e: IOException) {
             showReadError(e)
         }
