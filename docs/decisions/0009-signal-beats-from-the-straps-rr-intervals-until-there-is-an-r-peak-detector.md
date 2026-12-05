@@ -9,6 +9,10 @@ date: 2026-11-27
 
 # 0009 — Signal beats from the strap's R-R intervals until the app has an R-peak detector
 
+Changed 2026-11-27, with no entry of its own: since commit `e72fe24` the beep can also sound in the
+background, until the recording stops, where the user turns that on (`docs/spec.md` 0.1 item 2), not
+only while the monitor is on screen. Decision `0056` keeps it sounding there on Android 17.
+
 ## Context
 
 The monitor beeps and flashes a heart at each beat, as a bedside monitor does. Something has to

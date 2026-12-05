@@ -449,7 +449,7 @@ private fun MainEntry(
 }
 
 /**
- * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 7), and for
+ * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 9), and for
  * how long, then its sensor, how it ended, its size and its interruptions, with what it lost in
  * amber: its interruptions, a missing beginning, and nothing recorded where [nothingRecorded]. Never
  * its files (decision `0022`). A tap does [onOpen] and holding it
@@ -512,7 +512,7 @@ internal fun RecordingRow(
 
 /**
  * When [recording] ran, from [started] to its last moment, in the device's time format (`docs/spec.md`
- * 0.9 item 7): "17:44–17:46". One that ended on a later day than it started, as Main's days are
+ * 0.9 item 9): "17:44–17:46". One that ended on a later day than it started, as Main's days are
  * counted, has the number of days raised after the end, as a flight's arrival does: "23:50–01:10⁺¹".
  * A screen reader hears it in words, "23:50 to 01:10 the next day", never the dash or "plus one".
  */
