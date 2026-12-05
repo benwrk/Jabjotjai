@@ -50,18 +50,28 @@ class ResumedBeepWordsTest {
         assertEquals(resumed, ResumedBeep.noticeText(resources, resumed, inBackground, sdkInt = 36))
     }
 
-    /** As posted: the words the notice is given, and what it adds from the settings of the device it runs on. */
+    /**
+     * As posted: the words the notice is given, and what it adds from the settings of the device it runs on.
+     *
+     * Each notice is posted after the one before is cancelled, so it is never an update. From Android 17
+     * the app's own NotificationManager drops an update to a notification it has posted when updates come
+     * faster than 5 a second (`MAX_NOTIFICATION_UPDATE_RATE`, `discardNotify`, SDK 37 source, read
+     * 2026-12-05), and an update right after the first, following other tests' notices, was dropped so:
+     * the notice kept the first text, and the test failed though the app had asked for the second.
+     */
     @Test
     fun theNoticeAsPostedSaysItOnThisDeviceWhileTheBeepIsOnInTheBackground() {
         DisplaySettingsStore.init(context)
         val before = DisplaySettingsStore.settings.value
         try {
             DisplaySettingsStore.update { it.copy(beep = true, beepInBackground = true) }
+            StoppedNotification.cancel(context)
             StoppedNotification.resumed(context, resumed)
             val waits = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) " Its beep stays silent until the app has been opened." else ""
             assertEquals(resumed + waits, awaitNotice { it.startsWith(resumed) })
 
             DisplaySettingsStore.update { it.copy(beepInBackground = false) }
+            StoppedNotification.cancel(context)
             StoppedNotification.resumed(context, resumed)
             assertEquals(resumed, awaitNotice { it == resumed })
         } finally {
