@@ -22,6 +22,7 @@ import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.monitor.JUMP_NS
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.paused
@@ -103,19 +104,33 @@ class MonitorPlaybackTest {
     @Test
     fun nothingIsReadForTheMonitorWhileItIsNotOnScreen() = onTheMonitor {
         val monitor = viewModel()
+        // Without the beep set to go on in the background, which would keep the past played behind Main.
+        onMain { monitor.updateDisplaySettings { it.copy(beepInBackground = false) } }
         fun assertNothingRead(where: String) {
             SystemClock.sleep(SETTLE_MS)
             val waves = monitor.snapshot.value
+            val past = monitor.shown.value
             val recorded = Capture.live.value
             SystemClock.sleep(3 * SETTLE_MS)
             assertNotSame("the recording goes on $where", recorded, Capture.live.value)
             assertSame("read for the monitor $where", waves, monitor.snapshot.value)
+            assertSame("the past played for the monitor $where", past, monitor.shown.value)
         }
 
         fun awaitWaves(whenever: String) = await("what has just arrived, $whenever") {
             monitor.snapshot.value.ecgTiming?.takeIf { SystemClock.elapsedRealtimeNanos() - it.receivedMonoNs < 2_000_000_000L }
         }
+
+        // The live waveforms are read all the while, the past only while it is played.
+        fun awaitPastPlayed(whenever: String) {
+            val before = monitor.shown.value
+            await("the past played, $whenever") {
+                monitor.shown.value.takeIf { it !== before && it.past != null && it.playback is Playback.Past && !it.playback.paused }
+            }
+        }
         awaitWaves("on opening the monitor")
+        onMain { monitor.jump(-JUMP_NS) }
+        awaitPastPlayed("15 s back")
 
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         await("Main") { find(context.getString(R.string.main_live_mark)) }
@@ -124,12 +139,14 @@ class MonitorPlaybackTest {
         // click (an emulator, 2026-12-05), Main having redrawn its card each second since.
         click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
         awaitWaves("on opening it again")
+        awaitPastPlayed("on opening it again")
 
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
         await("the app to leave the screen") { inStage(Stage.STOPPED) }
         assertNothingRead("in the background")
         context.startActivity(Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         awaitWaves("on coming back to the app")
+        awaitPastPlayed("on coming back to the app")
     }
 
     /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
