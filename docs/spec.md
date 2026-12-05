@@ -741,9 +741,10 @@ device:
 
 ## 0.13: the next version
 
-Built on 2026-12-05 and not yet released. Each item says where it was seen: on an emulator
-(API 37) and in tests, not yet on the test phone. Items 9, 11, 13 and 15 rest on decision `0058`,
-and items 23, 24 and 28 on decision `0054`, both still Proposed (`docs/backlog.md`).
+Built on 2026-12-05 and not yet released. None of it has yet been tried on the test phone. An item
+that says no more about where it was seen was seen in tests, on the JVM or on an emulator
+(API 37). Items 9, 11, 13 and 15 rest on decision `0058`, and items 23, 24 and 28 on decision
+`0054`, both still Proposed (`docs/backlog.md`).
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
