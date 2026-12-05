@@ -33,7 +33,10 @@ What the sources say, read 2026-12-05:
 ## Decision
 
 - **Opening and closing a page follow Material 3's horizontal shared axis**, with the values of its
-  1.6.0-alpha02, so the library's own can replace them once it is stable.
+  1.6.0-alpha02, so the library's own can replace them once it is stable. One value differs: as a page
+  closes, Material draws the page returned to underneath (`BackwardTargetContentZIndex = -10f`), and
+  here it is on top. The closing one fades out within 140 ms but slides on unseen for longer, and
+  drawn over the other it kept the taps meant for that one from reaching it.
 - **A back gesture follows Android's full-screen surface.** Past about a tenth of the way, the page
   it leads to is what shows.
 - **The pages are a stack, and Back closes the top one** (`PageStack`), so what the gesture previews

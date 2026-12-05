@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -17,12 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -49,7 +52,7 @@ class PageHostTest {
     private var stack by mutableStateOf(PageStack().opened(Page.Bin))
     private val composed = mutableSetOf<Page>()
     private var backs = 0
-    private var taps = 0
+    private val tapped = mutableListOf<Page>()
     private var binTakesBack by mutableStateOf(false)
 
     private fun show() {
@@ -66,11 +69,15 @@ class PageHostTest {
                     onDispose { composed -= page }
                 }
                 if (page == Page.Bin) BackHandler(enabled = binTakesBack) { binTakesBack = false }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Button(onClick = {
-                        taps++
-                        stack = if (page == Page.Main) stack.opened(Page.Bin) else stack.closed(page)
-                    }) { Text(page.key) }
+                // Main's button is at the top and any other page's at the bottom, so each tap is meant for one page.
+                Box(Modifier.fillMaxSize(), contentAlignment = if (page == Page.Main) Alignment.TopCenter else Alignment.BottomCenter) {
+                    Button(
+                        onClick = {
+                            tapped += page
+                            stack = if (page == Page.Main) stack.opened(Page.Bin) else stack.closed(page)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(page.key) }
                 }
             }
         }
@@ -183,25 +190,25 @@ class PageHostTest {
     }
 
     @Test
-    fun aPageOnItsWayOutTakesNoTouch() {
+    fun onlyThePageTheAppIsOnTakesTouches() {
         stack = PageStack()
         show()
         rule.mainClock.autoAdvance = false
-        rule.onRoot().performTouchInput { click() }
-        rule.mainClock.advanceTimeBy(50)
-        assertEquals(1, taps)
+        tapMainsButton()
+        assertEquals(listOf<Page>(Page.Main), tapped)
         assertEquals(setOf(Page.Main, Page.Bin), composed)
+        // Main is on its way out, under the bin, which holds nothing where Main's button is.
+        tapMainsButton()
+        assertEquals(listOf<Page>(Page.Main), tapped)
 
-        // Back at once: the bin is drawn over Main until it has gone, and a second tap would reach it.
+        // Once the bin has opened and Back closes it, Main takes a tap though the bin has not gone yet.
+        rule.mainClock.advanceTimeBy(2_000)
+        assertEquals(setOf<Page>(Page.Bin), composed)
         rule.runOnUiThread { stack = PageStack() }
-        rule.mainClock.advanceTimeBy(50)
-        rule.onRoot().performTouchInput { click() }
-        rule.mainClock.advanceTimeBy(50)
-        assertEquals(1, taps)
-
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-        assertEquals(setOf<Page>(Page.Main), composed)
+        rule.mainClock.advanceTimeBy(150)
+        assertEquals(setOf(Page.Main, Page.Bin), composed)
+        tapMainsButton()
+        assertEquals(listOf<Page>(Page.Main, Page.Main), tapped)
     }
 
     /** As the monitor's lock and a selection are kept as the device is turned. */
@@ -216,5 +223,10 @@ class PageHostTest {
         kept.clear()
         restoration.emulateSavedInstanceStateRestore()
         rule.runOnIdle { assertEquals(3, kept.getValue(Page.Bin).intValue) }
+    }
+
+    private fun tapMainsButton() {
+        rule.onRoot().performTouchInput { click(topCenter + Offset(0f, 20.dp.toPx())) }
+        rule.mainClock.advanceTimeBy(50)
     }
 }
