@@ -91,7 +91,7 @@ import com.benwrk.jabjotjai.ui.theme.inCells
  * @param startNs the recording's start, or null until its header has been read, or for a finished
  *   recording until its segments have been
  * @param nowNs the real time, which moves the playhead
- * @param endNs where the line ends: now for the running recording, a finished one's last line
+ * @param endNs where the line ends: now for the running recording, just after a finished one's last line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
  * @param recordingSeconds how long the recording has run, shown under the playhead's time
  */
 @Composable

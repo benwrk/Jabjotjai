@@ -37,6 +37,14 @@ sealed interface Playback {
     }
 }
 
+/**
+ * Where the timeline of a finished recording whose last line was received at [lastLineNs] ends, and
+ * playing it stops: [Sweep.DISPLAY_LATENCY_NS] after that line, since a waveform is drawn that far
+ * behind the playhead. Stopped at the last line itself, the playhead left the last second of ECG and
+ * motion never drawn.
+ */
+fun finishedEndNs(lastLineNs: Long): Long = lastLineNs + Sweep.DISPLAY_LATENCY_NS
+
 /** The moment of the recording to show at real time [nowNs]; never past a finished recording's end. */
 fun Playback.positionNs(nowNs: Long): Long = when (this) {
     Playback.Live -> nowNs

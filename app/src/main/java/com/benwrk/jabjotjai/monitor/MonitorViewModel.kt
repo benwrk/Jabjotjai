@@ -38,12 +38,15 @@ import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * A finished recording being viewed: its timeline runs from [startNs], its first segment's start,
- * to [endNs], its last line, both on its last segment's clock, which every segment is placed on
- * (see [clockShiftNs]); [read] is how far reading its segments has got, and once read, what was
- * read (see [readRecordingTrends]).
+ * A finished recording being viewed: it runs from [startNs], its first segment's start, to [endNs],
+ * its last line, both on its last segment's clock, which every segment is placed on (see
+ * [clockShiftNs]); [read] is how far reading its segments has got, and once read, what was read
+ * (see [readRecordingTrends]).
  */
-data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long, val read: EarlierTrends)
+data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long, val read: EarlierTrends) {
+    /** Where its timeline ends and playing it stops: a moment after its last line, when the waveforms have drawn all of it (see [finishedEndNs]). */
+    val timelineEndNs: Long get() = finishedEndNs(endNs)
+}
 
 /**
  * Feeds the monitor screen from raw files. It never receives data from the capture service
@@ -155,8 +158,8 @@ class MonitorViewModel private constructor(application: Application, private val
                 mutableSnapshot.value = MonitorSnapshot.EMPTY
                 mutableReadError.value = null
                 // A finished recording is never live: it waits at its start, paused, while it is read.
-                val viewing = mutableViewing.value
-                player.open(if (source is Source.Finished && viewing != null) Playback.finished(viewing.startNs, viewing.endNs, nowNs()) else Playback.Live)
+                val viewing = mutableViewing.value?.takeIf { source is Source.Finished }
+                player.open(viewing?.let { Playback.finished(it.startNs, it.timelineEndNs, nowNs()) } ?: Playback.Live)
                 if (source is Source.Finished) readFinished(source.recording)
             }
         }
@@ -240,7 +243,7 @@ class MonitorViewModel private constructor(application: Application, private val
         }
         val viewing = mutableViewing.value?.takeIf { it.recording.id == recording.id } ?: return
         // Read: it plays from its start, as a video does once it has loaded.
-        player.open(Playback.finished(viewing.startNs, viewing.endNs, nowNs(), paused = false))
+        player.open(Playback.finished(viewing.startNs, viewing.timelineEndNs, nowNs(), paused = false))
     }
 
     /**

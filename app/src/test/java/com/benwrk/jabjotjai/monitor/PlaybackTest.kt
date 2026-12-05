@@ -1,8 +1,12 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawReader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class PlaybackTest {
 
@@ -199,5 +203,39 @@ class PlaybackTest {
         assertEquals("live is the capture service's to beep", false, pastHeardOffScreen(heard, Playback.Live))
         assertEquals(false, pastHeardOffScreen(heard.copy(beepInBackground = false), past))
         assertEquals(false, pastHeardOffScreen(heard.copy(beep = false), past))
+    }
+
+    private val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+
+    /**
+     * A waveform is drawn [Sweep.DISPLAY_LATENCY_NS] behind the playhead, so a finished recording's
+     * playhead stopped at its last line left about its last second of ECG and motion never drawn:
+     * 0.68 to 0.97 s of the reference recordings that end while they still receive.
+     */
+    @Test
+    fun atTheEndOfAFinishedRecordingsTimelineTheWaveformsHaveDrawnItsLastSamples() {
+        var checked = 0
+        for (file in reference.walk().filter { it.name.endsWith(".jsonl") }.sorted()) {
+            val model = MonitorModel()
+            var lastLineNs = Long.MIN_VALUE
+            RawReader(file).lines().use { lines ->
+                for (line in lines) {
+                    val decoded = line.decoded
+                    model.accept(decoded)
+                    (decoded as? RawLine.Record)?.record?.timeMonoNs()?.let { lastLineNs = maxOf(lastLineNs, it) }
+                }
+            }
+            val snapshot = model.snapshot()
+            val endNs = finishedEndNs(lastLineNs)
+            for ((name, trace, timing) in listOf(Triple("ECG", snapshot.ecg, snapshot.ecgTiming), Triple("motion", snapshot.accX, snapshot.accTiming))) {
+                if (timing == null || trace.size == 0) continue
+                checked++
+                val cursorNs = Sweep.cursorNs(timing, endNs)
+                val missedMs = (trace.tNs.last() - cursorNs) / 1_000_000
+                assertTrue("${file.name}: the last $missedMs ms of $name are past the cursor at the end", cursorNs >= trace.tNs.last())
+            }
+        }
+        // Seven of the recordings hold ECG and motion; the earliest holds neither.
+        assertEquals(14, checked)
     }
 }

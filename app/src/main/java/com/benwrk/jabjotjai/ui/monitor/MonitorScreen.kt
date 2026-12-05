@@ -240,8 +240,8 @@ private fun Monitor(
     } else {
         (earlier.value as? EarlierTrends.Read)?.segments?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
     }
-    // Where the timeline ends: now, or a finished recording's last line.
-    val timelineEndNs = viewing?.endNs ?: secondsClock.value
+    // Where the timeline ends: now, or just after a finished recording's last line.
+    val timelineEndNs = viewing?.timelineEndNs ?: secondsClock.value
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
     val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished) }
