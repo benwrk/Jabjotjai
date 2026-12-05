@@ -92,6 +92,7 @@ import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
 import com.benwrk.jabjotjai.ui.components.rememberNotificationsOff
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -153,8 +154,9 @@ fun MainScreen(
     // effect, and with it a snackbar shown from inside it.
     val started = stringResource(R.string.main_recording_started)
     val noticeScope = rememberCoroutineScope()
-    LaunchedEffect(justStarted, running != null) {
-        if (justStarted && running != null) {
+    val pageShown = LocalPageShown.current
+    LaunchedEffect(justStarted, running != null, pageShown) {
+        if (justStarted && running != null && pageShown) {
             noticeScope.launch { snackbar.showSnackbar(started) }
             onStartShown()
         }
