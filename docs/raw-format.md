@@ -61,6 +61,22 @@ says shutdown follows "within" a minute, so a short dropout may be enough. The r
 recordings agree (read 2026-12-01): each starts within hours of the default, and across the one
 reconnection among them the sensor's time ran on.
 
+## Notes for a reader
+
+What the files are seen to hold where a version's section below says less. These change no
+version's meaning.
+
+- **A file's first `ble_power` gives Bluetooth's state as the segment started**, not a switch. Each
+  segment registers for the SDK's callbacks, and the SDK answers with the current state: the
+  second line of every reference recording kept from its start is `ble_power` `on`, 3 to 39 ms
+  after the header (read 2026-12-05). Each later `ble_power` is a switch.
+- **A value of the sensor's Device Information can end in a NUL character** (`\u0000`), as the H10
+  sent it: in the reference recordings every one does but the system id, such as
+  `"5.0.0\u0000"`. Strip it before comparing.
+- **An ending note's `USER_REQUESTED` is not only Force stop.** Android also gives it when the user
+  "removed the application away from Recents", and before Android 14 for an update
+  (`ApplicationExitInfo`, SDK 37 source, read 2026-12-05).
+
 ## Where files live (not part of the schema)
 
 `files/raw/<segment>.jsonl` in the app's private storage, one file per segment of a recording
