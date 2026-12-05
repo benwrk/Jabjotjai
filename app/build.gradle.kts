@@ -164,12 +164,13 @@ abstract class NoticesAsset : DefaultTask() {
         notices.get().asFile.let { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
     }
 }
-val noticesAsset = tasks.register<NoticesAsset>("noticesAsset") {
-    notices = rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md")
-}
+val thirdPartyNotices: RegularFile = rootProject.layout.projectDirectory.file("THIRD_PARTY_NOTICES.md")
+val noticesAsset = tasks.register<NoticesAsset>("noticesAsset") { notices = thirdPartyNotices }
 androidComponents {
     onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(noticesAsset, NoticesAsset::assets) }
 }
+// A unit test reads the notices (NoticePartTest), so a change to them runs the unit tests again.
+tasks.withType<Test>().configureEach { inputs.file(thirdPartyNotices) }
 
 // The app is written in Kotlin only. The format check and the compiler's warnings cover Kotlin
 // alone, so a Java file fails the build until decision 0032 is revisited.
