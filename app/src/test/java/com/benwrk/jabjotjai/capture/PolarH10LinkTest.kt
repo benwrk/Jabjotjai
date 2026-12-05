@@ -179,6 +179,30 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
+    /** A setting's name is stored text, so it is written as `docs/raw-format.md` defines it. */
+    @Test
+    fun settingsAreWrittenUnderTheNamesTheFormatDefines() {
+        val file = File(temp.root, "segment.jsonl")
+        val writer = RawWriter.createWithSync(file, monoNs = clock::monoNs, syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})
+        val sensor = SdkLikeSensor()
+        val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), clock, scope, intakeExecutor.asCoroutineDispatcher())
+        scope.launch { link.connect() }
+        assertTrue("the ECG stream was never collected", sensor.collected.await(5, TimeUnit.SECONDS))
+        assertTrue("the accelerometer stream was never collected", sensor.accCollected.await(5, TimeUnit.SECONDS))
+        runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+
+        val settings = written(file).filterIsInstance<EventRecord>().filter { it.event == RawEvents.SETTINGS }
+        assertEquals(
+            mapOf(
+                RawStreams.ECG to mapOf("rate_hz" to 130, "bits" to 14),
+                RawStreams.ACC to mapOf("rate_hz" to 200, "bits" to 16, "range_g" to 8),
+            ),
+            settings.associate { it.stream to it.selected },
+        )
+        assertEquals(settings.map { it.selected?.keys }, settings.map { it.available?.keys })
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
     /**
      * The SDK reports a feature ready more than once on one connection, and starting heart rate again
      * on each report once lost it for a whole recording (see `PolarH10Link.startStream`), so a stream
