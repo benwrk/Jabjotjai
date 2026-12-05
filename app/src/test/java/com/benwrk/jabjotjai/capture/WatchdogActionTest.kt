@@ -41,6 +41,9 @@ class WatchdogActionTest {
     @Test
     fun nothingStoppedIsLeftAloneAndAnUnreadableEndingIsSaid() {
         assertEquals(WatchdogAction.None, WatchdogAction.of(Recovery.None, mayStart = true))
-        assertEquals(WatchdogAction.NotifyUnknown("the note cannot be read"), WatchdogAction.of(Recovery.Failed("the note cannot be read"), mayStart = true))
+        assertEquals(
+            WatchdogAction.NotifyUnknown("the note cannot be read"),
+            WatchdogAction.of(Recovery.Failed("the note cannot be read", running), mayStart = true),
+        )
     }
 }

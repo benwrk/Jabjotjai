@@ -197,17 +197,24 @@ data class UncleanEnd(val running: RunningCapture, val note: EndingNote) {
 
 /** What looking for a segment the app did not end found. */
 sealed interface Recovery {
+    /** The remembered segment it is about, or null for [None]. */
+    val running: RunningCapture?
+
     /** No remembered segment was left unfinished, or this process is capturing it. */
-    data object None : Recovery
+    data object None : Recovery {
+        override val running get() = null
+    }
 
     /** A segment that ended without its `end` record, its note written. */
-    data class Found(val unclean: UncleanEnd) : Recovery
+    data class Found(val unclean: UncleanEnd) : Recovery {
+        override val running get() = unclean.running
+    }
 
     /**
      * Whether the remembered segment ended could not be told: [message] says what could not be read
      * or written.
      */
-    data class Failed(val message: String) : Recovery
+    data class Failed(val message: String, override val running: RunningCapture) : Recovery
 }
 
 /**
@@ -259,6 +266,16 @@ object CaptureRecovery {
     fun release(context: Context, ended: Boolean) = guard.release { if (ended) RunningCaptureStore.clear(context) }
 
     /**
+     * Forgets the remembered segment if it is the one [declined], and returns whether it did. Asked
+     * of the segment remembered now, not taken from what a screen last read: the recording may have
+     * been resumed since, and forgetting the new segment would leave its own stop unnoticed. While
+     * one is being captured, nothing is forgotten.
+     */
+    fun forget(context: Context, declined: (RunningCapture) -> Boolean): Boolean = guard.unlessHeld {
+        RunningCaptureStore.load(context)?.takeIf(declined)?.let { RunningCaptureStore.clear(context) }
+    } != null
+
+    /**
      * The segment that ended uncleanly, its note written if it was not already; [Recovery.None] if
      * there is none, or while this process is running one; [Recovery.Failed] if its file or note
      * could not be read or written, so whether it ended cannot be told.
@@ -289,7 +306,7 @@ object CaptureRecovery {
 
             is Inspection.Failed -> {
                 Log.w(TAG, "cannot tell how ${running.segment} ended: ${inspected.message}")
-                Recovery.Failed(inspected.message)
+                Recovery.Failed(inspected.message, running)
             }
         }
     }

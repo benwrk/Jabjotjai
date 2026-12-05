@@ -11,7 +11,6 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
-import com.benwrk.jabjotjai.capture.RunningCaptureStore
 import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.DeletedRecording
@@ -219,20 +218,20 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /** Declines the offer to resume: the app forgets that the recording was running, and it stays listed. */
-    fun dismissRecovery() = launchIo {
-        RunningCaptureStore.clear(getApplication())
-        // Its notice, if the watchdog or a restart posted one, goes with it: its Resume would find nothing.
-        StoppedNotification.cancel(getApplication())
-        mutableRecovery.value = Recovery.None
+    fun dismissRecovery() {
+        // What is declined is what the screen shows now: this may wait behind a read of the list, with
+        // the offer still shown and its recording resumed meanwhile.
+        val declined = mutableRecovery.value
+        launchIo {
+            // Its notice, if the watchdog or a restart posted one, goes with it: its Resume would find nothing.
+            if (CaptureRecovery.forget(getApplication()) { it.segment == declined.running?.segment }) StoppedNotification.cancel(getApplication())
+            mutableRecovery.compareAndSet(declined, Recovery.None)
+        }
     }
 
     /** The offer to resume goes with the recording it would continue, whose file is leaving. */
     private fun withdrawOfferFor(recording: Recording) {
-        val offered = RunningCaptureStore.load(getApplication()) ?: return
-        if (recording.holds(offered.file)) {
-            RunningCaptureStore.clear(getApplication())
-            mutableRecovery.value = Recovery.None
-        }
+        if (CaptureRecovery.forget(getApplication()) { recording.holds(it.file) }) mutableRecovery.value = Recovery.None
     }
 
     private fun readAll() {
