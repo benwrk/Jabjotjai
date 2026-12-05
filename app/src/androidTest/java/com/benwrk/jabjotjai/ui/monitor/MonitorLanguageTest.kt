@@ -29,12 +29,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Calendar
 import java.util.Locale
 
 /**
- * The monitor's bars in a language written from right to left in digits the app's font does not have,
- * as on the test phone set to Arabic, Egypt, on 2026-12-01. Run on a device or an emulator; CI runs
- * only the unit tests.
+ * The monitor's bars, the viewer's among them, in a language written from right to left in digits the
+ * app's font does not have, as on the test phone set to Arabic, Egypt, on 2026-12-01. Run on a device or
+ * an emulator; CI runs only the unit tests.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorLanguageTest {
@@ -62,6 +63,8 @@ class MonitorLanguageTest {
             ) {
                 MonitorText(height = 800.dp) {
                     Column(Modifier.requiredWidth(411.dp)) {
+                        // Seen on an emulator in Arabic (Egypt) on 2026-12-05 as "Viewing 30م 11:02 ,2026/11/".
+                        ViewingBar(startWallMs = NOVEMBER_30_MS, unreadable = 2, onBack = {})
                         MonitorTopBar(
                             sensorId = "A1B2C3D4",
                             sensorName = "Polar H10 A1B2C3D4",
@@ -99,8 +102,9 @@ class MonitorLanguageTest {
 
         val shown = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text.trim() }
-        // The sensor's battery, and under the playhead's time how long the recording has run.
-        assertTrue("$shown", "87%" in shown && "0:01:00" in shown)
+        // The sensor's battery, under the playhead's time how long the recording has run, and the viewer's
+        // title with the date the recording started.
+        assertTrue("$shown", "87%" in shown && "0:01:00" in shown && shown.any { it.startsWith("Viewing 30") })
         // What a screen reader is told, in place of what is shown, keeps to the same digits.
         val told = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
@@ -116,5 +120,8 @@ class MonitorLanguageTest {
 
     private companion object {
         const val MINUTE_NS = 60_000_000_000L
+
+        /** 2026-11-30 at 23:02 in the device's time zone, when the reference recording seen in Arabic started. */
+        val NOVEMBER_30_MS = Calendar.getInstance().apply { set(2026, 10, 30, 23, 2, 0) }.timeInMillis
     }
 }

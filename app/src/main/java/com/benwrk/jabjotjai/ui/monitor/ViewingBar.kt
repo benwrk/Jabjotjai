@@ -38,7 +38,10 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val timeSettings = rememberTimeSettings()
-    val (date, time) = remember(context, startWallMs, timeSettings) { RecordingText.date(context, startWallMs) to RecordingText.time(context, startWallMs) }
+    val (date, time) = remember(context, startWallMs, timeSettings) {
+        // Without the marks that would turn the date round in the monitor's left-to-right line (see MonitorText).
+        RecordingText.date(context, startWallMs).withoutDirectionMarks() to RecordingText.time(context, startWallMs).withoutDirectionMarks()
+    }
     val title = stringResource(R.string.monitor_viewing, date, time)
     Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         // As tall as every other target on the monitor's bars: Material keeps 48 dp clear around a text button,

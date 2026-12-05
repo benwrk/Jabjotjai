@@ -333,10 +333,7 @@ private fun clockFormat(context: Context): SimpleDateFormat {
  * marks that a language written from right to left puts around a date's parts, which turned its order
  * round between the bar's other numbers.
  */
-private fun String.unbroken(): String = filterNot { it in DIRECTION_MARKS }.map { if (Character.isSpaceChar(it)) '\u00A0' else it }.joinToString("")
-
-/** Left-to-right mark, right-to-left mark, Arabic letter mark. */
-private const val DIRECTION_MARKS = "\u200E\u200F\u061C"
+private fun String.unbroken(): String = withoutDirectionMarks().map { if (Character.isSpaceChar(it)) '\u00A0' else it }.joinToString("")
 
 /** The most characters [format] takes: every month, a one- and a two-digit day, and two-digit hours. */
 private fun widestTime(format: SimpleDateFormat): Int {

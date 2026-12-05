@@ -20,7 +20,9 @@ import java.util.Locale
  * The monitor's bars and chart, [content], laid out by what they can follow of the device's settings:
  *
  * - **Direction:** left to right in every language, since the traces, and so the timeline, run that way.
- * - **Digits:** 0 to 9 in every language. The font that ships with the app, which keeps the numbers from
+ *   A date written for a language read from right to left comes with marks that turn its parts round in a
+ *   line read from left to right, so the monitor writes its dates without them (see [withoutDirectionMarks]).
+ * - **Digits:**0 to 9 in every language. The font that ships with the app, which keeps the numbers from
  *   shifting as they change, has no others, so a number in others was drawn in another font, beside
  *   numbers that were not.
  * - **Text size:** the device's, but on a screen as low as a phone's on its side no more than
@@ -60,6 +62,16 @@ internal fun monitorFontScale(device: Float, height: Dp): Float = if (height < L
 /** This language and region, with its numbers written in the digits 0 to 9. */
 internal fun Locale.withWesternDigits(): Locale =
     if (DecimalFormatSymbols.getInstance(this).zeroDigit == '0') this else Locale.Builder().setLocale(this).setUnicodeLocaleKeyword("nu", "latn").build()
+
+/**
+ * This without the marks that set the direction of what is around them. Arabic (Egypt) puts a
+ * right-to-left mark after a date's day and month, and in the monitor's left-to-right line that turned
+ * the date round: "Viewing 30م 11:02 ,2026/11/" (an emulator, 2026-12-05).
+ */
+internal fun String.withoutDirectionMarks(): String = filterNot { it in DIRECTION_MARKS }
+
+/** Left-to-right mark, right-to-left mark, Arabic letter mark. */
+private const val DIRECTION_MARKS = "‎‏؜"
 
 /**
  * Below this a screen is as low as a phone's on its side: Android's compact height, which holds "99.78%

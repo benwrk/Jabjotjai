@@ -42,6 +42,14 @@ class MonitorTextTest {
         }
     }
 
+    /** The viewer's title as Arabic (Egypt) wrote it, which the monitor's left-to-right line turned round. */
+    @Test
+    fun aDateLosesTheMarksThatTurnItRoundAndNothingElse() {
+        assertEquals("30/11/2026, 11:02 م", "30‏/11‏/2026, 11:02 م".withoutDirectionMarks())
+        assertEquals("", "‎‏؜".withoutDirectionMarks())
+        assertEquals("Nov 30, 2026", "Nov 30, 2026".withoutDirectionMarks())
+    }
+
     @Test
     fun theCalibrationPulseStaysUnderALabelOfAnyHeight() {
         val room = pulseRoom(height = 100f, labelBottom = 40f, gap = 2f)!!
