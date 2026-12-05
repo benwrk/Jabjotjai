@@ -1,7 +1,9 @@
 package com.benwrk.jabjotjai.capture
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -10,6 +12,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * recording a `stream_error` and trying again.
  */
 internal class SegmentWriteFailed(override val cause: Exception) : Exception(cause)
+
+/**
+ * A stream's flow in the SDK failing, for [cause]. Never a cancellation, as the SDK's own failures
+ * are (see [reasonOf]): passed on as they come, they would read as the collector being cancelled.
+ */
+internal class StreamFailed(override val cause: Exception) : Exception(cause)
 
 /** Runs [write], turning any failure of it into a [SegmentWriteFailed]. */
 internal inline fun <T> stored(write: () -> T): T = try {
@@ -48,11 +56,13 @@ internal suspend fun keepStreaming(
             attempt()
             ENDED_WITHOUT_ERROR
         } catch (e: CancellationException) {
-            throw e
+            // The SDK can fail a call with one too, as with a time limit of its own.
+            currentCoroutineContext().ensureActive()
+            reasonOf(e)
         } catch (e: SegmentWriteFailed) {
             throw e.cause
         } catch (e: Exception) {
-            e.toString()
+            reasonOf(e)
         }
         if (!wanted()) return
         onError(error)
@@ -67,3 +77,19 @@ internal const val ENDED_WITHOUT_ERROR = "the stream ended without an error"
 internal const val FIRST_PAUSE_MS = 1_000L
 internal const val LONGEST_PAUSE_MS = 60_000L
 internal const val SETTLED_MS = 60_000L
+
+/**
+ * Why a stream failed, as the raw file says it: [error] and what caused it, down to the first cause.
+ * The SDK fails every stream with the same `CancellationException`, "Channel closed due to error",
+ * and keeps the reason as its cause (`ChannelUtils.postError`, SDK 9.0.0, read from its bytecode on
+ * 2026-12-05). An exception that only wraps its cause, with no words of its own, is left out.
+ */
+internal fun reasonOf(error: Throwable): String = generateSequence(error) { it.cause }
+    .take(MOST_CAUSES)
+    .filter { it.cause == null || it.message != it.cause.toString() }
+    .map { it.toString() }
+    .distinct()
+    .joinToString(", caused by ")
+
+/** A chain of causes can lead back to itself, so only this many are followed. */
+private const val MOST_CAUSES = 10

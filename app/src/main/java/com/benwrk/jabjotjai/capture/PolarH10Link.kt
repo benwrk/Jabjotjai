@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
@@ -193,13 +194,24 @@ class PolarH10Link(
      * [intake] does nothing else, so it keeps that buffer empty. A frame kept waiting here costs
      * memory until it is written; one dropped in the SDK is gone. The arrival is also kept for
      * [lastArrivalNs], so a stream is judged silent by when it delivered, not when it was written.
+     *
+     * A stream that fails, as each does when the connection drops, is reported to the collector as a
+     * [StreamFailed] once every frame taken before that is collected.
      */
     private fun <T> Flow<T>.stampedOnArrival(stream: String): Flow<Arrival<T>> = channelFlow {
         val taking = launch(intake) {
-            this@stampedOnArrival.collect { frame ->
-                val stamp = clock.stamp()
-                arrivedNs[stream] = stamp.monoNs
-                send(Arrival(stamp, frame))
+            try {
+                this@stampedOnArrival.collect { frame ->
+                    val stamp = clock.stamp()
+                    arrivedNs[stream] = stamp.monoNs
+                    send(Arrival(stamp, frame))
+                }
+            } catch (e: Exception) {
+                // A taking cancelled from this side has not failed: it ends by the cancellation.
+                ensureActive()
+                // Sent after the frames, through the same buffer. Thrown here it would cancel the
+                // collector instead, and the frames still waiting to be written would be lost.
+                close(StreamFailed(e))
             }
         }
         // [stop] ends the taking, not the stream: the channel then closes once what was taken is
