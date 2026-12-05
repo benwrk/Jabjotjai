@@ -16,8 +16,7 @@ import org.junit.runner.RunWith
 
 /**
  * What the monitor asks of its window: the screen kept on, and the orientation held while locked,
- * each only while asked and never once the monitor has gone. Run on a device or an emulator; CI
- * runs only the unit tests.
+ * each only while asked and never once the monitor has gone.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorWindowTest {

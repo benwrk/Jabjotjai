@@ -28,7 +28,7 @@ import java.io.File
  * A recording's row, as Main and the bin draw it (`docs/spec.md` 0.10 items 2 and 8): a tap does
  * what the row is for and holding it starts selecting, and a recording that holds nothing says so,
  * for a recording read from a raw file written here. Main's ⋮ menu and the bin's buttons are their
- * own, passed in beside the row. Run on a device or an emulator; CI runs only the unit tests.
+ * own, passed in beside the row.
  */
 @RunWith(AndroidJUnit4::class)
 class RecordingRowTest {

@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 
 /**
  * The lock layer on its own, over a button and with the lock's place at the top right, as on the
- * monitor. Run on a device or an emulator; CI runs only the unit tests.
+ * monitor.
  */
 @RunWith(AndroidJUnit4::class)
 class LockLayerTest {

@@ -45,8 +45,7 @@ import java.util.TimeZone
 
 /**
  * The monitor's top bar as it squeezed the lock on an emulator: a US English date and time, which
- * is longer than most, the default text size, and Stop and a warning beside the lock. Run on a
- * device or an emulator; CI runs only the unit tests.
+ * is longer than most, the default text size, and Stop and a warning beside the lock.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorTopBarTest {

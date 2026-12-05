@@ -23,7 +23,7 @@ import java.util.Date
 /**
  * The offer to resume says on which day the recording stopped as well as at what time, since it
  * can come the morning after a recording stopped in the night, and gives the time in the 12- or
- * 24-hour format the device is set to. Run on a device or an emulator; CI runs only the unit tests.
+ * 24-hour format the device is set to.
  */
 @RunWith(AndroidJUnit4::class)
 class ResumeOfferTest {
