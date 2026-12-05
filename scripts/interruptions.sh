@@ -18,7 +18,8 @@
 # InterruptedRecordingFilesTest reads them. What keeps a night's recording going, its wake lock and
 # the watchdog's alarm, is looked for in what the operating system says it holds.
 #
-# Only POSIX sh, grep, sed and tr features, so it behaves the same under Git for Windows and Linux.
+# Only POSIX sh, grep, sed and tr features, and date's +%s and timeout from GNU coreutils, which Git
+# for Windows has as Linux does, so it behaves the same under both.
 # The checks rely on `adb shell` exiting with the status of the command it ran, as platform-tools
 # 37.0.3 did on 2026-11-29 (`adb shell false` gave 1, `adb shell exit 3` gave 3).
 
@@ -36,7 +37,12 @@ files=/data/data/$package/files
 out=app/build/interruptions
 adb_tool=${ANDROID_HOME:+$ANDROID_HOME/platform-tools/}adb
 
-adb() { "$adb_tool" -s "$serial" "$@"; }
+# Each adb command is given at most two minutes. After `adb reboot`, an emulator that adb still listed
+# as a device left `adb shell` waiting without end, and stayed offline after `adb reconnect` (API 37,
+# on console port 5588, which its log warned is outside adb's usual range, 2026-12-05; mechanism
+# unconfirmed). That would have held the run until something outside it ended it, where a command
+# cut short fails like any other, and the wait it is part of runs out.
+adb() { timeout 120 "$adb_tool" -s "$serial" "$@"; }
 die() { explained=1; printf 'interruptions: %s\n' "$*" >&2; exit 1; }
 say() { step=$*; printf 'interruptions: %s\n' "$*"; }
 step='checking the emulator'
@@ -51,17 +57,19 @@ shell() {
     [ -z "$output" ] || printf '%s\n' "$output" | tr -d '\r'
 }
 
-# Waits up to $1 seconds for the command after it to succeed.
-wait_for() {
-    seconds=$1
+# Waits up to $1 seconds for the command after it to succeed, by the clock rather than by counting
+# tries, so a command that is slow to answer cannot stretch the wait. The function's body runs in a
+# subshell, so a wait inside the command, as bounds_of has, keeps its deadline to itself: sharing one
+# variable, the inner wait set the outer one back on every try, and a check that never succeeded,
+# such as for a Resume that never showed, waited for ever.
+wait_for() (
+    deadline=$(($(date +%s) + $1))
     shift
-    while [ "$seconds" -gt 0 ]; do
-        if "$@"; then return 0; fi
+    until "$@"; do
+        [ "$(date +%s)" -lt "$deadline" ] || return 1
         sleep 1
-        seconds=$((seconds - 1))
     done
-    return 1
-}
+)
 
 segments() { shell ls -t "$files/raw" 2> /dev/null | grep '\.jsonl$' | sed 's/\.jsonl$//' || true; }
 newest_segment() { segments | head -n 1; }
@@ -113,7 +121,7 @@ dump_screen() {
 # The bounds, "left top right bottom", of the first element on screen whose attribute $1 is $2, as
 # UI Automator's dump of the screen places it; nothing when there is none.
 bounds_of() {
-    wait_for 10 dump_screen || return
+    wait_for 30 dump_screen || return
     shell cat /sdcard/interruptions.xml | tr '>' '\n' |
         sed -n "s/.* $1=\"$2\".* bounds=\"\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]\".*/\1 \2 \3 \4/p" | head -n 1
 }
@@ -134,7 +142,7 @@ shows_card() { [ -n "$(bounds_of content-desc Jabjotjai)" ]; }
 # places it once it shows it. From the card's centre it never dismissed the card (API 37, 0 in 5).
 swipe_card_up() {
     duration=$1
-    wait_for 10 shows_card || die "recent apps does not show the app's card"
+    wait_for 30 shows_card || die "recent apps does not show the app's card"
     sleep 1
     card=$(bounds_of content-desc Jabjotjai)
     [ -n "$card" ] || die "the app's card left recent apps before the swipe"
@@ -221,7 +229,7 @@ wait_for 10 says_it_stopped || die "the watchdog did not say that $second stoppe
 has_ending_note "$second" || die "the watchdog wrote no ending note for $second"
 say "opening the app, which offers to resume"
 shell am start -n "$package/.MainActivity" > /dev/null
-wait_for 20 offers_to_resume || die "opening the app did not offer to resume $second"
+wait_for 60 offers_to_resume || die "opening the app did not offer to resume $second"
 tap_text Resume
 wait_for 20 newer_segment_than "$second" || die "Resume did not start a segment"
 printf '%s USER_REQUESTED\n' "$second" >> "$expected"
@@ -251,7 +259,7 @@ shell input keyevent KEYCODE_APP_SWITCH
 # emulator on 2026-12-01, 200 and 300 ms dismissed it 6 times in 6, and 400 to 1000 ms never (0 in
 # 8). Mechanism unconfirmed.
 swipe_card_up 300
-if ! wait_for 5 not_in_recents; then
+if ! wait_for 10 not_in_recents; then
     printf 'interruptions: the card stayed; swiping it again, more slowly\n'
     swipe_card_up 600
     # On GitHub's runner neither swipe dismissed the card (API 36, 2026-12-01), where on a local
@@ -259,7 +267,7 @@ if ! wait_for 5 not_in_recents; then
     # recent apps settling on a page after each touch, as if it took the touch for a scroll
     # (mechanism unconfirmed). Clear all removes the app's task too, as a user can, so the checks
     # below still apply; the log says when it is used.
-    if ! wait_for 5 not_in_recents; then
+    if ! wait_for 10 not_in_recents; then
         printf 'interruptions: the card stayed again; removing it with Clear all instead\n'
         tap_clear_all
         wait_for 10 not_in_recents || die "neither a swipe nor Clear all removed the app from recent apps"
@@ -272,7 +280,7 @@ has_ending_note "$fourth" && die "swiping the app away ended $fourth"
 # Moved on every minute while the recording runs; left where it was, it would go off during it, and
 # never again.
 say "waiting for it to move its watchdog's alarm on"
-wait_for 75 watchdog_moved_from "$watched" || die "the recording does not move its watchdog's alarm on"
+wait_for 90 watchdog_moved_from "$watched" || die "the recording does not move its watchdog's alarm on"
 
 say "restarting the device"
 # Kept because the restart empties it.
