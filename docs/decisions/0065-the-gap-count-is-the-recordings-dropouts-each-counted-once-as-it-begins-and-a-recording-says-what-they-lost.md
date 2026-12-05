@@ -76,7 +76,12 @@ no word for its causes: an interruption and a dropout are found, counted and fix
   received one, rather than until its header.
 - **Not counted**: samples lost while a stream stayed connected, a stream that falls silent while
   connected (decision `0028`, which stays as it was: a silence may end with every sample arriving
-  late), and the wait for a recording's first frame after Start.
+  late), the wait for a recording's first frame after Start, and a stream that never delivered in
+  its segment while another did, such as ECG found unavailable from a resumed segment's start with
+  heart rate going on (decision `0057`): no gap opens for a stream that has not delivered
+  (`SegmentCapture.openGap`). A silent stream that is started again, after 20 s silent while
+  another delivers (decision `0057`), is written as a `stream_error` and gets a gap from its last
+  frame, as a stream that fails does, so that one is a dropout, its silence included.
 - **Each finished segment's dropouts are counted once**, by reading its whole file, and the count is
   kept in the app's cache (`cache/dropouts/<segment>.dropouts.json`), used only while the file has
   the length it had when counted and the counting rules have not changed. Android "will automatically
@@ -144,4 +149,7 @@ details and the page, and end an interruption at the next header again. The kept
   says it is not a gap; whether samples were lost in it is read from the sensor timestamps either side.
 - Whether the wait for a recording's first frame after Start counts as time not recorded, as it now
   does after a resume.
+- Whether a stream that never delivers in a segment while another does counts as time not recorded:
+  a resumed segment whose heart rate comes back but whose ECG stays unavailable for hours says an
+  interruption of a few seconds and no dropout.
 - The words "dropped out 2 times" and "Dropouts", which are the owner's to judge.

@@ -94,8 +94,10 @@ data class DropoutState(val count: Int = 0, val delivered: Set<String> = emptySe
  * The time a dropout lost runs from the last frame before it of the first stream to go out to the
  * first frame after it of the last to come back, so streams out together are counted once, and one
  * still going on runs to whatever time [lostNs] is asked for. A stream that falls silent while
- * connected is not a gap (decision `0028`), and neither is the wait for a segment's first frame (see
- * [Recording.interruptedMs]), so neither is counted here.
+ * connected is not a gap (decision `0028`) until it is started again (decision `0057`), whose
+ * `stream_error` opens a gap from its last frame, so that silence is part of the dropout it begins.
+ * Neither a silence that ends by itself, nor the wait for a segment's first frame (see
+ * [Recording.interruptedMs]), nor a stream that never delivered in the segment, is counted here.
  *
  * Not thread-safe: one reader feeds it.
  */
