@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.recordings
 
 import android.content.Context
 import java.io.File
+import java.io.IOException
 
 /**
  * Where the app keeps recordings, in its private storage: raw files in `files/raw/`
@@ -17,3 +18,16 @@ object RecordingStorage {
 
     fun bin(context: Context): RecordingBin = RecordingBin(rawDirectory(context), File(context.filesDir, BIN_DIRECTORY))
 }
+
+/**
+ * The files in [directory] that [accept] takes, or none if [directory] does not exist, as before the
+ * first recording. `File.listFiles` returns null "if this abstract pathname does not denote a
+ * directory, or if an I/O error occurs" (SDK 37 source, `java/io/File.java`, read 2026-12-05), so a
+ * directory that is there but cannot be listed throws here rather than reading as empty: nothing
+ * that moves or deletes recordings may take a failed listing for a folder with nothing in it.
+ *
+ * @throws IOException if [directory] exists but cannot be listed
+ */
+internal fun filesIn(directory: File, accept: (File) -> Boolean = { true }): List<File> =
+    directory.listFiles { file -> accept(file) }?.toList()
+        ?: if (directory.exists()) throw IOException("cannot list the files in $directory") else emptyList()

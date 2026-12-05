@@ -54,7 +54,8 @@ class RecordingBin(
      * again. It counts as deleted at [deletedWallMs]: now, or for the Undo of a restore, when it
      * first went to the bin, so its 30 days run on as before.
      *
-     * @throws IOException if a file cannot be moved; those already moved stay in the bin
+     * @throws IOException if a directory cannot be listed, or a file cannot be moved; those already
+     *   moved stay in the bin
      */
     fun delete(recording: Recording, deletedWallMs: Long = nowWallMs()): DeletedRecording {
         val directory = directoryFor(recording)
@@ -70,25 +71,31 @@ class RecordingBin(
         return read(directory)
     }
 
-    /** What the bin holds, the most recently deleted first. */
+    /** What the bin holds, the most recently deleted first. @throws IOException if the bin cannot be listed */
     fun list(): List<DeletedRecording> =
-        binDirectory.listFiles { file -> file.isDirectory }.orEmpty().map(::read).sortedByDescending { it.deletedWallMs }
+        filesIn(binDirectory) { it.isDirectory }.map(::read).sortedByDescending { it.deletedWallMs }
 
     /** When [deleted] is deleted permanently: [keepMs] after it went to the bin. */
     fun keptUntilWallMs(deleted: DeletedRecording): Long = deleted.deletedWallMs + keepMs
 
     /**
      * Moves [deleted]'s files back where they were. Nothing is written over: if any of them is
-     * already in the raw directory, nothing is moved.
+     * already in the raw directory, nothing is moved. Afterwards only its note is deleted, then the
+     * directory itself, which fails while anything is left in it: a file the listing missed stays
+     * in the bin rather than being deleted with the directory.
      *
-     * @throws IOException if a file is already there or cannot be moved back
+     * @throws IOException if its directory cannot be listed, a file is already there or cannot be
+     *   moved back, or anything is left in the bin
      */
     fun restore(deleted: DeletedRecording) {
-        val files = deleted.directory.listFiles { file -> file.isFile && file.name != NOTE }.orEmpty().sortedBy { it.name }
+        val directory = deleted.directory
+        val files = filesIn(directory) { it.isFile && it.name != NOTE }.sortedBy { it.name }
         files.map { File(rawDirectory, it.name) }.firstOrNull { it.exists() }?.let { throw IOException("${it.name} is already among the recordings") }
         if (!rawDirectory.isDirectory && !rawDirectory.mkdirs()) throw IOException("cannot make $rawDirectory")
         for (file in files) move(file, File(rawDirectory, file.name))
-        deleteDirectory(deleted.directory)
+        val note = File(directory, NOTE)
+        if (note.exists() && !note.delete()) throw IOException("cannot delete $note")
+        if (directory.exists() && !directory.delete()) throw IOException("$directory still holds files after the recording was restored, so it was kept")
     }
 
     /** Deletes [deleted] permanently. @throws IOException if a file cannot be deleted */
@@ -112,7 +119,7 @@ class RecordingBin(
     private fun directoryFor(recording: Recording): File {
         val continues = recording.segments.first().header.continues
         val withItsBeginning = continues?.let { segment ->
-            binDirectory.listFiles { file -> file.isDirectory }.orEmpty().firstOrNull { File(it, segment + RawFiles.SUFFIX).isFile }
+            filesIn(binDirectory) { it.isDirectory }.firstOrNull { File(it, segment + RawFiles.SUFFIX).isFile }
         }
         return withItsBeginning ?: File(binDirectory, recording.id)
     }
@@ -138,7 +145,7 @@ class RecordingBin(
     }
 
     private fun deleteDirectory(directory: File) {
-        for (file in directory.listFiles().orEmpty()) {
+        for (file in filesIn(directory)) {
             if (!file.delete()) throw IOException("cannot delete $file")
         }
         if (directory.exists() && !directory.delete()) throw IOException("cannot delete $directory")
@@ -155,8 +162,10 @@ class RecordingBin(
         /**
          * The files of [segment] in [directory]: its raw file and anything beside it named after
          * it, such as its ending note.
+         *
+         * @throws IOException if [directory] exists but cannot be listed
          */
         fun filesOf(directory: File, segment: String): List<File> =
-            directory.listFiles { file -> file.isFile && file.name.startsWith("$segment.") }.orEmpty().sortedBy { it.name }
+            filesIn(directory) { it.isFile && it.name.startsWith("$segment.") }.sortedBy { it.name }
     }
 }

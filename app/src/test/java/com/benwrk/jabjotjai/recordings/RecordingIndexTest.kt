@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileFilter
 
 class RecordingIndexTest {
 
@@ -109,6 +110,24 @@ class RecordingIndexTest {
         val list = RecordingIndex.read(folder.root)
         assertEquals(listOf("20261127T090000Z-0001"), list.recordings.map { it.id })
         assertEquals(listOf("20261127T100000Z-0002.jsonl", "20261127T110000Z-0003.jsonl"), list.unreadable.map { it.file.name })
+    }
+
+    /**
+     * `File.listFiles` gives null for a directory that does not exist and "if an I/O error occurs"
+     * (SDK 37 source). Only the first is a raw directory with no recordings yet; the second used to
+     * read as one too, so Main said "No recordings yet".
+     */
+    @Test
+    fun aRawDirectoryThatCannotBeListedIsReportedRatherThanTakenForNoRecordings() {
+        write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), end(2000))
+        val unlistable = object : File(folder.root.path) {
+            override fun listFiles(filter: FileFilter?): Array<File>? = null
+        }
+        val list = RecordingIndex.read(unlistable)
+        assertEquals(emptyList<Recording>(), list.recordings)
+        assertEquals(listOf(folder.root.path), list.unreadable.map { it.file.path })
+
+        assertEquals(RecordingList.EMPTY, RecordingIndex.read(File(folder.root, "not made yet")))
     }
 
     @Test

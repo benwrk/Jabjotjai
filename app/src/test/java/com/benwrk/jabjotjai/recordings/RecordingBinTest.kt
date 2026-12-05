@@ -16,6 +16,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileFilter
 import java.io.IOException
 
 class RecordingBinTest {
@@ -175,5 +176,57 @@ class RecordingBinTest {
         File(deleted.directory, RecordingBin.NOTE).delete()
         deleted.directory.setLastModified(7_000L)
         assertEquals(7_000L, bin.list().single().deletedWallMs)
+    }
+
+    /**
+     * `File.listFiles` gives null "if an I/O error occurs" (SDK 37 source). A restore that could not
+     * list the recording's files in the bin used to take that for none, then delete the directory,
+     * which a second listing found full: the recording was gone from the bin and not back on Main.
+     */
+    @Test
+    fun aRestoreThatCannotListTheBinMovesAndDeletesNothing() {
+        val deleted = bin.delete(recording(first))
+        val held = contents(deleted.directory)
+        try {
+            bin.restore(DeletedRecording(FlakyDirectory(deleted.directory, failures = 1), deleted.deletedWallMs, deleted.contents))
+            fail("a restore that could not list what it restores reported success")
+        } catch (e: IOException) {
+            // Expected: the listing failed, which is said rather than taken for an empty directory.
+        }
+        val after = contents(deleted.directory)
+        assertEquals(held.keys, after.keys)
+        for (name in held.keys) assertArrayEquals(name, held.getValue(name), after.getValue(name))
+        assertEquals(setOf("$other.jsonl"), contents(raw).keys)
+    }
+
+    /** Only the note and then the empty directory are deleted, so a file the listing missed stays in the bin. */
+    @Test
+    fun aFileTheRestoreDidNotListStaysInTheBin() {
+        val deleted = bin.delete(recording(first))
+        try {
+            bin.restore(DeletedRecording(FlakyDirectory(deleted.directory, missing = "$second.jsonl"), deleted.deletedWallMs, deleted.contents))
+            fail("a restore that left a file behind reported success")
+        } catch (e: IOException) {
+            // Expected: the directory still held a file, so it was kept.
+        }
+        assertTrue(File(deleted.directory, "$second.jsonl").isFile)
+        assertTrue(File(raw, "$first.jsonl").isFile)
+    }
+
+    /**
+     * [directory], whose first [failures] listings fail with null, as `File.listFiles` reports an I/O
+     * error, and whose first listing after those leaves out the file named [missing].
+     */
+    private class FlakyDirectory(directory: File, private var failures: Int = 0, private var missing: String? = null) : File(directory.path) {
+        override fun listFiles(filter: FileFilter?): Array<File>? {
+            if (failures > 0) {
+                failures--
+                return null
+            }
+            val leftOut = missing.also { missing = null }
+            return super.listFiles(filter)?.filter { it.name != leftOut }?.toTypedArray()
+        }
+
+        override fun listFiles(): Array<File>? = listFiles(null as FileFilter?)
     }
 }

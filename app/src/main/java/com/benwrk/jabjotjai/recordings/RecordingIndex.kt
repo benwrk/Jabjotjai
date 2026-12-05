@@ -99,8 +99,16 @@ data class RecordingList(val recordings: List<Recording>, val unreadable: List<U
  */
 object RecordingIndex {
 
+    /**
+     * The recordings in [rawDirectory]. A directory that cannot be listed is itself reported as
+     * unreadable, never taken for one that holds no recordings.
+     */
     fun read(rawDirectory: File): RecordingList {
-        val files = rawDirectory.listFiles { file -> file.isFile && file.name.endsWith(RawFiles.SUFFIX) }.orEmpty().sortedBy { it.name }
+        val files = try {
+            filesIn(rawDirectory) { it.isFile && it.name.endsWith(RawFiles.SUFFIX) }.sortedBy { it.name }
+        } catch (e: IOException) {
+            return RecordingList(emptyList(), listOf(UnreadableFile(rawDirectory, e.message ?: e.toString())))
+        }
         val read = mutableListOf<Segment>()
         val unreadable = mutableListOf<UnreadableFile>()
         for (file in files) {
