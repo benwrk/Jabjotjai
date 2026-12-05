@@ -7,12 +7,14 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
@@ -45,6 +47,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -359,6 +362,30 @@ class RecordingWithFakeSensorTest {
 
         wakeAndUnlock()
         await("the heart rate once unlocked") { notificationTitle()?.takeIf(heartRate::matches) }
+        stopAndWait(file)
+    }
+
+    /**
+     * The notification as posted has what a Live Update needs, so it has no custom view (decision `0066`),
+     * on a channel that makes no sound (decision `0067`). Whether it is then promoted is the operating
+     * system's and the user's choice, so only the characteristics are asked for. The app asks for promotion
+     * from Android 16 QPR2, so on an earlier version the test is skipped.
+     */
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun theNotificationCanBeALiveUpdateOnAChannelThatMakesNoSound() {
+        assumeTrue(
+            "Live Updates are asked for from Android 16 QPR2",
+            Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1,
+        )
+        wakeAndUnlock()
+        val file = startRecording()
+        // Its readings, rather than the notification posted at the start, which says it waits.
+        await("the notification with the heart rate") { notificationTitle()?.takeIf { Regex("""\d+ bpm · .*""").matches(it) } }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val posted = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
+        assertTrue("not promotable: $posted", posted.hasPromotableCharacteristics())
+        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(CaptureService.CHANNEL_ID).importance)
         stopAndWait(file)
     }
 
