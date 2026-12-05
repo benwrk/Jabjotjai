@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0057 — The app keeps the sensor connected itself, rather than leaving it to the SDK
 
+Amends: `0028`
+
 ## Context
 
 A recording called Polar's `connectToDevice` once, as it started, and left every reconnection to the
@@ -38,6 +40,17 @@ watchdog triggered: SESSION_OPENING timed out after 30000ms, forcing disconnect"
 started more than 30 s before the strap went on could stay disconnected all night on one phone and
 not on the other, and on either, one reconnection that failed at the edge of reach was the last.
 
+Two things the SDK does not look after on a connection that stays up either:
+
+- **Whether ECG and the accelerometer can stream is looked at only as the sensor connects.** If
+  switching on their notifications fails, the SDK calls them unavailable for that connection
+  (`BDBleApiImpl.setupDevice`), and the recording went on with the heart rate alone and no word of
+  it. Not seen to happen.
+- **A stream can go silent with its collection still open**, as the heart rate did for a whole
+  recording on 2026-11-27. The SDK switches the sensor's heart-rate notifications off when any one
+  collection of them ends, and holds collections of its own (`BleHrClient.observeHrNotifications`),
+  which may be how. Decision `0028` records the silence and leaves the stream silent.
+
 ## Decision
 
 - **While the sensor is not connected, the app asks the SDK to connect again**, until it is or the
@@ -48,6 +61,12 @@ not on the other, and on either, one reconnection that failed at the edge of rea
   disconnection reported while connected means parked unless the SDK blames the pairing, as it does
   for GATT status 22, and one reported while not connected means closed. The recovery action it
   reports does not tell them apart.
+- **ECG and the accelerometer found unavailable are written as a `stream_error` of each**, and the
+  sensor is disconnected and connected again for the SDK to look again: after 5 s, then after pauses
+  that double up to 10 minutes, since each costs a few seconds of heart rate.
+- **A stream silent for 20 s while another delivers is started again**, through the same pauses as a
+  stream that fails, and has a gap as one does. With every stream silent nothing is started again:
+  the connection has stalled, and its frames may still arrive, late (decision `0028`).
 
 ## Rejected
 
@@ -64,10 +83,14 @@ and a wrong reading would lose the night again.
 goes unrecorded until it ends. What the attempts cost has not been measured; for a parked session the
 SDK keeps scanning all the while, and answers one advertisement with an attempt of its own.
 
+**Starting a silent stream again at the 10 s it is written as silent.** The one stall seen lasted 5 s
+on every stream and lost nothing, and a longer one could end between two streams' frames.
+
 ## Consequences
 
 - Where the SDK closes its session, a recording waiting for its sensor writes `connecting` and
   `disconnected` about every 31 s.
 - `KeepsConnectingTest` drives the SDK's own `ConnectionHandler`, so an SDK upgrade that changes the
   table above fails it.
-- Not yet seen on a phone that gives an attempt 30 s.
+- None of this has been seen on a device yet: not the attempts of a phone that gives each 30 s, not
+  streaming found unavailable, and not a silent stream delivering again once started again.

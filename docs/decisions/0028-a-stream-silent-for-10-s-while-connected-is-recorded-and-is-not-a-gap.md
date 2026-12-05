@@ -9,6 +9,8 @@ date: 2026-11-30
 
 # 0028 — A stream silent for 10 s while connected is recorded as it happens, and is not a gap
 
+Amended by: `0057`
+
 ## Context
 
 A gap is opened only when the connection drops or a stream reports an error, and only for a

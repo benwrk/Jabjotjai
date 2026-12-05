@@ -37,8 +37,10 @@ class SegmentCapture(private val writer: RawWriter) {
      */
     private val heardSince = LinkedHashMap<String, Long>()
 
-    /** The streams written as silent and not heard from since. */
     private val silent = HashSet<String>()
+
+    /** The streams written as silent and not heard from since. */
+    val silentStreams: Set<String> get() = silent
 
     var ended: Boolean = false
         private set

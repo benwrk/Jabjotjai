@@ -19,6 +19,11 @@ internal class SegmentWriteFailed(override val cause: Exception) : Exception(cau
  */
 internal class StreamFailed(override val cause: Exception) : Exception(cause)
 
+/** The app ending a stream that has stayed silent, for [keepStreaming] to start it again. */
+internal class StreamSilent : Exception() {
+    override fun toString() = "silent while another stream delivered, so started again"
+}
+
 /** Runs [write], turning any failure of it into a [SegmentWriteFailed]. */
 internal inline fun <T> stored(write: () -> T): T = try {
     write()

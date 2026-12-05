@@ -13,6 +13,7 @@ import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.Co
 import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ConnectionHandlerObserver
 import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ConnectionInterface
 import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ScannerInterface
+import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
 import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
 import com.polar.sdk.api.PolarBleApiCallback
 import com.polar.sdk.api.PolarBleApiCallbackProvider
@@ -148,6 +149,19 @@ class KeepsConnectingTest {
         sensor.switchOn()
         waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
         assertEquals("the SDK was not left to reconnect by itself", 1, sensor.asked.get())
+        recording.stop()
+    }
+
+    /** The app disconnects a sensor whose streaming the SDK found unavailable, so it connects it again, at once. */
+    @Test
+    fun aSensorDisconnectedForItsStreamingIsConnectedAgainAtOnce() {
+        val sensor = sensor()
+        val recording = connectedRecording(sensor)
+        val foundNs = capture.clock.monoNs()
+        sensor.streamingUnavailable()
+        waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
+        val awayMs = (capture.clock.monoNs() - foundNs) / 1_000_000
+        assertTrue("it took $awayMs ms, as if the SDK were still waiting for the sensor", awayMs < 45_000)
         recording.stop()
     }
 
@@ -335,6 +349,11 @@ class KeepsConnectingTest {
             on = false
             session.setReason(reason)
             handler.deviceDisconnected(session)
+        }
+
+        /** The SDK reports that ECG and the accelerometer cannot stream on this connection. */
+        fun streamingUnavailable() {
+            callback?.bleSdkFeaturesReadiness(DEVICE_ID, emptyList(), listOf(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING))
         }
 
         fun shutDown() {
