@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.SegmentEnding
@@ -69,6 +70,13 @@ fun EndingNote.batteryMayBeWhy(bootWallMs: Long): Boolean = when (StopCause.of(e
     StopCause.UNKNOWN -> exit != null || lastLine == null || lastLine.wallMs >= bootWallMs
     else -> false
 }
+
+/**
+ * Whether battery optimisation may be why this recording stopped, as its note has it
+ * ([EndingNote.batteryMayBeWhy]). Never for one the app ended itself, which says why: its note is only
+ * made from its `end` record, with no exit in it, so it would read as a stop of unknown cause.
+ */
+fun UncleanEnd.batteryMayBeWhy(bootWallMs: Long): Boolean = running.endReason == null && note.batteryMayBeWhy(bootWallMs)
 
 /**
  * The suggestion in a panel above Main's start or running recording: what battery optimisation may

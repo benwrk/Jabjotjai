@@ -178,7 +178,7 @@ fun MainScreen(
     val batteryAnsweredWallMs by viewModel.batteryAnsweredWallMs.collectAsState()
     val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
     val bootWallMs = remember { SystemDeviceClock.bootWallMs() }
-    val batteryInOffer = offered != null && batterySaid && offered.unclean.note.batteryMayBeWhy(bootWallMs)
+    val batteryInOffer = offered != null && batterySaid && offered.unclean.batteryMayBeWhy(bootWallMs)
     val batterySuggestion =
         if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs) else null
     // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows

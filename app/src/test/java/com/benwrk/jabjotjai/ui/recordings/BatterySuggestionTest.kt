@@ -1,6 +1,10 @@
 package com.benwrk.jabjotjai.ui.recordings
 
 import android.app.ApplicationExitInfo
+import com.benwrk.jabjotjai.capture.CaptureService
+import com.benwrk.jabjotjai.capture.RunningCapture
+import com.benwrk.jabjotjai.capture.UncleanEnd
+import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.ProcessExit
 import com.benwrk.jabjotjai.raw.Samples
@@ -9,7 +13,9 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.Segment
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -108,6 +114,21 @@ class BatterySuggestionTest {
             listOf(segment("f", lastWallMs = 3000, ending = noted("f", notedWallMs = 4000, reasonCode = ApplicationExitInfo.REASON_PERMISSION_CHANGE))),
         )
         assertNull(suggested(listOf(revoked), optimised = true, answeredWallMs = 0))
+    }
+
+    // An end the app wrote itself is offered with a note made from its `end` record, which has no exit
+    // in it, so read as a note alone it looked like a stop of unknown cause after the last start-up.
+    @Test
+    fun aRecordingTheAppEndedItselfIsNotPutDownToBatteryOptimisationInTheOffer() {
+        val running = RunningCapture("h", File("h.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55")
+        for (reason in listOf(CaptureService.STOP_ON_ERROR, CaptureService.STOP_SERVICE_DESTROYED)) {
+            val ended = requireNotNull(UncleanEnd.of(running, EndRecord(wallMs = 7_000, monoNs = 8, reason = reason)))
+            assertFalse(reason, ended.batteryMayBeWhy(bootWallMs = 0))
+        }
+        // Without its `end` record and with no record of its exit, since the device last started up.
+        val unknown = UncleanEnd(running, EndingNote(segment = "h", notedWallMs = 8_000, lastLine = Stamp(7_000, 8)))
+        assertTrue(unknown.batteryMayBeWhy(bootWallMs = 0))
+        assertFalse(unknown.batteryMayBeWhy(bootWallMs = 7_001))
     }
 
     @Test
