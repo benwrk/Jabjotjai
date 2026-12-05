@@ -118,9 +118,11 @@ class MonitorPlaybackTest {
         awaitWaves("on opening the monitor")
 
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-        val card = await("Main") { find(context.getString(R.string.main_live_mark)) }
+        await("Main") { find(context.getString(R.string.main_live_mark)) }
         assertNothingRead("behind Main")
-        click(card)
+        // Found again just before the click: the node found 4 s earlier once had no parent that took a
+        // click (an emulator, 2026-12-05), Main having redrawn its card each second since.
+        click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
         awaitWaves("on opening it again")
 
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
