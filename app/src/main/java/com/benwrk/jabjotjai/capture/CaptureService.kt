@@ -98,6 +98,9 @@ class CaptureService : Service() {
 
     // Touched only on the main thread.
     private var running = false
+
+    /** Whether this service has begun a segment. One that has stops itself once the segment has ended. */
+    private var begun = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     /** When the recording started, as Main's card counts it: its first segment's start. Null until known. */
@@ -135,9 +138,10 @@ class CaptureService : Service() {
             // ([Capture.appOnScreen]). One still on its way when the process is killed comes in the
             // null intent's place, which is sent only "if there are not any pending start commands to
             // be delivered to the service" (Service.START_STICKY, developer.android.com/reference/
-            // android/app/Service, read 2026-12-05), so it resumes the recording too. While a segment
-            // is ending, the service is left to finish by itself.
-            null, ACTION_ON_SCREEN -> if (!running && !holdingRecovery.get()) resumeAfterRestart(startId)
+            // android/app/Service, read 2026-12-05), so it resumes the recording too. A service ending
+            // its segment is left to finish: stopped here, it would keep the main thread waiting for
+            // the ending ([onDestroy]).
+            null, ACTION_ON_SCREEN -> if (!begun) resumeAfterRestart(startId)
             else -> if (!running) stopSelf(startId)
         }
         // Re-created if its process is killed while it is started (Service.START_STICKY).
@@ -178,6 +182,7 @@ class CaptureService : Service() {
             return
         }
         running = true
+        begun = true
         // Until this segment has ended, recovery must not take it, or the one it continues, for a
         // segment the app did not end.
         holdingRecovery.set(true)
