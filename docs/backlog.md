@@ -68,7 +68,10 @@ Done when each has run on GitHub, and the owner has accepted decision `0060` or 
 ## Get ready to release 0.13
 
 - **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
-  held upright (`docs/spec.md` 0.13 item 23).
+  held upright (`docs/spec.md` 0.13 item 23), the device's battery stands at the top bar's end
+  beside Stop even at live (0.13 item 46), and the timeline breaks at gaps (0.13 item 47).
+- **The README says "gaps" for the count on the monitor and in the notification**, which is the
+  recording's dropouts and says "Dropouts" since 0.13 item 49.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
   offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
 - **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
@@ -207,27 +210,56 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 
 - **Seen on the test phone**: the H10 asleep from the start of a recording, and the strap taken off
   during one, each until the notice 5 minutes later.
-- **With the device's Bluetooth off**, the card, the notification and the notice still say to put
-  the strap on, though nothing can connect (read from the code, not tried). Bluetooth being off is
-  written to the raw file (`ble_power`), but nothing on screen reads it.
+- **Seen on the test phone with the device's Bluetooth off**: the request to turn Bluetooth on
+  before New recording, and the card, the monitor, the notification and the 5-minute notice while it
+  is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only. Main's card
+  after Bluetooth comes back on was not looked at there either.
+- **The 5-minute notice keeps the cause it was posted with**: switching Bluetooth on (or off) while
+  it shows leaves it saying the old cause until something is received, as it already does for
+  whether the sensor is connected. Saying the new cause in place would need the notice posted again
+  with `setOnlyAlertOnce`, and only while it is still shown.
 - **Main's "You won't be told if a recording stops"**, shown while notices are off, does not say
   that the notice that nothing is received is lost too.
 
-Done when both cases have been seen on the test phone, and what the screen says with Bluetooth off
-and with notices off has been settled.
+Done when each case has been seen on the test phone, and what the screen says with notices off has
+been settled.
 
-## Decide whether the recording's notification shows icons
+## Decide whether to accept decision 0061 on Bluetooth that is off
 
-Icons for RR, gaps, battery and contact in the notification need a custom layout, and Android
-treats a notification as a Live Update only if it has no custom views
-(`Notification.hasPromotableCharacteristics`, SDK 37 source, read 2026-11-27). On the test phone
-(Galaxy S25, One UI 9) promotion kept the notification open in the shade with Stop showing, where
-without it One UI folded it to one line; it drew no status-bar chip and did not keep it first
-(seen 2026-11-27). Unknown: what promotion does on other devices, and whether one row of icons fits
-the folded custom view.
+Decision `0061` is Proposed and amends `0052`. Built on it and seen on an emulator only
+(`docs/spec.md` 0.13 item 32): New recording, and Resume on Main or in a notice, ask the operating
+system to turn Bluetooth on when it is off. The options:
 
-Done when the folded and open views of a custom layout have been seen on the test phone beside
-the current notification, and the owner has chosen one.
+- **Accept it**: the recording starts whatever the request's answer, refusal included, and says
+  while it waits that Bluetooth is off.
+- **Start nothing when the request is refused or dismissed**, which Android reports alike
+  (`RESULT_CANCELED`), so a dismissal by mistake would refuse the start too.
+
+Done when the owner has chosen, and `0061` says Accepted or a new entry replaces it.
+
+## Decide whether to accept decisions 0065 to 0068 on the notification, the beep's words and the debug APK
+
+Each is Proposed. What rests on them, built, and seen in tests or on an emulator only:
+
+- **`0065` keeps the notification on Android's template, with no custom view and no icons**, so it
+  can stay a Live Update; a custom layout with icons for RR, dropouts, battery and contact would
+  lose promotion. Still unknown: what promotion does on devices other than the test phone.
+- **`0066` keeps the notification's channel at low importance, with no sound** (`docs/spec.md` 0.1
+  item 4). Still to see on a device that can hide silent notifications' icons, such as a Pixel:
+  whether a promoted notification keeps its heart with them hidden, as AOSP's source reads, and
+  whether an unpromoted one loses it.
+- **`0067` says in the background beep's hint and the "Recording resumed" notice, on Android 17 and
+  later, that a resumed recording's beep waits for the app to be opened** (0.13 item 53), rather than
+  leaving it unsaid or playing the beep as an alarm. Also left to the owner there: whether an
+  update, or the operating system starting the service again, should post a notice of its own while
+  the beep is wanted in the background, since neither posts one today.
+- **`0068` keeps the debug APK on releases and in CI**, while it is the only way to copy recordings
+  to a computer, with notes saying that it installs over the release build and lets anyone who can
+  use adb on the phone copy the recordings off. When the app can export, both places drop it
+  together, as `0068`'s "To undo it" says.
+
+Done when the owner has accepted each or chosen otherwise, and each says Accepted or a new entry
+replaces it.
 
 ## Walk the user through exempting the app from battery management
 
@@ -259,8 +291,6 @@ recording in the viewer, in portrait at 1.0 and 2.0 and in landscape at 2.0. Wha
 test phone before, on 2026-12-01: `docs/observations/the-monitor-at-larger-text-sizes.md`. Still
 open:
 
-- **What the viewer's top bar shows** (see "Make it plain what on the monitor is live and what is
-  past").
 - **Text held at 1.3 times the default on a screen lower than 480 dp** rests on decision `0054`
   (see "Decide on decision 0054's proposals for the monitor").
 - **An RR scale end of five digits** stands one digit into the trace. It takes an automatic range
@@ -277,7 +307,9 @@ Decision `0054` is Proposed. Built on it and seen on an emulator only (`docs/spe
 
 - **Neighbouring top-bar icons share one target and one tip**, or each gets a target of its own,
   which costs about 96 dp of chart height. The shared tip takes the connection's colour for the
-  whole tip, so the sensor's name is drawn green, amber or red with it.
+  whole tip, so the sensor's name is drawn green, amber or red with it. The device's clock and
+  battery no longer share one: decision `0062` gives each a target of its own, the battery at the
+  bar's end beside Stop.
 - **The timeline takes touches 24 dp over the foot of the chart**, so a tap there seeks and leaves
   live where it used to read the chart under the finger; or it takes touches only within the bar,
   which takes 24 dp more from the traces.
@@ -290,50 +322,64 @@ Decision `0054` is Proposed. Built on it and seen on an emulator only (`docs/spe
 
 Done when the owner has chosen, and `0054` says Accepted or a new entry replaces it.
 
-## Decide what the gap count counts
+## Decide whether to accept decision 0064 on dropouts
 
-The gap count on the monitor's top bar, in the notification and on Main's card for the running
-recording ("Gaps N", or the count beside the gap icon) is the number of `gap` records in the
-segment being written, kept by `CaptureStateTracker` (`CaptureTimeline.kt`), which says less than it
-seems to:
+Decision `0064` is Proposed, settled without the owner at the owner's request. Built on it and seen
+on an emulator only (`docs/spec.md` 0.13 items 49 and 50): the gap count is the recording's dropouts,
+each loss of the connection or a stream counted once as it begins, across every segment and without
+the interruptions, and a recording says what its dropouts lost. Left to the owner, in its Open
+section:
 
-- A record is one stream, so one disconnection adds up to three, for ECG, motion and heart rate
-  (`CaptureSession.disconnected`).
-- A record is written when its stream resumes, so the count does not move during an outage, and
-  a dropout still open at Stop is only in the end record's `open_gaps`, never counted.
-- It starts again at 0 in each segment of a resumed recording, though the tip says it counts the
-  whole recording's gaps, and it does not count interruptions.
-- Samples lost while a stream stayed connected are not recorded as gaps (`docs/raw-format.md`),
-  and a stream that goes silent while connected is written as a `stream_silent` event, not a gap
-  (decision `0028`), so a count of 0 does not mean nothing was lost.
-- A record's `reason` is whichever the SDK reported first for that stream, not what caused the
-  dropout: a stream's gap keeps the reason it was opened with (`SegmentCapture.openGap`). In
-  `raw-reference/2.1/20261130T160236Z-f075.jsonl` (2026-11-30) the device's Bluetooth was switched
-  off twice. The first time ECG and motion failed about 23 ms before the disconnection was
-  reported, so their gaps give `stream_error` and heart rate's `disconnected`; the second time the
-  disconnection came first, and all three give `disconnected`. Seen in that one recording; why the
-  SDK's order varies is unconfirmed. So counting a disconnection once means grouping the gaps that
-  overlap in time, not counting those whose reason is `disconnected`.
+- **The words** "Dropouts" and "dropped out 2 times".
+- **Whether a silence that ends by itself** (`stream_silent` to `stream_heard`) counts as time not
+  recorded. Decision `0028` says it is not a gap.
+- **Whether the wait for a recording's first frame after Start** counts as time not recorded, as it
+  now does after a resume (0.13 item 51).
+- **Whether a stream that never delivers in a segment while another does** counts: a resumed segment
+  whose heart rate comes back but whose ECG stays unavailable for hours says an interruption of a
+  few seconds and no dropout.
 
-Candidates are the number of dropouts, counting a disconnection once, and the time they lost,
-each across every segment of the recording and counted from the moment a dropout begins. This is
-read from the code, 2026-11-28, and was seen on the test phone the same day: Bluetooth switched off
-for 6 s at 19:23:25 lost about 12 s of each stream and moved the count from 0 to 3, one `gap`
-record per stream, and only once the streams resumed; replayed from inside the gap, it read 0.
-On 2026-12-01 a test recording resumed into seven segments, after a force-stop and five installs,
-was "interrupted 6 times, 20s not recorded" on Main while the card and the monitor both showed a
-gap count of 0.
-Done when the owner has chosen what it shows, and the top bar, the notification, Main's card, the
-tip and `docs/spec.md` agree.
+Still to see on the test phone: Bluetooth switched off during a recording, and a resume, each on the
+monitor's count, the notification, Main's card and row, and the recording's page. Done when the
+owner has accepted `0064` or chosen otherwise, and each has been seen there.
+
+## Close the smaller faults left in counting dropouts and in the bin
+
+Each read from the code on 2026-12-05, not seen; none loses or misreports a recording:
+
+- **Counting a file's dropouts cannot stop part-way through it** (`DropoutCounts`). A count that a
+  newer listing cancels finishes its file, so a file can be read twice at once, and the capture
+  service's count of a resumed recording's earlier segments goes on reading after the recording
+  ends. The first time Main opens with counting in place, every finished segment is read once in
+  the background, about 310 MB a night. It wastes time only.
+- **The count files of recordings deleted permanently stay in the app's cache.**
+- **A chain of more than 200 segments** still undercounts its dropouts without saying so.
+- **A restore that leaves a file behind in the bin deletes the bin's note first**, so the leftover's
+  30 days start again. Nothing is lost.
+
+Done when each is fixed or shown not to matter.
+
+## Work out where a segment's dropouts are in one place
+
+Two pieces of code follow the writer's gap records by the same rules. `DropoutTracker`
+(`recordings/Dropouts.kt`) counts the dropouts and the time they lost, for the monitor's count, the
+notification, Main and a recording's page (decision `0064`); `SegmentIndex.noteDropouts`, with
+`CaptureTimeline`'s open and closed dropouts, marks where they are, for the timeline's breaks
+(decision `0063`). They were built apart and put together on 2026-12-05. Both open a dropout from
+each stream's last frame at a `disconnected` or `stream_error` and close it at the stream's `gap`
+record or its next frame, but nothing checks that they agree, so a change to one could leave the
+count and the breaks saying different things. Done when one implementation gives both, with a test
+on the reference recordings that the breaks, the count and the time lost agree.
 
 ## Decide how the monitor shows an interruption between segments in the past
 
 Playing a finished recording, or the running one's past, through the time between two of its
-segments, the waveform rows go blank as it passes (decision `0053`), but the top bar's connection
-icon still shows Connected, and the waveform readout gives only a time there, not "gap". Setting
-the connection to unknown would show "Waiting for the sensor" in amber, which is wrong for a
-recording that is over, so an interruption needs a wording, an icon and a colour of its own. The
-options:
+segments, the waveform rows go blank as it passes (decision `0053`) and the timeline breaks there
+(decision `0063`), but the top bar's connection icon shows the earlier segment's last state, as the
+connection is the playhead's (decision `0062`), and the waveform readout gives only a time there,
+not "gap". Setting the connection to unknown would show "Waiting for the sensor" in amber, which is
+wrong for a recording that is over, so an interruption needs a wording, an icon and a colour of its
+own. The options:
 
 - **A connection state of its own**, such as "Not recording" or "Interrupted", with an icon and a
   colour chosen under decision `0043`, where amber is for warnings and faults.
@@ -341,8 +387,7 @@ options:
 - **The last state, greyed out.**
 
 Under any of these, the waveform readout would say "gap" over the interruption, as the heart-rate
-row does. Whether the gap count includes interruptions stays with "Decide what the gap count
-counts". Done when the owner has chosen and it is built.
+row does. Done when the owner has chosen and it is built.
 
 ## Confirm the `SessionStart` hook in a fresh Claude Code session
 
@@ -365,37 +410,67 @@ timeline inside a dropout that is still going on.
 
 ## Make scrubbing finer as the finger moves up from the timeline
 
-The timeline's whole width is the whole recording, so the longer the recording, the more time
-each pixel of a drag covers: on the test phone's timeline in landscape, about 2,200 px across, a
-three-hour recording is about 5 s a pixel. The owner's idea (2026-11-28): while dragging, moving the
-finger up away from the timeline makes each pixel of sideways movement cover less time, so a
-moment can be found to the second without zooming. Open: how far up gives which fineness, and how
-the drag shows the fineness in use. Done when that is chosen, dragging further from the timeline
-moves the playhead in finer steps, and it has been tried on the test phone.
+Built (`docs/spec.md` 0.13 item 48) on decision `0063`, Proposed, and seen on an emulator only. Done
+when it has been tried on the test phone, held upright and on its side, with a night-long
+recording, and the owner has accepted `0063` or chosen otherwise (see "Decide on decision 0063's
+proposals for the timeline"). Two things to judge there: whether fine, about 3.6 s a pixel for a
+night held upright, is fine enough (the steeper 1, 1/4, 1/16, 1/64 is the rejected alternative), and
+whether the tip, which on its side stands over the top bar at fine speed, hides what is looked for.
+
+## See the timeline break at every gap on the test phone
+
+Built (`docs/spec.md` 0.13 item 47) and seen on an emulator only: in the viewer, a resumed recording
+and a reference recording with dropouts. Not seen anywhere: a dropout growing at live on a running
+recording, which is unit-tested only. The wiring in `MonitorScreen` that works out the gaps of the
+running recording and hands them to `PlaybackBar` has no test. Done when, on the test phone, a
+resumed recording and one with a dropout each show a break at every gap, and a dropout under way at
+live shows as a break growing at the line's right end. How the breaks look rests on decision `0063`
+(see "Decide on decision 0063's proposals for the timeline").
+
+## Decide on decision 0063's proposals for the timeline
+
+Decision `0063` is Proposed. Built on it, seen on an emulator only (`docs/spec.md` 0.13 items 47 and
+48):
+
+- **Scrubbing speeds**: 1, 1/2, 1/4 and 1/8 in bands of 50 dp up from the line, after Apple's iPod
+  app and OBSlider; or steeper, such as 1, 1/4, 1/16 and 1/64; or zooming instead.
+- **The speed named in a tip above the finger at every speed**, with "Slide up for finer scrubbing"
+  under all but the finest.
+- **Gaps drawn as breaks in the line, in no colour**; or a colour of their own, which decision
+  `0043` keeps amber from.
+- **Whether stretches with nothing in them that are not gaps break the line too**: a segment
+  waiting for its sensor before any frame, and a stream written silent while connected. The first
+  includes the seconds a resumed segment spends connecting again: Main counts them as not recorded
+  (0.13 item 51), but the timeline's break for the interruption ends at the resumed segment's
+  header, so the line runs on unbroken over them.
+
+Done when the owner has chosen, and `0063` says Accepted or a new entry replaces it.
 
 ## Make it plain what on the monitor is live and what is past
 
-After a day of using 0.7.0 the owner found it confusing, while scrubbed back, which part of the
-screen shows the past and which shows now (2026-11-28). In the past, the waveforms, the heart-rate
-and RR rows, the heart rate, the heart's flash, contact, the sensor's battery, the gap count and
-the last RR show the playhead's moment (`docs/spec.md` 0.2 item 3), but the top bar's clock and the
-device's battery show now (`readDeviceStatus` in `MonitorTopBar.kt`), in the same style beside
-them. The only sign of being in the past is the grey LIVE at the bottom. A sweeping row adds to it:
-even live, the part right of the cursor is the sweep before.
+Built (`docs/spec.md` 0.13 item 46) on decision `0062`, Proposed, after the owner found it
+confusing, while scrubbed back, which part of the screen showed the past and which showed now
+(2026-11-28): a banner that goes live, muted traces, and a top bar that gives the moment shown with
+what is about now apart. Not yet tried on the test phone.
 
-Proposed:
+Left to the owner in `0062`:
 
-- **Being in the past is one unmistakable state.** A banner across the top of the waveforms, such
-  as "REPLAY · 03:12:45 · 24:10 behind", goes live when tapped, and the traces take a second
-  colour while in the past. Live looks as it does now.
-- **The top bar is all the playhead's moment**, its clock labelled as such, and only what is about
-  now, the device's battery and the stop button, sits together apart from it.
+- **Whether the connection stays the playhead's in the past.** It now is, as the proposal implied, so
+  while the past is shown nothing on the monitor shows a disconnection happening now; only the
+  notification, pulled down, does, since the monitor hides the status bar. The alternative is to
+  keep the connection as it is now and move it beside Stop.
+- **Whether the top bar's heart rate and other numbers take the muted colours too.** The proposal
+  asked it of the traces only, so they keep their colours.
+- **Whether the banner is worth its height**: about a twelfth of the chart held upright and a fifth
+  held sideways, with the rows resizing on leaving live and coming back, as during a drag of the
+  timeline that starts at live.
 
-Options to weigh once those have been used: the live heart rate shown small beside a replayed one;
-the waveforms scrolling with a playhead line at the right edge while in the past, sweeping again at
-live, though that overrides each row's own choice; and the timeline shading the stretch from the
-knob to live. Done when the owner has chosen, a glance tells past from live on the test phone, and
-`docs/spec.md` says what each part of the monitor shows in the past.
+Options to weigh once it has been used: the live heart rate shown small beside a replayed one; the
+waveforms scrolling with a playhead line at the right while in the past, which overrides each row's
+own choice; and the timeline shaded from the knob to live. The interruption's own wording stays with
+"Decide how the monitor shows an interruption between segments in the past". Done when the owner
+has accepted or changed `0062` and weighed those, a glance tells past from live on the test phone,
+and `docs/spec.md` says what each part of the monitor shows in the past.
 
 ## Keep the monitor's indicators current
 
@@ -447,9 +522,22 @@ Found by reading, not measured:
   The service's own reader folds on the main thread too.
 - Opening the monitor runs two reads of the file's end, of what the traces show and of all that is
   kept, both folded on the main thread.
-- Each frame, each trace allocates two `Path`s and a list of runs, and each trend row scans its
-  whole history, earlier segments included, although at 15 to 60 minutes a row moves about a pixel
-  every few seconds.
+- Each frame, each trace allocates two `Path`s and a list of runs. Each heart-rate or RR trace works
+  its automatic scale out once for all its rows, and only when a value arrives, leaves or enters,
+  no longer per row per frame (`TrendScaleHold`), but drawing each row still walks every point of
+  the trace's history, earlier segments included, at every frame, although at 15 to 60 minutes a
+  row moves about a pixel every few seconds. The review's figures (1.3 ms a row, 6.5 ms a frame for
+  5 rows of 60 min with 40,000 RR values, on a desktop JVM) were for the scale and no longer apply.
+- The playback bar is composed again whenever the monitor is, about once a second, since the
+  timeline's gaps arrive as a new list each time (`docs/spec.md` 0.13 item 47). Not measured.
+- Reading a recording to view it, and a resumed recording's earlier segments, checks each waveform
+  frame's text with `isWholeObject`, so a damaged line is counted rather than left as a silent
+  blank (0.13 item 44). On a desktop JVM that check took about as long as the rest of the read: 114
+  to 190 ms against 85 to 100 ms for 89 MB, about 2.3 h of recording (2026-12-05), so it roughly
+  doubles the wait before a night plays in the viewer. Checking only the braces and for a zero byte
+  with `String.indexOf` took about 10 ms. It still catches zero bytes, two lines run together, a
+  line cut short and an object closed early, but misses the start of one frame spliced to the end
+  of another and a string left open. Time both on the test phone before choosing.
 
 Nothing is read for the monitor while it is not on screen any more (`docs/spec.md` 0.13 item 22).
 One version of that work folded on `Dispatchers.IO` with `conflate`, and the traces filled 352 to
@@ -541,13 +629,28 @@ Done when the owner has chosen, per measure, before either is built.
 
 ## Decide whether the notification shows the time since the start
 
-`docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out, and a comment in
-`CaptureService` ("The elapsed time is part of the text") still describes it. Only with the heart
-rate hidden on the lock screen (0.13 item 2) does the notification say how long the recording has
-run, "Recording for 2h15m", and only while the device is locked or its screen off. The spec also
-does not say that heart rate and RR leave the notification while the screen is off
-(`NotificationContent.of`). Done when the owner has chosen, and the spec, the code and its
-comments agree.
+`docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out. Only with the heart rate
+hidden on the lock screen (0.13 item 2) does the notification say how long the recording has run,
+"Recording for 2h15m", and only while the device is locked or its screen off; `CaptureService`'s
+comment now says so. The platform's chronometer keeps the notification promotable
+(`hasPromotableCharacteristics`, SDK 37 source, looks at neither it nor `when`), but it counts from
+`when`, and two observations on the test phone go against setting `when` to the start: One UI drew
+the chronometer against the end of the title ("HR 72 bpm06:52"), and with `when` at the start, One
+UI's newest-first sort pushed the notification's icon out of the status bar (both 2026-11-27). The
+options:
+
+- **Leave it out**, and correct 0.1 item 4, which lists it.
+- **The platform's chronometer from the start.** It stays promotable, but `when` would be the start
+  again, which both observations go against, so it needs seeing on the test phone first.
+- **The time in whole minutes, such as "2h15m", in the second line of text**, as the lock-screen
+  words already have it. It costs one more post a minute and runs into neither observation, but
+  changes the lines 0.3 item 9 set out.
+- **`MetricStyle` with a stopwatch metric, on Android 17 only.** Its start does not depend on
+  `when` and it stays promotable, but the template changes and nobody has seen it on One UI.
+
+Whichever is chosen, the spec should also say that heart rate and RR leave the notification while
+the screen is off (`NotificationContent.of`). Done when the owner has chosen, and the spec, the code
+and its comments agree.
 
 ## Check the battery request against Google Play's policy before publishing there
 
@@ -579,36 +682,12 @@ Still open:
   image: a recording started from the app, and one that resumed by itself after an update, after
   opening the app once and leaving it; and whether one resumed after a restart of the device beeps
   once the app has been opened, since the page says audio from a service started at boot "will be
-  suppressed".
+  suppressed". The words decision `0067` added to the beep's hint and the "Recording resumed"
+  notice (0.13 item 53) assume that it does.
 - **Android's source notes that background audio may later be limited to certain foreground
   service types**, and the capture service's type, `connectedDevice`, may then stop being enough.
 
 Done when heard so on the test phone.
-
-## Decide whether to say that a resumed recording's beep waits for the app to be opened
-
-A recording that resumed by itself beeps in the background only once the app has been opened
-(`docs/spec.md` 0.13 item 16), and nothing says so; the setting's hint
-(`display_beep_background_hint`) and 0.1 item 2 say the beep goes on in the background "until the
-recording stops". The options:
-
-- **Leave it as it is.**
-- **Say so on Android 17 and later**, in the setting's hint, the "Recording resumed" notice, or
-  both. An update, or Android re-creating the service, posts no such notice today.
-- **Play the beep as an alarm.** Android waives the rule for `USAGE_ALARM` when the app holds the
-  exact-alarm permission, so it would sound without the app being opened, but it would follow the
-  alarm volume instead of the media volume, against decision `0009`.
-
-Done when the owner has chosen, and the hint and the spec agree with what the app does.
-
-## Decide whether releases carry the debug APK
-
-Each release carries `jabjotjai-<version>-debug.apk` beside the release build, signed with the
-same key and with the same application id, so it installs over the release build. A debuggable
-app's private files, the recordings included, can be read over USB with `adb run-as`, which is how
-recordings have been copied off the test phone so far. That may be the intended way out until the
-app can export (decision `0008` is open on moving recordings), but the release notes do not say
-so. Done when the owner has chosen, and the notes say why it is there, or it is gone.
 
 ## See the offer to keep the app's data on uninstalling, on the test phone
 
@@ -632,17 +711,6 @@ how backup works:
   to restore.
 
 Done when the owner has chosen, or left it as it is.
-
-## Decide the notification channel's importance
-
-The channel is `IMPORTANCE_LOW`, which Android documents as showing "potentially in the status
-bar (see shouldHideSilentStatusBarIcons())" (`NotificationManager.java`, SDK 37 source, read
-2026-11-28), so a user who hides silent notifications' icons does not get the status-bar heart
-that `docs/spec.md` 0.1 item 4 promises. A higher importance may make a sound or a heads-up
-notification. One UI 9 on the test phone has no setting to hide only silent notifications' icons,
-so there the heart showed all day
-(`docs/observations/the-recordings-status-bar-icon-on-one-ui-9.md`); on a device that has one,
-neither importance has been seen. Done when the owner has chosen.
 
 ## Replace the placeholder launcher icon with a designed one
 
@@ -771,6 +839,25 @@ chunks at all; deleting a `.jsonl` once its compressed copy is verified, which `
 that a written file is never changed should then allow in words; the internet permission and the
 README's "No internet access"; and encrypting chunks before they leave the device. Done when the
 owner has settled these and a decision records them.
+
+## Decide where a recording's kept derived output goes
+
+Main lists a file as a segment only if it is named `<segment>.jsonl`, with no other dot, so a file
+beside it such as `<segment>.rpeaks.jsonl` is not taken for a recording that cannot be read
+(`RecordingIndex`), and such files already move with their segment to the bin and back
+(`docs/raw-format.md`). The dropout counts are kept in the app's cache, since they can be worked out
+again (decision `0064`). Where kept derived output goes, the detectors' overlays and the notes file,
+is still the owner's to choose, best settled with the first detector or notes file. The options:
+
+- **Beside the segment, as `<segment>.<kind>.<ext>`**, which the bin and a device-to-device transfer
+  of `files/raw/` already carry.
+- **A folder of its own**, which deleting a recording and a transfer would leave behind unless both
+  learn about it.
+- **The app's cache**, which suits only what can be worked out again.
+
+The notes file's half is also in "Shape how recordings are stored and described, reach the user's
+own cloud, and stream live". Done when the owner has chosen, before the first detector or notes file
+is written.
 
 ## Choose the time base for derived output before the first detector
 
