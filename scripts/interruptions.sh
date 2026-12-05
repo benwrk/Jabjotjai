@@ -58,10 +58,10 @@ shell() {
 }
 
 # Waits up to $1 seconds for the command after it to succeed, by the clock rather than by counting
-# tries, so a command that is slow to answer cannot stretch the wait. The function's body runs in a
-# subshell, so a wait inside the command, as bounds_of has, keeps its deadline to itself: sharing one
-# variable, the inner wait set the outer one back on every try, and a check that never succeeded,
-# such as for a Resume that never showed, waited for ever.
+# tries, so a command that is slow to answer, or cut short by adb's timeout, cannot stretch the wait.
+# The function's body runs in a subshell, so a wait inside the command, as bounds_of has, keeps its
+# deadline to itself however the command is called; today every such call is already in a command
+# substitution, which does the same.
 wait_for() (
     deadline=$(($(date +%s) + $1))
     shift
