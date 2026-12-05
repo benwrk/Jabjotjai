@@ -184,10 +184,11 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
  * bin is not grouped by day, then when it was deleted and until when it is kept. Outside selecting
  * it ends with Restore and Delete permanently, and holding it starts selecting with it chosen; while
  * selecting it starts with a checkbox, the whole panel chooses or unchooses it, and its own actions
- * are hidden (`docs/rules/ui.md`).
+ * are hidden (`docs/rules/ui.md`). The row inside then takes no tap of its own, so a screen reader
+ * hears the panel as one checkbox named by the recording.
  */
 @Composable
-private fun BinEntry(
+internal fun BinEntry(
     entry: DeletedRecording,
     keptUntilWallMs: Long,
     selecting: Boolean,
@@ -230,7 +231,8 @@ private fun BinEntry(
             )
         }
     }
-    val onTap = if (selecting) onToggle else ({})
+    // Outside selecting a tap does nothing, and holding the row starts selecting.
+    val onTap: (() -> Unit)? = if (selecting) null else ({})
     val panel = Modifier.fillMaxWidth().then(
         if (selecting) {
             Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = {
@@ -244,7 +246,7 @@ private fun BinEntry(
         if (recording != null) {
             RecordingRow(recording, onOpen = onTap, withDate = true, onLongClick = onToggle, leading = checkbox, trailing = actions)
         } else {
-            Row(Modifier.combinedClickable(onLongClick = onToggle, onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
+            Row(onTap?.let { Modifier.combinedClickable(onLongClick = onToggle, onClick = it) } ?: Modifier, verticalAlignment = Alignment.CenterVertically) {
                 checkbox?.invoke()
                 Text(
                     stringResource(R.string.bin_unreadable),

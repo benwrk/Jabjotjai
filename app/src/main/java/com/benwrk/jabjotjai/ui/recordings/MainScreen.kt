@@ -388,10 +388,12 @@ fun MainScreen(
  * One recording on Main, on its panel (`docs/rules/ui.md`, decision `0037`). A tap does [onOpen]:
  * the recording opens in the monitor. Its ⋮ menu holds Details and Move to bin, and holding it starts
  * selecting with it chosen. While selecting it starts with a checkbox, the whole panel chooses or
- * unchooses it, and its menu is hidden.
+ * unchooses it, and its menu is hidden. The row inside then takes no tap of its own, so a screen
+ * reader hears the panel as one checkbox named by the recording, rather than an unnamed checkbox and
+ * then a row that does not say whether it is chosen.
  */
 @Composable
-private fun MainEntry(
+internal fun MainEntry(
     recording: Recording,
     nothingRecorded: Boolean,
     selecting: Boolean,
@@ -439,7 +441,7 @@ private fun MainEntry(
     Panel(panel, contentPadding = PaddingValues()) {
         RecordingRow(
             recording,
-            onOpen = if (selecting) onToggle else onOpen,
+            onOpen = if (selecting) null else onOpen,
             nothingRecorded = nothingRecorded,
             onLongClick = onToggle,
             leading = checkbox,
@@ -452,15 +454,16 @@ private fun MainEntry(
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 9), and for
  * how long, then its sensor, how it ended, its size and its interruptions, with what it lost in
  * amber: its interruptions, a missing beginning, and nothing recorded where [nothingRecorded]. Never
- * its files (decision `0022`). A tap does [onOpen] and holding it
- * [onLongClick]; [leading] goes before it and [trailing] at its end, as Main puts its menu there and
+ * its files (decision `0022`). A tap does [onOpen] and holding it [onLongClick]; with no [onOpen] it
+ * takes neither, and what it says joins the panel around it, as the panel that chooses it while
+ * selecting. [leading] goes before it and [trailing] at its end, as Main puts its menu there and
  * the bin its buttons, and both a checkbox before it while selecting. It draws no panel of its own:
  * Main and the bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
     recording: Recording,
-    onOpen: () -> Unit,
+    onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     withDate: Boolean = false,
     nothingRecorded: Boolean = false,
@@ -473,9 +476,11 @@ internal fun RecordingRow(
     val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         leading?.invoke()
+        // A clickable node keeps what it says to itself, apart from a clickable panel around it, as
+        // `SelectingRowsTest` shows (Compose 1.13.0).
         Column(
             Modifier.weight(1f)
-                .combinedClickable(onLongClick = onLongClick, onClick = onOpen)
+                .then(if (onOpen != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onOpen) else Modifier)
                 .padding(horizontal = spacing.medium, vertical = spacing.small),
         ) {
             // The length goes under the time when both do not fit on one line, as at a large font
