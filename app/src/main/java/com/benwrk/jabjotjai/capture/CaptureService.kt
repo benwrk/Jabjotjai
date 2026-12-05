@@ -727,8 +727,9 @@ class CaptureService : Service() {
     private fun notification(words: NotificationWords): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         // Low: no sound, since what has to be heard goes on StoppedNotification's channel (decision
-        // 0067). A channel's importance cannot be changed once it is created, so a different one needs
-        // a new channel id.
+        // 0067). An existing channel's importance is changed only to a lower one, and only while the
+        // user has not changed the channel (NotificationManager.createNotificationChannel, SDK 37
+        // source, read 2026-12-05), so a higher one needs a new channel id.
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -753,8 +754,9 @@ class CaptureService : Service() {
             .setContentText(words.text)
             // No time and no chronometer. One UI drew the chronometer against the end of the title, as
             // "HR 72 bpm06:52" (seen 2026-11-27), and it counts from `when`, which is not the start
-            // (below). How long the recording has run is said only on the lock screen, and only while
-            // the heart rate is hidden there (NotificationContent.wordsOnLockScreen).
+            // (below). How long the recording has run is said only in place of the readings, while the
+            // user hides the heart rate on the lock screen and the device is locked or its screen off
+            // (NotificationContent.wordsOnLockScreen).
             .setShowWhen(false)
             // `when` is the time of what the notification shows, not the recording's start. One UI's
             // default "Sort notifications: By time" puts the newest first, and with the start time
