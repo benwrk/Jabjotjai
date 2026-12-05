@@ -99,8 +99,13 @@ class MonitorLanguageTest {
 
         val shown = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text.trim() }
+        // The sensor's battery, and under the playhead's time how long the recording has run.
         assertTrue("$shown", "87%" in shown && "0:01:00" in shown)
-        for (text in shown) {
+        // What a screen reader is told, in place of what is shown, keeps to the same digits.
+        val told = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+        assertTrue("$told", told.any { it.startsWith(context.getString(R.string.tip_clock)) })
+        for (text in shown + told) {
             assertTrue("\"$text\" has digits the font does not", text.none { it.isDigit() && it !in '0'..'9' })
             assertTrue("\"$text\" has a mark that turns part of it round", text.none { it == '\u200F' || it == '\u200E' || it == '\u061C' })
         }

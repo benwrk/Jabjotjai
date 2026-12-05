@@ -214,24 +214,22 @@ fun PlaybackBar(
                         .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
                         .padding(horizontal = 8.dp),
                     verticalArrangement = Arrangement.Center,
-                    // Right-aligned, so the digits line up when the time above has a minus.
-                    horizontalAlignment = Alignment.End,
                 ) {
-                    // Said in words by the description, which a screen reader would otherwise follow with these.
-                    Text(
-                        time.inCells(TIME_CELLS),
-                        color = MonitorColors.Secondary,
-                        fontFamily = MonitorMono,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clearAndSetSemantics { },
-                    )
-                    Text(
-                        elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
-                        color = MonitorColors.Faint,
-                        fontFamily = MonitorMono,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clearAndSetSemantics { },
-                    )
+                    // Said in words by the description, so a screen reader is not given the digits too.
+                    // Cleared around them, not on each, so a test still finds them where they are drawn.
+                    Column(
+                        Modifier.clearAndSetSemantics { },
+                        // Right-aligned, so the digits line up when the time above has a minus.
+                        horizontalAlignment = Alignment.End,
+                    ) {
+                        Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
+                            color = MonitorColors.Faint,
+                            fontFamily = MonitorMono,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
             },
             live = if (finished) null else ({ LiveButton(live, onLive) }),
