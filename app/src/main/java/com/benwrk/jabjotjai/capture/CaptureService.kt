@@ -726,6 +726,9 @@ class CaptureService : Service() {
 
     private fun notification(words: NotificationWords): Notification {
         val manager = getSystemService(NotificationManager::class.java)
+        // Low: no sound, since what has to be heard goes on StoppedNotification's channel (decision
+        // 0067). A channel's importance cannot be changed once it is created, so a different one needs
+        // a new channel id.
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -748,8 +751,10 @@ class CaptureService : Service() {
             .setSmallIcon(icon)
             .setContentTitle(words.title)
             .setContentText(words.text)
-            // The elapsed time is part of the text instead of the operating system's chronometer: One
-            // UI drew that against the end of the title, as "HR 72 bpm06:52" (seen 2026-11-27).
+            // No time and no chronometer. One UI drew the chronometer against the end of the title, as
+            // "HR 72 bpm06:52" (seen 2026-11-27), and it counts from `when`, which is not the start
+            // (below). How long the recording has run is said only on the lock screen, and only while
+            // the heart rate is hidden there (NotificationContent.wordsOnLockScreen).
             .setShowWhen(false)
             // `when` is the time of what the notification shows, not the recording's start. One UI's
             // default "Sort notifications: By time" puts the newest first, and with the start time
@@ -781,6 +786,9 @@ class CaptureService : Service() {
      * gained `PROMOTED_ONGOING`) and shown in the shade open, with its Stop action, where without
      * promotion it was folded to one line; it was not always first, and the status bar drew no chip
      * (seen 2026-11-27).
+     *
+     * A custom view would rule promotion out (`containsCustomViews`), so the notification has none and
+     * says its readings in words, with no icons (decision `0066`).
      */
     private fun requestLiveUpdate(builder: Notification.Builder, words: NotificationWords) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
