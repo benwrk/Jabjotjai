@@ -40,9 +40,9 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
-import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.capture.UncleanEnd
+import com.benwrk.jabjotjai.capture.updatedLately
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.components.NotificationsAskDialog
@@ -239,11 +239,12 @@ private fun App(
     // An update resumes the recording it stopped by itself (`docs/spec.md` 0.3 item 2, 0.12 item 3),
     // through UpdateReceiver. When the operating system skipped telling the updated app, as One UI
     // did with the app in front on the test phone on 2026-12-01 (`mBroadcastConsumerSkip`), the
-    // app, once opened, resumes it here, as Resume would. Any other stop is offered, not resumed.
+    // app, once opened, resumes it here, as Resume would. Any other stop is offered, not resumed, and
+    // so is an update's from a while ago (decision `0058`).
     val recovery by recordingsViewModel.recovery.collectAsState()
     LaunchedEffect(recovery, running == null) {
         val found = recovery as? Recovery.Found ?: return@LaunchedEffect
-        if (running == null && found.unclean.cause == StopCause.UPDATED) {
+        if (running == null && found.unclean.updatedLately(System.currentTimeMillis())) {
             // Looked for again, as [recovery] is only what a screen last read: one that resumed it
             // from another page, then was stopped, would otherwise resume it again.
             val now = stoppedNow(context, found.unclean.running.segment)
