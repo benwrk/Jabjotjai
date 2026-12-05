@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -28,8 +32,8 @@ import org.junit.runner.RunWith
 /**
  * Moving between pages, and the back gesture that previews the page it leads to, driven as the
  * operating system drives it. Which pages are composed is read from the pages themselves, since the
- * one previewed is kept from a screen reader. Run on a device or an emulator; CI's build runs only the
- * unit tests.
+ * one previewed is kept from a screen reader. Run on a device or an emulator, as CI's emulator job
+ * does.
  */
 @RunWith(AndroidJUnit4::class)
 class PageHostTest {
@@ -161,6 +165,24 @@ class PageHostTest {
     }
 
     @Test
+    fun aGestureOutlivingItsPageOnMainLeavesTheAppOpen() {
+        stack = PageStack().opened(Page.Monitor)
+        show()
+        gesture(0.5f)
+        stack = PageStack()
+        rule.waitForIdle()
+        gesture(null, letGo)
+        assertEquals(0, backs)
+        assertEquals(setOf<Page>(Page.Main), composed)
+        assertEquals(false, rule.activity.isFinishing)
+
+        // The next recording's monitor opens whole, not drawn away as the last one was left.
+        stack = PageStack().opened(Page.Monitor)
+        rule.waitForIdle()
+        assertEquals(setOf<Page>(Page.Monitor), composed)
+    }
+
+    @Test
     fun aPageOnItsWayOutTakesNoTouch() {
         stack = PageStack()
         show()
@@ -180,5 +202,19 @@ class PageHostTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals(setOf<Page>(Page.Main), composed)
+    }
+
+    /** As the monitor's lock and a selection are kept as the device is turned. */
+    @Test
+    fun whatAPageKeepsIsKeptAcrossTheActivityBeingRecreated() {
+        val restoration = StateRestorationTester(rule)
+        val kept = mutableMapOf<Page, MutableIntState>()
+        restoration.setContent {
+            PageHost(stack, onBack = {}) { page -> kept[page] = rememberSaveable { mutableIntStateOf(0) } }
+        }
+        rule.runOnIdle { kept.getValue(Page.Bin).intValue = 3 }
+        kept.clear()
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle { assertEquals(3, kept.getValue(Page.Bin).intValue) }
     }
 }
