@@ -53,13 +53,19 @@ fun rememberStartQuestions(onRefused: () -> Unit, onStart: (StartRequest) -> Uni
         )
     }
     // Each answer reaches the launcher of the composition current when it comes, which after the
-    // activity is recreated is the new one's, with what was waiting restored.
-    asking.permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { questions.permissionsAnswered() }
+    // activity is recreated is the new one's, with what was waiting restored. An answer that came
+    // while the activity was being recreated waits in the registry, which hands it to the launcher the
+    // moment it registers (`ActivityResultRegistry.register`, activity 1.13.0, read from its source on
+    // 2026-12-05), and the launchers register one after another, in the order they are composed. The
+    // permissions' answer can go straight on to ask for Bluetooth to be turned on, so the launcher that
+    // asks for that is composed first: the other way round, it was not registered yet when the answer
+    // came, and launching it crashed the app (`AskBeforeStartingTest`).
     asking.bluetoothOn = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { questions.bluetoothAnswered() }
     asking.notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) NotificationRefusals.count(context)
         questions.notificationPermissionAnswered()
     }
+    asking.permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { questions.permissionsAnswered() }
     asking.onStart = { start(it) }
     asking.onRefused = { refused() }
     return questions
