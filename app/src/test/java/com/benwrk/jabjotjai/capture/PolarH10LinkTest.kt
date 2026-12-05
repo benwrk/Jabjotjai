@@ -29,8 +29,6 @@ import com.polar.sdk.api.model.PolarSensorSetting.SettingType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -61,6 +59,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 /**
  * These drive [PolarH10Link] on real threads, as the capture service does, with a sensor that hands
@@ -769,12 +770,20 @@ class PolarH10LinkTest {
         /**
          * Waits for the answer as the SDK does, on a thread of its own that cancelling does not
          * interrupt, and returns it even to a caller cancelled meanwhile, as a call that does not check
-         * for cancellation would.
+         * for cancellation would: [suspendCoroutine] resumes its caller either way, where `withContext`
+         * would throw on the way back.
          */
         override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting {
             requireAddress(identifier)
             settingsAsked.countDown()
-            settingsAnswer?.let { withContext(NonCancellable + Dispatchers.IO) { it.await() } }
+            settingsAnswer?.let { answer ->
+                suspendCoroutine { reply ->
+                    thread(isDaemon = true) {
+                        answer.await()
+                        reply.resume(Unit)
+                    }
+                }
+            }
             return settingsFor(feature)
         }
 
