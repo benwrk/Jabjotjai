@@ -18,7 +18,9 @@ import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.DeletedRecording
+import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
 import com.benwrk.jabjotjai.ui.Durations
@@ -83,6 +85,7 @@ class SelectingRowsTest {
         rule.setContent {
             MainEntry(
                 recording,
+                RecordingDropouts.Counted(Dropouts.NONE),
                 nothingRecorded = false,
                 selecting = true,
                 selected = true,
@@ -103,6 +106,7 @@ class SelectingRowsTest {
         rule.setContent {
             BinEntry(
                 binned,
+                segmentCounts = emptyMap(),
                 keptUntilWallMs = startWallMs + lengthMs + 30 * 86_400_000L,
                 selecting = true,
                 selected = true,
