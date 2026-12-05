@@ -80,6 +80,7 @@ import com.benwrk.jabjotjai.capture.RunningCapture
 import com.benwrk.jabjotjai.capture.SystemDeviceClock
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
@@ -150,6 +151,7 @@ fun MainScreen(
     val inBin by viewModel.inBin.collectAsState()
     val recovery by viewModel.recovery.collectAsState()
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
+    val segmentCounts by viewModel.segmentCounts.collectAsState()
     // The running recording as the capture service reads it from its raw file, for its panel.
     val live by Capture.live.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -356,6 +358,7 @@ fun MainScreen(
                             val nothingRecorded = recording.id in nothingRecordedIds
                             MainEntry(
                                 recording,
+                                RecordingDropouts.of(recording, segmentCounts),
                                 nothingRecorded = nothingRecorded,
                                 selecting = selection.selecting,
                                 selected = recording.id in selection,
@@ -460,6 +463,7 @@ internal fun listedOnMain(recordings: List<Recording>, running: File?, readWhile
 @Composable
 internal fun MainEntry(
     recording: Recording,
+    dropouts: RecordingDropouts,
     nothingRecorded: Boolean,
     selecting: Boolean,
     selected: Boolean,
@@ -506,6 +510,7 @@ internal fun MainEntry(
     Panel(panel, contentPadding = PaddingValues()) {
         RecordingRow(
             recording,
+            dropouts,
             onOpen = if (selecting) null else onOpen,
             nothingRecorded = nothingRecorded,
             onLongClick = onToggle,
@@ -517,17 +522,18 @@ internal fun MainEntry(
 
 /**
  * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 9), and for
- * how long, then its sensor, how it ended, its size and its interruptions, with what it lost in
- * amber: its interruptions, a missing beginning, and nothing recorded where [nothingRecorded]. Never
- * its files (decision `0022`). A tap does [onOpen] and holding it [onLongClick]; with no [onOpen] it
- * takes neither, and what it says joins the panel around it, as the panel that chooses it while
- * selecting. [leading] goes before it and [trailing] at its end, as Main puts its menu there and
- * the bin its buttons, and both a checkbox before it while selecting. It draws no panel of its own:
- * Main and the bin each put it on theirs.
+ * how long, then its sensor, how it ended, its size and what it lost, in amber: its interruptions,
+ * its [dropouts], a missing beginning, and nothing recorded where [nothingRecorded]. Never its files
+ * (decision `0022`). A tap does [onOpen] and holding it [onLongClick]; with no [onOpen] it takes
+ * neither, and what it says joins the panel around it, as the panel that chooses it while selecting.
+ * [leading] goes before it and [trailing] at its end, as Main puts its menu there and the bin its
+ * buttons, and both a checkbox before it while selecting. It draws no panel of its own: Main and the
+ * bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
     recording: Recording,
+    dropouts: RecordingDropouts,
     onOpen: (() -> Unit)?,
     modifier: Modifier = Modifier,
     withDate: Boolean = false,
@@ -561,7 +567,7 @@ internal fun RecordingRow(
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }
-            val lines = details(recording, nothingRecorded)
+            val lines = details(recording, dropouts, nothingRecorded)
             val detailsColor = MaterialTheme.colorScheme.onSurfaceVariant
             val detailsStyle = MaterialTheme.typography.bodySmall
             Text(
@@ -638,14 +644,14 @@ private class RowDetails(
 )
 
 @Composable
-private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails {
+private fun details(recording: Recording, dropouts: RecordingDropouts, nothingRecorded: Boolean): RowDetails {
     val context = LocalContext.current
     val resources = LocalResources.current
     val warning = MaterialTheme.clinicalColors.warning
     val size = RecordingText.size(context, recording.bytes)
 
     fun lost(length: (Long) -> String): List<String> = buildList {
-        addAll(lostParts(resources, recording, length))
+        addAll(lostParts(resources, recording, dropouts, length))
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
 
@@ -668,15 +674,27 @@ private fun details(recording: Recording, nothingRecorded: Boolean): RowDetails 
 
 /**
  * What [recording] lost, as its row and Main's panel for the running recording word it: its
- * interruptions and the time they lost, and a missing beginning, each with its lengths written by
- * [length].
+ * interruptions and the time they lost; its [dropouts] and theirs (decision `0065`), or that they
+ * could not be counted, and nothing while they are still being counted; and a missing beginning.
+ * Each length is written by [length], given in ms.
  */
-internal fun lostParts(resources: Resources, recording: Recording, length: (Long) -> String): List<String> = buildList {
+internal fun lostParts(resources: Resources, recording: Recording, dropouts: RecordingDropouts, length: (Long) -> String): List<String> = buildList {
     if (recording.interruptions > 0) {
         add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
     }
+    when (dropouts) {
+        is RecordingDropouts.Counted -> dropouts.dropouts.takeIf { it.count > 0 }?.let { lost ->
+            add(resources.getQuantityString(R.plurals.main_dropouts, lost.count, lost.count, length(lost.lostNs / NS_PER_MS)))
+        }
+
+        is RecordingDropouts.Failed -> add(resources.getString(R.string.main_dropouts_unknown))
+
+        RecordingDropouts.Counting -> Unit
+    }
     if (recording.beginningMissing) add(resources.getString(R.string.main_beginning_missing))
 }
+
+private const val NS_PER_MS = 1_000_000L
 
 /**
  * Beside the app's name on Main's top bar, small and in the grey of secondary text: the version

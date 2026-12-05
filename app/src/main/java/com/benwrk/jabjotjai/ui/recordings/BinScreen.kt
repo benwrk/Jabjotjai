@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.recordings.DeletedRecording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
+import com.benwrk.jabjotjai.recordings.SegmentCount
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
 import com.benwrk.jabjotjai.ui.components.IconActionButton
@@ -52,6 +54,7 @@ import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * The bin (`docs/spec.md` 0.8 item 7, 0.10; decisions `0020`, `0022`, `0037`): what it holds, each on
@@ -66,6 +69,7 @@ import kotlinx.coroutines.launch
 fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val inBin by viewModel.inBin.collectAsState()
+    val segmentCounts by viewModel.segmentCounts.collectAsState()
     var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
     // Only what is still in the bin counts, so one restored or deleted since it was picked drops out.
     val ids = inBin.map { it.id }
@@ -133,6 +137,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                 items(inBin, key = { it.id }) { entry ->
                     BinEntry(
                         entry,
+                        segmentCounts,
                         keptUntilWallMs = viewModel.keptUntilWallMs(entry),
                         selecting = selection.selecting,
                         selected = entry.id in selection,
@@ -190,6 +195,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
 @Composable
 internal fun BinEntry(
     entry: DeletedRecording,
+    segmentCounts: Map<File, SegmentCount>,
     keptUntilWallMs: Long,
     selecting: Boolean,
     selected: Boolean,
@@ -244,7 +250,15 @@ internal fun BinEntry(
     )
     Panel(panel, contentPadding = PaddingValues(bottom = spacing.small)) {
         if (recording != null) {
-            RecordingRow(recording, onOpen = onTap, withDate = true, onLongClick = onToggle, leading = checkbox, trailing = actions)
+            RecordingRow(
+                recording,
+                RecordingDropouts.of(recording, segmentCounts),
+                onOpen = onTap,
+                withDate = true,
+                onLongClick = onToggle,
+                leading = checkbox,
+                trailing = actions,
+            )
         } else {
             Row(onTap?.let { Modifier.combinedClickable(onLongClick = onToggle, onClick = it) } ?: Modifier, verticalAlignment = Alignment.CenterVertically) {
                 checkbox?.invoke()

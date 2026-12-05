@@ -38,20 +38,23 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
 
 /**
- * A recording's page (`docs/spec.md` 0.8 item 6, 0.10): when it ran, its sensor, its interruptions
- * and how it ended, with what it lost in amber; its files only in a section that stays closed until
- * opened (decision `0022`). Its top bar holds the page's two actions as icons (decision `0037`):
+ * A recording's page (`docs/spec.md` 0.8 item 6, 0.10): when it ran, its sensor, its interruptions,
+ * its dropouts and how it ended, with what it lost in amber; its files only in a section that stays
+ * closed until opened (decision `0022`). Its top bar holds the page's two actions as icons (decision `0037`):
  * Open in the monitor, which plays a finished recording back from its start or shows the running
  * one, and Move to bin, which goes back to Main, where Undo is offered. Each is greyed, and says why
  * when tapped, where it cannot be used: nothing was recorded to watch, or the recording is running.
@@ -73,6 +76,9 @@ fun RecordingScreen(
     // been read yet, and until it is, no recording can be found in it.
     LaunchedEffect(Unit) { if (!loaded) viewModel.refresh() }
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
+    val segmentCounts by viewModel.segmentCounts.collectAsState()
+    val live by Capture.live.collectAsState()
+    val nowMonoNs by rememberSecondsClock()
     val recording = list.recordings.firstOrNull { it.id == recordingId }
     var filesOpen by remember { mutableStateOf(false) }
     val spacing = MaterialTheme.spacing
@@ -114,7 +120,8 @@ fun RecordingScreen(
                 }
                 if (recording.beginningMissing) Text(stringResource(R.string.recording_beginning_missing), color = MaterialTheme.clinicalColors.warning)
                 if (nothingRecorded) Text(stringResource(R.string.view_nothing_recorded), color = MaterialTheme.clinicalColors.warning)
-                Facts(recording, isRunning)
+                // The running recording's as the capture service's reader has read them; a finished one's as counted for the list.
+                Facts(recording, isRunning, if (isRunning) live.dropouts(nowMonoNs) else RecordingDropouts.of(recording, segmentCounts))
                 Files(recording, isRunning, open = filesOpen, onToggle = { filesOpen = !filesOpen })
             }
         }
@@ -124,7 +131,7 @@ fun RecordingScreen(
 
 /** The recording's facts on a panel, labels in one column and values in the next, what it lost in amber. */
 @Composable
-private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean) {
+private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean, dropouts: RecordingDropouts) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val spacing = MaterialTheme.spacing
@@ -134,6 +141,22 @@ private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
     } else {
         resources.getQuantityString(R.plurals.recording_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs))
     }
+
+    // Its dropouts (decision 0065): none, how many and the time they lost, still being counted, or that
+    // a file could not be read to count them, the last two never taken for none.
+    fun droppedOut(length: (Long) -> String): String = when (dropouts) {
+        is RecordingDropouts.Counted -> if (dropouts.dropouts.count == 0) {
+            resources.getString(R.string.recording_no_dropouts)
+        } else {
+            val count = dropouts.dropouts.count
+            resources.getQuantityString(R.plurals.recording_dropped_out, count, count, length(dropouts.dropouts.lostNs / 1_000_000))
+        }
+
+        is RecordingDropouts.Failed -> resources.getString(R.string.recording_dropouts_unknown, dropouts.message)
+
+        RecordingDropouts.Counting -> resources.getString(R.string.recording_dropouts_counting)
+    }
+    val lostToDropouts = dropouts is RecordingDropouts.Failed || (dropouts is RecordingDropouts.Counted && dropouts.dropouts.count > 0)
     val facts = listOf(
         Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs)),
         Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs)),
@@ -148,6 +171,12 @@ private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
             interrupted { Durations.short(resources, it) },
             heard = interrupted { Durations.spoken(resources, it) },
             lost = recording.interruptions > 0,
+        ),
+        Fact(
+            stringResource(R.string.recording_dropouts),
+            droppedOut { Durations.short(resources, it) },
+            heard = droppedOut { Durations.spoken(resources, it) },
+            lost = lostToDropouts,
         ),
         Fact(
             stringResource(R.string.recording_ended),

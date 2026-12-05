@@ -11,8 +11,10 @@ import com.benwrk.jabjotjai.monitor.CaptureTimeline
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.after
+import com.benwrk.jabjotjai.monitor.dropoutsLostNs
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.recordings.Dropouts
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +48,17 @@ data class LiveReading(
     val timeline: CaptureTimeline? = null,
     val earlierDropouts: Dropouts? = null,
 ) {
+    /**
+     * What the running recording has lost to dropouts by [nowMonoNs], one going on counted up to then,
+     * as a row says it of a finished one; being counted while the segments the running one continues
+     * have not been yet.
+     */
+    fun dropouts(nowMonoNs: Long): RecordingDropouts = if (snapshot.header?.continues != null && earlierDropouts == null) {
+        RecordingDropouts.Counting
+    } else {
+        RecordingDropouts.Counted(Dropouts(snapshot.dropouts, snapshot.dropoutsLostNs(nowMonoNs)))
+    }
+
     companion object {
         val EMPTY = LiveReading(MonitorSnapshot.EMPTY, readError = null)
 

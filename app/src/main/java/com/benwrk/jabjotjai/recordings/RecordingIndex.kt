@@ -81,8 +81,8 @@ data class Recording(val segments: List<Segment>) {
      * to the next one's first frame. Nothing is received while a resumed segment connects to the
      * sensor, and no gap record covers that wait (`docs/raw-format.md`, "Notes for a reader"), so it
      * is part of the interruption; a resumed segment that received no frame at all is part of it to
-     * its last line. Dropouts within a segment are not counted: they are found by reading the
-     * segment's gap records, which needs the whole file.
+     * its last line. Dropouts within a segment are not counted here: finding them needs the whole
+     * file, which is read once and its count kept (see [DropoutCounts] and [RecordingDropouts]).
      */
     val interruptedMs: Long
         get() = segments.zipWithNext { earlier, later ->

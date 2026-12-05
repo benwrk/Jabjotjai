@@ -15,7 +15,9 @@ import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.ui.Durations
 import org.junit.Assert.assertEquals
@@ -67,7 +69,13 @@ class RecordingRowTest {
     private fun show(nothingRecorded: Boolean) {
         val recording = recording()
         rule.setContent {
-            RecordingRow(recording, onOpen = { opened++ }, nothingRecorded = nothingRecorded, onLongClick = { held++ })
+            RecordingRow(
+                recording,
+                RecordingDropouts.Counted(Dropouts.NONE),
+                onOpen = { opened++ },
+                nothingRecorded = nothingRecorded,
+                onLongClick = { held++ },
+            )
         }
     }
 

@@ -15,15 +15,20 @@ import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
 import com.benwrk.jabjotjai.recordings.RecordingStorage
+import com.benwrk.jabjotjai.recordings.SegmentCount
 import com.benwrk.jabjotjai.recordings.idsWithNothingRecorded
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -126,6 +131,18 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private val mutableInBin = MutableStateFlow<List<DeletedRecording>>(emptyList())
     val inBin: StateFlow<List<DeletedRecording>> = mutableInBin.asStateFlow()
+
+    private val dropoutCounts = RecordingStorage.dropoutCounts(application)
+    private val mutableSegmentCounts = MutableStateFlow<Map<File, SegmentCount>>(emptyMap())
+
+    /**
+     * What each segment listed on Main and in the bin lost to dropouts, by its file, as far as counted
+     * (see [countDropouts]); never the segment being recorded, whose count the capture service's reader
+     * keeps. Read a recording's from it with [RecordingDropouts.of].
+     */
+    val segmentCounts: StateFlow<Map<File, SegmentCount>> = mutableSegmentCounts.asStateFlow()
+
+    private var counting: Job? = null
 
     private val mutableRecovery = MutableStateFlow<Recovery>(Recovery.None)
 
@@ -272,6 +289,39 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
             emptyList()
+        }
+        countDropouts(read.recordings + mutableInBin.value.flatMap { it.contents.recordings }, running)
+    }
+
+    /**
+     * Counts the dropouts of each segment of [recordings] not yet counted at the length it has, newest
+     * recording first, but for [running]'s. Each file is read whole once and its count kept (see
+     * [com.benwrk.jabjotjai.recordings.DropoutCounts]), so after the first time this costs a small read
+     * a segment. It runs apart from the reads and moves, which never wait for it, and a newer listing
+     * starts it again; a count that failed is tried again then, as a file being moved to the bin or
+     * back can fail to read.
+     */
+    private fun countDropouts(recordings: List<Recording>, running: File?) {
+        counting?.cancel()
+        val listed = recordings.flatMap { it.segments }.filter { it.file != running }
+        val listedFiles = listed.mapTo(HashSet()) { it.file }
+        mutableSegmentCounts.update { counts -> counts.filterKeys { it in listedFiles } }
+        counting = viewModelScope.launch(Dispatchers.IO) {
+            val started = SystemClock.elapsedRealtime()
+            var read = 0
+            for (segment in listed) {
+                ensureActive()
+                if ((mutableSegmentCounts.value[segment.file] as? SegmentCount.Counted)?.bytes == segment.bytes) continue
+                val count = try {
+                    SegmentCount.Counted(segment.bytes, dropoutCounts.of(segment.file))
+                } catch (e: IOException) {
+                    Log.w(TAG, "cannot count the dropouts of ${segment.file.name}", e)
+                    SegmentCount.Failed(segment.bytes, e.message ?: e.toString())
+                }
+                read++
+                mutableSegmentCounts.update { it + (segment.file to count) }
+            }
+            if (read > 0) Log.i(TAG, "counted the dropouts of $read segments in ${SystemClock.elapsedRealtime() - started} ms")
         }
     }
 

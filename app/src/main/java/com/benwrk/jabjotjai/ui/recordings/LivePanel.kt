@@ -76,6 +76,7 @@ import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RecordType
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
@@ -154,7 +155,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             // Says where a tap leads; the card itself is what is tapped, so it is not heard apart.
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = secondary)
         }
-        val (first, lost, spoken) = runningDetails(running, recording, content, tail.bytes)
+        val (first, lost, spoken) = runningDetails(running, recording, live.dropouts(nowMonoNs), content, tail.bytes)
         // Heard as one, as a row's details are.
         Column(inset.clearAndSetSemantics { contentDescription = spoken }) {
             Text(first, color = secondary, style = MaterialTheme.typography.bodySmall, inlineContent = sensorInlineContent(secondary))
@@ -265,9 +266,9 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
 /**
  * The running recording's details, as a row's are but for how it ended (`docs/spec.md` 0.12 item
  * 2): its sensor and its size on one line, which never wraps, so the size growing does not move
- * the card; and what it lost, in amber as a row words it ([lostParts]), and a file that cannot be
- * read, on a line of its own under it, or no line while there is nothing to say. With them, how a
- * screen reader says the whole. Its connection is the first of the [Readings]. The size is that of
+ * the card; and what it lost, in amber as a row words it ([lostParts]), its [dropouts] as the capture
+ * service's reader has read them, and a file that cannot be read, on a line of its own under it, or
+ * no line while there is nothing to say. With them, how a screen reader says the whole. Its connection is the first of the [Readings]. The size is that of
  * its earlier segments and of the running one as far as [runningBytes], once read, so it grows as
  * the recording does.
  */
@@ -275,6 +276,7 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
 private fun runningDetails(
     running: CaptureState.Running,
     recording: Recording?,
+    dropouts: RecordingDropouts,
     content: NotificationContent,
     runningBytes: Long?,
 ): Triple<AnnotatedString, AnnotatedString?, String> {
@@ -289,7 +291,7 @@ private fun runningDetails(
     // What it lost, a file that cannot be read, a technical fault, and the space left once it runs
     // low (`docs/spec.md` 0.12 item 6): each in amber, a warning (docs/rules/ui.md, decision `0043`).
     fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
-        if (recording != null) addAll(lostParts(resources, recording, length).map { it to clinical.warning })
+        if (recording != null) addAll(lostParts(resources, recording, dropouts, length).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
         content.spaceLeftText(context)?.let { add(it to clinical.warning) }
     }

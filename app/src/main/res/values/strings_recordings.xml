@@ -44,6 +44,13 @@
         <item quantity="one">interrupted %1$d time, %2$s not recorded</item>
         <item quantity="other">interrupted %1$d times, %2$s not recorded</item>
     </plurals>
+    <!-- How often the connection to the sensor, or one of its streams, was lost while the app went on recording, each loss counted once, and the time not recorded meanwhile (decision 0065). -->
+    <plurals name="main_dropouts">
+        <item quantity="one">dropped out %1$d time, %2$s not recorded</item>
+        <item quantity="other">dropped out %1$d times, %2$s not recorded</item>
+    </plurals>
+    <!-- In amber, where a file of the recording could not be read to count its dropouts. -->
+    <string name="main_dropouts_unknown">dropouts not known</string>
     <string name="main_beginning_missing">beginning not on this device</string>
     <!-- After the size, in amber, for a recording that holds no ECG, accelerometer or heart-rate frame. -->
     <string name="main_nothing_recorded">nothing recorded</string>
@@ -113,6 +120,15 @@
         <item quantity="one">%1$d time, %2$s not recorded</item>
         <item quantity="other">%1$d times, %2$s not recorded</item>
     </plurals>
+    <string name="recording_dropouts">Dropped out</string>
+    <string name="recording_no_dropouts">Never</string>
+    <plurals name="recording_dropped_out">
+        <item quantity="one">%1$d time, %2$s not recorded</item>
+        <item quantity="other">%1$d times, %2$s not recorded</item>
+    </plurals>
+    <!-- While the recording's files are still being read to count its dropouts, and where one could not be read, with why. -->
+    <string name="recording_dropouts_counting">Being counted</string>
+    <string name="recording_dropouts_unknown">Not known: %1$s</string>
     <string name="recording_ended">Ended</string>
     <string name="recording_size">Size</string>
     <!-- The section of a recording's page that lists its files, closed until tapped. -->

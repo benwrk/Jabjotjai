@@ -32,6 +32,41 @@ data class Dropouts(val count: Int, val lostNs: Long) {
     }
 }
 
+/** What counting one segment's dropouts came to, with the length its file had when listed. */
+sealed interface SegmentCount {
+    val bytes: Long
+
+    data class Counted(override val bytes: Long, val dropouts: Dropouts) : SegmentCount
+
+    /** Its file could not be read to count them, and [message] says why. */
+    data class Failed(override val bytes: Long, val message: String) : SegmentCount
+}
+
+/** What a recording is known to have lost to dropouts, as its segments are counted (decision `0065`). */
+sealed interface RecordingDropouts {
+    data class Counted(val dropouts: Dropouts) : RecordingDropouts
+
+    /** A segment could not be read to count them, and [message] says why. */
+    data class Failed(val message: String) : RecordingDropouts
+
+    /** Not every segment has been counted yet. */
+    data object Counting : RecordingDropouts
+
+    companion object {
+        /**
+         * What [recording] lost to dropouts, from [counts], each segment's by its file: failed if any
+         * segment failed, being counted while any has no count for the length it has now, and
+         * otherwise counted, every segment's added up.
+         */
+        fun of(recording: Recording, counts: Map<File, SegmentCount>): RecordingDropouts {
+            val found = recording.segments.map { segment -> counts[segment.file]?.takeIf { it.bytes == segment.bytes } }
+            found.firstNotNullOfOrNull { it as? SegmentCount.Failed }?.let { return Failed(it.message) }
+            if (null in found) return Counting
+            return Counted(found.filterIsInstance<SegmentCount.Counted>().fold(Dropouts.NONE) { total, count -> total + count.dropouts })
+        }
+    }
+}
+
 /**
  * Where counting a segment's dropouts stands at one of its lines: how many have begun, which streams
  * have delivered a frame, and which are out in the dropout going on. It is all that a reader starting
