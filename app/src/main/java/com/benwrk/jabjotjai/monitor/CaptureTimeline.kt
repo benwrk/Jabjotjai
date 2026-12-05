@@ -21,17 +21,20 @@ fun RawRecord.timeMonoNs(): Long = when (this) {
     is EndRecord -> monoNs
 }
 
-/** The recording's connection, sensor battery and gap count as they stood at some moment. */
-data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, val gaps: Int) {
+/**
+ * The recording's connection, sensor battery and gap count as they stood at some moment, and whether
+ * the device's Bluetooth was off then.
+ */
+data class CaptureStateAt(val connection: String?, val batteryPercentage: Int?, val gaps: Int, val bluetoothOff: Boolean = false) {
     companion object {
         val INITIAL = CaptureStateAt(connection = null, batteryPercentage = null, gaps = 0)
     }
 }
 
 /**
- * The recording's connection, sensor battery and gap count, as its records change them. The one
- * place these rules are kept, so the running segment's model and the reader of earlier segments
- * agree on the state at every moment.
+ * The recording's connection, sensor battery and gap count, and whether the device's Bluetooth is
+ * off, as its records change them. The one place these rules are kept, so the running segment's
+ * model and the reader of earlier segments agree on the state at every moment.
  */
 class CaptureStateTracker {
 
@@ -45,15 +48,20 @@ class CaptureStateTracker {
 
     /**
      * Takes [record]'s effect: a connection event sets the connection, a battery event the battery,
-     * and each gap counts one. A header starts a segment, with none of the state the one before it
-     * ended in, so reading on from one segment into the next gives the state that starting in the
-     * next does. Returns whether the state changed.
+     * a Bluetooth power event whether Bluetooth is off, and each gap counts one. A header starts a
+     * segment, with none of the state the one before it ended in, so reading on from one segment into
+     * the next gives the state that starting in the next does. Returns whether the state changed.
+     *
+     * A segment's first event is normally its Bluetooth power: Polar's SDK reports it as soon as the
+     * app gives it a callback, and again whenever it changes (`BDBleApiImpl.setApiCallback` and
+     * `stateChanged`, SDK 9.0.0, read from its decompiled bytecode on 2026-12-05).
      */
     fun accept(record: RawRecord): Boolean {
         val next = when (record) {
             is EventRecord -> when (record.event) {
                 RawEvents.CONNECTING, RawEvents.CONNECTED, RawEvents.DISCONNECTED -> state.copy(connection = record.event)
                 RawEvents.BATTERY -> state.copy(batteryPercentage = record.levelPct)
+                RawEvents.BLE_POWER -> state.copy(bluetoothOff = record.value == RawEvents.BLE_POWER_OFF)
                 else -> state
             }
 

@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.capture
 import android.content.Context
 import android.content.res.Resources
 import android.text.format.Formatter
+import androidx.annotation.StringRes
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
@@ -31,6 +32,9 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  *   more than [DiskSpace.WARN_WHILE_RECORDING_BYTES] left, or while it is not known
  * @param waiting nothing has been received from the sensor since the segment started, which is said in
  *   place of the readings (decision `0052`)
+ * @param bluetoothOff the device's Bluetooth is off, so nothing can be received until it is turned on,
+ *   which is said in place of the readings whatever was received before, and in place of what
+ *   [waiting] says
  */
 data class NotificationContent(
     val bpm: Int?,
@@ -42,7 +46,15 @@ data class NotificationContent(
     val readFailed: Boolean,
     val spaceLeftBytes: Long? = null,
     val waiting: Boolean = false,
+    val bluetoothOff: Boolean = false,
 ) {
+    /** Whether the readings give way to what [waiting] or [bluetoothOff] says. */
+    val readingsGiveWay: Boolean get() = waiting || bluetoothOff
+
+    /** What Main's card says in place of its readings, and the monitor across its chart, while [readingsGiveWay]. */
+    @get:StringRes
+    val inPlaceOfReadings: Int get() = if (bluetoothOff) R.string.waiting_for_bluetooth else R.string.waiting_for_sensor
+
     /** The connection in words, which a screen reader hears for the card's icon. */
     fun connectionText(resources: Resources): String = resources.getString(
         when (connection) {
@@ -71,15 +83,17 @@ data class NotificationContent(
 
     /**
      * The notification: the heart rate, the last RR interval and the connection, then the gap count,
-     * the sensor's battery and skin contact; or, while [waiting], that and what to do about it. Space
-     * running out comes before those, as what most needs doing (`docs/spec.md` 0.12 item 6).
+     * the sensor's battery and skin contact; or, while [readingsGiveWay], that the recording waits for
+     * its sensor and what to do about it. Space running out comes before those, as what most needs
+     * doing (`docs/spec.md` 0.12 item 6).
      */
     fun words(context: Context): NotificationWords {
         val resources = context.resources
-        if (waiting) {
+        if (readingsGiveWay) {
+            val toDo = if (bluetoothOff) R.string.capture_notification_bluetooth_off else R.string.capture_notification_waiting
             return NotificationWords(
                 title = resources.getString(R.string.monitor_waiting),
-                text = listOfNotNull(spaceLeftText(context), resources.getString(R.string.capture_notification_waiting)).joinToString(" · "),
+                text = listOfNotNull(spaceLeftText(context), resources.getString(toDo)).joinToString(" · "),
                 bpm = null,
             )
         }
@@ -109,10 +123,10 @@ data class NotificationContent(
     /**
      * The notification on the lock screen of a user who hides the heart rate there: only that a recording
      * is running, and for how long, [lengthMs], in whole minutes, or null if that is not known. While
-     * [waiting] it says that instead, since nothing is being recorded then.
+     * [readingsGiveWay] it says what [words] says instead, since nothing is being recorded then.
      */
     fun wordsOnLockScreen(context: Context, lengthMs: Long?): NotificationWords {
-        if (waiting) return words(context)
+        if (readingsGiveWay) return words(context)
         val wholeMinutesMs = (lengthMs ?: 0) / MINUTE_MS * MINUTE_MS
         val title = if (wholeMinutesMs > 0) {
             context.getString(R.string.capture_notification_running_for, Durations.short(context.resources, wholeMinutesMs))
@@ -149,8 +163,9 @@ data class NotificationContent(
                 batteryPercentage = snapshot.batteryPercentage,
                 readFailed = readFailed,
                 spaceLeftBytes = freeBytes?.takeIf { it < DiskSpace.WARN_WHILE_RECORDING_BYTES }?.let { it / MEGABYTE * MEGABYTE },
-                // A file that cannot be read does not say that nothing was received.
+                // A file that cannot be read does not say that nothing was received, nor how Bluetooth is.
                 waiting = snapshot.waitingForSensor && !readFailed,
+                bluetoothOff = snapshot.bluetoothOff && !readFailed,
             )
         }
     }

@@ -308,8 +308,9 @@ private fun Monitor(
                         if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
                         // Only while the live readings are drawn: an earlier segment of the same recording
                         // may be on screen otherwise.
-                        val waiting = live.value.readError == null && live.value.snapshot.waitingForSensor
-                        if (!finished && shown.value.past == null && waiting) WaitingForSensor(traces)
+                        val snapshot = live.value.snapshot
+                        val waiting = live.value.readError == null && (snapshot.waitingForSensor || snapshot.bluetoothOff)
+                        if (!finished && shown.value.past == null && waiting) WaitingForSensor(traces, bluetoothOff = snapshot.bluetoothOff)
                     }
                     ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                         PlaybackBar(
@@ -371,11 +372,12 @@ private fun MonitorWindow(settings: DisplaySettings, locked: Boolean, finished: 
 
 /**
  * Says across the waveforms, in amber, that the recording waits for its sensor, which has sent nothing
- * since it started, and what to do about it (decision `0052`). It stands in the middle of the chart's
- * middle row, as [Waveforms] lays [traces] out, clear of the labels at the tops of rows.
+ * since it started, and what to do about it (decision `0052`); or, with the device's Bluetooth off,
+ * whatever was received before, to turn it on (decision `0061`). It stands in the middle of the
+ * chart's middle row, as [Waveforms] lays [traces] out, clear of the labels at the tops of rows.
  */
 @Composable
-private fun WaitingForSensor(traces: List<ChartTrace>) {
+private fun WaitingForSensor(traces: List<ChartTrace>, bluetoothOff: Boolean) {
     val rows = traces.flatMap { trace -> List(trace.rows) { trace.rowShare(traces) } }
     val middle = (rows.size - 1) / 2
     Column(Modifier.fillMaxSize()) {
@@ -383,7 +385,7 @@ private fun WaitingForSensor(traces: List<ChartTrace>) {
             Box(Modifier.weight(share).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (index == middle) {
                     Text(
-                        stringResource(R.string.waiting_for_sensor),
+                        stringResource(if (bluetoothOff) R.string.waiting_for_bluetooth else R.string.waiting_for_sensor),
                         color = MonitorColors.Warning,
                         textAlign = TextAlign.Center,
                         // Whole however low the row is, and over the monitor's black, so a trace under

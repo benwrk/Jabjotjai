@@ -255,6 +255,10 @@
          for the sensor" in its notification. -->
     <string name="waiting_for_sensor">Waiting for the sensor: put the strap on, electrodes moistened</string>
     <string name="capture_notification_waiting">Put the strap on to start recording</string>
+    <!-- In their place while the device's Bluetooth is off during a recording, whatever was received
+         before, since nothing can be until it is turned on (decision 0061). -->
+    <string name="waiting_for_bluetooth">Waiting for the sensor: Bluetooth is off on this device, turn it on</string>
+    <string name="capture_notification_bluetooth_off">Turn on Bluetooth to record</string>
     <!-- The whole notification on the lock screen while the heart rate is hidden there; %1$s is how long
          the recording has run, such as "2h15m", and the second is for its first minute. -->
     <string name="capture_notification_running_for">Recording for %1$s</string>
@@ -281,6 +285,7 @@
     <string name="nothing_received_title">Nothing recorded since %1$s</string>
     <string name="nothing_received_not_connected">The sensor is not connected. Put the strap on, or stop the recording.</string>
     <string name="nothing_received_connected">The sensor is connected but sends nothing. Put the strap on, or stop the recording.</string>
+    <string name="nothing_received_bluetooth_off">Bluetooth is off on this device. Turn it on, or stop the recording.</string>
     <string name="capture_space_left">%1$s left on this device</string>
     <string name="capture_notification_read_error">Cannot read the recording</string>
 

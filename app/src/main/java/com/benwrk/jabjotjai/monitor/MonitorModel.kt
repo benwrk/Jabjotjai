@@ -53,6 +53,8 @@ data class MonitorSnapshot(
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
     val connection: String?,
     val gaps: Int,
+    /** Whether the device's Bluetooth is off, by the last [RawEvents.BLE_POWER] seen; nothing can be received until it is on. */
+    val bluetoothOff: Boolean = false,
     /** When to signal the sensor's recent beats, on the device's monotonic clock, oldest first (see [BeatSchedule]). */
     val beats: List<Long>,
     /** Heart rate as the sensor reported it, the whole recording, for the heart-rate rows. */
@@ -248,6 +250,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         batteryPercentage = captureState.state.batteryPercentage,
         connection = captureState.state.connection,
         gaps = captureState.state.gaps,
+        bluetoothOff = captureState.state.bluetoothOff,
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
         rrTrend = rrTrend.snapshot(),

@@ -128,8 +128,10 @@ object RawEvents {
     /** A stream written as [STREAM_SILENT] delivered again; its frame follows. Schema 2.1. */
     const val STREAM_HEARD = "stream_heard"
 
-    /** The device's Bluetooth was switched on or off. */
+    /** The device's Bluetooth was switched on or off, its [EventRecord.value] one of the two below. */
     const val BLE_POWER = "ble_power"
+    const val BLE_POWER_ON = "on"
+    const val BLE_POWER_OFF = "off"
 }
 
 /** The values of [EventRecord.stream] and [GapRecord.stream]. */

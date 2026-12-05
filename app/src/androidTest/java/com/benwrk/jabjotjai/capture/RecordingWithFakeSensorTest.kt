@@ -301,6 +301,28 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The device's Bluetooth switched off during a recording that has been receiving is said in place of
+     * the readings, read from the file as the rest is, until it is on again; the recording goes on
+     * (decision `0061`).
+     */
+    @Test
+    fun withTheDevicesBluetoothOffTheNotificationSaysToTurnItOnUntilItIs() {
+        val file = startRecording()
+        await("the first frame read") { Capture.live.value.snapshot.takeUnless { it.waitingForSensor } }
+        sensor.bluetoothOff()
+        await("Bluetooth off read from the file") { Capture.live.value.snapshot.takeIf { it.bluetoothOff } }
+        await("the notification to say so") { notificationText()?.takeIf { it == "Turn on Bluetooth to record" } }
+        assertEquals("Waiting for the sensor", notificationTitle())
+
+        sensor.bluetoothOn()
+        await("the notification of a recording that receives") { notificationTitle()?.takeIf { it.endsWith("· Connected") } }
+        assertTrue("still recording", Capture.state.value is CaptureState.Running)
+        stopAndWait(file)
+        val power = records(file).filterIsInstance<EventRecord>().filter { it.event == RawEvents.BLE_POWER }.map { it.value }
+        assertEquals(listOf(RawEvents.BLE_POWER_OFF, RawEvents.BLE_POWER_ON), power)
+    }
+
+    /**
      * A notice that a recording receives nothing outlives its process being killed, and would say that the
      * recording still runs, so it goes when the app next looks for a recording to resume.
      */
@@ -354,6 +376,10 @@ class RecordingWithFakeSensorTest {
     private fun notificationTitle(channel: String = CaptureService.CHANNEL_ID): String? =
         context.getSystemService(NotificationManager::class.java).activeNotifications
             .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
+
+    private fun notificationText(channel: String = CaptureService.CHANNEL_ID): String? =
+        context.getSystemService(NotificationManager::class.java).activeNotifications
+            .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
     /**
      * The app coming on screen starts the capture service again for the beep's sake (decision

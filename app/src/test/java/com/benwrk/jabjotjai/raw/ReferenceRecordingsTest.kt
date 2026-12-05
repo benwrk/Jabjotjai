@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.raw
 
+import com.benwrk.jabjotjai.capture.NotificationContent
 import com.benwrk.jabjotjai.monitor.CaptureStateAt
 import com.benwrk.jabjotjai.monitor.EarlierChain
 import com.benwrk.jabjotjai.monitor.MonitorModel
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -167,6 +169,33 @@ class ReferenceRecordingsTest {
     }
 
     /**
+     * Whether the device's Bluetooth is off is read from the file, line by line as the running segment
+     * is read, so Main's card, the monitor and the notification say so while it is (decision `0061`),
+     * even after frames were received, as here, where nothing more can be until it is on again.
+     */
+    @Test
+    fun theDevicesBluetoothSwitchedOffIsReadWhereTheFileSaysSoAndSaidInPlaceOfTheReadings() {
+        val lines = bluetoothOff.readLines().filter { it.isNotEmpty() }
+        val decode = RawDecoders.forHeaderLine(lines.first(), bluetoothOff)
+        val model = MonitorModel()
+        var off = false
+        val switches = mutableListOf<Pair<Int, Boolean>>()
+        lines.forEachIndexed { index, line ->
+            model.accept(decode(line))
+            val snapshot = model.snapshot()
+            if (snapshot.bluetoothOff != off) {
+                off = snapshot.bluetoothOff
+                switches += index + 1 to off
+                val content = NotificationContent.of(snapshot, snapshot.lastFrameMonoNs ?: 0, readFailed = false, screenOn = true)
+                assertEquals("line ${index + 1}", off, content.readingsGiveWay)
+                assertFalse("frames came before line ${index + 1}", content.waiting)
+            }
+        }
+        // Off, on six seconds later, and off again until Stop (see the README).
+        assertEquals(listOf(257 to true, 261 to false, 432 to true), switches)
+    }
+
+    /**
      * A finished recording, and a running one's earlier segments, are read by other code than the
      * running segment (`readSegments`), which passes over waveform frames undecoded, though with the
      * same rules for connection, battery and gaps and the same indexer; on the same file the two
@@ -184,7 +213,8 @@ class ReferenceRecordingsTest {
 
         assertEquals(0, read.unreadable)
         val segment = read.read.single()
-        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3), segment.timeline.stateAt(segment.endNs))
+        // Bluetooth was off at Stop, which the file's last ble_power says.
+        assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 100, gaps = 3, bluetoothOff = true), segment.timeline.stateAt(segment.endNs))
         val running = mappedAsRunning(bluetoothOff)
         assertSameTimeline(lineTimes(bluetoothOff), running.timeline, segment.timeline)
         assertEquals(running.endNs, segment.endNs)

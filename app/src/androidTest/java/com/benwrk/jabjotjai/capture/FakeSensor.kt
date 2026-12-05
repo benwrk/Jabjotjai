@@ -260,6 +260,22 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         scope.launch { announceConnection() }
     }
 
+    /**
+     * Switches the device's Bluetooth off as the SDK reports it, the power first and then the sensor's
+     * disconnection, as in `raw-reference/2.1/20261130T160236Z-f075.jsonl`; nothing more is sent
+     * until [bluetoothOn].
+     */
+    fun bluetoothOff() {
+        callback?.blePowerStateChanged(false)
+        dropOut()
+    }
+
+    /** Switches it on again: the power, then the sensor connects. */
+    fun bluetoothOn() {
+        callback?.blePowerStateChanged(true)
+        comeBack()
+    }
+
     /** Stops sending [stream], one of `RawStreams`, while staying connected, until [release]. */
     fun hold(stream: String) {
         held += stream

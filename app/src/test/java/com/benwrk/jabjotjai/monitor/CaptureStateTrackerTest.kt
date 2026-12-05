@@ -40,6 +40,23 @@ class CaptureStateTrackerTest {
     }
 
     @Test
+    fun theDevicesBluetoothIsOffFromAnOffUntilAnOnAndANewSegmentStartsWithItOn() {
+        fun power(value: String) = EventRecord(0, 0, RawEvents.BLE_POWER, value = value)
+        val tracker = CaptureStateTracker()
+        assertFalse(tracker.accept(power(RawEvents.BLE_POWER_ON)))
+        assertTrue(tracker.accept(power(RawEvents.BLE_POWER_OFF)))
+        assertTrue(tracker.state.bluetoothOff)
+        // A disconnection, as follows Bluetooth going off, leaves it off.
+        tracker.accept(event(RawEvents.DISCONNECTED))
+        assertTrue(tracker.state.bluetoothOff)
+        assertTrue(tracker.accept(power(RawEvents.BLE_POWER_ON)))
+        assertFalse(tracker.state.bluetoothOff)
+        tracker.accept(power(RawEvents.BLE_POWER_OFF))
+        tracker.accept(Samples.header)
+        assertFalse(tracker.state.bluetoothOff)
+    }
+
+    @Test
     fun everyGapCountsOneWhateverItsStream() {
         val tracker = CaptureStateTracker()
         assertTrue(tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1)))
@@ -70,8 +87,8 @@ class CaptureStateTrackerTest {
     @Test
     fun aReaderStartingPartWayGoesOnFromTheStateItIsGiven() {
         val tracker = CaptureStateTracker()
-        tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 3))
+        tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 3, bluetoothOff = true))
         tracker.accept(GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1))
-        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 4), tracker.state)
+        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, gaps = 4, bluetoothOff = true), tracker.state)
     }
 }

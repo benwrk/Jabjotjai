@@ -65,6 +65,18 @@ class NotificationWordsTest {
     }
 
     @Test
+    fun withTheDevicesBluetoothOffItSaysToTurnItOnInPlaceOfTheReadingsAndOfPuttingTheStrapOn() {
+        val off = NotificationWords("Waiting for the sensor", "Turn on Bluetooth to record", bpm = null)
+        assertEquals(off, content.copy(bluetoothOff = true).words(context))
+        assertEquals(off, content.copy(waiting = true, bluetoothOff = true).words(context))
+        assertEquals(off, content.copy(bluetoothOff = true).wordsOnLockScreen(context, lengthMs = 60_000))
+        assertEquals(
+            "Waiting for the sensor: Bluetooth is off on this device, turn it on",
+            context.getString(content.copy(bluetoothOff = true).inPlaceOfReadings),
+        )
+    }
+
+    @Test
     fun onALockScreenThatHidesTheHeartRateItSaysOnlyThatARecordingRunsAndForHowLong() {
         fun onLockScreen(lengthMs: Long?) = content.copy(spaceLeftBytes = 500_000_000).wordsOnLockScreen(context, lengthMs)
         val minuteMs = 60_000L

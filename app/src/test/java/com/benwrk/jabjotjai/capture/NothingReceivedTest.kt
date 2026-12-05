@@ -54,6 +54,12 @@ class NothingReceivedTest {
     }
 
     @Test
+    fun withTheDevicesBluetoothOffItSaysThatInPlaceOfTheSensor() {
+        val off = live(null).let { it.copy(snapshot = it.snapshot.copy(bluetoothOff = true)) }
+        assertEquals(NothingReceived.Step.Say(sinceMonoNs = startNs, connected = false, bluetoothOff = true), watch.look(off, startNs + 5 * minute))
+    }
+
+    @Test
     fun aFrameTakesItBackAndAnotherFiveMinutesSayItAgain() {
         watch.look(live(null), startNs + 5 * minute)
         val frameNs = startNs + 7 * minute

@@ -110,7 +110,8 @@ import kotlin.math.abs
  * sensor's battery and skin contact as the monitor shows them, judged stale as the notification's
  * are ([NotificationContent]), with the heart rate at the row's end and the monitor's heart after
  * it, lit at each beat. Until the sensor has sent anything, the strip's and the readings' place says
- * that the recording waits for it, and what to do (decision `0052`). A tap opens the monitor, as a
+ * that the recording waits for it, and what to do (decision `0052`); and so it does whenever the
+ * device's Bluetooth is off, saying to turn it on (decision `0061`). A tap opens the monitor, as a
  * row's does. It is there to be glanced at: it shows what is current or nothing, so a heart rate gone
  * stale is a dash, never the last number.
  */
@@ -162,7 +163,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
         Box(contentAlignment = Alignment.Center) {
             // Kept in their place, unseen and unheard, while the recording waits for its sensor, so the
             // card holds still as they come (`docs/spec.md` 0.12 item 2).
-            Column(if (content.waiting) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+            Column(if (content.readingsGiveWay) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
                 LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
                 Row(inset, verticalAlignment = Alignment.CenterVertically) {
                     Readings(content, Modifier.weight(1f))
@@ -187,8 +188,8 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
                     }
                 }
             }
-            if (content.waiting) {
-                Text(stringResource(R.string.waiting_for_sensor), color = MaterialTheme.clinicalColors.warning, textAlign = TextAlign.Center, modifier = inset)
+            if (content.readingsGiveWay) {
+                Text(stringResource(content.inPlaceOfReadings), color = MaterialTheme.clinicalColors.warning, textAlign = TextAlign.Center, modifier = inset)
             }
         }
     }

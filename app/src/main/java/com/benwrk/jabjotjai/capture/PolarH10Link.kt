@@ -321,7 +321,7 @@ class PolarH10Link(
     private val callback = object : PolarBleApiCallback() {
 
         override fun blePowerStateChanged(powered: Boolean) = onCaptureThread {
-            segment.event(event(it, RawEvents.BLE_POWER).copy(value = if (powered) "on" else "off"))
+            segment.event(event(it, RawEvents.BLE_POWER).copy(value = if (powered) RawEvents.BLE_POWER_ON else RawEvents.BLE_POWER_OFF))
         }
 
         override fun deviceConnecting(polarDeviceInfo: PolarDeviceInfo) {

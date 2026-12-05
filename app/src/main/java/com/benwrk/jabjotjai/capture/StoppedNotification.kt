@@ -77,12 +77,20 @@ object StoppedNotification {
         context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 
-    /** The running recording has received nothing since [sinceWallMs], its sensor being [connected] or not. */
-    fun nothingReceived(context: Context, sinceWallMs: Long, connected: Boolean) {
+    /**
+     * The running recording has received nothing since [sinceWallMs], its sensor being [connected] or not,
+     * and the device's Bluetooth [bluetoothOff] or not, which is then the one thing to mend.
+     */
+    fun nothingReceived(context: Context, sinceWallMs: Long, connected: Boolean, bluetoothOff: Boolean = false) {
+        val why = when {
+            bluetoothOff -> R.string.nothing_received_bluetooth_off
+            connected -> R.string.nothing_received_connected
+            else -> R.string.nothing_received_not_connected
+        }
         post(
             context,
             context.getString(R.string.nothing_received_title, RecordingText.time(context, sinceWallMs)),
-            context.getString(if (connected) R.string.nothing_received_connected else R.string.nothing_received_not_connected),
+            context.getString(why),
             resume = null,
             id = NOTHING_RECEIVED_ID,
         )

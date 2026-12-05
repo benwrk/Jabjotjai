@@ -12,8 +12,11 @@ import com.benwrk.jabjotjai.raw.RawEvents
 internal class NothingReceived {
 
     sealed interface Step {
-        /** Say that nothing has been recorded since [sinceMonoNs], the sensor being [connected] or not. */
-        data class Say(val sinceMonoNs: Long, val connected: Boolean) : Step
+        /**
+         * Say that nothing has been recorded since [sinceMonoNs], the sensor being [connected] or not,
+         * and the device's Bluetooth [bluetoothOff] or not, which is then what to mend.
+         */
+        data class Say(val sinceMonoNs: Long, val connected: Boolean, val bluetoothOff: Boolean = false) : Step
 
         /** What was said may no longer hold: something has been received again, or the file can no longer be read to tell. */
         data object TakeBack : Step
@@ -26,7 +29,7 @@ internal class NothingReceived {
         // A file that cannot be read does not say that nothing was received.
         val since = nothingSinceNs(live.snapshot)?.takeIf { live.readError == null && nowMonoNs - it >= SAY_AFTER_NS }
         val step = when {
-            since != null && !said -> Step.Say(since, connected = live.snapshot.connection == RawEvents.CONNECTED)
+            since != null && !said -> Step.Say(since, connected = live.snapshot.connection == RawEvents.CONNECTED, bluetoothOff = live.snapshot.bluetoothOff)
             since == null && said -> Step.TakeBack
             else -> null
         }

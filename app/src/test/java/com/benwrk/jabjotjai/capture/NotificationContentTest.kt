@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.capture
 
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
@@ -125,6 +126,30 @@ class NotificationContentTest {
         // Lost later, it is a dropout, not the wait for the start.
         model.accept(RawLine.Record(EventRecord(0, startMonoNs, RawEvents.DISCONNECTED)))
         assertEquals(false, waiting(model.snapshot()))
+    }
+
+    @Test
+    fun withTheDevicesBluetoothOffTheReadingsGiveWayWhateverWasReceivedBefore() {
+        fun content(snapshot: MonitorSnapshot, readFailed: Boolean = false) =
+            NotificationContent.of(snapshot, nowMonoNs = startMonoNs + 2 * second, readFailed = readFailed, screenOn = true)
+        fun power(value: String) = RawLine.Record(EventRecord(0, startMonoNs, RawEvents.BLE_POWER, value = value))
+
+        val model = MonitorModel(keepNs = 0)
+        model.accept(power(RawEvents.BLE_POWER_OFF))
+        val beforeAnything = content(model.snapshot())
+        assertEquals(true, beforeAnything.bluetoothOff)
+        assertEquals(R.string.waiting_for_bluetooth, beforeAnything.inPlaceOfReadings)
+        // A file that cannot be read does not say how Bluetooth is.
+        assertEquals(false, content(model.snapshot(), readFailed = true).readingsGiveWay)
+
+        model.accept(power(RawEvents.BLE_POWER_ON))
+        assertEquals(R.string.waiting_for_sensor, content(model.snapshot()).inPlaceOfReadings)
+        model.accept(RawLine.Record(EcgRecord(0, startMonoNs, listOf(1), listOf(10))))
+        assertEquals(false, content(model.snapshot()).readingsGiveWay)
+        // Off after frames came: nothing more can come until it is on.
+        model.accept(power(RawEvents.BLE_POWER_OFF))
+        val afterFrames = content(model.snapshot())
+        assertEquals(listOf(false, true, true), listOf(afterFrames.waiting, afterFrames.bluetoothOff, afterFrames.readingsGiveWay))
     }
 
     private fun spaceLeft(freeBytes: Long?) =

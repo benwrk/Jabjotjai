@@ -610,8 +610,8 @@ class CaptureService : Service() {
             when (val step = watch.look(Capture.live.value, nowMonoNs)) {
                 is NothingReceived.Step.Say -> {
                     val sinceWallMs = SystemDeviceClock.wallMs() - (nowMonoNs - step.sinceMonoNs) / 1_000_000
-                    Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}")
-                    StoppedNotification.nothingReceived(this, sinceWallMs, step.connected)
+                    Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}, Bluetooth off: ${step.bluetoothOff}")
+                    StoppedNotification.nothingReceived(this, sinceWallMs, step.connected, step.bluetoothOff)
                 }
 
                 NothingReceived.Step.TakeBack -> StoppedNotification.cancelNothingReceived(this)

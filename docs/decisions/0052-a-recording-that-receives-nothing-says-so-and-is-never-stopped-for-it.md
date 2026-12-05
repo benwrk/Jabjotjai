@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0052 — A recording that receives nothing says so, and is never stopped for it
 
+Amended by: `0061`
+
 ## Context
 
 A recording started while its sensor is asleep or out of range waits for it, and looked almost like
