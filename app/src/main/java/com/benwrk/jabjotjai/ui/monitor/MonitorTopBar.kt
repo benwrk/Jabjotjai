@@ -275,7 +275,10 @@ private fun DeviceStatus() {
     val clock = remember(context) { clockFormat(context) }
     val clockCells = remember(clock) { widestTime(clock) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val status by produceState(readDeviceStatus(context, clock), context, clock, lifecycleOwner) {
+    // The first value, read once: as an argument it was read again at every recomposition, which each
+    // new value brings, so the device's status was read twice a second rather than once.
+    val initial = remember(context, clock) { readDeviceStatus(context, clock) }
+    val status by produceState(initial, context, clock, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 value = readDeviceStatus(context, clock)
