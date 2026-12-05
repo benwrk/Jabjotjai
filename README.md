@@ -125,9 +125,11 @@ because uninstalling deletes them.
   once it is unlocked. If the app is stopped any other way, it offers to resume the recording the
   next time it is opened, saying why it stopped, and the time in between is kept as a gap.
 - **Tells you when a recording stops** other than by Stop or a force-stop, even with nothing of the
-  app running: within minutes, a notification says why and when, with Resume. Where the app runs
-  unrestricted, it resumes a recording the operating system or an update stopped instead, and says
-  so.
+  app running: a notification says why and when, with Resume. It comes within minutes where the app
+  runs unrestricted, and otherwise usually within ten, but later while the device lies idle, as
+  overnight. Do Not Disturb silences it, and an app the device has put in deep sleep says it only
+  once opened. Where the app runs unrestricted, it resumes a recording the operating system or an
+  update stopped instead, and says so.
 - **Warns before a recording is lost**: Main says while the battery settings would stop a recording
   soon after you leave the app, while notifications are off, and when the device has under 2 GB
   left, with how many hours of recording that holds. During a recording, under 1 GB left is said on
@@ -154,10 +156,11 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **A recording that stops is said, even with the app gone**: within minutes of a stop other than
-  Stop or a force-stop, a notification, "Recording stopped", says why and when, with Resume. Where
-  the app runs unrestricted, a recording the operating system or an update stopped is resumed
-  instead, and one a restart of the device stopped resumes once it is unlocked.
+- **A recording that stops is said, even with the app gone**: after a stop other than Stop or a
+  force-stop, a notification, "Recording stopped", says why and when, with Resume, usually within
+  ten minutes but later while the device lies idle. Where the app runs unrestricted, a recording the
+  operating system or an update stopped is resumed instead, and one a restart of the device stopped
+  resumes once it is unlocked.
 - **Warnings before a recording is lost**, in amber on Main: while the battery settings would stop
   a recording soon after you leave the app, as Restricted and Samsung's Sleeping apps and Deep
   sleeping apps do; while notifications are off; and when the device runs low on space, with Free up
