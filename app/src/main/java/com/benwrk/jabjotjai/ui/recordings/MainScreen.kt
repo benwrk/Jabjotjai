@@ -101,6 +101,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Main: the start, or the running recording's card, above the list of recordings by day, newest
@@ -162,7 +163,8 @@ fun MainScreen(
         }
     }
 
-    val recordings = list.recordings.filter { running == null || !it.holds(running.file) }
+    val readWhileRunning by viewModel.readWhileRunning.collectAsState()
+    val recordings = listedOnMain(list.recordings, running?.file, readWhileRunning)
     // The sensor New recording starts with: the one chosen in the picker, or else the newest
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
@@ -307,7 +309,8 @@ fun MainScreen(
                 }
             }
         }
-        val empty = loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null
+        // Not while the recording just stopped is left out: the list is about to be read again with it.
+        val empty = loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null && readWhileRunning == null
         Box(Modifier.weight(1f)) {
             if (empty) {
                 // Nothing to list: the card in the middle of the screen, and under it, in the middle
@@ -383,6 +386,15 @@ fun MainScreen(
         }
     }
 }
+
+/**
+ * What Main lists of [recordings]: not the one [running], which has its card; nor the one that was
+ * running when the list was read, [readWhileRunning], which is listed as it was then, without its end.
+ * Once Stop has ended it, its row would otherwise say for a moment that it stopped with no record of
+ * how, with the length it had when last read, until the list is read again.
+ */
+internal fun listedOnMain(recordings: List<Recording>, running: File?, readWhileRunning: File?): List<Recording> =
+    recordings.filter { recording -> listOfNotNull(running, readWhileRunning).none(recording::holds) }
 
 /**
  * One recording on Main, on its panel (`docs/rules/ui.md`, decision `0037`). A tap does [onOpen]:

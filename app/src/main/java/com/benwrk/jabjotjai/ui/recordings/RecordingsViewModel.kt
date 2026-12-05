@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.IOException
 
 /** Something Main or the bin tells the user once, with an action where one undoes it (see [ShowNotices]). */
@@ -60,6 +61,15 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private val mutableList = MutableStateFlow(RecordingList.EMPTY)
     val list: StateFlow<RecordingList> = mutableList.asStateFlow()
+
+    private val mutableReadWhileRunning = MutableStateFlow<File?>(null)
+
+    /**
+     * The segment being captured as [list] was read, or null: its recording is listed as it was then,
+     * without its end, which a row would call a stop with no record of how. Main leaves it out (see
+     * [listedOnMain]) until a read made since it ended replaces the list.
+     */
+    val readWhileRunning: StateFlow<File?> = mutableReadWhileRunning.asStateFlow()
 
     // The sensor chosen in the picker, which New recording starts with until another is chosen,
     // kept between runs (`docs/spec.md` 0.11 item 3). Until one is, Main names the newest recording's.
@@ -236,6 +246,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun readAll() {
         val started = SystemClock.elapsedRealtime()
+        // Looked at before reading: a recording that ends during the read may be read without its end.
+        val runningAtRead = (Capture.state.value as? CaptureState.Running)?.file
         val read = RecordingIndex.read(rawDirectory)
         Log.i(
             TAG,
@@ -246,6 +258,9 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
             } segments, in ${SystemClock.elapsedRealtime() - started} ms",
         )
         mutableList.value = read
+        // After the list, so a screen never pairs the list read while a recording ran with none
+        // marked as read so.
+        mutableReadWhileRunning.value = runningAtRead
         val running = (Capture.state.value as? CaptureState.Running)?.file
         mutableNothingRecordedIds.value = idsWithNothingRecorded(
             read.recordings.filter { running == null || !it.holds(running) },
