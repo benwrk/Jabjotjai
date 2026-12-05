@@ -40,6 +40,7 @@ every session.** Claude Code loads it through the import below.
 | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `docs/decisions/**`, `docs/rules/**`, `docs/memories/**`, `.claude/`, this file | [`docs/rules/decisions.md`](docs/rules/decisions.md)   |
 | `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`              | [`docs/rules/raw-format.md`](docs/rules/raw-format.md) |
+| `PolarH10Link.kt`, `SegmentCapture.kt` or `CaptureResume.kt` in `capture/`      | [`docs/rules/raw-format.md`](docs/rules/raw-format.md) |
 | `app/src/main/java/com/benwrk/jabjotjai/ui/**`, `res/values/themes.xml`         | [`docs/rules/ui.md`](docs/rules/ui.md)                 |
 
 Each rule lives once, in `docs/rules/`. For Claude Code, `.claude/rules/<area>.md` carries the

@@ -3,6 +3,9 @@ paths:
   - 'app/src/main/java/com/benwrk/jabjotjai/raw/**'
   - 'app/src/test/java/com/benwrk/jabjotjai/raw/**'
   - 'app/src/androidTest/java/com/benwrk/jabjotjai/raw/**'
+  - 'app/src/main/java/com/benwrk/jabjotjai/capture/PolarH10Link.kt'
+  - 'app/src/main/java/com/benwrk/jabjotjai/capture/SegmentCapture.kt'
+  - 'app/src/main/java/com/benwrk/jabjotjai/capture/CaptureResume.kt'
   - 'docs/raw-format.md'
 ---
 

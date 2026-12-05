@@ -1,6 +1,8 @@
 # Changing the raw format
 
-Applies to: `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`
+Applies to: `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`, and the capture code
+that decides what the records say: `PolarH10Link.kt`, `SegmentCapture.kt` and `CaptureResume.kt` in
+`app/src/main/java/com/benwrk/jabjotjai/capture/`
 
 The serialised form of the record classes is the raw file format defined in
 `docs/raw-format.md`. Raw files are kept and never rewritten, so a change that slips through is
