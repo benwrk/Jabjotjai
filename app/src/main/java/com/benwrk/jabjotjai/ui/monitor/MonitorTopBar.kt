@@ -397,7 +397,7 @@ private fun VitalsGrid(contact: Boolean?, batteryPercentage: Int?, gaps: Int, la
             val (contactTip, contactWord, contactColor) = when (contact) {
                 true -> Triple(R.string.monitor_contact_ok, R.string.monitor_contact_ok_short, MonitorColors.Text)
                 false -> Triple(R.string.monitor_contact_none, R.string.monitor_contact_off_short, MonitorColors.Warning)
-                null -> Triple(R.string.monitor_contact_unknown, R.string.monitor_no_value, DARK)
+                null -> Triple(R.string.monitor_contact_unknown, R.string.monitor_no_value, MonitorColors.Faint)
             }
             WithTip(stringResource(contactTip)) {
                 IconValue(R.drawable.ic_contact, stringResource(contactWord), CONTACT_CELLS, contactColor)
@@ -539,7 +539,7 @@ private fun StopButton(onStop: () -> Unit) {
                 TextButton(onClick = {
                     close()
                     onStop()
-                }) { Text(stringResource(R.string.stop), color = MonitorColors.Alarm) }
+                }) { Text(stringResource(R.string.stop), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = close) { Text(stringResource(R.string.monitor_stop_keep)) }
@@ -550,9 +550,6 @@ private fun StopButton(onStop: () -> Unit) {
 
 private val ICON = 16.dp
 private val ICON_SLOT = 18.dp
-
-/** An icon that is off: there, so the grid keeps its shape, but barely visible. */
-private val DARK = Color(0xFF3A3A3A)
 
 /** Room for 3-digit heart rates, 100%, 4-digit RR intervals in ms and 3-digit gap counts. */
 private const val HEART_RATE_CELLS = 3

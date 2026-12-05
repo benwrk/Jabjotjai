@@ -75,7 +75,7 @@ fun WithTip(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier
                         .widthIn(max = 320.dp)
-                        .background(TIP_BACKGROUND, RoundedCornerShape(6.dp))
+                        .background(MonitorColors.Tip, RoundedCornerShape(6.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
@@ -101,7 +101,6 @@ private class BelowAnchor(private val gapPx: Int) : PopupPositionProvider {
     }
 }
 
-internal val TIP_BACKGROUND = Color(0xFF2A2A2A)
 private const val TIP_MIN_MS = 2_000L
 private const val TIP_MS_PER_CHAR = 40L
 private const val TIP_MAX_MS = 9_000L

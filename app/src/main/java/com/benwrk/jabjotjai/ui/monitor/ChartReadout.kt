@@ -94,7 +94,7 @@ internal fun DrawScope.drawReadout(x: Float, text: String?, color: Color, textMe
     val padding = 4.dp.toPx()
     val boxWidth = label.size.width + 2 * padding
     val left = (x - boxWidth / 2).coerceIn(0f, (size.width - boxWidth).coerceAtLeast(0f))
-    drawRoundRect(TIP_BACKGROUND, Offset(left, padding), Size(boxWidth, label.size.height + 2 * padding), CornerRadius(4.dp.toPx()))
+    drawRoundRect(MonitorColors.Tip, Offset(left, padding), Size(boxWidth, label.size.height + 2 * padding), CornerRadius(4.dp.toPx()))
     drawText(label, topLeft = Offset(left + padding, 2 * padding))
 }
 

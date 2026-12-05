@@ -14,9 +14,22 @@ object MonitorColors {
     val AccZ = Palette.SignalMagenta
     val Text = Palette.Grey93
     val Secondary = Palette.Grey60
+
+    /**
+     * What stands back from the secondary text beside it: the recording's length under the
+     * playhead's time, and the dash for a skin contact that is not known. The darkest of the greys
+     * that text on black can be read in (`ContrastTest`).
+     */
+    val Faint = Palette.Grey48
     val Divider = Palette.Grey15
     val Warning = Palette.WarningAmber
     val Alarm = Palette.AlarmRed
+
+    /**
+     * Behind a tip, and behind what is read under a held finger: raised off the black, and dark
+     * enough to read the alarm's red on.
+     */
+    val Tip = Palette.Grey10
 
     /** The bar that names a finished recording being played back, so the monitor is not taken for live. */
     val Viewing = Palette.SteelBlue16

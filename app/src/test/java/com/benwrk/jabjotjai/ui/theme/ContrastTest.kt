@@ -9,7 +9,8 @@ import kotlin.math.pow
 /**
  * Every pair of colours the screens draw text or a control in meets WCAG 2.2's contrast minimum:
  * 4.5:1 for text (success criterion 1.4.3), 3:1 for an icon, a control's boundary or a swatch
- * (1.4.11). Disabled controls are exempt from both, and are not checked.
+ * (1.4.11). Disabled controls are exempt from both, and are not checked. Nor is the monitor's credit
+ * line, which the owner set very faint (decision `0018`).
  */
 class ContrastTest {
 
@@ -67,6 +68,16 @@ class ContrastTest {
             addAll(on(name, color, mapOf("surface" to scheme.surface), TEXT))
             addAll(on(name, color, panels, GRAPHIC))
         }
+        // The monitor, drawn in its own colours: on its black, in its tips, some of which are in the
+        // alarm's red, and on the viewer's bar.
+        val onBlack = mapOf("the monitor" to MonitorColors.Background)
+        val monitorSurfaces = onBlack + ("the monitor's tip" to MonitorColors.Tip)
+        addAll(on("monitor text", MonitorColors.Text, monitorSurfaces + ("the viewer's bar" to MonitorColors.Viewing), TEXT))
+        addAll(on("monitor warning", MonitorColors.Warning, monitorSurfaces + ("the viewer's bar" to MonitorColors.Viewing), TEXT))
+        addAll(on("monitor alarm", MonitorColors.Alarm, monitorSurfaces, TEXT))
+        addAll(on("monitor secondary", MonitorColors.Secondary, monitorSurfaces, TEXT))
+        addAll(on("monitor green", MonitorColors.Ecg, monitorSurfaces, TEXT))
+        addAll(on("monitor faint", MonitorColors.Faint, onBlack, TEXT))
         // A control's boundary: an outlined button, a segmented button, a text field, a switch's track.
         addAll(on("outline", scheme.outline, surfaces, GRAPHIC))
         // A chosen segment and a switch that is on, against what they sit on.

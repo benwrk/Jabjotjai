@@ -190,7 +190,7 @@ fun PlaybackBar(
                     Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
                     Text(
                         elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
-                        color = MonitorColors.Secondary.copy(alpha = 0.6f),
+                        color = MonitorColors.Faint,
                         fontFamily = MonitorMono,
                         style = MaterialTheme.typography.labelMedium,
                     )
