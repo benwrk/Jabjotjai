@@ -12,6 +12,7 @@ import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
 import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
 import com.polar.sdk.api.PolarBleApiCallback
 import com.polar.sdk.api.PolarBleDisconnectInfo
+import com.polar.sdk.api.PolarBleDisconnectReason
 import com.polar.sdk.api.model.EcgSample
 import com.polar.sdk.api.model.PolarDeviceInfo
 import com.polar.sdk.api.model.PolarHealthThermometerData
@@ -22,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
@@ -66,9 +68,67 @@ class PolarH10Link(
     private var connection = 0
     private var stopped = false
 
+    /** Whether the sensor is connected, as the SDK last reported. */
+    private var connected = false
+
+    /** When the SDK last reported trying to connect, on the device's monotonic clock; null if it has not. */
+    private var attemptNs: Long? = null
+
+    /** Asks the SDK to connect while the sensor is not connected (see [askAgain]). */
+    private var asking: Job? = null
+
     fun connect() {
         api.setApiCallback(callback)
         api.connectToDevice(address)
+        askAgain(ASK_EVERY_MS)
+    }
+
+    /**
+     * Asks the SDK to connect after [pauseMs], then every [ASK_EVERY_MS], until the sensor is
+     * connected or the recording stops (decision `0057`).
+     *
+     * Asking once is not enough: `connectToDevice` "does not wait at all. It assumes that device is
+     * ready for connection" (Polar, polar-ble-sdk issue 812, read 2026-12-05). The SDK tries again by
+     * itself only while its session is parked, as it is after a connection was lost. It closes the
+     * session, and never tries it again, when an attempt reaches the SDK's own limit of 30 s, when
+     * service discovery fails, and after a disconnection it blames on the pairing (`ConnectionHandler`
+     * and `GattCallback`, SDK 9.0.0, read from its bytecode on 2026-12-05).
+     */
+    private fun askAgain(pauseMs: Long) {
+        asking?.cancel()
+        asking = scope.launch {
+            delay(pauseMs.milliseconds)
+            while (true) {
+                try {
+                    api.connectToDevice(address)
+                } catch (_: Exception) {
+                    // The file already says the sensor is not connected. Let out, this would end the
+                    // recording, where the next ask may connect it.
+                }
+                delay(ASK_EVERY_MS.milliseconds)
+            }
+        }
+    }
+
+    /**
+     * How long after a disconnection for [reason], reported at [now], to ask the SDK to connect again.
+     *
+     * Where the SDK has closed its session, that is at once, with attempts at least
+     * [ATTEMPTS_APART_MS] apart. Where it has parked it, the SDK waits for the sensor by itself with no
+     * limit, and an ask would end that wait for an attempt that has one, so it is left to wait for
+     * [ASK_EVERY_MS].
+     *
+     * The SDK does not say which it did. It reports a disconnection from a session it then parks only
+     * if the sensor was connected, and it closes a connected one only when it blames the pairing, which
+     * it does for every disconnection the device's own side made, GATT status 22 (the classes that
+     * [askAgain] names).
+     */
+    private fun pauseAfterDisconnection(now: Stamp, reason: PolarBleDisconnectReason): Long {
+        val parked = connected && reason != PolarBleDisconnectReason.PAIRING_NEGOTIATION_FAILED &&
+            reason != PolarBleDisconnectReason.PAIRING_INFORMATION_REMOVED
+        if (parked) return ASK_EVERY_MS
+        val sinceAttemptMs = attemptNs?.let { (now.monoNs - it) / 1_000_000 } ?: ATTEMPTS_APART_MS
+        return (ATTEMPTS_APART_MS - sinceAttemptMs).coerceAtLeast(CLOSED_PAUSE_MS)
     }
 
     /**
@@ -94,6 +154,7 @@ class PolarH10Link(
     suspend fun stop(reason: String) {
         if (stopped) return
         stopped = true
+        asking?.cancel()
         closing.complete()
         withTimeoutOrNull(DRAIN_MS.milliseconds) { streams.values.forEach { it.job.join() } }
         streams.values.forEach { it.job.cancelAndJoin() }
@@ -173,13 +234,19 @@ class PolarH10Link(
         }
 
         override fun deviceConnecting(polarDeviceInfo: PolarDeviceInfo) {
-            if (isThisSensor(polarDeviceInfo)) onCaptureThread { segment.event(event(it, RawEvents.CONNECTING)) }
+            if (!isThisSensor(polarDeviceInfo)) return
+            onCaptureThread {
+                attemptNs = it.monoNs
+                segment.event(event(it, RawEvents.CONNECTING))
+            }
         }
 
         override fun deviceConnected(polarDeviceInfo: PolarDeviceInfo) {
             if (!isThisSensor(polarDeviceInfo)) return
             onCaptureThread {
                 connection++
+                connected = true
+                asking?.cancel()
                 segment.event(event(it, RawEvents.CONNECTED))
             }
         }
@@ -193,6 +260,8 @@ class PolarH10Link(
                 // the next connection's streams switch on (see [startStream]).
                 streams.values.forEach { running -> running.job.cancel() }
                 streams.clear()
+                askAgain(pauseAfterDisconnection(it, info.reason))
+                connected = false
                 segment.disconnected(
                     event(it, RawEvents.DISCONNECTED).copy(
                         reason = info.reason.name,
@@ -373,6 +442,18 @@ class PolarH10Link(
     companion object {
         /** How long [stop] waits for the streams to write what they took before cancelling them. */
         private const val DRAIN_MS = 1_000L
+
+        /** How often the SDK is asked to connect while the sensor is not connected, whatever it last reported. */
+        private const val ASK_EVERY_MS = 60_000L
+
+        /** How long after the SDK has closed its session it is asked to connect again, at the soonest. */
+        private const val CLOSED_PAUSE_MS = 1_000L
+
+        /**
+         * How far apart attempts to connect start, so that a sensor within reach that fails each one at
+         * once, as when its pairing is gone, is not tried every second all night.
+         */
+        private const val ATTEMPTS_APART_MS = 10_000L
 
         /**
          * 200 Hz and 8 G: the highest rate and range the H10 offers, "sample rates of 25Hz, 50Hz, 100Hz

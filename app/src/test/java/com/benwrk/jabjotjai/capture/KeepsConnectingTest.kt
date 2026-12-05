@@ -1,0 +1,413 @@
+package com.benwrk.jabjotjai.capture
+
+import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.RawCodec
+import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawWriter
+import com.polar.androidcommunications.api.ble.model.BleDeviceSession
+import com.polar.androidcommunications.api.ble.model.BleDeviceSession.DeviceSessionState
+import com.polar.androidcommunications.api.ble.model.advertisement.BleAdvertisementContent
+import com.polar.androidcommunications.enpoints.ble.bluedroid.host.BDDeviceSessionImpl
+import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ConnectionHandler
+import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ConnectionHandlerObserver
+import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ConnectionInterface
+import com.polar.androidcommunications.enpoints.ble.bluedroid.host.connection.ScannerInterface
+import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
+import com.polar.sdk.api.PolarBleApiCallback
+import com.polar.sdk.api.PolarBleApiCallbackProvider
+import com.polar.sdk.api.PolarBleDisconnectInfo
+import com.polar.sdk.api.PolarBleDisconnectReason
+import com.polar.sdk.api.PolarBleRecoveryAction
+import com.polar.sdk.api.model.PolarAccelerometerData
+import com.polar.sdk.api.model.PolarDeviceInfo
+import com.polar.sdk.api.model.PolarEcgData
+import com.polar.sdk.api.model.PolarHrData
+import com.polar.sdk.api.model.PolarSensorSetting
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.LinkedBlockingDeque
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * That a recording goes on trying to connect for as long as it runs (decision `0057`). Connecting is
+ * decided by the Polar SDK's own [ConnectionHandler] (9.0.0, the class the app ships), so these also
+ * fail if an SDK upgrade gives up where [PolarH10Link] expects it to go on. Only two things are stood
+ * in for: Android's Bluetooth beneath it, and the code above it that turns its states into callbacks.
+ *
+ * Time runs [SPEED] times as fast, in the SDK too, so the times below are the sensor's and the app's.
+ */
+class KeepsConnectingTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val capture = SpedUpThread("test-capture", SPEED)
+    private val captureDispatcher = capture.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + captureDispatcher)
+
+    private var sensor: SdkSensor? = null
+
+    @After
+    fun shutDown() {
+        sensor?.shutDown()
+        scope.cancel()
+        capture.shutdownNow()
+    }
+
+    /**
+     * AOSP gives an attempt 30 s (`DIRECT_CONNECT_TIMEOUT`, connection_manager.cc, android16-release),
+     * as long as the SDK does, which reports Android's answer 500 ms late and so gives up first.
+     */
+    @Test
+    fun aSensorSwitchedOnLaterIsConnectedWhereAndroidGivesUpAfter30Seconds() = aSensorSwitchedOnLaterIsConnected(androidGivesUpAfterMs = 30_000)
+
+    /** As on the test phone: the SDK parks its session, and Android waits for the sensor with no limit. */
+    @Test
+    fun aSensorSwitchedOnLaterIsConnectedWhereAndroidGivesUpAfter10Seconds() = aSensorSwitchedOnLaterIsConnected(androidGivesUpAfterMs = 10_000)
+
+    private fun aSensorSwitchedOnLaterIsConnected(androidGivesUpAfterMs: Long) {
+        val sensor = sensor(androidGivesUpAfterMs)
+        val recording = Recording("segment.jsonl", sensor)
+        recording.start()
+        waitUntil("the SDK to try to connect") { sensor.session.sessionState == DeviceSessionState.SESSION_OPENING }
+        pass(THREE_MINUTES_MS)
+        assertEquals("connected to a sensor that was off", 0, recording.count(RawEvents.CONNECTED))
+        sensor.switchOn()
+        waitUntil("the sensor to be connected", recording::told) { recording.count(RawEvents.CONNECTED) == 1 }
+        recording.stop()
+    }
+
+    /**
+     * At the edge of reach the link comes up, but reading the sensor's services fails: the SDK closes
+     * its session.
+     */
+    @Test
+    fun aReconnectionWhoseServiceDiscoveryFailsIsTriedAgain() {
+        val sensor = sensor()
+        val recording = connectedRecording(sensor)
+        sensor.discoveriesToFail.set(3)
+        sensor.dropOut()
+        sensor.switchOn()
+        waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
+        assertEquals("the discoveries that were to fail did not", 0, sensor.discoveriesToFail.get())
+        recording.stop()
+    }
+
+    /** The SDK blames the pairing for a disconnection the device's own side made, and closes its session. */
+    @Test
+    fun aConnectionLostToWhatTheSdkTakesForThePairingIsTriedAgainAtOnce() {
+        val sensor = sensor()
+        val recording = connectedRecording(sensor)
+        val lostNs = capture.clock.monoNs()
+        sensor.dropOut(BleDeviceSession.DisconnectReason.PAIRING_NEGOTIATION_FAILED)
+        assertEquals(DeviceSessionState.SESSION_CLOSED, sensor.session.sessionState)
+        sensor.switchOn()
+        waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
+        val awayMs = (capture.clock.monoNs() - lostNs) / 1_000_000
+        assertTrue("it took $awayMs ms, as if the SDK were still waiting for the sensor", awayMs < 45_000)
+        recording.stop()
+    }
+
+    /** The SDK does nothing when asked to connect while it is still closing the last recording's session. */
+    @Test
+    fun aRecordingStartedWhileTheLastOneIsStillDisconnectingConnects() {
+        val sensor = sensor()
+        sensor.disconnectingTakesMs = 10_000
+        connectedRecording(sensor).stop()
+        val second = Recording("second.jsonl", sensor)
+        second.start()
+        assertEquals(DeviceSessionState.SESSION_CLOSING, sensor.session.sessionState)
+        waitUntil("the second recording to connect", second::told) { second.count(RawEvents.CONNECTED) == 1 }
+        second.stop()
+    }
+
+    /** After a connection is lost the SDK waits for the sensor with no limit, and asking it again would end that wait. */
+    @Test
+    fun aLostConnectionIsFirstLeftToTheSdk() {
+        val sensor = sensor()
+        val recording = connectedRecording(sensor)
+        sensor.dropOut()
+        pass(20_000)
+        sensor.switchOn()
+        waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
+        assertEquals("the SDK was not left to reconnect by itself", 1, sensor.asked.get())
+        recording.stop()
+    }
+
+    /** Asking after the recording has stopped would connect the sensor again with nothing recording it. */
+    @Test
+    fun aStoppedRecordingNoLongerAsksToConnect() {
+        val sensor = sensor()
+        val recording = Recording("segment.jsonl", sensor)
+        recording.start()
+        waitUntil("the SDK to try to connect") { sensor.session.sessionState == DeviceSessionState.SESSION_OPENING }
+        recording.stop()
+        val asked = sensor.asked.get()
+        pass(THREE_MINUTES_MS)
+        assertEquals(asked, sensor.asked.get())
+        assertEquals(DeviceSessionState.SESSION_CLOSED, sensor.session.sessionState)
+    }
+
+    private fun sensor(androidGivesUpAfterMs: Long = 30_000) = SdkSensor(androidGivesUpAfterMs).also { sensor = it }
+
+    /** A recording whose [sensor] is worn and connected. */
+    private fun connectedRecording(sensor: SdkSensor): Recording {
+        sensor.switchOn()
+        val recording = Recording("segment.jsonl", sensor)
+        recording.start()
+        waitUntil("the sensor to be connected", recording::told) { recording.count(RawEvents.CONNECTED) == 1 }
+        return recording
+    }
+
+    private inner class Recording(name: String, private val sensor: SdkSensor) {
+        private val file = File(temp.root, name)
+        private val writer = RawWriter.createWithSync(file, capture.clock::monoNs, RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})
+        private val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), capture.clock, scope, Dispatchers.IO)
+
+        fun start() = runBlocking { withContext(captureDispatcher) { link.connect() } }
+        fun stop() = runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+
+        private fun events(): List<String> = file.readLines().filter { it.isNotBlank() }
+            .mapNotNull { ((RawCodec.decode(it) as? RawLine.Record)?.record as? EventRecord)?.event }
+
+        fun count(event: String): Int = events().count { it == event }
+
+        fun told(): String =
+            "the SDK's session is ${sensor.session.sessionState}, it was asked to connect ${sensor.asked.get()} time(s), and the file has ${events()}"
+    }
+
+    private fun pass(ms: Long) = Thread.sleep(ms / SPEED)
+
+    /** Waits up to three minutes for [condition], and fails with [told] without it. */
+    private fun waitUntil(what: String, told: () -> String = { "" }, condition: () -> Boolean) {
+        val deadline = capture.clock.monoNs() + THREE_MINUTES_MS * 1_000_000
+        while (!condition()) {
+            if (capture.clock.monoNs() > deadline) throw AssertionError("waited three minutes for $what: ${told()}")
+            Thread.sleep(5)
+        }
+    }
+
+    /** The SDK's connection handling over a simulated radio. */
+    private class SdkSensor(private val androidGivesUpAfterMs: Long) : SensorApi {
+        private val radio = SpedUpThread("test-radio", SPEED)
+        private val sdk = SpedUpThread("test-sdk", SPEED)
+        private val sdkScope = CoroutineScope(SupervisorJob() + sdk.asCoroutineDispatcher())
+
+        @Volatile
+        private var callback: PolarBleApiCallback? = null
+
+        /** Whether the sensor is worn, and so within reach. */
+        @Volatile
+        private var on = false
+
+        /** The attempts Android has been asked for and has not yet answered: a direct one by its number, or one with no limit. */
+        @Volatile
+        private var direct = 0
+
+        @Volatile
+        private var background = false
+
+        /** How many of the next connections come up without the sensor's services being read. */
+        val discoveriesToFail = AtomicInteger()
+
+        @Volatile
+        var disconnectingTakesMs = 50L
+
+        /** How often the app has asked the SDK to connect. */
+        val asked = AtomicInteger()
+        val session: BDDeviceSessionImpl = sessionWithoutAndroid()
+
+        private val android = object : ConnectionInterface {
+            private var attempts = 0
+
+            override fun connectDevice(session: BDDeviceSessionImpl?) {
+                val attempt = ++attempts
+                direct = attempt
+                if (on) later(300) { linkUp() }
+                // The SDK's GattCallback hands the failed attempt on 500 ms after Android reports it.
+                later(androidGivesUpAfterMs + 500) {
+                    if (direct == attempt) {
+                        direct = 0
+                        handler.deviceDisconnected(this@SdkSensor.session)
+                    }
+                }
+            }
+
+            override fun connectDeviceInBackground(session: BDDeviceSessionImpl?) {
+                background = true
+                if (on) later(300) { linkUp() }
+            }
+
+            override fun disconnectDevice(session: BDDeviceSessionImpl?) =
+                later(disconnectingTakesMs) { handler.deviceDisconnected(this@SdkSensor.session) }
+
+            override fun cancelDeviceConnection(session: BDDeviceSessionImpl?) {
+                direct = 0
+                background = false
+            }
+
+            override fun startServiceDiscovery(session: BDDeviceSessionImpl?): Boolean {
+                // A discovery that fails has GattCallback.onServicesDiscovered disconnect.
+                val fails = discoveriesToFail.getAndUpdate { (it - 1).coerceAtLeast(0) } > 0
+                later(100) { if (fails) handler.disconnectDevice(this@SdkSensor.session) else handler.servicesDiscovered(this@SdkSensor.session) }
+                return true
+            }
+
+            override fun setPhy(session: BDDeviceSessionImpl?) = later(50) { handler.phyUpdated(this@SdkSensor.session) }
+
+            override fun readPhy(session: BDDeviceSessionImpl?) = Unit
+
+            override fun setMtu(session: BDDeviceSessionImpl?): Boolean {
+                later(50) { handler.mtuUpdated(this@SdkSensor.session) }
+                return true
+            }
+
+            override val isPowered: Boolean = true
+        }
+
+        /** As `BDDeviceListenerImpl` and `BDBleApiImpl.startDevicesStateMonitor` pass a session's state on (SDK 9.0.0). */
+        private val observer = object : ConnectionHandlerObserver {
+            override fun deviceSessionStateChanged(session: BDDeviceSessionImpl) {
+                val previous = session.previousState
+                when (session.sessionState) {
+                    DeviceSessionState.SESSION_OPENING -> callback?.deviceConnecting(SENSOR)
+                    DeviceSessionState.SESSION_OPEN -> callback?.deviceConnected(SENSOR)
+                    DeviceSessionState.SESSION_OPEN_PARK -> if (previous == DeviceSessionState.SESSION_OPEN) disconnected(session)
+                    DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) disconnected(session)
+                    else -> Unit
+                }
+            }
+
+            private fun disconnected(session: BDDeviceSessionImpl) {
+                val reason = PolarBleDisconnectReason.valueOf(session.disconnectReason.name)
+                callback?.deviceDisconnected(SENSOR, PolarBleDisconnectInfo(reason, PolarBleRecoveryAction.NONE, null, null))
+            }
+
+            override fun deviceConnected(session: BDDeviceSessionImpl) = Unit
+            override fun deviceDisconnected(session: BDDeviceSessionImpl) = Unit
+            override fun deviceConnectionCancelled(session: BDDeviceSessionImpl) = Unit
+        }
+
+        private val scanner = object : ScannerInterface {
+            override fun connectionHandlerResumeScanning() = Unit
+            override fun connectionHandlerRequestStopScanning() = Unit
+        }
+
+        private val handler: ConnectionHandler = ConnectionHandler(android, scanner, observer, sdkScope)
+
+        private fun later(ms: Long, action: () -> Unit) {
+            radio.schedule(action, ms, TimeUnit.MILLISECONDS)
+        }
+
+        private fun linkUp() {
+            if (direct == 0 && !background) return
+            direct = 0
+            background = false
+            session.setReason(BleDeviceSession.DisconnectReason.UNKNOWN)
+            handler.connectionInitialized(session)
+        }
+
+        /** The sensor is worn: any attempt still waiting reaches it. */
+        fun switchOn() {
+            on = true
+            later(300) { linkUp() }
+        }
+
+        /** The connected sensor goes out of reach, for what the SDK takes as [reason]. */
+        fun dropOut(reason: BleDeviceSession.DisconnectReason = BleDeviceSession.DisconnectReason.CONNECTION_LOST) {
+            on = false
+            session.setReason(reason)
+            handler.deviceDisconnected(session)
+        }
+
+        fun shutDown() {
+            sdkScope.cancel()
+            sdk.shutdownNow()
+            radio.shutdownNow()
+        }
+
+        override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
+            this.callback = callback as PolarBleApiCallback
+        }
+
+        /** `BDBleApiImpl.connectToDevice` opens a session only if it is closed or parked. */
+        override fun connectToDevice(identifier: String) {
+            asked.incrementAndGet()
+            val state = session.sessionState
+            if (state == DeviceSessionState.SESSION_CLOSED || state == DeviceSessionState.SESSION_OPEN_PARK) handler.connectDevice(session, true)
+        }
+
+        override fun disconnectFromDevice(identifier: String) = handler.disconnectDevice(session)
+
+        override suspend fun requestStreamSettings(identifier: String, feature: PolarDeviceDataType): PolarSensorSetting = awaitCancellation()
+        override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = flow { awaitCancellation() }
+        override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> = flow { awaitCancellation() }
+        override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow { awaitCancellation() }
+        override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
+    }
+
+    private companion object {
+        const val SPEED = 50L
+        const val THREE_MINUTES_MS = 3 * 60_000L
+        const val DEVICE_ID = "0FA4E001"
+        const val ADDRESS = "02:00:00:00:00:01"
+
+        val SENSOR = PolarDeviceInfo(
+            DEVICE_ID,
+            ADDRESS,
+            -50,
+            "Polar H10 $DEVICE_ID",
+            isConnectable = true,
+            hasHeartRateService = true,
+            hasFileSystemService = false,
+            hasSAGRFCFileSystem = false,
+        )
+
+        fun BDDeviceSessionImpl.setPrivate(owner: Class<*>, field: String, value: Any) =
+            owner.getDeclaredField(field).apply { isAccessible = true }.set(this, value)
+
+        fun BDDeviceSessionImpl.setReason(reason: BleDeviceSession.DisconnectReason) = setPrivate(BleDeviceSession::class.java, "disconnectReason", reason)
+
+        /**
+         * A closed session, as the SDK holds for a sensor it knows, made without its constructor,
+         * which needs Android. Its Bluetooth device is the stand-in in `BluetoothDevice.kt`, as
+         * Android's own throws in a JVM test.
+         */
+        fun sessionWithoutAndroid(): BDDeviceSessionImpl {
+            val unsafeClass = Class.forName("sun.misc.Unsafe")
+            val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+            val session = unsafeClass.getMethod("allocateInstance", Class::class.java)
+                .invoke(unsafe, BDDeviceSessionImpl::class.java) as BDDeviceSessionImpl
+            session.setPrivate(
+                BDDeviceSessionImpl::class.java,
+                "bluetoothDevice",
+                Class.forName("android.bluetooth.BluetoothDevice").getConstructor().newInstance(),
+            )
+            session.setPrivate(BDDeviceSessionImpl::class.java, "gattMutex", Any())
+            session.setPrivate(BDDeviceSessionImpl::class.java, "attOperations", LinkedBlockingDeque<Any>())
+            session.setPrivate(BleDeviceSession::class.java, "sessionState", DeviceSessionState.SESSION_CLOSED)
+            session.setPrivate(BleDeviceSession::class.java, "previousState", DeviceSessionState.SESSION_CLOSED)
+            session.setPrivate(BleDeviceSession::class.java, "advertisementContent", BleAdvertisementContent())
+            session.setPrivate(BleDeviceSession::class.java, "connectionUuids", ArrayList<String>())
+            session.setReason(BleDeviceSession.DisconnectReason.UNKNOWN)
+            return session
+        }
+    }
+}
