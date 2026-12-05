@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether uninstalling the app offers to keep its data (hasFragileUserData in the manifest):
+         only from Android 15, in values-v35.
+
+         On Android 13 and 14 the app installed again over the data kept is a new install, not an
+         update, and Android restores a new install from the app's cloud backup if there is one.
+         Before a restore it clears all the app's data, the recordings kept with it, and the backup
+         holds only the display settings (data_extraction_rules.xml). From Android 15 the same
+         install is an update, which Android restores only when the app was installed archived.
+         Read 2026-12-05 in AOSP: InstallPackageHelper (what preparePackageLI counts as replacing,
+         and restoreAndPostInstall), android13-release to android17-release; RemovePackageHelper and
+         FullRestoreEngine, android13-release and android14-release.
+
+         Seen 2026-12-05 on an API 37 emulator with a backup of the app to restore: installed again
+         after keeping its data, it was updated, nothing was restored and a file in files/raw was
+         still there; installed after a plain uninstall, it was restored, with "Clearing app data
+         preparatory to full restore" logged first. -->
+    <bool name="offer_to_keep_data">false</bool>
+</resources>
