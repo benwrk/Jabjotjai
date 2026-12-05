@@ -318,6 +318,41 @@ class RecordingPlayerTest {
     }
 
     /**
+     * Letting go of the timeline, or jumping, into a dropout still going on read on to the end of what
+     * was written and waited there for a line after the playhead, which never came: the screen kept
+     * the moment it showed before, minutes earlier (found by reading, 2026-12-05).
+     */
+    @Test
+    fun aMomentInADropoutStillGoingOnIsShownWhenLetGoOfOrJumpedTo() = runTest {
+        // Written up to 160 s, and nothing since: the sensor has been out of reach for 4 minutes.
+        val running = Growing(header("a", startS = 100), received(101L..160))
+        val player = player(nowS = 400, running::recording)
+        fun ecgToS() = player.past.ecg.tNs.last() / s
+
+        player.endScrub(120 * s)
+        settle()
+        assertEquals(bpmAt(120), player.past.heartRate?.bpm)
+        assertEquals(120, ecgToS())
+
+        player.endScrub(300 * s)
+        settle()
+        assertEquals(300, player.shown.value.playback.positionNs(nowNs()) / s)
+        assertEquals("the last line before the dropout", bpmAt(160), player.past.heartRate?.bpm)
+        assertEquals(160, ecgToS())
+        assertNull(player.past.currentHeartRate(player.playback.value.positionNs(nowNs())))
+
+        // The same from a few seconds before the dropout, by the forward jump.
+        player.endScrub(150 * s)
+        settle()
+        assertEquals(150, ecgToS())
+        player.jump(JUMP_NS)
+        settle()
+        assertEquals(165, player.shown.value.playback.positionNs(nowNs()) / s)
+        assertEquals(160, ecgToS())
+        assertEquals(emptyList<Exception>(), readErrors)
+    }
+
+    /**
      * A quick drag from live ended before any moment had been read, and the screen showed the live
      * readings beside empty traces until it had (the test phone, 2026-12-01).
      */
