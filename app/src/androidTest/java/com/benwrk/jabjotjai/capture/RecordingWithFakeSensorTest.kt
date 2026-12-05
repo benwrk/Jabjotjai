@@ -1,15 +1,18 @@
 package com.benwrk.jabjotjai.capture
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
@@ -274,23 +277,41 @@ class RecordingWithFakeSensorTest {
      * (`ActivityManager.PROCESS_CAPABILITY_INSTRUMENTATION_DEFAULTS`, SDK 37 source, read 2026-12-05).
      */
     @Test
-    fun theAppComingOnScreenLeavesTheRecordingAlone() {
+    fun theAppComingOnScreenStartsTheServiceAgainAndLeavesTheRecordingAlone() {
         val file = startRecording()
         await("frames before") { records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 } }
-        Capture.appOnScreen(context)
-        val before = records(file).count { it is EcgRecord }
-        await("more frames in the same file") { records(file).takeIf { written -> written.count { it is EcgRecord } >= before + 3 } }
-        assertEquals(file, (Capture.state.value as? CaptureState.Running)?.file)
+        val startedAt = checkNotNull(lastStartOfTheService()) { "the capture service is not running" }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            await("the service to be started again") { lastStartOfTheService()?.takeIf { it > startedAt } }
+            val before = records(file).count { it is EcgRecord }
+            await("more frames in the same file") { records(file).takeIf { written -> written.count { it is EcgRecord } >= before + 3 } }
+            assertEquals(file, (Capture.state.value as? CaptureState.Running)?.file)
+        }
 
         Capture.stop(context)
         Capture.appOnScreen(context)
-        await("the end record") { records(file).lastOrNull() as? EndRecord }
-        await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        await("the segment to end") {
+            // Read in this order: the service stops itself only once it has published the ending.
+            val service = lastStartOfTheService()
+            val ended = Capture.state.value !is CaptureState.Running
+            assertTrue("the service was stopped while its segment was ending", ended || service != null)
+            ended.takeIf { it }
+        }
 
         val written = records(file)
         assertEquals(listOf(CaptureService.STOP_BY_USER), written.filterIsInstance<EndRecord>().map { it.reason })
         assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
     }
+
+    /**
+     * When the capture service was last asked to start, on the uptime clock, as the operating system
+     * has it; null if the service is not running. Binding would count too, but nothing binds to it.
+     * `getRunningServices` is deprecated, but "will still return the caller's own services"
+     * (`ActivityManager`, SDK 37 source, read 2026-12-05).
+     */
+    @Suppress("DEPRECATION")
+    private fun lastStartOfTheService(): Long? = context.getSystemService(ActivityManager::class.java).getRunningServices(Int.MAX_VALUE)
+        .singleOrNull { it.service.className == CaptureService::class.java.name }?.lastActivityTime
 
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
