@@ -1,6 +1,11 @@
 package com.benwrk.jabjotjai.capture
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -77,6 +82,60 @@ class StreamRestartsTest {
         assertEquals("no space left", thrown.message)
         assertEquals(1, harness.attempts)
         assertEquals(emptyList<String>(), harness.errors)
+    }
+
+    /**
+     * The SDK can fail a call with a cancellation of its own, as with a time limit, while nothing
+     * cancelled the stream: that is a failure, recorded with why and tried again, not the end of the
+     * stream for the rest of the connection.
+     */
+    @Test
+    fun aCancellationFromTheSdkIsRecordedAndTriedAgain() {
+        val harness = Harness(attemptsWanted = 2)
+        harness.run { throw CancellationException("Channel closed due to error").apply { initCause(IOException("Attribute error 133")) } }
+        assertEquals(2, harness.attempts)
+        assertEquals(
+            listOf("java.util.concurrent.CancellationException: Channel closed due to error, caused by java.io.IOException: Attribute error 133"),
+            harness.errors,
+        )
+    }
+
+    /** A stream cancelled from outside, as on Stop or a disconnection, ends there, recording nothing. */
+    @Test
+    fun aCancelledStreamEndsWithoutRecordingAnything() {
+        val errors = mutableListOf<String>()
+        var attempts = 0
+        runBlocking {
+            val streaming = launch {
+                keepStreaming(
+                    attempt = {
+                        attempts++
+                        awaitCancellation()
+                    },
+                    onError = { errors += it },
+                    wanted = { true },
+                    nowMs = { 0L },
+                )
+            }
+            yield()
+            streaming.cancelAndJoin()
+        }
+        assertEquals(1, attempts)
+        assertEquals(emptyList<String>(), errors)
+    }
+
+    @Test
+    fun theReasonLeavesOutAWrapperThatAddsNoWordsOfItsOwn() {
+        val failure = Exception(IllegalStateException("Stop command from device"))
+        assertEquals("java.lang.IllegalStateException: Stop command from device", reasonOf(failure))
+    }
+
+    @Test
+    fun theReasonOfACauseThatLeadsBackToItselfEnds() {
+        val first = Exception("first")
+        val second = Exception("second", first)
+        first.initCause(second)
+        assertEquals("java.lang.Exception: first, caused by java.lang.Exception: second", reasonOf(first))
     }
 
     @Test
