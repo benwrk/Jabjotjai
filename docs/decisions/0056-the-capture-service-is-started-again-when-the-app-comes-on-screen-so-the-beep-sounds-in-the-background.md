@@ -60,17 +60,20 @@ the beep on in the background, so its track was playing silence; `dumpsys audio`
   `AudioHardening background playback muted for com.benwrk.jabjotjai`, `level: full`. Opening the app
   unmuted it, and leaving muted it again.
 - **With the change.** Muted after the update as before; unmuted when the app was opened, and still
-  unmuted 20 s after leaving it and with the screen off, the service now granted `PROC_STATE_TOP`.
+  unmuted 20 s after leaving it and with the screen off, `dumpsys activity services` now giving
+  `PROC_STATE_TOP` as why the service has the capabilities.
 - That starting a running service again counts is not documented. `ActiveServices.startServiceLocked`
-  decides anew at each start while the capabilities are denied (android17-release source, read
-  2026-12-05).
+  decides anew at each start, in `setFgsRestrictionLocked`, while the capabilities are denied
+  (android17-release source, read 2026-12-05).
 - The same source gives any type of foreground service the audio capability for now, with a note to
   revisit it "when it can be limited to specific FGS types" (`OomAdjusterImpl`). If a later Android
   does, this service's type, `connectedDevice`, may no longer be enough.
-
 - **Killed before taking the extra start**: with the app's process suspended, that start sent as the
   app's own user and the process then killed, Android delivered the start to the new process, and the
-  recording resumed. Killed with no start on its way, it resumed as before the change.
+  recording resumed. Killed with no start on its way, it resumed as before the change. An
+  instrumented test (`RecordingWithFakeSensorTest`) checks that the start, reaching a capture service
+  that is not running, resumes a recording the operating system stopped; the kill itself is not
+  tested.
 
 Not tried: the test phone, with a sound to hear; and a restart of the device, though the page says of
 audio from a service started at boot that "it will be suppressed".
