@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,21 +12,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -43,7 +48,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -123,28 +130,28 @@ fun PlaybackBar(
     val endDragNow by rememberUpdatedState(endDrag)
     LifecycleStartEffect(Unit) { onStopOrDispose { endDragNow() } }
 
-    // Touch targets smaller than the 48 dp default, so the bar takes little height from the traces.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 32.dp) {
-        Column(modifier) {
-            ThinSlider(
-                value = fraction,
-                onValueChange = {
-                    if (startNs != null) {
-                        val target = startNs + (it * lengthNs).toLong()
-                        dragging = it
-                        draggedToNs = target
-                        onScrub(target)
-                    }
-                },
-                onValueChangeFinished = endDrag,
-                enabled = startNs != null,
-                active = dragging != null,
-                // The line reaches the screen's edges, where a swipe in is the operating system's back
-                // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
-                // 2026-11-28).
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
-            )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier) {
+        ThinSlider(
+            value = fraction,
+            onValueChange = {
+                if (startNs != null) {
+                    val target = startNs + (it * lengthNs).toLong()
+                    dragging = it
+                    draggedToNs = target
+                    onScrub(target)
+                }
+            },
+            onValueChangeFinished = endDrag,
+            enabled = startNs != null,
+            active = dragging != null,
+            reachAbove = TIMELINE_REACH,
+            // The line reaches the screen's edges, where a swipe in is the operating system's back
+            // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
+            // 2026-11-28).
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).systemGestureExclusion(),
+        )
+        PlaybackControls(
+            transport = {
                 JumpButton(R.drawable.ic_jump_back, pluralStringResource(R.plurals.playback_jump_back, JUMP_SECONDS, JUMP_SECONDS), enabled = startNs != null) {
                     onJump(-JUMP_NS)
                 }
@@ -174,7 +181,9 @@ fun PlaybackBar(
                         .clickable(enabled = !finished, onClickLabel = stringResource(R.string.playback_time_switch)) {
                             onSettings { it.copy(timeFromStart = !it.timeFromStart) }
                         }
+                        .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
                         .padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.Center,
                     // Right-aligned, so the digits line up when the time above has a minus.
                     horizontalAlignment = Alignment.End,
                 ) {
@@ -186,26 +195,131 @@ fun PlaybackBar(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                if (!finished) LiveButton(live, onLive)
-                // What is left once every control either side has its full size: the beep's speaker, its
-                // volume slider, and the credit in whatever then remains. On a narrow screen the slider gives
-                // way, down to none, so the controls after it are never squeezed; in portrait on the test
-                // phone they were, leaving the cog a target 14 dp wide (2026-11-28).
-                BoxWithConstraints(Modifier.weight(1f)) {
-                    val slider = volumeSliderWidth(maxWidth)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Credit(Modifier.weight(1f))
-                        if (!finished) BeepVolume(settings, onSettings, slider)
-                    }
-                }
+            },
+            live = if (finished) null else ({ LiveButton(live, onLive) }),
+            sound = if (finished) null else ({ sliderWidth -> BeepVolume(settings, onSettings, sliderWidth) }),
+            end = {
                 SpeedButton(playback, onSpeed)
                 SmallIconButton(R.drawable.ic_settings, stringResource(R.string.display_open), onOpenSettings)
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        )
+    }
+}
+
+/**
+ * The playback bar's controls, each with its full [TARGET_SIZE] target, on one row where they all fit
+ * and otherwise on two (see [planPlayback]): [transport] and [live] above, [sound] and [end] below. In
+ * portrait a phone has room for five such targets and the time, not for all nine controls. The credit
+ * stands in whatever the row with [sound] has left.
+ *
+ * @param live LIVE, or null for a finished recording
+ * @param sound the beep's speaker and its volume slider, given the slider's width, or null for a
+ *   finished recording; on a screen too narrow for both, the slider gives way
+ */
+@Composable
+private fun PlaybackControls(
+    transport: @Composable () -> Unit,
+    live: (@Composable () -> Unit)?,
+    sound: (@Composable (sliderWidth: Dp?) -> Unit)?,
+    end: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Each part is one node, though it holds nothing, so the layout finds them in this order.
+    Layout(
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically) { transport() }
+            Box { live?.invoke() }
+            Row(verticalAlignment = Alignment.CenterVertically) { end() }
+            BoxWithConstraints {
+                val sliderWidth = volumeSliderWidth(maxWidth)
+                if (sound != null) Row(verticalAlignment = Alignment.CenterVertically) { sound(sliderWidth) }
             }
+            Credit()
+        },
+        modifier = modifier,
+    ) { (transportPart, livePart, endPart, soundPart, creditPart), constraints ->
+        val width = constraints.maxWidth
+        val rows = planPlayback(
+            width = width,
+            transport = transportPart.naturalWidth(),
+            live = livePart.naturalWidth(),
+            sound = if (sound == null) 0 else (TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH).roundToPx(),
+            end = endPart.naturalWidth(),
+        )
+        fun Measurable.within(room: Int) = measure(Constraints(maxWidth = room.coerceAtLeast(0)))
+        val transportPlaceable = transportPart.within(width)
+        val livePlaceable = livePart.within(width)
+        val endPlaceable = endPart.within(width)
+        // What stands beside the sound, whose slider and the credit share what that leaves.
+        val before = when (rows) {
+            PlaybackRows.ONE -> transportPlaceable.width + livePlaceable.width
+            PlaybackRows.LIVE_ABOVE -> 0
+            PlaybackRows.LIVE_BELOW -> livePlaceable.width
+        }
+        val soundPlaceable = soundPart.within(width - before - endPlaceable.width)
+        val creditPlaceable = creditPart.measure(Constraints.fixedWidth((width - before - endPlaceable.width - soundPlaceable.width).coerceAtLeast(0)))
+
+        val above = when (rows) {
+            PlaybackRows.ONE -> emptyList()
+            PlaybackRows.LIVE_ABOVE -> listOf(transportPlaceable, livePlaceable)
+            PlaybackRows.LIVE_BELOW -> listOf(transportPlaceable)
+        }
+        val below = when (rows) {
+            // The credit before the sound, so that it stands between LIVE and the volume.
+            PlaybackRows.ONE -> listOf(transportPlaceable, livePlaceable, creditPlaceable, soundPlaceable, endPlaceable)
+            PlaybackRows.LIVE_ABOVE -> listOf(soundPlaceable, creditPlaceable, endPlaceable)
+            PlaybackRows.LIVE_BELOW -> listOf(livePlaceable, soundPlaceable, creditPlaceable, endPlaceable)
+        }
+        fun Placeable.PlacementScope.placeRow(parts: List<Placeable>, top: Int, height: Int) {
+            var left = 0
+            for (part in parts) {
+                part.placeRelative(left, top + (height - part.height) / 2)
+                left += part.width
+            }
+        }
+        val aboveHeight = above.maxOfOrNull { it.height } ?: 0
+        val belowHeight = below.maxOf { it.height }
+        layout(width, constraints.constrainHeight(aboveHeight + belowHeight)) {
+            placeRow(above, top = 0, height = aboveHeight)
+            placeRow(below, top = aboveHeight, height = belowHeight)
         }
     }
 }
 
-/** A slider drawn as a thin line with a small dot, which grows while [active]. */
+/** The width this takes on one line, asked without measuring it, since a part can be measured only once. */
+internal fun Measurable.naturalWidth(): Int = maxIntrinsicWidth(Constraints.Infinity)
+
+/** How the playback bar's controls are laid out: on one row, or on two with LIVE on the upper or the lower. */
+internal enum class PlaybackRows { ONE, LIVE_ABOVE, LIVE_BELOW }
+
+/**
+ * How the playback bar's controls fit in [width], from the widths its parts need, in px. A screen
+ * width could not choose the rows, since what they need changes with the text size.
+ */
+internal fun planPlayback(width: Int, transport: Int, live: Int, sound: Int, end: Int): PlaybackRows = when {
+    transport + live + sound + end <= width -> PlaybackRows.ONE
+    transport + live <= width -> PlaybackRows.LIVE_ABOVE
+    else -> PlaybackRows.LIVE_BELOW
+}
+
+/** The least width and height of what takes a tap on the monitor's bars (`docs/rules/ui.md`). */
+internal val TARGET_SIZE = 48.dp
+
+/** The height the timeline takes on the screen, half the height it takes touches over. */
+private val TIMELINE_HEIGHT = 24.dp
+
+/**
+ * How far above itself the timeline takes touches, over the foot of the chart: a full target for a
+ * finger, without taking its height from the traces. A finger held to read the chart reads the same
+ * anywhere above.
+ */
+private val TIMELINE_REACH = TARGET_SIZE - TIMELINE_HEIGHT
+
+/**
+ * A slider drawn as a thin line with a small dot, which grows while [active]. It takes touches over
+ * [TARGET_SIZE], [reachAbove] of which is over what is above it, where it takes no room.
+ */
 @Composable
 private fun ThinSlider(
     value: Float,
@@ -216,6 +330,7 @@ private fun ThinSlider(
     active: Boolean = false,
     lineHeight: Dp = 3.dp,
     dot: Dp = 10.dp,
+    reachAbove: Dp = 0.dp,
 ) {
     val colors = SliderDefaults.colors(
         thumbColor = MonitorColors.Text,
@@ -234,45 +349,50 @@ private fun ThinSlider(
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         colors = colors,
+        // The thumb and the track each fill the slider's height, so that the dot and the line are
+        // both centred in the part of it below [reachAbove].
         thumb = {
-            // The slider gives the thumb its full height and draws it from the top, while the line
-            // is centred; filling that height and centring the dot puts the dot on the line.
-            Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxHeight().padding(top = reachAbove), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(if (active) dot + 4.dp else dot).background(if (enabled) MonitorColors.Text else Color.Transparent, CircleShape))
             }
         },
         track = { state ->
-            SliderDefaults.Track(
-                sliderState = state,
-                modifier = Modifier.height(lineHeight),
-                colors = colors,
-                enabled = enabled,
-                drawStopIndicator = null,
-                thumbTrackGapSize = 0.dp,
-                trackInsideCornerSize = 0.dp,
-            )
+            Box(Modifier.fillMaxHeight().padding(top = reachAbove), contentAlignment = Alignment.Center) {
+                SliderDefaults.Track(
+                    sliderState = state,
+                    modifier = Modifier.height(lineHeight),
+                    colors = colors,
+                    enabled = enabled,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                    trackInsideCornerSize = 0.dp,
+                )
+            }
         },
-        modifier = modifier.height(24.dp),
+        modifier = Modifier.reachingUp(reachAbove).then(modifier).height(TARGET_SIZE),
     )
+}
+
+/** Laid out [by] shorter than it is, with its top that far above its place, over what is there. */
+private fun Modifier.reachingUp(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height - by.roundToPx()) { placeable.place(0, -by.roundToPx()) }
 }
 
 /** A small grey icon button, fainter while not [enabled], as the jump buttons are. */
 @Composable
 private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     val tint = if (enabled) MonitorColors.Secondary else MonitorColors.Secondary.copy(alpha = 0.38f)
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(BUTTON_SIZE)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(TARGET_SIZE)) {
         Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
-
-/** The size of each of the playback bar's icon buttons. */
-internal val BUTTON_SIZE = 36.dp
 
 /** The volume slider's width when there is room for it. */
 internal val VOLUME_SLIDER_WIDTH = 72.dp
 
 /** The narrowest the volume slider is drawn; with less room the speaker shows alone. */
-internal val MIN_VOLUME_SLIDER_WIDTH = 32.dp
+internal val MIN_VOLUME_SLIDER_WIDTH = TARGET_SIZE
 
 /**
  * The volume slider's width when the speaker and the slider have [available] between them: the full
@@ -280,7 +400,7 @@ internal val MIN_VOLUME_SLIDER_WIDTH = 32.dp
  * still usable.
  */
 internal fun volumeSliderWidth(available: Dp): Dp? =
-    (available - BUTTON_SIZE).coerceAtMost(VOLUME_SLIDER_WIDTH).takeIf { it >= MIN_VOLUME_SLIDER_WIDTH }
+    (available - TARGET_SIZE).coerceAtMost(VOLUME_SLIDER_WIDTH).takeIf { it >= MIN_VOLUME_SLIDER_WIDTH }
 
 /**
  * Mute and volume for the beat beep, like a video player's: the speaker mutes or unmutes, and the
@@ -325,7 +445,8 @@ private fun SpeedButton(playback: Playback, onSpeed: (Float) -> Unit) {
             color = MonitorColors.Secondary,
             fontFamily = MonitorMono,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.clickable { open = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+            softWrap = false,
+            modifier = Modifier.clickable { open = true }.sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE).wrapContentSize().padding(horizontal = 10.dp),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (speed in Playback.SPEEDS) {
@@ -346,7 +467,8 @@ private fun SpeedButton(playback: Playback, onSpeed: (Float) -> Unit) {
 @Composable
 private fun LiveButton(live: Boolean, onLive: () -> Unit) {
     Row(
-        Modifier.clickable(enabled = !live, onClick = onLive).padding(horizontal = 10.dp, vertical = 8.dp),
+        Modifier.clickable(enabled = !live, onClick = onLive).sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE).padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(6.dp).background(if (live) MonitorColors.Alarm else MonitorColors.Secondary, CircleShape))
@@ -369,15 +491,17 @@ private const val MIN_UNMUTED_VOLUME = 0.1f
 @Composable
 private fun JumpButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     val tint = if (enabled) MonitorColors.Secondary else MonitorColors.Secondary.copy(alpha = 0.38f)
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(BUTTON_SIZE)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(TARGET_SIZE)) {
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
             // The arrow's circle is centred a twelfth of the icon below its middle.
+            // The seconds keep the arrow's size, whatever the text size, or they would run over it.
+            val secondsSize = with(LocalDensity.current) { 7.dp.toSp() }
             Text(
                 JUMP_SECONDS.toString(),
                 color = tint,
-                fontSize = 7.sp,
-                lineHeight = 7.sp,
+                fontSize = secondsSize,
+                lineHeight = secondsSize,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -396,13 +520,13 @@ private const val SPEED_CELLS = 4
  * from the installed app, so it is the one running.
  */
 @Composable
-private fun Credit(modifier: Modifier) {
+private fun Credit() {
     val version = rememberAppVersion()
     val text = stringResource(R.string.credit, stringResource(R.string.app_name), version)
     val style = MaterialTheme.typography.labelSmall.copy(color = MonitorColors.Secondary.copy(alpha = CREDIT_ALPHA), fontSize = CREDIT_FONT_SIZE)
     val measurer = rememberTextMeasurer()
     val width = remember(text, style) { measurer.measure(text, style).size.width }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
         val room = constraints.maxWidth - with(LocalDensity.current) { (CREDIT_MARGIN * 2).roundToPx() }
         if (width <= room) Text(text, style = style, maxLines = 1)
     }

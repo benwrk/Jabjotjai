@@ -14,20 +14,42 @@ class PlaybackBarTest {
     @Test
     fun theSliderHasItsFullWidthWhereThereIsRoom() {
         assertEquals(VOLUME_SLIDER_WIDTH, volumeSliderWidth(600.dp))
-        assertEquals(VOLUME_SLIDER_WIDTH, volumeSliderWidth(BUTTON_SIZE + VOLUME_SLIDER_WIDTH))
+        assertEquals(VOLUME_SLIDER_WIDTH, volumeSliderWidth(TARGET_SIZE + VOLUME_SLIDER_WIDTH))
     }
 
-    /** Portrait on the test phone left the speaker and slider about 70 dp, so the slider gives way. */
+    /** Widths at which the speaker and the slider share what the other controls leave. */
     @Test
     fun theSliderTakesWhatIsLeftAfterTheSpeaker() {
-        assertEquals(34.dp, volumeSliderWidth(70.dp))
-        assertEquals(MIN_VOLUME_SLIDER_WIDTH, volumeSliderWidth(BUTTON_SIZE + MIN_VOLUME_SLIDER_WIDTH))
+        assertEquals(52.dp, volumeSliderWidth(100.dp))
+        assertEquals(MIN_VOLUME_SLIDER_WIDTH, volumeSliderWidth(TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH))
     }
 
     @Test
     fun belowTheNarrowestUsableWidthThereIsNoSlider() {
-        assertNull(volumeSliderWidth(BUTTON_SIZE + MIN_VOLUME_SLIDER_WIDTH - 1.dp))
-        assertNull(volumeSliderWidth(BUTTON_SIZE))
+        assertNull(volumeSliderWidth(TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH - 1.dp))
+        assertNull(volumeSliderWidth(TARGET_SIZE))
         assertNull(volumeSliderWidth(0.dp))
+    }
+
+    /** The widths on the test phone at the default text size, in dp: the bar's 403 upright and 847 on its side. */
+    @Test
+    fun theControlsTakeOneRowWhereTheyAllFitAndOtherwiseTwo() {
+        assertEquals(PlaybackRows.ONE, planPlayback(width = 847, transport = 225, live = 62, sound = 96, end = 97))
+        assertEquals(PlaybackRows.ONE, planPlayback(width = 480, transport = 225, live = 62, sound = 96, end = 97))
+        assertEquals(PlaybackRows.LIVE_ABOVE, planPlayback(width = 479, transport = 225, live = 62, sound = 96, end = 97))
+        assertEquals(PlaybackRows.LIVE_ABOVE, planPlayback(width = 403, transport = 225, live = 62, sound = 96, end = 97))
+    }
+
+    /** At the largest text size on a narrow phone, the time leaves LIVE no room beside it. */
+    @Test
+    fun liveGoesBelowWhereTheTimeLeavesItNoRoom() {
+        assertEquals(PlaybackRows.LIVE_ABOVE, planPlayback(width = 380, transport = 290, live = 90, sound = 96, end = 126))
+        assertEquals(PlaybackRows.LIVE_BELOW, planPlayback(width = 379, transport = 290, live = 90, sound = 96, end = 126))
+    }
+
+    /** A finished recording has no LIVE and no sound. */
+    @Test
+    fun aFinishedRecordingsFewerControlsFitOneRowUpright() {
+        assertEquals(PlaybackRows.ONE, planPlayback(width = 403, transport = 225, live = 0, sound = 0, end = 97))
     }
 }
