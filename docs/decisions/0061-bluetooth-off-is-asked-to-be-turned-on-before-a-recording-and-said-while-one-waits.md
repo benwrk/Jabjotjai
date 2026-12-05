@@ -78,7 +78,14 @@ later stops everything as surely, and the icon of a lost connection does not say
 
 - The order of the questions, and that the recording starts whatever the request's answer, are tested
   on the JVM (`StartQuestionsTest`); what is said, on `raw-reference/2.1/20261130T160236Z-f075.jsonl`,
-  which holds Bluetooth switched off twice during a recording. Neither the request nor the words have
-  been seen on a phone.
+  which holds Bluetooth switched off twice during a recording, and with the fake sensor on an emulator;
+  the picker's card, with Bluetooth switched by `cmd bluetooth_manager` on an emulator.
+- Seen on an API 37 emulator on 2026-12-05, with Bluetooth switched off by `cmd bluetooth_manager`:
+  New recording showed the operating system's "Jabjotjai wants to turn on Bluetooth", with Deny and
+  Allow; the emulator was turned to landscape while it showed, and Deny started the recording, whose
+  first event was `ble_power` `off`. Main's card and the monitor then said "Waiting for the sensor:
+  Bluetooth is off on this device, turn it on", and the notification "Turn on Bluetooth to record";
+  once Bluetooth was switched on, the monitor and the notification went back to putting the strap on.
+  Not yet seen on a phone.
 - The monitor shows it only at live, as it shows the wait for the sensor. Played back, the past has the
   dropout's gaps and blank rows.
