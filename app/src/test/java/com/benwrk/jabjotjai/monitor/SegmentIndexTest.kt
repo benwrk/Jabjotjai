@@ -226,4 +226,120 @@ class SegmentIndexTest {
         assertEquals(CaptureTimeline.Mark(102 * s, lines[3].offset), index.timeline.markAtOrBefore(Long.MAX_VALUE))
         assertEquals(102 * s, index.endNs)
     }
+
+    /** [file] mapped line by line as far as it goes, as a reader does that has not yet reached an `end` record. */
+    private fun mappedSoFar(file: File, shiftNs: Long = 0L): SegmentIndex {
+        val index = SegmentIndex(shiftNs = shiftNs)
+        RawReader(file).lines().use { lines -> lines.forEach { index.accept(it, it.decoded) } }
+        return index
+    }
+
+    private fun ecg(monoNs: Long) = EcgRecord(0, monoNs, listOf(monoNs), listOf(1))
+
+    private fun acc(monoNs: Long) = AccRecord(0, monoNs, listOf(monoNs), listOf(1), listOf(2), listOf(3))
+
+    private val ms = 1_000_000L
+
+    /**
+     * A disconnection writes one gap for each stream as it resumes, each from that stream's last frame
+     * to its first after. They overlap, so the timeline marks them as one dropout, from the earliest
+     * last frame to the latest first, whichever path reads the segment.
+     */
+    @Test
+    fun aDisconnectionsGapsAreOneDropoutWhicheverPathReadsThem() {
+        val file = write(
+            encode(
+                header,
+                event(100 * s + 1, RawEvents.CONNECTED),
+                ecg(101 * s),
+                acc(101 * s + 200 * ms),
+                hr(101 * s + 500 * ms),
+                ecg(102 * s),
+                event(103 * s, RawEvents.DISCONNECTED),
+                event(106 * s, RawEvents.CONNECTED),
+                GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 102 * s, toMonoNs = 107 * s, fromTNs = 1, toTNs = 2),
+                ecg(107 * s),
+                GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 200 * ms, toMonoNs = 107 * s + 100 * ms, fromTNs = 1, toTNs = 2),
+                acc(107 * s + 100 * ms),
+                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 500 * ms, toMonoNs = 108 * s),
+                hr(108 * s),
+                ecg(109 * s),
+                EndRecord(0, 110 * s, "user_stop"),
+            ),
+        )
+
+        val expected = listOf(TimelineGap(101 * s + 200 * ms, 108 * s))
+        assertEquals("running", expected, mappedAsRunning(file).timeline.dropouts(openUntilNs = 200 * s))
+        assertEquals("finished", expected, mappedAsFinished().timeline.dropouts(openUntilNs = 200 * s))
+    }
+
+    /**
+     * A gap is written only once its stream resumes, so a disconnection under way has no gap record
+     * yet. It is read as the writer opens one: every stream that has delivered is lost from its last
+     * frame, to now for the running segment.
+     */
+    @Test
+    fun aDisconnectionUnderWayRunsFromTheLastFrameToNow() {
+        val file = write(
+            encode(header, ecg(101 * s), hr(101 * s + 500 * ms), ecg(102 * s), event(103 * s, RawEvents.DISCONNECTED), event(104 * s, RawEvents.CONNECTING)),
+        )
+
+        assertEquals(listOf(TimelineGap(101 * s + 500 * ms, 120 * s)), mappedSoFar(file).timeline.dropouts(openUntilNs = 120 * s))
+    }
+
+    /** A stream error loses its own stream alone, while the others go on, until its gap is written. */
+    @Test
+    fun aStreamErrorIsADropoutOfItsStreamUntilItsGapIsWritten() {
+        val lines = encode(
+            header,
+            ecg(101 * s),
+            hr(101 * s + 500 * ms),
+            EventRecord(0, 102 * s, RawEvents.STREAM_ERROR, stream = RawStreams.ECG),
+            hr(102 * s + 500 * ms),
+            hr(103 * s + 500 * ms),
+        )
+        val underWay = mappedSoFar(write(lines)).timeline.dropouts(openUntilNs = 120 * s)
+        assertEquals(listOf(TimelineGap(101 * s, 120 * s)), underWay)
+
+        val resumed =
+            lines + encode(GapRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 101 * s, toMonoNs = 110 * s, fromTNs = 1, toTNs = 2), ecg(110 * s))
+        assertEquals(listOf(TimelineGap(101 * s, 110 * s)), mappedSoFar(write(resumed)).timeline.dropouts(openUntilNs = 120 * s))
+    }
+
+    /** A segment stopped during a dropout lists it in its `end` record, which ends it there, not at whatever time is asked about. */
+    @Test
+    fun aDropoutOpenAtTheEndRunsToTheEnd() {
+        val file = write(
+            encode(
+                header,
+                ecg(101 * s),
+                event(103 * s, RawEvents.DISCONNECTED),
+                EndRecord(0, 105 * s, "user_stop", openGaps = listOf(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, fromTNs = 1))),
+            ),
+        )
+
+        assertEquals(listOf(TimelineGap(101 * s, 105 * s)), mappedSoFar(file).timeline.dropouts(openUntilNs = 200 * s))
+        assertEquals(listOf(TimelineGap(101 * s, 105 * s)), mappedAsFinished().timeline.dropouts(openUntilNs = 200 * s))
+    }
+
+    /** An earlier segment's dropouts are moved onto the clock it is read on, as its places are. */
+    @Test
+    fun anEarlierSegmentsDropoutsAreMovedOntoTheClockItIsReadOn() {
+        val shift = -1_095 * s
+        val file = write(
+            encode(
+                header,
+                hr(101 * s),
+                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+                hr(105 * s),
+                hr(106 * s),
+                event(107 * s, RawEvents.DISCONNECTED),
+            ),
+        )
+
+        assertEquals(
+            listOf(TimelineGap(101 * s + shift, 105 * s + shift), TimelineGap(106 * s + shift, 120 * s + shift)),
+            mappedSoFar(file, shiftNs = shift).timeline.dropouts(openUntilNs = 120 * s + shift),
+        )
+    }
 }

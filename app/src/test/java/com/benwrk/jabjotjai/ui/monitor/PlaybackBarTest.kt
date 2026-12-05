@@ -52,4 +52,44 @@ class PlaybackBarTest {
     fun aFinishedRecordingsFewerControlsFitOneRowUpright() {
         assertEquals(PlaybackRows.ONE, planPlayback(width = 403, transport = 225, live = 0, sound = 0, end = 97))
     }
+
+    @Test
+    fun aTimelineWithNoGapsIsOneUnbrokenLine() {
+        assertEquals(listOf(0f..1000f), linePieces(1000f, emptyList(), minBreakPx = 8f))
+    }
+
+    /** A night of 8 hours interrupted for 3, from its second hour. */
+    @Test
+    fun theLineBreaksAcrossAGapAsLongAsTheGap() {
+        assertEquals(listOf(0f..125f, 500f..1000f), linePieces(1000f, listOf(0.125f..0.5f), minBreakPx = 8f))
+    }
+
+    /** A dropout of 6 s in that night is under a pixel wide, so it is drawn as wide as the narrowest break, about its middle. */
+    @Test
+    fun aShortGapIsWidenedAboutItsMiddle() {
+        val sixSeconds = 6f / (8 * 60 * 60)
+        val gap = (0.5f - sixSeconds / 2)..(0.5f + sixSeconds / 2)
+        assertEquals(listOf(0f..496f, 504f..1000f), linePieces(1000f, listOf(gap), minBreakPx = 8f).map(::rounded))
+    }
+
+    /** A dropout under way at live ends the line, and is widened back from its end rather than past it. */
+    @Test
+    fun aShortGapAtAnEndIsWidenedWithinTheLine() {
+        assertEquals(listOf(0f..992f), linePieces(1000f, listOf(0.9999f..1f), minBreakPx = 8f).map(::rounded))
+        assertEquals(listOf(8f..1000f), linePieces(1000f, listOf(0f..0.0001f), minBreakPx = 8f).map(::rounded))
+    }
+
+    @Test
+    fun breaksThatOverlapOnceWidenedLeaveNoSliverOfLineBetween() {
+        assertEquals(listOf(0f..496f, 506f..1000f), linePieces(1000f, listOf(0.5f..0.5f, 0.502f..0.502f), minBreakPx = 8f).map(::rounded))
+    }
+
+    @Test
+    fun aRecordingThatIsAllGapHasNoLine() {
+        assertEquals(emptyList<ClosedFloatingPointRange<Float>>(), linePieces(1000f, listOf(0f..1f), minBreakPx = 8f))
+    }
+
+    /** To the nearest thousandth of a pixel, so float arithmetic does not decide a test about whole pixels. */
+    private fun rounded(piece: ClosedFloatingPointRange<Float>): ClosedFloatingPointRange<Float> =
+        (Math.round(piece.start * 1000) / 1000f)..(Math.round(piece.endInclusive * 1000) / 1000f)
 }

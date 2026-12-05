@@ -87,6 +87,7 @@ import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
+import com.benwrk.jabjotjai.monitor.TimelineSegment
 import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
@@ -94,9 +95,11 @@ import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.heartRateFilter
+import com.benwrk.jabjotjai.monitor.onTimeline
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
+import com.benwrk.jabjotjai.monitor.timelineGaps
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -247,6 +250,19 @@ private fun Monitor(
     // The running recording's past, which its traces show in muted colours under a banner that says so
     // (decision 0062); a finished recording has no live to be taken for.
     val inPast = remember(finished) { derivedStateOf { !finished && shownPlayback.value is Playback.Past } }
+    // Where it has nothing recorded: between its segments, and its dropouts. The running segment is
+    // being recorded up to now, but for a dropout under way, which also runs to now.
+    val gaps = captureStartNs?.let { startNs ->
+        val read = (earlier.value as? EarlierTrends.Read)?.segments.orEmpty().map { it.onTimeline() }
+        val running = if (finished) {
+            null
+        } else {
+            live.value.snapshot.header?.let { header ->
+                TimelineSegment(header.start.monoNs, timelineEndNs, live.value.timeline?.dropouts(openUntilNs = timelineEndNs).orEmpty())
+            }
+        }
+        timelineGaps(startNs, timelineEndNs, read + listOfNotNull(running))
+    }.orEmpty()
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
     val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast) }
@@ -339,6 +355,7 @@ private fun Monitor(
                             endNs = timelineEndNs,
                             recordingSeconds = captureStartNs?.let { ((timelineEndNs - it) / 1_000_000_000L).coerceAtLeast(0) },
                             finished = finished,
+                            gaps = gaps,
                             settings = settings.value,
                             onSettings = viewModel::updateDisplaySettings,
                             onOpenSettings = { showDisplaySheet = true },

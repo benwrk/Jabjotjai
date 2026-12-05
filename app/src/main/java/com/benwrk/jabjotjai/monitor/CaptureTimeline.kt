@@ -79,10 +79,10 @@ class CaptureStateTracker {
 
 /**
  * A map of a segment's raw file, built by the one reader that reads it from its first line:
- * where in the file each second of the segment starts, and how the connection, battery and
- * gap count changed. A reader that jumps to an earlier moment starts at [markAtOrBefore] and takes
- * the state from [stateAt], rather than reading the whole file again, which takes
- * more time the longer the segment runs.
+ * where in the file each second of the segment starts, how the connection, battery and gap count
+ * changed, and where its dropouts are ([dropouts]). A reader that jumps to an earlier moment starts
+ * at [markAtOrBefore] and takes the state from [stateAt], rather than reading the whole file again,
+ * which takes more time the longer the segment runs.
  *
  * Thread-safe: one reader adds to it while others look things up.
  */
@@ -94,6 +94,52 @@ class CaptureTimeline(private val stepNs: Long = STEP_NS) {
 
     private var stateTimes = LongArray(64)
     private val states = ArrayList<CaptureStateAt>()
+
+    /** The dropouts whose both ends are in the file, one for each stream's gap, in the order read. */
+    private val closedDropouts = ArrayList<TimelineGap>()
+
+    /** Each stream lost and not yet recorded as a gap, with the receive time of its last frame. */
+    private val openDropouts = LinkedHashMap<String, Long>()
+
+    /** Notes a stream's dropout from [fromNs] to [toNs], as its gap record, or an `end` record's open gap, gives it. */
+    @Synchronized
+    fun addDropout(fromNs: Long, toNs: Long) {
+        closedDropouts += TimelineGap(fromNs, maxOf(fromNs, toNs))
+    }
+
+    /** Notes that [stream] has delivered nothing since [fromNs], its last frame, and is not yet recorded as a gap. */
+    @Synchronized
+    fun openDropout(stream: String, fromNs: Long) {
+        openDropouts.putIfAbsent(stream, fromNs)
+    }
+
+    /** Notes that [stream]'s dropout, if it had one open, has been recorded as a gap, which says where it is. */
+    @Synchronized
+    fun closeDropout(stream: String) {
+        openDropouts.remove(stream)
+    }
+
+    /** Notes that [stream], if it had a dropout open, delivered again at [atNs], which ends it there. */
+    @Synchronized
+    fun endDropout(stream: String, atNs: Long) {
+        openDropouts.remove(stream)?.let { closedDropouts += TimelineGap(it, maxOf(it, atNs)) }
+    }
+
+    /** Notes that no stream is in a dropout still open: the segment has ended, or started. */
+    @Synchronized
+    fun closeAllDropouts() {
+        openDropouts.clear()
+    }
+
+    /**
+     * The stretches in which some stream delivered nothing because the connection or the stream was
+     * lost, oldest first and merged where they overlap, as a disconnection opens one for each stream at
+     * once. A dropout not yet recorded as a gap, which is recorded only when its stream resumes, is
+     * taken to run to [openUntilNs]: now, for the running segment, or its last line for any other.
+     */
+    @Synchronized
+    fun dropouts(openUntilNs: Long): List<TimelineGap> =
+        mergeGaps(closedDropouts + openDropouts.values.map { TimelineGap(it, maxOf(it, openUntilNs)) })
 
     /** Notes where a line received at [monoNs] starts, if a step has passed since the last note. */
     @Synchronized

@@ -169,6 +169,8 @@
     <string name="spoken_live">Live</string>
     <!-- Where the playhead is, then how long the recording is, both in words: "4 minutes 2 seconds into 1 hour". -->
     <string name="spoken_timeline_at">%1$s into %2$s</string>
+    <!-- The same, where nothing was recorded: a dropout, or an interruption between two segments. -->
+    <string name="spoken_timeline_in_gap">%1$s into %2$s, in a gap</string>
     <string name="spoken_time_behind">%1$s behind live, in a recording of %2$s</string>
     <string name="spoken_speed">Speed %1$s</string>
 

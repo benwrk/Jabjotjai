@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -35,6 +37,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -62,6 +66,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.JUMP_NS
 import com.benwrk.jabjotjai.monitor.Playback
+import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.atEnd
 import com.benwrk.jabjotjai.monitor.elapsedText
 import com.benwrk.jabjotjai.monitor.paused
@@ -88,11 +93,16 @@ import com.benwrk.jabjotjai.ui.theme.inCells
  * volume, since the beep does not follow it; its time counts from its start; and at its end, play
  * and the forward jump are off, since there is nothing after it.
  *
+ * The line breaks where nothing was recorded, so that where a recording has its gaps shows at a
+ * glance: each break is a gap as it is long, and at least [TIMELINE_MIN_BREAK] wide, so a dropout
+ * of seconds in a night still shows.
+ *
  * @param startNs the recording's start, or null until its header has been read, or for a finished
  *   recording until its segments have been
  * @param nowNs the real time, which moves the playhead
  * @param endNs where the line ends: now for the running recording, just after a finished one's last line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
  * @param recordingSeconds how long the recording has run, shown under the playhead's time
+ * @param gaps where the line has nothing recorded, between [startNs] and [endNs] (see [com.benwrk.jabjotjai.monitor.timelineGaps])
  */
 @Composable
 fun PlaybackBar(
@@ -112,9 +122,18 @@ fun PlaybackBar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     finished: Boolean = false,
+    gaps: List<TimelineGap> = emptyList(),
 ) {
     val live = playback is Playback.Live
     val lengthNs = if (startNs == null) 0L else (endNs - startNs).coerceAtLeast(1L)
+    // Each gap as fractions of the line, as the knob's place is.
+    val breaks = remember(gaps, startNs, lengthNs) {
+        if (startNs == null) {
+            emptyList()
+        } else {
+            gaps.map { gap -> ((gap.fromNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)..((gap.toNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f) }
+        }
+    }
     val atEnd = playback.atEnd(nowNs)
     var dragging by remember { mutableStateOf<Float?>(null) }
     // The moment dragged to. A running recording's line grows under a finger held still, so where the
@@ -144,16 +163,17 @@ fun PlaybackBar(
     val spokenFromStart = Durations.spoken(resources, fromStart * 1_000)
     val spokenLength = Durations.spoken(resources, (recordingSeconds ?: 0) * 1_000)
     val timeline = stringResource(R.string.playback_timeline)
-    val timelineAt = if (live &&
-        dragging == null
-    ) {
-        stringResource(R.string.spoken_live)
-    } else {
-        stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
+    // A gap ends where recording resumes, so its last moment is no longer in it.
+    val inGap = gaps.any { positionNs >= it.fromNs && positionNs < it.toNs }
+    val timelineAt = when {
+        live && dragging == null -> stringResource(R.string.spoken_live)
+        inGap -> stringResource(R.string.spoken_timeline_in_gap, spokenFromStart, spokenLength)
+        else -> stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
     }
     Column(modifier) {
-        ThinSlider(
+        Timeline(
             value = fraction,
+            breaks = breaks,
             onValueChange = {
                 if (startNs != null) {
                     val target = startNs + (it * lengthNs).toLong()
@@ -165,7 +185,6 @@ fun PlaybackBar(
             onValueChangeFinished = endDrag,
             enabled = startNs != null,
             active = dragging != null,
-            reachAbove = TIMELINE_REACH,
             // The line reaches the screen's edges, where a swipe in is the operating system's back
             // gesture; grabbing the knob at live there closed the monitor instead of dragging it (seen
             // 2026-11-28).
@@ -352,31 +371,42 @@ private val TIMELINE_HEIGHT = 24.dp
  */
 private val TIMELINE_REACH = TARGET_SIZE - TIMELINE_HEIGHT
 
+/** The colours of a slider drawn as a thin line with a small dot: the timeline's and the volume's. */
+@Composable
+private fun thinSliderColors(): SliderColors = SliderDefaults.colors(
+    thumbColor = MonitorColors.Text,
+    activeTrackColor = MonitorColors.Text.copy(alpha = 0.75f),
+    inactiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
+    disabledActiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
+    disabledInactiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
+)
+
+/** A thin slider's knob: a small dot, centred in the slider's height below [reachAbove], and none while not [enabled]. */
+@Composable
+private fun ThinSliderDot(size: Dp, enabled: Boolean, reachAbove: Dp = 0.dp) {
+    Box(Modifier.fillMaxHeight().padding(top = reachAbove), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).background(if (enabled) MonitorColors.Text else Color.Transparent, CircleShape))
+    }
+}
+
 /**
- * A slider drawn as a thin line with a small dot, which grows while [active]. It takes touches over
- * [TARGET_SIZE], [reachAbove] of which is over what is above it, where it takes no room.
+ * The recording's timeline: a thin line, broken at [breaks], given as fractions of the line, with a
+ * small dot that grows while [active]. It takes touches over [TARGET_SIZE], [TIMELINE_REACH] of which
+ * is over the foot of the chart, where it takes no room.
  */
 @Composable
-private fun ThinSlider(
+private fun Timeline(
     value: Float,
+    breaks: List<ClosedFloatingPointRange<Float>>,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    enabled: Boolean,
+    active: Boolean,
     modifier: Modifier = Modifier,
-    onValueChangeFinished: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    active: Boolean = false,
-    lineHeight: Dp = 3.dp,
-    dot: Dp = 10.dp,
-    reachAbove: Dp = 0.dp,
 ) {
-    val colors = SliderDefaults.colors(
-        thumbColor = MonitorColors.Text,
-        activeTrackColor = MonitorColors.Text.copy(alpha = 0.75f),
-        inactiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
-        disabledActiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
-        disabledInactiveTrackColor = MonitorColors.Secondary.copy(alpha = 0.3f),
-    )
+    val colors = thinSliderColors()
     // Material 3 1.5 takes a custom thumb and track only on a slider that keeps a state of its own,
-    // so the state is kept here and follows [value], which the callers move as the knob is dragged.
+    // so the state is kept here and follows [value], which the bar moves as the knob is dragged.
     val state = remember { SliderState(value) }
     SideEffect { state.value = value }
     Slider(
@@ -386,28 +416,92 @@ private fun ThinSlider(
         enabled = enabled,
         colors = colors,
         // The thumb and the track each fill the slider's height, so that the dot and the line are
-        // both centred in the part of it below [reachAbove].
-        thumb = {
-            Box(Modifier.fillMaxHeight().padding(top = reachAbove), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(if (active) dot + 4.dp else dot).background(if (enabled) MonitorColors.Text else Color.Transparent, CircleShape))
+        // both centred in the part of it below the reach.
+        thumb = { ThinSliderDot(if (active) TIMELINE_DOT + 4.dp else TIMELINE_DOT, enabled, reachAbove = TIMELINE_REACH) },
+        track = { sliderState ->
+            Box(Modifier.fillMaxHeight().padding(top = TIMELINE_REACH), contentAlignment = Alignment.Center) {
+                // Material's own track draws no breaks. The slider places the knob at its fraction of
+                // the track's width, so the line is drawn at the same fractions.
+                val played = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+                val ahead = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+                Canvas(Modifier.fillMaxWidth().height(TIMELINE_LINE_HEIGHT)) {
+                    val knobX = sliderState.coercedValueAsFraction * size.width
+                    for (piece in linePieces(size.width, breaks, TIMELINE_MIN_BREAK.toPx())) {
+                        val playedTo = piece.endInclusive.coerceAtMost(knobX)
+                        if (playedTo > piece.start) drawRect(played, Offset(piece.start, 0f), Size(playedTo - piece.start, size.height))
+                        val aheadFrom = piece.start.coerceAtLeast(knobX)
+                        if (piece.endInclusive > aheadFrom) drawRect(ahead, Offset(aheadFrom, 0f), Size(piece.endInclusive - aheadFrom, size.height))
+                    }
+                }
             }
         },
-        track = { state ->
-            Box(Modifier.fillMaxHeight().padding(top = reachAbove), contentAlignment = Alignment.Center) {
+        modifier = Modifier.reachingUp(TIMELINE_REACH).then(modifier).height(TARGET_SIZE),
+    )
+}
+
+/** The timeline's knob, and its line's thickness. */
+private val TIMELINE_DOT = 10.dp
+private val TIMELINE_LINE_HEIGHT = 3.dp
+
+/** The narrowest a break in the timeline's line is drawn, however short its gap. */
+internal val TIMELINE_MIN_BREAK = 3.dp
+
+/**
+ * Where the timeline's line is drawn along [width] px: everywhere but its [breaks], given as
+ * fractions of the line, oldest first. A break narrower than [minBreakPx] is widened about its middle
+ * to that, kept within the line, so that a dropout of a few seconds in a night still shows.
+ */
+internal fun linePieces(width: Float, breaks: List<ClosedFloatingPointRange<Float>>, minBreakPx: Float): List<ClosedFloatingPointRange<Float>> {
+    val drawnBreaks = breaks.map { fractions ->
+        var from = fractions.start * width
+        var to = fractions.endInclusive * width
+        if (to - from < minBreakPx) {
+            val middle = ((from + to) / 2).coerceIn(minBreakPx / 2, (width - minBreakPx / 2).coerceAtLeast(minBreakPx / 2))
+            from = middle - minBreakPx / 2
+            to = middle + minBreakPx / 2
+        }
+        from.coerceAtLeast(0f)..to.coerceAtMost(width)
+    }.sortedBy { it.start }
+    val pieces = ArrayList<ClosedFloatingPointRange<Float>>()
+    var drawnTo = 0f
+    for (drawnBreak in drawnBreaks) {
+        if (drawnBreak.start > drawnTo) pieces += drawnTo..drawnBreak.start
+        drawnTo = maxOf(drawnTo, drawnBreak.endInclusive)
+    }
+    if (width > drawnTo) pieces += drawnTo..width
+    return pieces
+}
+
+/** The beep's volume: a thin line with a small dot, taking touches over [TARGET_SIZE]. */
+@Composable
+private fun VolumeSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val colors = thinSliderColors()
+    val state = remember { SliderState(value) }
+    SideEffect { state.value = value }
+    Slider(
+        state = state,
+        onValueChange = onValueChange,
+        colors = colors,
+        thumb = { ThinSliderDot(VOLUME_DOT, enabled = true) },
+        track = { sliderState ->
+            Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
                 SliderDefaults.Track(
-                    sliderState = state,
-                    modifier = Modifier.height(lineHeight),
+                    sliderState = sliderState,
+                    modifier = Modifier.height(VOLUME_LINE_HEIGHT),
                     colors = colors,
-                    enabled = enabled,
                     drawStopIndicator = null,
                     thumbTrackGapSize = 0.dp,
                     trackInsideCornerSize = 0.dp,
                 )
             }
         },
-        modifier = Modifier.reachingUp(reachAbove).then(modifier).height(TARGET_SIZE),
+        modifier = modifier.height(TARGET_SIZE),
     )
 }
+
+/** The volume slider's knob, and its line's thickness. */
+private val VOLUME_DOT = 8.dp
+private val VOLUME_LINE_HEIGHT = 3.dp
 
 /** Laid out [by] shorter than it is, with its top that far above its place, over what is there. */
 private fun Modifier.reachingUp(by: Dp): Modifier = layout { measurable, constraints ->
@@ -467,13 +561,12 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
     )
     if (sliderWidth == null) return
     val description = stringResource(R.string.playback_beep_volume)
-    ThinSlider(
+    VolumeSlider(
         value = if (settings.beep) settings.beepVolume else 0f,
         onValueChange = { volume ->
             // Dragging to nothing mutes and keeps the last volume heard, for unmuting.
             onSettings { if (volume > 0f) it.copy(beep = true, beepVolume = volume) else it.copy(beep = false) }
         },
-        dot = 8.dp,
         modifier = Modifier.width(sliderWidth).padding(horizontal = SLIDER_REACH).semantics { contentDescription = description },
     )
 }
