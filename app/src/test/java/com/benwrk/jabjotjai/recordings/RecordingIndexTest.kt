@@ -113,6 +113,19 @@ class RecordingIndexTest {
     }
 
     /**
+     * A file beside a segment and named after it, as a derived overlay in JSON Lines would be, is not
+     * a recording of its own, and not one that cannot be read either: only `<segment>.jsonl` is.
+     */
+    @Test
+    fun aFileNamedAfterASegmentIsNotTakenForASegment() {
+        write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), end(2000))
+        File(folder.root, "20261127T090000Z-0001.rpeaks.jsonl").writeText("{\"type\":\"rpeak\",\"t_ns\":1}\n")
+        val list = RecordingIndex.read(folder.root)
+        assertEquals(listOf("20261127T090000Z-0001"), list.recordings.map { it.id })
+        assertEquals(emptyList<UnreadableFile>(), list.unreadable)
+    }
+
+    /**
      * `File.listFiles` gives null for a directory that does not exist and "if an I/O error occurs"
      * (SDK 37 source). Only the first is a raw directory with no recordings yet; the second used to
      * read as one too, so Main said "No recordings yet".

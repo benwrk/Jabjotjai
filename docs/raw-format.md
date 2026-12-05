@@ -93,6 +93,10 @@ A segment the app did not end itself, because the operating system stopped its p
 `files/raw/<segment>.ending.json` beside such a file, saying how it ended (see "Schema 1.2"), and
 the file itself stays as it was.
 
+Only `<segment>.jsonl` is a raw file, a segment's id holding no dot. A file beside a segment and
+named after it, `<segment>.<kind>.<ext>` as its ending note is, is never listed as a segment of its
+own, even if it ends in `.jsonl`, and moves with the segment to the bin and back.
+
 A recording is resumed into a new segment, whose header names the one it continues. Up to app 0.12
 that is always a segment without an `end` record; later apps also continue one whose `end` has the
 reason `error` or `service_destroyed` (decision `0058`), never one with `user_stop`.

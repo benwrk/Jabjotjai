@@ -105,7 +105,7 @@ object RecordingIndex {
      */
     fun read(rawDirectory: File): RecordingList {
         val files = try {
-            filesIn(rawDirectory) { it.isFile && it.name.endsWith(RawFiles.SUFFIX) }.sortedBy { it.name }
+            filesIn(rawDirectory) { it.isFile && RawFiles.isRawFile(it) }.sortedBy { it.name }
         } catch (e: IOException) {
             return RecordingList(emptyList(), listOf(UnreadableFile(rawDirectory, e.message ?: e.toString())))
         }
