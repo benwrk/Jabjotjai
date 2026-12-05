@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,37 +39,12 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 /**
  * Needed to find and connect to the sensor, as capturing checks before it starts ([CapturePermissions]).
  * Notifications are asked for on their own, with why, before a recording starts (decision `0046`).
+ * A start asks for them through [StartQuestions].
  */
-private val REQUIRED = CapturePermissions.REQUIRED.toTypedArray()
+internal val BLUETOOTH_PERMISSIONS = CapturePermissions.REQUIRED.toTypedArray()
 
-private fun hasRequired(context: Context): Boolean =
-    REQUIRED.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
-
-/**
- * Runs an action that needs Bluetooth: at once if the permissions are already granted, and
- * otherwise once they are given, after asking; if they are refused, [onRefused] runs instead, and
- * should lead to [BluetoothPermissionGate], which says why they are needed and offers the app's
- * settings.
- */
-@Composable
-fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit {
-    val context = LocalContext.current
-    val refused by rememberUpdatedState(onRefused)
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val then = pending
-        pending = null
-        if (hasRequired(context)) then?.invoke() else refused()
-    }
-    return { then ->
-        if (hasRequired(context)) {
-            then()
-        } else {
-            pending = then
-            launcher.launch(REQUIRED)
-        }
-    }
-}
+internal fun hasBluetoothPermissions(context: Context): Boolean =
+    BLUETOOTH_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
 /**
  * Shows [content] once the Bluetooth permissions are granted, and asks for them until then: Allow
@@ -81,12 +55,12 @@ fun rememberBluetoothRequest(onRefused: () -> Unit): (then: () -> Unit) -> Unit 
 @Composable
 fun BluetoothPermissionGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(hasRequired(context)) }
+    var granted by remember { mutableStateOf(hasBluetoothPermissions(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        granted = hasRequired(context)
+        granted = hasBluetoothPermissions(context)
     }
     LifecycleResumeEffect(context) {
-        granted = hasRequired(context)
+        granted = hasBluetoothPermissions(context)
         onPauseOrDispose {}
     }
     if (granted) {
@@ -111,7 +85,7 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = spacing.small, bottom = spacing.large),
             )
-            CardMainAction(AnnotatedString(stringResource(R.string.permission_grant)), onClick = { launcher.launch(REQUIRED) })
+            CardMainAction(AnnotatedString(stringResource(R.string.permission_grant)), onClick = { launcher.launch(BLUETOOTH_PERMISSIONS) })
             // Once a permission has been refused twice the operating system stops asking, and only Settings can grant it:
             // after Deny "more than once", "the user will no longer see the system permissions dialog"
             // (developer.android.com/training/permissions/requesting, read 2026-12-01).

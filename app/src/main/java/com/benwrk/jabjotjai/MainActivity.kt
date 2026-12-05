@@ -45,9 +45,9 @@ import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.capture.updatedLately
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
-import com.benwrk.jabjotjai.ui.components.NotificationsAskDialog
+import com.benwrk.jabjotjai.ui.StartQuestionsDialog
+import com.benwrk.jabjotjai.ui.StartRequest
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
-import com.benwrk.jabjotjai.ui.components.rememberNotificationsAsk
 import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
@@ -62,7 +62,7 @@ import com.benwrk.jabjotjai.ui.recordings.BinScreen
 import com.benwrk.jabjotjai.ui.recordings.MainScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
-import com.benwrk.jabjotjai.ui.rememberBluetoothRequest
+import com.benwrk.jabjotjai.ui.rememberStartQuestions
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -229,12 +229,20 @@ private fun App(
         else -> stack
     }
 
-    // Main needs no Bluetooth; Start asks for it, and a refusal leads to the picker's explanation.
-    val withBluetooth = rememberBluetoothRequest(onRefused = { stack = PageStack().opened(Page.Picker) })
-    // Before a recording the user starts, notifications that are off are asked about (decision
-    // `0046`); the automatic resumes and the notice's own Resume start without asking.
-    val notificationsAsk = rememberNotificationsAsk()
-    NotificationsAskDialog(notificationsAsk)
+    // Main needs no Bluetooth; a start asks for its permissions, and a refusal leads to the picker's
+    // explanation. Before a recording started on Main, notifications that are off are asked about
+    // (decision `0046`); the automatic resumes and the notice's own Resume start without asking.
+    val startQuestions = rememberStartQuestions(
+        onRefused = { stack = PageStack().opened(Page.Picker) },
+        onStart = { request ->
+            when (request) {
+                is StartRequest.New -> Capture.start(context, request.sensorId, request.sensorName, request.sensorAddress)
+                is StartRequest.Resume -> Capture.resume(context, request.previous)
+            }
+            justStarted = true
+        },
+    )
+    StartQuestionsDialog(startQuestions)
 
     // An update resumes the recording it stopped by itself (`docs/spec.md` 0.3 item 2, 0.12 item 3),
     // through UpdateReceiver. When the operating system skipped telling the updated app, as One UI
@@ -252,10 +260,7 @@ private fun App(
                 recordingsViewModel.refresh()
                 return@LaunchedEffect
             }
-            withBluetooth {
-                Capture.resume(context, now.running)
-                justStarted = true
-            }
+            startQuestions.ask(StartRequest.Resume.of(now.running), askNotifications = false)
         }
     }
     // Resume from the stopped recording's notification (decisions `0044` and `0045`): once the
@@ -273,10 +278,7 @@ private fun App(
             StoppedNotification.cancel(context)
             return@LaunchedEffect
         }
-        withBluetooth {
-            Capture.resume(context, now.running)
-            justStarted = true
-        }
+        startQuestions.ask(StartRequest.Resume.of(now.running), askNotifications = false)
     }
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its
@@ -296,12 +298,7 @@ private fun App(
                         // Main offers a sensor to start with only if its address is known.
                         val address = sensor.address
                         if (address != null) {
-                            withBluetooth {
-                                notificationsAsk.beforeStarting {
-                                    Capture.start(context, sensor.id, sensor.name, address)
-                                    justStarted = true
-                                }
-                            }
+                            startQuestions.ask(StartRequest.New(sensor.id, sensor.name, address), askNotifications = true)
                         }
                     },
                     onScan = { stack = stack.opened(Page.Picker) },
@@ -309,15 +306,10 @@ private fun App(
                     onOpenRecording = { stack = stack.opened(Page.Recording(it)) },
                     onViewRecording = { stack = stack.opened(Page.View(it)) },
                     onOpenBin = { stack = stack.opened(Page.Bin) },
-                    // Resume asks for Bluetooth as New recording does: Android can take it back from
-                    // an app left unused, and without it the capture service cannot start.
+                    // Resume asks for Bluetooth as New recording does: Android can take its permissions
+                    // back from an app left unused, and without them the capture service cannot start.
                     onResume = { stopped ->
-                        withBluetooth {
-                            notificationsAsk.beforeStarting {
-                                Capture.resume(context, stopped)
-                                justStarted = true
-                            }
-                        }
+                        startQuestions.ask(StartRequest.Resume.of(stopped), askNotifications = true)
                     },
                     justStarted = justStarted,
                     onStartShown = { justStarted = false },

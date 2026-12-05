@@ -9,28 +9,26 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.StoppedNotification
+import kotlinx.serialization.Serializable
 
 /**
  * What of the app's notifications is off (`docs/spec.md` 0.12 item 10, decision `0046`): the
  * permission, which hides every one, or the channel of the running recording, or of the notices
  * that a recording stopped. A channel not made yet is on: it is made on its first notification.
  */
+@Serializable
 data class NotificationsOff(val permission: Boolean, val running: Boolean, val stopped: Boolean) {
     /** Whether a recording is not seen while it runs. */
     val hidesRunning: Boolean get() = permission || running
@@ -81,35 +79,31 @@ fun rememberNotificationsOff(): NotificationsOff? {
 }
 
 /**
- * Turns on what [NotificationsOff] says is off, as far as the app can, then runs `then`: Android's
- * dialog for the permission while it still shows it, and otherwise the settings page for what is
- * off, opened after `then`. Android stops showing its dialog once the user "taps Deny for a
- * specific permission more than once" (developer.android.com/training/permissions/requesting, read
- * 2026-12-01), so the refusals the app sees are counted; one given before the app asked on its own,
- * with Bluetooth, is not, and then a tap or two shows nothing before the settings open.
+ * Turns on what [NotificationsOff] says is off, as far as the app can: Android's dialog for the
+ * permission while it still shows it, and otherwise the settings page for what is off. Android stops
+ * showing its dialog once the user "taps Deny for a specific permission more than once"
+ * (developer.android.com/training/permissions/requesting, read 2026-12-01), so the refusals the app
+ * sees are counted; one given before the app asked on its own, with Bluetooth, is not, and then a tap
+ * or two shows nothing before the settings open. Before a start, the app asks through
+ * [com.benwrk.jabjotjai.ui.StartQuestions] instead, which goes on to the start once answered.
  */
 @Composable
-fun rememberTurnOnNotifications(): (off: NotificationsOff, then: () -> Unit) -> Unit {
+fun rememberTurnOnNotifications(): (off: NotificationsOff) -> Unit {
     val context = LocalContext.current
-    var after by remember { mutableStateOf<(() -> Unit)?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (!allowed) NotificationRefusals.count(context)
-        after?.invoke()
-        after = null
     }
-    return { off, then ->
+    return { off ->
         if (off.permission && NotificationRefusals.of(context) < NotificationRefusals.SHOWN_UNTIL) {
-            after = then
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            then()
             openNotificationSettings(context, off)
         }
     }
 }
 
 /** The settings page for what is off: a channel's own, when only one is, otherwise the app's notifications. */
-private fun openNotificationSettings(context: Context, off: NotificationsOff) {
+internal fun openNotificationSettings(context: Context, off: NotificationsOff) {
     val channel = when {
         off.permission || (off.running && off.stopped) -> null
         off.running -> CaptureService.CHANNEL_ID
@@ -124,7 +118,7 @@ private fun openNotificationSettings(context: Context, off: NotificationsOff) {
 }
 
 /** How often the user has refused the notification permission when the app asked, kept across launches. */
-private object NotificationRefusals {
+internal object NotificationRefusals {
     private const val FILE = "notifications"
     private const val KEY = "refusals"
 
@@ -134,52 +128,4 @@ private object NotificationRefusals {
     fun of(context: Context): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY, 0)
 
     fun count(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putInt(KEY, of(context) + 1) }
-}
-
-/**
- * Asks about notifications before a recording starts, while any are off (decision `0046`): what is
- * lost, with Allow and Not now; either starts the recording, and dismissing the dialog starts
- * nothing. Show it with [NotificationsAskDialog].
- */
-@Stable
-class NotificationsAsk internal constructor(private val context: Context) {
-    internal var pending by mutableStateOf<Pending?>(null)
-
-    internal class Pending(val off: NotificationsOff, val start: () -> Unit)
-
-    /** Runs [start] at once if every notification is on, and otherwise after asking. */
-    fun beforeStarting(start: () -> Unit) {
-        val off = NotificationsOff.of(context)
-        if (off == null) start() else pending = Pending(off, start)
-    }
-}
-
-@Composable
-fun rememberNotificationsAsk(): NotificationsAsk {
-    val context = LocalContext.current
-    return remember(context) { NotificationsAsk(context) }
-}
-
-/** The dialog of [ask], while it asks. */
-@Composable
-fun NotificationsAskDialog(ask: NotificationsAsk) {
-    val turnOn = rememberTurnOnNotifications()
-    val pending = ask.pending ?: return
-    AlertDialog(
-        onDismissRequest = { ask.pending = null },
-        title = { Text(stringResource(R.string.notifications_off_title)) },
-        text = { Text(stringResource(pending.off.loss)) },
-        confirmButton = {
-            TextActionButton(stringResource(R.string.notifications_allow), onClick = {
-                ask.pending = null
-                turnOn(pending.off, pending.start)
-            })
-        },
-        dismissButton = {
-            TextActionButton(stringResource(R.string.notifications_not_now), onClick = {
-                ask.pending = null
-                pending.start()
-            })
-        },
-    )
 }

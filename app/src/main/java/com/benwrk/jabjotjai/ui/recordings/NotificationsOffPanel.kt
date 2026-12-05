@@ -27,6 +27,6 @@ internal fun NotificationsOffPanel(off: NotificationsOff, modifier: Modifier = M
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.notifications_off_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
         Text(stringResource(off.loss), modifier = Modifier.padding(top = spacing.small))
-        TonalActionButton(stringResource(R.string.notifications_turn_on), onClick = { turnOn(off) {} }, modifier = Modifier.padding(top = spacing.medium))
+        TonalActionButton(stringResource(R.string.notifications_turn_on), onClick = { turnOn(off) }, modifier = Modifier.padding(top = spacing.medium))
     }
 }
