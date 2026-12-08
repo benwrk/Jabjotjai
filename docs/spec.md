@@ -29,7 +29,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
 2. **Show live, in the style of a bedside patient monitor:**
    - the ECG waveform;
    - heart rate as a large numeric, as the sensor reports it, beside a heart that flashes at
-     each beat the sensor reports;
+     each beat the sensor reports (a dash, and no flash, while it reports no skin contact since
+     0.13 item 55);
    - the accelerometer as three raw traces, X, Y and Z, in one band on one shared scale and
      centre, so each axis keeps its true level, with nothing derived from them, requested at
      200 Hz and 8 G.
@@ -42,7 +43,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
      the band to keep the trace in its middle. The label always states the step in use, and the
      1 mV calibration pulse follows the gain and the speed, rising from the line where the trace
      draws 0 mV over the left of the trace; it is shown by default and can be hidden;
-   - a beep at each beat the sensor reports, off by default. It sounds while the monitor is on
+   - a beep at each beat the sensor reports, off by default (none while it reports no skin contact
+     since 0.13 item 55). It sounds while the monitor is on
      screen and, if the user also turns that on, in the background until the recording stops
      (after a recording resumed by itself, only once the app has been opened: 0.13 item 16). It
      follows the media volume, never interrupts other audio and never appears as media playing
@@ -58,7 +60,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    first line, shared by the monitor, the notification and the beep, so all three agree whenever
    they start looking. The files are kept. There is no list of recordings yet, and no export.
 4. **The connection stays up when the app is in the background**, in a foreground service, until
-   the user stops it. Its notification shows the sensor's heart rate, the connection, the gap
+   the user stops it. Its notification shows the sensor's heart rate (a dash while the sensor
+   reports no skin contact since 0.13 item 55), the connection, the gap
    count (the recording's dropouts since 0.13 item 49), the sensor's battery and the time since the
    start, read by tailing the raw file like the monitor. It shows all of that on the lock screen
    (unless the heart rate is hidden there, 0.13 item 2), and while the heart rate is current its
@@ -140,11 +143,13 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    every device, and each keeps a fixed width, so nothing moves as values change. On a narrow
    screen the bar takes two rows. How long the recording has run is shown under the timeline's
    time, aligned to it. (The device's battery stands at the bar's end, apart from the rest, since
-   0.13 item 46, and the gap count is the recording's dropouts since 0.13 item 49.)
+   0.13 item 46, the gap count is the recording's dropouts since 0.13 item 49, and the heart rate
+   and the last RR interval are a dash while the sensor reports no skin contact since 0.13 item 55.)
 9. **The notification** (also in 0.3): its first line is the heart rate, the last RR interval
    and the connection, its second the gap count, the sensor's battery and its skin contact. Its
    Stop opens the app and asks first, as the monitor's stop does. (The gap count is the recording's
-   dropouts since 0.13 item 49.)
+   dropouts since 0.13 item 49; while the sensor reports no skin contact the heart rate is a dash
+   and the RR interval is left out since 0.13 item 55.)
 
 ## 0.4: chart rows
 
@@ -557,7 +562,8 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
     of its widest, so nothing beside it moves. A tap opens the monitor, as a row's does. It is for a
     glance: a heart rate gone stale is a dash, and the strip breaks where samples are missing and is
     left empty when frames stop, never drawn flat. It reads the raw file only while the app is on
-    screen.
+    screen. (The heart rate is a dash, and the heart does not light, while the sensor reports no
+    skin contact since 0.13 item 55.)
 12. **A recording's size comes before what it lost**, on Main's rows, its card and the bin: its
     sensor, how it ended, its size, then its interruptions in amber.
 13. **Main is titled "Jabjotjai"**, with the version running above "by benwrk" small and in grey
@@ -768,7 +774,8 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
    The notice goes once something is received or the recording ends. The recording is never stopped
    by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone. (With the
    device's Bluetooth off, each says so instead since item 32; the notice comes after a minute, in
-   place of 5 minutes, since item 54.)
+   place of 5 minutes, since item 54; and a minute without skin contact is said too since item 55,
+   since a sensor off the skin goes on sending.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -934,7 +941,8 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
 42. **The last RR interval holds between beats more than a second apart.** The sensor sends a
     heart-rate record about once a second, so below 60 bpm some bring no interval. The top bar and the
     notification keep the last one until 5 s after it was reported, or until a heart-rate gap or a
-    disconnection, where they showed a dash every few seconds.
+    disconnection, where they showed a dash every few seconds. (Or until a record without skin
+    contact since item 55.)
 43. **A finished recording plays to a second past its last line**, so the waveforms, drawn a second
     behind the playhead, show the last second it holds. Its timeline and its length run to there.
 44. **The viewer's bar and the heart-rate and RR rows say how many lines of a recording could not be
@@ -943,7 +951,8 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
     line is logged with its file and where it is in it.
 45. **While the sensor reports no skin contact, the heart rate and the last RR interval are
     dimmed**, on the monitor and on Main's card, as the heart-rate and RR rows dim such values. A
-    finger on a stretch the rows leave out for that reason reads "no contact".
+    finger on a stretch the rows leave out for that reason reads "no contact". (The heart rate and
+    the last RR interval are a dash in place of dimmed since item 55.)
 46. **While the running recording's monitor shows the past, it says so** (decision `0062`). A banner
     across the top of the chart reads REPLAY, the playhead's time of day and how far behind live it
     is, and goes live when tapped. The traces, their labels and the reading under a finger take their
@@ -998,7 +1007,30 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
     started or resumed, or since its last frame, and again only after another minute with nothing.
     It is the same for every recording, not a setting. A recording started before the strap is put
     on is said if the strap takes more than a minute, and the notice goes once the first frame
-    arrives, as before.
+    arrives, as before. (A minute without skin contact is said too since item 55.)
+55. **While the sensor reports no skin contact, no heart rate, RR interval or beat is shown, and a
+    minute of it is said** (decision `0072`). An H10 taken off its strap goes on sending while the app
+    holds its connection, and what it reports as heart rate then is not the heart's: on the test phone
+    on 2026-12-08 it climbed from 81 to 169 bpm in two minutes, and no notice came, since frames kept
+    arriving. Whether there is contact goes by the latest heart-rate record, the only kind that
+    carries it.
+    - The monitor's top bar shows a dash for the heart rate and the last RR interval, and Main's card
+      for the heart rate, with OFF beside the contact's icon, in place of item 45's dimmed numbers.
+      The notification shows "— bpm", leaves the RR interval out and says "Contact OFF", with no
+      heart rate in its icon or chip.
+    - The beat beep and the heart's flash stop, and come back with the first beat after contact
+      returns.
+    - A minute without contact is said, heard, as a minute with nothing received is (items 1 and 54):
+      "No skin contact since 18:17", "The sensor reports no skin contact. Put the strap on, electrodes
+      moistened, or stop the recording." It goes once contact returns, or the recording ends. Of the
+      two notices, the one whose cause began first is said, and it keeps its words until neither
+      holds.
+    - In the running recording's past and in the viewer, the monitor follows the contact of the
+      moment shown.
+
+    A sensor that does not report contact shows its values as before. The heart-rate and RR rows
+    still leave out values sent without contact by default (0.7 item 5), and the raw file keeps
+    every value as delivered.
 
 ## Later
 
