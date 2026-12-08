@@ -27,9 +27,9 @@ reads true, and the heart rate and RR intervals it reports then are not the hear
 
 Until this decision:
 
-- the monitor's top bar and Main's card showed that heart rate and last RR interval dimmed
-  (`docs/spec.md` 0.13 item 45), and the notification showed them as any other ("167 bpm · RR 690 ms ·
-  Connected"), with the heart rate in its icon and chip;
+- the monitor's top bar showed that heart rate and last RR interval dimmed, and Main's card, which
+  has no RR interval, that heart rate (`docs/spec.md` 0.13 item 45); the notification showed them as
+  any other ("167 bpm · RR 690 ms · Connected"), with the heart rate in its icon and chip;
 - the beat beep and the heart's flash followed the beats the sensor reported;
 - the notice never came, since frames kept arriving. A strap slipping off at night, the case `0052`
   was written for, went unsaid.
