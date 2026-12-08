@@ -4,6 +4,7 @@ import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -177,6 +178,40 @@ class RecordingPlayerTest {
         delay(35.seconds)
         assertEquals(205.1, playheadNs() / 1e9, 1e-3)
         assertEquals(bpmAt(205), player.past.currentHeartRate(playheadNs())?.bpm)
+        assertEquals(emptyList<Exception>(), readErrors)
+    }
+
+    /**
+     * In the past the monitor follows the skin contact of the moment shown, as the rest of its top bar
+     * does (decision `0062`): no heart rate, RR interval or beat where the sensor reported none then, and
+     * all of them again once it reported contact (decision `0072`).
+     */
+    @Test
+    fun thePastShowsNoHeartRateOrBeatWhereTheSensorReportedNoSkinContactThen() = runTest {
+        val noContactS = 130L..139
+        write(
+            header("a", startS = 100),
+            received(101L..160).map { if (it is HrRecord && it.monoNs / s in noContactS) it.copy(contact = false) else it },
+        )
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        fun playheadNs() = player.playback.value.positionNs(nowNs())
+
+        player.open(Playback.Past(125 * s, 5_000 * s, speed = 1f, paused = false, endNs = 160 * s))
+        settle()
+        assertEquals(bpmAt(125), player.past.currentHeartRate(playheadNs())?.bpmToShow)
+
+        delay(10.seconds)
+        val without = player.past.currentHeartRate(playheadNs())
+        assertEquals("the sensor's own, kept", bpmAt(135), without?.bpm)
+        assertEquals(listOf(null, null), listOf(without?.bpmToShow, without?.lastRrMsToShow))
+        // The records before place their beats at most 2 s after they arrived (BeatSchedule.MAX_LEAD_NS),
+        // and those without contact place none.
+        assertTrue("beats: ${player.past.beats}", player.past.beats.none { it > 131 * s })
+
+        delay(10.seconds)
+        assertEquals(bpmAt(145), player.past.currentHeartRate(playheadNs())?.bpmToShow)
+        assertTrue("beats: ${player.past.beats}", player.past.beats.any { it >= 140 * s })
         assertEquals(emptyList<Exception>(), readErrors)
     }
 

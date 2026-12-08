@@ -151,7 +151,7 @@ class MonitorModelTest {
         assertTrue(model.snapshot().ended)
     }
 
-    private fun hr(monoNs: Long, vararg rr1024: Int, rrAvailable: Boolean = true) = HrRecord(
+    private fun hr(monoNs: Long, vararg rr1024: Int, rrAvailable: Boolean = true, contact: Boolean = true, contactSupported: Boolean = true) = HrRecord(
         wallMs = 0,
         monoNs = monoNs,
         bpm = 60,
@@ -159,11 +159,67 @@ class MonitorModelTest {
         // Rounded as the SDK rounds, so a beat placed from these would land on whole milliseconds.
         rrMs = rr1024.map { (it * 1000.0 / 1024).roundToInt() },
         rrAvailable = rrAvailable,
-        contact = true,
-        contactSupported = true,
+        contact = contact,
+        contactSupported = contactSupported,
         correctedBpm = 0,
         ppgQuality = 0,
     )
+
+    /**
+     * Without skin contact what the sensor reports as heart rate is not the heart's: on the test phone on
+     * 2026-12-08 it climbed from 81 to 169 bpm within two minutes of the sensor being unclipped (decision
+     * `0072`). The readouts used to show it dimmed.
+     */
+    @Test
+    fun aHeartRateWithoutSkinContactHasNoneToShowButOneWhoseSensorDoesNotReportContactDoes() {
+        val model = MonitorModel()
+        model.feed(hr(1_000_000_000L, 700, contact = false))
+        val without = model.snapshot().heartRate!!
+        // Kept as the sensor reported it, for what reads the record itself.
+        assertEquals(listOf<Any?>(60, 684, false), listOf(without.bpm, without.lastRrMs, without.contact))
+        assertEquals(listOf<Int?>(null, null), listOf(without.bpmToShow, without.lastRrMsToShow))
+
+        model.feed(hr(2_000_000_000L, 1024))
+        assertEquals(listOf<Int?>(60, 1_000), model.snapshot().heartRate!!.let { listOf(it.bpmToShow, it.lastRrMsToShow) })
+
+        model.feed(hr(3_000_000_000L, 1024, contact = false, contactSupported = false))
+        assertEquals(listOf<Int?>(60, 1_000), model.snapshot().heartRate!!.let { listOf(it.bpmToShow, it.lastRrMsToShow) })
+    }
+
+    /**
+     * The first record with contact again shows only its own interval, never one counted without contact:
+     * one that brings none shows none, as after a gap.
+     */
+    @Test
+    fun aRecordWithoutSkinContactForgetsTheLastRrInterval() {
+        val model = MonitorModel()
+        model.feed(hr(1_000_000_000L, 1024), hr(2_000_000_000L, 700, contact = false), hr(3_000_000_000L))
+        val back = model.snapshot().heartRate!!
+        assertEquals(true, back.contact)
+        assertNull("an interval counted without contact was shown as the last", back.lastRrMsToShow)
+    }
+
+    /**
+     * No beat is signalled from a record without skin contact, and the first with contact again starts the
+     * beats afresh, its newest at its arrival, as after a gap (decision `0072`). Carried on from the beat
+     * before, its two half-second intervals would place beats at 7 and 7.5 s.
+     */
+    @Test
+    fun noBeatIsSignalledWithoutSkinContactAndTheFirstWithContactAgainStartsAfresh() {
+        val model = MonitorModel()
+        model.feed(hr(5_000_000_000L, 1024))
+        model.feed(hr(6_000_000_000L, 1024, contact = false), hr(6_500_000_000L, 1024, contact = false))
+        assertEquals(listOf(5_000_000_000L), model.snapshot().beats)
+        model.feed(hr(7_000_000_000L, 512, 512))
+        assertEquals(listOf(5_000_000_000L, 6_500_000_000L, 7_000_000_000L), model.snapshot().beats)
+    }
+
+    @Test
+    fun aSensorThatDoesNotReportContactStillHasItsBeatsSignalled() {
+        val model = MonitorModel()
+        model.feed(hr(5_000_000_000L, 1024, contact = false, contactSupported = false))
+        assertEquals(listOf(5_000_000_000L), model.snapshot().beats)
+    }
 
     @Test
     fun beatsArePlacedFromTheIntervalsIn1024thsOfASecondAsSent() {

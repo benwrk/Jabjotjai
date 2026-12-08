@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.HeartRate
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -83,6 +84,9 @@ class MonitorTopBarTest {
     private var fontScale by mutableStateOf(1f)
     private var shownWallMs by mutableStateOf<Long?>(null)
 
+    /** The moment the bar shows, at a playhead of 0. */
+    private val vitals = mutableStateOf(MonitorSnapshot.EMPTY)
+
     /** The bar at [across], whatever the screen's own width, so a test can ask for a wider one. */
     private fun show(across: Dp) {
         width = across
@@ -91,7 +95,6 @@ class MonitorTopBarTest {
             fontScale = 1f
         }
         val usContext = context.createConfigurationContext(usEnglish)
-        val vitals = mutableStateOf(MonitorSnapshot.EMPTY)
         val frameClock = mutableLongStateOf(0L)
         rule.setContent {
             val density = remember(fontScale) { densityAt(usContext, fontScale) }
@@ -205,6 +208,31 @@ class MonitorTopBarTest {
         )
         assertEquals("between the moment shown and now", 32f, (warning.left - heartRate.right).value, 0.5f)
         assertEquals("within what is about now", 16f, (battery.left - warning.right).value, 0.5f)
+    }
+
+    /**
+     * While the sensor reports no skin contact, the heart rate and the last RR interval are a dash, and
+     * are heard so, with contact OFF beside them (decision `0072`). They used to be the sensor's numbers,
+     * dimmed, which then are not the heart's.
+     */
+    @Test
+    fun withoutSkinContactTheHeartRateAndTheLastRrIntervalAreADash() {
+        show(1000.dp)
+        fun heard(text: String) = rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().size
+        val heartRate = context.resources.getQuantityString(R.plurals.spoken_heart_rate, 167, 167)
+        val rr = context.getString(R.string.tip_rr, "690")
+        val noRr = context.getString(R.string.tip_rr, context.getString(R.string.monitor_no_value))
+        fun reported(contact: Boolean) {
+            vitals.value = MonitorSnapshot.EMPTY.copy(heartRate = HeartRate(bpm = 167, lastRrMs = 690, contact = contact, receivedMonoNs = 0))
+            rule.waitForIdle()
+        }
+
+        reported(contact = true)
+        assertEquals("with contact: 167 bpm, 690 ms, no dash", listOf(1, 1, 0), listOf(heard(heartRate), heard(rr), heard(noRr)))
+        reported(contact = false)
+        assertEquals("without contact: no 167 bpm, no 690 ms, a dash", listOf(0, 0, 1), listOf(heard(heartRate), heard(rr), heard(noRr)))
+        assertEquals(1, heard(context.getString(R.string.spoken_heart_rate_none)))
+        assertEquals(1, heard(context.getString(R.string.monitor_contact_none)))
     }
 
     /** Neither was marked as a button, though a tap on each does what it says: both are a tip's anchor (`WithTip`). */

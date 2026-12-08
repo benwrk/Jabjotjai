@@ -26,8 +26,11 @@ class NotificationContentTest {
     private val second = 1_000_000_000L
     private val startMonoNs = 100 * second
 
-    /** A segment that started at [startMonoNs], connected, reported battery, and sent one heart rate a second later. */
-    private fun snapshot(): MonitorSnapshot {
+    /**
+     * A segment that started at [startMonoNs], connected, reported battery, and sent one heart rate a second
+     * later, with [contact] as [contactSupported] says.
+     */
+    private fun snapshot(contact: Boolean = true, contactSupported: Boolean = true): MonitorSnapshot {
         val model = MonitorModel(keepNs = 0)
         model.setHeader(
             HeaderRecord(
@@ -49,10 +52,35 @@ class NotificationContentTest {
                 rr1024 = listOf(
                     850,
                 ),
-                rrMs = listOf(830), rrAvailable = true, contact = true, contactSupported = true, correctedBpm = 0, ppgQuality = 0,
+                rrMs = listOf(830), rrAvailable = true, contact = contact, contactSupported = contactSupported, correctedBpm = 0, ppgQuality = 0,
             ),
         ).forEach { model.accept(RawLine.Record(it)) }
         return model.snapshot()
+    }
+
+    /**
+     * While the sensor reports no skin contact, the notification and Main's card show no heart rate and no
+     * RR interval, only that there is no contact (decision `0072`). They used to show the sensor's numbers,
+     * which then are not the heart's: "167 bpm · RR 690 ms" on the test phone on 2026-12-08.
+     */
+    @Test
+    fun withoutSkinContactItShowsNoHeartRateOrRrIntervalButSaysThereIsNoContact() {
+        val now = startMonoNs + 2 * second
+        assertEquals(
+            NotificationContent(
+                bpm = null,
+                rrMs = null,
+                contact = false,
+                connection = RawEvents.CONNECTED,
+                dropouts = 0,
+                batteryPercentage = 90,
+                readFailed = false,
+            ),
+            NotificationContent.of(snapshot(contact = false), now, readFailed = false, screenOn = true),
+        )
+        // A sensor that does not report contact shows its heart rate, as before.
+        val unreported = NotificationContent.of(snapshot(contact = false, contactSupported = false), now, readFailed = false, screenOn = true)
+        assertEquals(listOf<Any?>(72, 830, null), listOf(unreported.bpm, unreported.rrMs, unreported.contact))
     }
 
     /**

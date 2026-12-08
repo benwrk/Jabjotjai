@@ -32,9 +32,19 @@ data class SensorGap(val fromTNs: Long, val toTNs: Long)
 /**
  * The latest heart-rate record, as the sensor reported it, with the last RR interval reported by
  * then: its own last, or, where it carried none, the last of a record less than [HR_STALE_NS] before
- * it with no heart-rate gap or disconnection between.
+ * it with no heart-rate gap, disconnection or record without skin contact between.
  */
-data class HeartRate(val bpm: Int, val lastRrMs: Int?, val contact: Boolean?, val receivedMonoNs: Long)
+data class HeartRate(val bpm: Int, val lastRrMs: Int?, val contact: Boolean?, val receivedMonoNs: Long) {
+    /**
+     * The heart rate the readouts show: none while the sensor reports no skin contact, when what it
+     * counts as beats is not the heart's (decision `0072`). A sensor that does not report contact
+     * shows its own.
+     */
+    val bpmToShow: Int? get() = bpm.takeUnless { contact == false }
+
+    /** The last RR interval the readouts show, left out as [bpmToShow] is. */
+    val lastRrMsToShow: Int? get() = lastRrMs.takeUnless { contact == false }
+}
 
 /** An RR interval of [rrMs], the last of a heart-rate record received at [receivedMonoNs]. */
 private data class LastRr(val rrMs: Int, val receivedMonoNs: Long)
@@ -139,8 +149,8 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      * The last RR interval the sensor reported, kept for the heart-rate records that bring none. The
      * sensor sends a record about once a second whatever the rhythm, each with the intervals that
      * ended since the one before (decisions `0009` and `0028`), so below 60 bpm some records carry
-     * none, though no beat was lost. Forgotten at a heart-rate gap or a disconnection, after which an
-     * interval from before would not be the last one.
+     * none, though no beat was lost. Forgotten at a heart-rate gap, a disconnection or a record
+     * without skin contact, after which an interval from before would not be the last one.
      */
     private var lastRr: LastRr? = null
     private val captureState = CaptureStateTracker()
@@ -196,8 +206,16 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                         contact = record.contact.takeIf { record.contactSupported },
                         receivedMonoNs = record.monoNs,
                     )
-                    // The 1/1024 s values as sent, rather than the SDK's rounded milliseconds.
-                    if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
+                    if (record.withContact) {
+                        // The 1/1024 s values as sent, rather than the SDK's rounded milliseconds.
+                        if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
+                    } else {
+                        // What the sensor counts as beats without skin contact is not the heart's
+                        // (decision `0072`): no beat is signalled, and the first record with contact
+                        // again starts the beats and the last interval afresh, as after a gap.
+                        beats.restart()
+                        lastRr = null
+                    }
                 }
 
                 is EventRecord -> when (record.event) {
@@ -258,12 +276,10 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     fun endEarlier(atNs: Long) = breakTrends(atNs)
 
     private fun appendTrends(record: HrRecord, shiftNs: Long) {
-        // A sensor that does not report contact at all is taken to have it.
-        val contact = record.contact || !record.contactSupported
-        if (record.bpm > 0) heartRateTrend.append(record.monoNs + shiftNs, record.bpm, contact)
+        if (record.bpm > 0) heartRateTrend.append(record.monoNs + shiftNs, record.bpm, record.withContact)
         if (record.rrAvailable) {
             val ends = rrEndTimes(record.monoNs + shiftNs, record.rrMs)
-            record.rrMs.forEachIndexed { i, rr -> rrTrend.append(ends[i], rr, contact) }
+            record.rrMs.forEachIndexed { i, rr -> rrTrend.append(ends[i], rr, record.withContact) }
         }
     }
 
@@ -304,6 +320,12 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         private const val NS_PER_SECOND = 1_000_000_000L
     }
 }
+
+/**
+ * Whether the sensor had skin contact when it sent this record. One that does not report contact at
+ * all is taken to have it, so its values are shown and drawn as before (decision `0072`).
+ */
+private val HrRecord.withContact: Boolean get() = contact || !contactSupported
 
 /** A heart rate older than this is shown as no value rather than as a current reading. */
 const val HR_STALE_NS: Long = 5_000_000_000L

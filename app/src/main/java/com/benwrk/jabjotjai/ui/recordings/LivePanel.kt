@@ -114,7 +114,8 @@ import kotlin.math.abs
  * that the recording waits for it, and what to do (decision `0052`); and so it does whenever the
  * device's Bluetooth is off, saying to turn it on (decision `0061`). A tap opens the monitor, as a
  * row's does. It is there to be glanced at: it shows what is current or nothing, so a heart rate gone
- * stale is a dash, never the last number.
+ * stale is a dash, never the last number, and so is one the sensor reports without skin contact
+ * (decision `0072`).
  */
 @Composable
 internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, live: LiveReading, onOpenMonitor: () -> Unit) {
@@ -174,14 +175,11 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
                         val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
                         val spokenRate =
                             content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
+                        // A dash while there is none to show, as while the sensor reports no skin contact
+                        // (decision `0072`), with OFF beside the contact's icon.
                         Text(
                             content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
-                            color = when {
-                                content.bpm == null -> secondary
-                                // Dimmed while the sensor reports no skin contact, as the monitor dims it.
-                                content.contact == false -> MaterialTheme.signalColors.heartRateWithoutContact
-                                else -> MaterialTheme.signalColors.heartRate
-                            },
+                            color = if (content.bpm == null) secondary else MaterialTheme.signalColors.heartRate,
                             textAlign = TextAlign.End,
                             modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
                         )

@@ -21,7 +21,8 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  * What the recording's notification and Main's card for the running recording say, taken from the raw
  * file as read so far. Both take their wording from here, so the two cannot drift apart.
  *
- * @param bpm the sensor's heart rate, or null if there is none, it is stale, or the screen is off
+ * @param bpm the sensor's heart rate, or null if there is none, it is stale, the sensor reports no skin
+ *   contact (decision `0072`), or the screen is off
  * @param rrMs the last RR interval the sensor reported, in ms, under the same conditions as [bpm]
  * @param contact whether the sensor reports skin contact, or null while unknown or the heart rate is
  *   stale; kept while the screen is off, since it changes rarely
@@ -151,14 +152,16 @@ data class NotificationContent(
          * While the screen is off, the heart rate and the RR interval are left out. Both change
          * at every beat, so following them would mean posting every second all night for nobody,
          * and a heart rate left up would show a stale number on an always-on display and for a
-         * moment after the screen wakes. The rest changes rarely and is kept. [freeBytes] is the
-         * space left as last looked at, which the content keeps only while it is low.
+         * moment after the screen wakes. The rest changes rarely and is kept. While the sensor
+         * reports no skin contact, neither is shown, as the monitor shows neither (decision `0072`).
+         * [freeBytes] is the space left as last looked at, which the content keeps only while it is
+         * low.
          */
         fun of(snapshot: MonitorSnapshot, nowMonoNs: Long, readFailed: Boolean, screenOn: Boolean, freeBytes: Long? = null): NotificationContent {
             val heartRate = snapshot.currentHeartRate(nowMonoNs)?.takeIf { screenOn }
             return NotificationContent(
-                bpm = heartRate?.bpm,
-                rrMs = heartRate?.lastRrMs,
+                bpm = heartRate?.bpmToShow,
+                rrMs = heartRate?.lastRrMsToShow,
                 contact = snapshot.currentHeartRate(nowMonoNs)?.contact,
                 connection = snapshot.connection,
                 dropouts = snapshot.dropouts,
