@@ -116,10 +116,14 @@ A new entry points at the old, and the old gains one pointer line in its header:
 Entries written before this rule corrected one another with `Corrects:` and `Corrected by:`; they
 stay as they are.
 
-The old entry's `status` also changes, to `Superseded` or `Resolved`: that is metadata about
-whether the entry is still current, not a change to what it says. Write both pointers every
-time: a missing back-pointer makes a superseded entry look current at the place someone reads it.
-Superseded entries are kept, not deleted.
+A superseded entry's `status` also changes, to `Superseded`: that is metadata about whether the
+entry is still current, not a change to what it says. An entry whose open question is answered
+keeps its status, `Accepted`, while any of the rest of it stands, amended or not; its
+`Resolved by:` line says the question is answered. Its status becomes `Resolved` only when
+nothing of it stays current: when it was nothing but the question, or when the answer replaced the
+rest of it as well, as `0019` did `0008`. Write both pointers every time: a missing back-pointer
+makes a superseded entry look current at the place someone reads it. Superseded entries are kept,
+not deleted.
 
 ## Every entry needs frontmatter
 
@@ -127,7 +131,7 @@ Superseded entries are kept, not deleted.
 ---
 number: 0003
 title: 'Short imperative title'
-status: Accepted # Accepted | Proposed | Superseded | Open | Resolved
+status: Accepted # Accepted | Proposed | Superseded | Resolved
 component: app # app repo
 area: capture # capture storage ui platform tooling process
 date: 2026-11-27
