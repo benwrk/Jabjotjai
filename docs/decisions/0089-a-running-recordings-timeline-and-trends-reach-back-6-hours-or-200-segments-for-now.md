@@ -9,7 +9,7 @@ date: 2026-12-08
 
 # 0089 — A running recording's timeline and trends reach back 6 hours or 200 segments, for now
 
-Corrected: the measurement this entry says is being made has been made. Opening a 494 MB night took
+Corrected: the measurement this entry said was being made has been made. Opening a 494 MB night took
 about 14 s on an emulator limited to a budget phone's resources, from which a budget phone is estimated
 to take 72 to 99 s. Whether that is too slow, and so whether the replacement below is built, waits with
 the rest of the work for cheap phones until the owner has discussed it.
