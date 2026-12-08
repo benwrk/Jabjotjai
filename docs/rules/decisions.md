@@ -20,7 +20,8 @@ Which home depends on what the fact is **about**:
 - **About the project**: how it behaves, why something is the way it is. Into the repository:
   an always-in-force constraint into `AGENTS.md`, an area-specific one into `docs/rules/`, a
   durable fact into `docs/memories/`, a decision into `docs/decisions/`, outstanding work into
-  `docs/backlog.md`, a fault left as it is into `docs/wont-fix.md`, a dated finding about the
+  `docs/backlog.md`, an idea not yet chosen into `docs/ideas.md` until it moves to the spec or the
+  backlog, a fault left as it is into `docs/wont-fix.md`, a dated finding about the
   sensor, a device or the data, what was measured and how, into `docs/observations/`. One that a
   decision rests on goes into that decision, under Evidence, from the start. It is then corrected
   by the same commit that invalidates it, and everyone who clones the repo sees it.
@@ -78,8 +79,9 @@ a real tradeoff**, preferably more than one. A log full of trivia stops being re
 Record **rejected** options with the reasoning; those are the ones that get re-proposed a year
 later. Record **open questions** rather than silently resolving an ambiguity in whichever
 direction is convenient today: a question whose options are known as a "Decide …" entry in
-`docs/backlog.md`, with the options written out, and a question a decision leaves open in an
-"## Open" section of that decision. That is where an agent looks for them (`AGENTS.md`).
+`docs/backlog.md`, with the options written out, a question about an idea not yet chosen under that
+idea's Open in `docs/ideas.md`, and a question a decision leaves open in an "## Open" section of
+that decision. That is where an agent looks for them (`AGENTS.md`).
 
 Write it when the decision is made, not at the end of the task.
 

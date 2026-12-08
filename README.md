@@ -278,6 +278,7 @@ See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
 | [`docs/raw-format.md`](docs/raw-format.md) | The recording file format, every schema                        |
 | [`docs/decisions/`](docs/decisions/)       | Each decision, and the options it rejected                     |
 | [`docs/backlog.md`](docs/backlog.md)       | Work known to be outstanding                                   |
+| [`docs/ideas.md`](docs/ideas.md)           | What the app might do, not yet chosen                          |
 
 ## License
 

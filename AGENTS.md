@@ -20,6 +20,7 @@ Everything else lives where it loads on demand:
 | Area-specific constraints                | `docs/rules/`        | Read before working in that area; see below          |
 | Decisions and their rejected options     | `docs/decisions/`    | Searched, never loaded                               |
 | Work that is known to be outstanding     | `docs/backlog.md`    | Read when choosing what to do next; curated, so true |
+| What the app might do, not yet chosen    | `docs/ideas.md`      | Read when choosing what to do next, like the backlog |
 | Faults left as they are, and why         | `docs/wont-fix.md`   | Read before reporting or fixing a finding; curated   |
 | Findings about the sensor, devices, data | `docs/observations/` | Searched, never loaded; dated, corrected in place    |
 
@@ -50,8 +51,8 @@ same paths and a one-line pointer to the rule, which appears when a matching fil
 
 `docs/decisions/` is an archive, so it is not imported. **Before changing anything
 non-obvious, search it for a prior decision**, and before assuming an answer to an open question,
-check the backlog's "Decide …" entries and the "## Open" sections of decisions, where the open
-questions are. When you make a decision that earns an entry, write one.
+check the backlog's "Decide …" entries, `docs/ideas.md` and the "## Open" sections of decisions,
+where the open questions are. When you make a decision that earns an entry, write one.
 
 ## Words
 
