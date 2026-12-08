@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -133,10 +134,10 @@ class MonitorPlaybackTest {
         awaitPastPlayed("15 s back")
 
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        // Main as it is now, the page made again on coming back (see nodes), so the checks below start
+        // only once it shows.
         await("Main") { find(context.getString(R.string.main_live_mark)) }
         assertNothingRead("behind Main")
-        // Found again just before the click: the node found 4 s earlier once had no parent that took a
-        // click (an emulator, 2026-12-05), Main having redrawn its card each second since.
         click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
         awaitWaves("on opening it again")
         awaitPastPlayed("on opening it again")
@@ -230,7 +231,20 @@ class MonitorPlaybackTest {
 
     private fun find(text: String): AccessibilityNodeInfo? = nodes().firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
 
+    /**
+     * Every node on screen, as the app has them now. UiAutomation keeps the nodes it reads in a cache,
+     * which the accessibility events it receives correct (`UiAutomation` and `AccessibilityService` in
+     * the API 37.0 sources, read 2026-12-09), and a walk of it can give nodes the app no longer has.
+     * After Back from the monitor it gave Main's live mark from before the monitor opened, though Main's
+     * page had been made again since, in 3 of 8 runs on an API 37 emulator, where `refresh` on it said it
+     * was gone. On CI's API 36 emulator the live mark the walk gave 4 s after Back had no card that took
+     * a click, and stood 128 px right of where it rests on a screen of that size, so it was most likely
+     * such a node (run 48098364889). Why the cache kept them is unconfirmed. So the cache is emptied
+     * first and the walk reads the app. UiAutomation can empty it from API 34 (`api-versions.xml`,
+     * platform 37.2); the tests run on API 36 and 37.
+     */
     private fun nodes(): List<AccessibilityNodeInfo> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val found = mutableListOf<AccessibilityNodeInfo>()
         fun walk(node: AccessibilityNodeInfo) {
             found += node
