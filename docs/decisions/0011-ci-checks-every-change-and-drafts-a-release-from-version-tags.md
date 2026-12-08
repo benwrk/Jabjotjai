@@ -9,7 +9,7 @@ date: 2026-11-27
 
 # 0011 — CI checks and signs every change, and a version tag on master drafts a release
 
-Amended by: `0021`, `0030`, `0059`, `0060`, `0068`, `0073`
+Amended by: `0021`, `0030`, `0059`, `0060`, `0068`, `0073`, `0091`
 
 ## Context
 

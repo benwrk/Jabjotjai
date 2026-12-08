@@ -9,7 +9,7 @@ date: 2026-12-08
 
 # 0091 — A release is drafted only once the emulator job has driven its release build through the interruptions
 
-Amends: `0048`, `0060`
+Amends: `0011`, `0048`, `0060`
 
 ## Context
 
@@ -51,4 +51,4 @@ that runs it.
 
 - A tag's draft appears later than before, by however long the emulator job outlasts the build job.
 - A tag whose emulator job fails, from a fault or a flaky run, gets no draft from that run.
-- Decisions `0048` and `0060` gain `Amended by: 0091`.
+- Decisions `0011`, `0048` and `0060` gain `Amended by: 0091`.
