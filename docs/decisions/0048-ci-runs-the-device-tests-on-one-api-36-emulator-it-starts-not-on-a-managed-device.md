@@ -94,7 +94,9 @@ does not. This is what the `emulator` job in `.github/workflows/ci.yml` does.
   runs `InterruptedRecordingFilesTest` on the files it copied off. The script runs even when the
   instrumented tests failed, so each reports on its own.
 - **On the runner the app leaves recent apps by Clear all.** The script swipes its card away over
-  300 ms, then 600 ms, and when both leave it there taps Clear all, saying so in the log; the checks
+  300 ms, then drags it the whole way up (600 ms before 2026-12-08, which a local API 36 emulator
+  never took; the drag removed the card 14 times in 14 there and 6 in 6 on API 37), and when both
+  leave it there taps Clear all, saying so in the log; the checks
   after it are the same. On the runner neither swipe dismissed the card in three runs, the
   launcher's log reading as a scroll of the recent apps, mechanism unconfirmed, while on a local
   API 36 emulator a swipe of 200 to 300 ms did 6 times in 6 and on API 37 one of 300 ms 4 times in 5
