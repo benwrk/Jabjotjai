@@ -9,6 +9,8 @@ date: 2026-12-01
 
 # 0050 — The beat beep is written into one track kept playing while the beep is on
 
+Amended by: `0106`
+
 ## Context
 
 On Bluetooth headphones, a Sudio C8, each beat's beep was a little louder or quieter than the one

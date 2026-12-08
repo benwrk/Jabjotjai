@@ -23,12 +23,16 @@ import kotlin.math.sin
  *   `MediaStyle` notification (developer.android.com/media/implement/surfaces/mobile, read
  *   2026-11-27).
  *
- * One streaming track plays for as long as the beeper is open, silent between beeps, and a beep
- * changes only what is written next ([ToneStream]): nothing starts or stops at a beat (decision
- * `0050`). A static track stopped, rewound and started again at each beat made each beep a little
- * louder or quieter than the last and crackle at its end on Bluetooth headphones (a Sudio C8, SBC
- * at 44.1 kHz) on the test phone, while the same tone played as one continuous stream, from a file
- * or from a track kept playing, was even and clean (heard by the owner, 2026-11-30 and 2026-12-01).
+ * One streaming track plays for as long as the beeper is open, and a beep changes only what is
+ * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`). Between beeps it
+ * plays a constant level far below hearing rather than digital silence, and the beep's gain scales
+ * the tone's samples rather than the track, so that the output receives no exact zeros while the
+ * beep is on, at any gain (decision `0106`).
+ *
+ * A static track stopped, rewound and started again at each beat made each beep a little louder or
+ * quieter than the last and crackle at its end on Bluetooth headphones (a Sudio C8, SBC at 44.1 kHz)
+ * on the test phone, while the same tone played as one continuous stream, from a file or from a
+ * track kept playing, was even and clean (heard by the owner, 2026-11-30 and 2026-12-01).
  * Why restarting does that is unconfirmed. A track kept playing is a music track active for as long
  * as the beeper is open, which `AudioManager.isMusicActive` ("true if any music tracks are active",
  * SDK 37 source, read 2026-12-01) may report to other apps, so it is opened only while the beep is
@@ -77,25 +81,21 @@ class BeatBeeper : AutoCloseable {
     /** Why writing the track stopped, if it did; [beep] reports it. */
     @Volatile private var failure: IllegalStateException? = null
 
-    private var currentGain = 1f
-
     // Started last, once everything it reads exists.
     private val writer = Thread(::writeWhileOpen, "BeatBeeper").also { it.start() }
 
     /**
      * Plays the tone at [gain] from its start, cutting off the previous one if it is still sounding.
-     * The gain is linear, 1 leaves the tone unchanged and 0 silences it (`AudioTrack.setVolume`, SDK
-     * 37 source, read 2026-11-27); it applies to the track as a whole, so to the silence too.
+     * The gain is linear, 1 leaves the tone unchanged and 0 silences it. It scales the tone's samples
+     * as they are written, not the track: the track's own gain, `AudioTrack.setVolume`, "Sets the
+     * specified output gain value on all channels of this track" (SDK 37 source, read 2026-12-09), so
+     * it would scale what plays between beeps too, and is left at its default, 1.
      *
      * @throws IllegalStateException if writing the track has failed, so no beep can sound
      */
     fun beep(gain: Float) {
         failure?.let { throw it }
-        if (gain != currentGain) {
-            track.setVolume(gain)
-            currentGain = gain
-        }
-        stream.beep()
+        stream.beep(gain)
     }
 
     override fun close() {

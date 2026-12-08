@@ -1223,6 +1223,13 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     (decision `0098`), in place of item 63's 10 minutes: 5, 10, 20 and 40 s, then a minute each time.
     A stream that can come back is back within a minute of when it could; one that fails on every
     connection costs the others a few seconds a minute.
+76. **Between beeps the beat beep plays a constant far below hearing rather than digital silence, and
+    the slider lowers the tone itself** (decision `0106`), to try whether an output path taking the
+    silence for nothing playing is what makes a beep lowered by the slider uneven (0.12 item 12). The
+    constant is two steps of 16-bit full scale, -84 dBFS, and moves no air. The slider lowers the
+    tone's samples by its value squared, in place of the track's gain, which would have lowered the
+    constant to zero too. The beep itself is as loud as before, at the same moment. Seen in tests on the
+    JVM; not yet heard on a device.
 77. **A waveform's automatic gain follows from the samples received by the moment shown alone**
     (decision `0107`), in place of 0.1 item 2's last few seconds as the screen watched them: it steps
     down at once, and up only once a larger step has fitted the last 8 s as they stood at each of the

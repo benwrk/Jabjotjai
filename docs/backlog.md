@@ -494,15 +494,23 @@ test phone it was heard so through a Sudio C8 on 2026-12-01, the tone 10 to 31 d
 from WAV files played by Files by Google as from the app, and on 2026-12-08 through the phone's
 speaker and through Shokz OpenRun Pro 2 headphones too; at full level it was even each time. So it is
 not the C8 or Bluetooth alone, which is why it left `docs/wont-fix.md`. The slider lowers the tone's
-own level, the track's gain being the slider's value squared. Mechanism unconfirmed. To tell where
-it lies: record the phone's output at a lowered level, through the speaker into a microphone or
-through a wired output, and look at the beeps' peaks; and try lowering the media volume instead of
-the tone. Another lead to try: something kept playing through the silence between beeps. The
-track already streams digital silence between them (`BeatBeeper`, `MODE_STREAM`), but an output
-path can treat exact zeros as nothing playing and ramp its gain or power down and up around each
-beep, which a quiet beep would show most; a signal far below hearing in place of the zeros, such as
-dither or a faint tone, would keep the path running. Done when the cause is known and the beep is
-even at every level, or the slider changes what it lowers.
+own level by the slider's value squared, as the track's gain until decision `0106` and in the tone's
+samples since. Mechanism unconfirmed. To tell where it lies: record the phone's output at a lowered
+level, through the speaker into a microphone or through a wired output, and look at the beeps'
+peaks; and try lowering the media volume instead of the tone.
+
+The owner's lead is being tried (decision `0106`, proposed): an output path may take the digital
+silence between beeps for nothing playing and turn its gain or power down and up around each beep,
+which a quiet beep would show most. Built: between beeps the track plays a constant two steps of
+16-bit full scale, -84 dBFS, inaudible since a constant moves no air, in place of zeros; and the
+slider lowers the tone's samples rather than the track's gain, which would have lowered the constant
+to zero too. The beep itself is as loud as before, at the same moment. The owner is to listen on the
+test phone at full media volume with the beep lowered by the slider alone, as low as it was uneven,
+through the speaker and both headphones. The trial is done when it is heard even, or it is still
+uneven and the change is reverted; a constant does not pass a high-pass filter, so uneven leaves the
+lead weakened rather than ruled out, with a faint 50 Hz tone the next to try, at the cost decision
+`0106` gives. Done when the cause is known and the beep is even at every level, or the slider changes
+what it lowers.
 
 ## See the data kept through uninstalling come back on the test phone
 
