@@ -302,8 +302,8 @@ there:
 - **The H10 asleep at Start for over a minute**: one dropout from the start, counted at the minute,
   on the monitor's count, the notification, Main's card and row, the recording's page and the
   timeline.
-- **A resume**: an interruption of about a second on Main's row, where 0.13 counted the wait for the
-  first frame too (8 s on 2026-12-08).
+- **A resume**: the interruption on Main's row ending at the resumed segment's start, where the build
+  tried counted the wait for its first frame too (8 s after the update on 2026-12-08).
 - **A stream missing while the others come**, if one can be made to: the notice naming it, and the
   monitor, Main's card and the notification saying which.
 - **The recording's page** with dropouts.
