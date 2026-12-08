@@ -1217,7 +1217,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 
 ## Later
 
-Not scheduled. Each becomes a version when it is specified:
+Not scheduled. Each becomes a version when it is specified. What the H10 records comes first: the
+R-peak detector, then the measures built on its beats; sources beyond the H10, such as the phone's
+satellite position or a file imported afterwards, come after them (`docs/backlog.md`).
 
 - sharing a recording with another user of the app;
 - exporting a recording in standard formats;
@@ -1231,6 +1233,11 @@ Not scheduled. Each becomes a version when it is specified:
   derived overlay: pace, distance, laps and running dynamics;
 - training measures from the beat-to-beat intervals, as derived overlays: DFA alpha1 over time,
   heart-rate recovery after stopping, and heart rate's drift against pace;
+- time in heart-rate zones and a training load for each recording;
+- measures of the night, as derived overlays: the lowest heart rate and heart-rate variability
+  (RMSSD) through sleep, from the detector's beats, and their trend from night to night;
+- breathing rate at rest and asleep, from the ECG and from the chest's movement;
+- sleep from the sensor's accelerometer: position and movement through the night;
 - running dynamics from the sensor's accelerometer: cadence, vertical oscillation and ground
   contact time, to an accuracy still to be decided (`docs/backlog.md`), checked against the
   treadmill run in `docs/observations/`;
