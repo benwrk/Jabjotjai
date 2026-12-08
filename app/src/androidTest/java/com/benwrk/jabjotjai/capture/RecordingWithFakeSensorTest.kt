@@ -41,7 +41,11 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
+import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.recordings.UnwrittenEnds
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.polar.sdk.api.model.EcgSample
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -142,10 +146,12 @@ class RecordingWithFakeSensorTest {
 
     /**
      * Storage that fails during a recording, as when it is full, ends the recording and the app says
-     * so, rather than going on saying it records while nothing is written.
+     * so, rather than going on saying it records while nothing is written. Its `end` record cannot be
+     * written either, so the app keeps its reason beside what it remembers, and the recording's row says
+     * what the notice says, not a cause unknown (decision `0081`).
      */
     @Test
-    fun aRecordingThatCanNoLongerBeWrittenEndsAndSaysSo() {
+    fun aRecordingThatCanNoLongerBeWrittenEndsAndSaysSoTheSameWayEverywhere() {
         val notifications = context.getSystemService(NotificationManager::class.java)
         val file = startRecording()
         await("a frame before storage fails") { records(file).firstOrNull { it is EcgRecord } }
@@ -160,6 +166,14 @@ class RecordingWithFakeSensorTest {
             await("the running recording's notification to go") {
                 notifications.activeNotifications.none { it.notification.channelId == CaptureService.CHANNEL_ID }.takeIf { it }
             }
+
+            assertTrue("the end record was written", records(file).none { it is EndRecord })
+            val listed = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.all(context))
+            val ending = listed.recordings.single { it.holds(file) }.ending
+            assertEquals(SegmentEnding.Ended(CaptureService.STOP_ON_ERROR), ending)
+            val said = RecordingText.ending(context, ending)
+            val noticeText = notice.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+            assertTrue("the notice \"$noticeText\" does not say what the row says, \"$said\"", noticeText.startsWith(said))
         } finally {
             // Its `end` could not be written, so it is still remembered, as one the app did not end.
             RunningCaptureStore.clear(context)

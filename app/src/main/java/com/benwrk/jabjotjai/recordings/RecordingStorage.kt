@@ -18,7 +18,8 @@ object RecordingStorage {
 
     fun rawDirectory(context: Context): File = File(context.filesDir, RAW_DIRECTORY)
 
-    fun bin(context: Context): RecordingBin = RecordingBin(rawDirectory(context), File(context.filesDir, BIN_DIRECTORY))
+    fun bin(context: Context): RecordingBin =
+        RecordingBin(rawDirectory(context), File(context.filesDir, BIN_DIRECTORY), endedByApp = { UnwrittenEnds.all(context) })
 
     /** What each segment lost to dropouts, kept in the app's cache once counted (see [DropoutCounts]). */
     fun dropoutCounts(context: Context): DropoutCounts = DropoutCounts(File(context.cacheDir, DROPOUTS_DIRECTORY))

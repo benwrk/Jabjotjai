@@ -9,8 +9,8 @@ import java.io.IOException
 /**
  * How much space is left for recordings, and when the app warns that it is running out
  * (`docs/spec.md` 0.12 item 6): before a recording starts with under [WARN_BEFORE_START_BYTES] left,
- * and during one under [WARN_WHILE_RECORDING_BYTES], the owner's thresholds, wide because the device
- * writes other things meanwhile.
+ * and during one under [WARN_WHILE_RECORDING_BYTES], thresholds wide because the device writes other
+ * things meanwhile.
  */
 object DiskSpace {
     const val WARN_BEFORE_START_BYTES = 2_000_000_000L
@@ -26,6 +26,14 @@ object DiskSpace {
 
     /** About what an hour of recording takes: 260 MB for 7h01m on the test phone, the night of 2026-12-01. */
     const val BYTES_PER_HOUR = 37_000_000L
+
+    /**
+     * Whether [freeBytes] is too little to resume a recording in (decision `0081`): under about an hour of
+     * recording, when Main's warning says "less than 1h", since a resume there would fill the device
+     * again within the hour and end as the last one did. Not when the space left could not be told: the
+     * resume then tries, and fails as any write does if there is none.
+     */
+    fun tooFullToResume(freeBytes: Long?): Boolean = freeBytes != null && freeBytes < BYTES_PER_HOUR
 
     /**
      * The bytes the app can still write where recordings are kept, counting cached files the

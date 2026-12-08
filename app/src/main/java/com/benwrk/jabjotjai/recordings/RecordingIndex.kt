@@ -13,12 +13,15 @@ import com.benwrk.jabjotjai.raw.receivedAt
 import java.io.File
 import java.io.IOException
 
-/** How one segment of a recording ended, as its file's last lines and the note beside it tell. */
+/** How one segment of a recording ended, as its file's last lines, the note beside it and what the app kept tell. */
 sealed interface SegmentEnding {
-    /** Closed by the app with its `end` record; [reason] as stored, such as `user_stop`. */
+    /**
+     * Ended by the app itself for [reason], such as `user_stop`: as its `end` record says, or, where a
+     * full device kept that record out, as the app kept it beside what it remembers (decision `0081`).
+     */
     data class Ended(val reason: String) : SegmentEnding
 
-    /** Ended without its `end` record, and noted afterwards (decision `0013`). */
+    /** Ended without its `end` record, the app not knowing why, and noted afterwards (decision `0013`). */
     data class Noted(val note: EndingNote) : SegmentEnding
 
     /**
@@ -111,9 +114,10 @@ object RecordingIndex {
 
     /**
      * The recordings in [rawDirectory]. A directory that cannot be listed is itself reported as
-     * unreadable, never taken for one that holds no recordings.
+     * unreadable, never taken for one that holds no recordings. [endedByApp] gives, by segment id, why
+     * the app ended each segment whose `end` record it could not write (see `UnwrittenEnds`).
      */
-    fun read(rawDirectory: File): RecordingList {
+    fun read(rawDirectory: File, endedByApp: Map<String, String> = emptyMap()): RecordingList {
         val files = try {
             filesIn(rawDirectory) { it.isFile && RawFiles.isRawFile(it) }.sortedBy { it.name }
         } catch (e: IOException) {
@@ -123,7 +127,7 @@ object RecordingIndex {
         val unreadable = mutableListOf<UnreadableFile>()
         for (file in files) {
             try {
-                readSegment(file)?.let { read += it }
+                readSegment(file, endedByApp)?.let { read += it }
                     ?: run { unreadable += UnreadableFile(file, "it has no complete first line") }
             } catch (e: IOException) {
                 unreadable += UnreadableFile(file, e.message ?: e.toString())
@@ -132,8 +136,8 @@ object RecordingIndex {
         return RecordingList(join(read), unreadable)
     }
 
-    /** The segment in [file], or null if the file has no complete first line. */
-    internal fun readSegment(file: File): Segment? {
+    /** The segment in [file], or null if the file has no complete first line; [endedByApp] as for [read]. */
+    internal fun readSegment(file: File, endedByApp: Map<String, String> = emptyMap()): Segment? {
         val reader = RawReader(file)
         val header = reader.header() ?: return null
         // Decoded from the end, and only as far as the last line that has a receive time: decoding
@@ -146,6 +150,8 @@ object RecordingIndex {
         val note = RawFiles.endingNote(file)
         val ending = when {
             end != null -> SegmentEnding.Ended(end.reason)
+            // Before its note, which a full device let through but which says only how the process ended.
+            header.segment in endedByApp -> SegmentEnding.Ended(endedByApp.getValue(header.segment))
             note.isFile -> RawCodec.decodeEnding(note.readText().trim())?.let { SegmentEnding.Noted(it) }
                 ?: SegmentEnding.NoteUnreadable("the ending note ${note.name} cannot be read")
 

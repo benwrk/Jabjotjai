@@ -19,6 +19,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.Unavailable
 import com.benwrk.jabjotjai.ui.components.askToRunUnrestricted
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
 import com.benwrk.jabjotjai.ui.components.withSensor
@@ -36,10 +37,19 @@ import java.time.LocalDate
  * A panel titled in amber, as a warning, whose Resume is Main's filled button while it shows.
  * With [onBattery], it also says battery optimisation may have caused the stop, and offers the
  * request to let the app run unrestricted (`docs/spec.md` 0.11 item 5): [onBattery] is called
- * when that is tapped, before the request opens.
+ * when that is tapped, before the request opens. With [noSpace], the device is too full to resume in
+ * (decision `0081`): the panel says that space must be freed first, and Resume is unavailable, saying
+ * so when tapped.
  */
 @Composable
-fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, onBattery: (() -> Unit)? = null) {
+fun ResumeOffer(
+    unclean: UncleanEnd,
+    onResume: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    onBattery: (() -> Unit)? = null,
+    noSpace: Unavailable? = null,
+) {
     // With its day, since the offer can come the morning after a recording stopped in the night.
     val context = LocalContext.current
     val stoppedAt = unclean.capturedUntilWallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
@@ -84,12 +94,13 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
                 askToRunUnrestricted(context)
             })
         }
+        if (noSpace != null) Text(stringResource(R.string.resume_no_space), modifier = Modifier.padding(top = spacing.small))
         Row(
             Modifier.padding(top = spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledActionButton(stringResource(R.string.resume_resume), onClick = onResume)
+            FilledActionButton(stringResource(R.string.resume_resume), onClick = onResume, unavailable = noSpace)
             TextActionButton(stringResource(R.string.resume_dismiss), onClick = onDismiss)
         }
     }
@@ -98,14 +109,17 @@ fun ResumeOffer(unclean: UncleanEnd, onResume: () -> Unit, onDismiss: () -> Unit
 /**
  * Says that whether the last recording ended could not be told, with [message] saying why: a
  * technical fault, titled in amber as the offer is (decision `0043`). Dismissing forgets its last
- * segment, as dismissing the offer to resume does; until then each opening looks again.
+ * segment, as dismissing the offer to resume does; until then each opening looks again. With
+ * [noSpace], as when the device is too full to write the note of how it ended, it says that space must
+ * be freed first, after which the offer to resume can come (decision `0081`).
  */
 @Composable
-fun RecoveryFailure(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun RecoveryFailure(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, noSpace: Boolean = false) {
     val spacing = MaterialTheme.spacing
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.recovery_failed_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.clinicalColors.warning)
         Text(stringResource(R.string.recovery_failed_body, message), modifier = Modifier.padding(top = spacing.small))
+        if (noSpace) Text(stringResource(R.string.recovery_failed_no_space), modifier = Modifier.padding(top = spacing.small))
         TextActionButton(stringResource(R.string.resume_dismiss), onClick = onDismiss, modifier = Modifier.padding(top = spacing.small))
     }
 }

@@ -39,12 +39,14 @@ data class DeletedRecording(val directory: File, val deletedWallMs: Long, val co
 /**
  * Deleting recordings into a bin that keeps them for [keepMs] (decisions `0020`, `0022`). A
  * recording goes to `<bin>/<id>/` whole, every file of each of its segments moved there unchanged,
- * so its bytes and checksums stay as they were; restoring moves them back.
+ * so its bytes and checksums stay as they were; restoring moves them back. [endedByApp] gives why the
+ * app ended each segment whose `end` record it could not write (see [RecordingIndex.read]).
  */
 class RecordingBin(
     private val rawDirectory: File,
     private val binDirectory: File,
     private val keepMs: Long = KEEP.inWholeMilliseconds,
+    private val endedByApp: () -> Map<String, String> = { emptyMap() },
     private val nowWallMs: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -135,7 +137,7 @@ class RecordingBin(
         } catch (e: IllegalArgumentException) {
             directory.lastModified()
         }
-        return DeletedRecording(directory, deletedWallMs, RecordingIndex.read(directory))
+        return DeletedRecording(directory, deletedWallMs, RecordingIndex.read(directory, endedByApp()))
     }
 
     private fun move(from: File, to: File) {

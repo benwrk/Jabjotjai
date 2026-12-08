@@ -271,7 +271,17 @@ fun MainScreen(
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
                 if (backgroundRestricted) BackgroundRestrictedPanel()
-                spaceWarning?.let { SpaceWarningPanel(it, onReturned = { spaceLooks++ }) }
+                spaceWarning?.let {
+                    SpaceWarningPanel(
+                        it,
+                        onReturned = {
+                            spaceLooks++
+                            // Freed space may let the note of how the last recording ended be written,
+                            // and so bring the offer to resume it (decision `0081`).
+                            viewModel.refresh()
+                        },
+                    )
+                }
                 notificationsOff?.let { NotificationsOffPanel(it) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
@@ -286,8 +296,15 @@ fun MainScreen(
                         RunningPanel(running, list.recordings.firstOrNull { it.holds(running.file) }, live, onOpenMonitor)
                     }
                 } else {
-                    // The offer to resume comes first, as the main action while it shows.
+                    // The offer to resume comes first, as the main action while it shows. A device too
+                    // full to resume in says so in it, and Resume waits for space (decision `0081`).
                     val offer = recovery
+                    val tooFull = DiskSpace.tooFullToResume(freeBytes)
+                    val noSpace = if (tooFull) {
+                        unavailableBecause(stringResource(R.string.resume_no_space)) { reason -> noticeScope.launch { snackbar.showSnackbar(reason) } }
+                    } else {
+                        null
+                    }
                     when (offer) {
                         // Answering the offer answers what it said about battery optimisation too,
                         // so the panel does not say it again for the same stop.
@@ -302,9 +319,10 @@ fun MainScreen(
                                 viewModel.dismissRecovery()
                             },
                             onBattery = if (batteryInOffer) viewModel::answerBatterySuggestion else null,
+                            noSpace = noSpace,
                         )
 
-                        is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery)
+                        is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery, noSpace = tooFull)
                         Recovery.None -> Unit
                     }
                     // While the offer shows, it is answered first (`docs/spec.md` 0.11 item 6): New

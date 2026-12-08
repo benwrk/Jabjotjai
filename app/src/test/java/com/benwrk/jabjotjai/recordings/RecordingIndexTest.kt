@@ -110,6 +110,24 @@ class RecordingIndexTest {
         assertTrue(older.ending is SegmentEnding.NoteUnreadable)
     }
 
+    /**
+     * A segment the app ended itself, whose `end` record a full device kept out, is said as ended for the
+     * reason the app kept, as the offer and the notice say it, not by its note, which can only say how the
+     * process ended, here not at all: a cause unknown (decision `0081`). Others are read as before.
+     */
+    @Test
+    fun aSegmentWhoseEndTheAppKeptEndedForThatReasonWhateverItsNoteSays() {
+        write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), ecgAt(2000))
+        write("20261127T100000Z-0002", header("20261127T100000Z-0002", 9000), ecgAt(9500))
+        for (segment in listOf("20261127T090000Z-0001", "20261127T100000Z-0002")) {
+            File(folder.root, "$segment.ending.json").writeText(RawCodec.encode(EndingNote(segment = segment, notedWallMs = 9900)) + "\n")
+        }
+        val endedByApp = mapOf("20261127T090000Z-0001" to "error", "20261127T080000Z-0000" to "service_destroyed")
+        val (other, ended) = RecordingIndex.read(folder.root, endedByApp).recordings
+        assertEquals(SegmentEnding.Ended("error"), ended.ending)
+        assertEquals(SegmentEnding.Noted(EndingNote(segment = "20261127T100000Z-0002", notedWallMs = 9900)), other.ending)
+    }
+
     @Test
     fun filesThatCannotBeReadAreReportedAndTheRestStillListed() {
         write("20261127T090000Z-0001", header("20261127T090000Z-0001", 1000), end(2000))

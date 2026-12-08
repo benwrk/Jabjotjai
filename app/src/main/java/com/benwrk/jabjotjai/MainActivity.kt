@@ -39,6 +39,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.capture.DiskSpace
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.StoppedNotification
 import com.benwrk.jabjotjai.capture.UncleanEnd
@@ -268,19 +269,26 @@ private fun App(
     // Resume from the stopped recording's notification (decisions `0044` and `0045`): once the
     // recordings are read, the recording of the segment it names is resumed, as Resume would, if it
     // is still the one stopped when looked for again; otherwise the notice goes. The request goes
-    // either way.
+    // either way. While the device is too full to resume in, or how the recording ended cannot be told,
+    // as on a device too full even to note it, nothing starts and the notice stays: Main's offer or its
+    // card says why, and that space must be freed first where it must (decision `0081`).
     val resumeAsked by ResumeRequest.asked.collectAsState()
     val loaded by recordingsViewModel.loaded.collectAsState()
     LaunchedEffect(resumeAsked, loaded) {
         val asked = resumeAsked ?: return@LaunchedEffect
         if (!loaded) return@LaunchedEffect
         ResumeRequest.done()
-        val now = if (running == null) stoppedNow(context, asked) else null
-        if (now == null) {
+        val now = if (running == null) withContext(Dispatchers.IO) { CaptureRecovery.find(context) } else Recovery.None
+        if (now.running?.segment != asked) {
             StoppedNotification.cancel(context)
             return@LaunchedEffect
         }
-        startQuestions.ask(StartRequest.Resume.of(now.running), turnOnBluetooth = true, askNotifications = false)
+        val tooFull = withContext(Dispatchers.IO) { DiskSpace.tooFullToResume(DiskSpace.allocatableBytes(context)) }
+        if (now is Recovery.Found && !tooFull) {
+            startQuestions.ask(StartRequest.Resume.of(now.unclean.running), turnOnBluetooth = true, askNotifications = false)
+        } else {
+            recordingsViewModel.refresh()
+        }
     }
 
     // The monitor keeps its bars clear of the system bars and the camera cut-out itself, so that its

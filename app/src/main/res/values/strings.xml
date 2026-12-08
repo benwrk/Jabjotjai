@@ -51,8 +51,12 @@
     <string name="moment_on">on %1$s at %2$s</string>
     <string name="resume_resume">Resume</string>
     <string name="resume_dismiss">Dismiss</string>
+    <!-- In the offer to resume while the device holds less than an hour of recording, and why Resume is unavailable then. -->
+    <string name="resume_no_space">This device is too full to resume it. Free up space first.</string>
     <string name="recovery_failed_title">The last recording could not be checked</string>
     <string name="recovery_failed_body">Whether the last recording ended properly could not be told: %1$s. What it recorded, as far as it was written, is kept.</string>
+    <!-- Below the body above, while the device holds less than an hour of recording. -->
+    <string name="recovery_failed_no_space">This device is too full. Free up space, and the app can offer to resume it.</string>
 
     <string name="monitor_hr">HR</string>
     <string name="monitor_bpm">bpm</string>

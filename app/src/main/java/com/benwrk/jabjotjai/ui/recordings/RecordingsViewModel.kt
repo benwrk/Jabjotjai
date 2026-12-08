@@ -20,6 +20,7 @@ import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.recordings.SegmentCount
+import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.idsWithNothingRecorded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -265,7 +266,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         val started = SystemClock.elapsedRealtime()
         // Looked at before reading: a recording that ends during the read may be read without its end.
         val runningAtRead = (Capture.state.value as? CaptureState.Running)?.file
-        val read = RecordingIndex.read(rawDirectory)
+        // With why the app ended a segment whose `end` record a full device kept out (decision `0081`).
+        val read = RecordingIndex.read(rawDirectory, UnwrittenEnds.all(getApplication()))
         Log.i(
             TAG,
             "listed ${read.recordings.size} recordings, ${

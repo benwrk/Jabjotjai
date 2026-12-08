@@ -43,6 +43,7 @@ import com.benwrk.jabjotjai.recordings.DropoutCounts
 import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
+import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.nothingRecorded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -380,6 +381,8 @@ class CaptureService : Service() {
                     // not end stays remembered, for recovery to note and offer.
                     else -> CaptureRecovery.release()
                 }
+                // Kept beside what is remembered, for the recording's row (decision `0081`).
+                if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile.nameWithoutExtension, reason)
                 if (written && currentFile != null) binIfNothingRecorded(currentFile)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said
                 // here, as the watchdog would say it, a start that failed before its segment was made
