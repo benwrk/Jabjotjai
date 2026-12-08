@@ -261,11 +261,13 @@ the form `type(scope): description`, which the release notes are generated from.
 
 CI builds, tests and lints every push to master and every pull request, and checks that both APKs
 are signed with the project's key. To release, set the version in `app/version.txt`, push master,
-and once its CI run has finished, push a tag `vMAJOR.MINOR.PATCH` on that commit. CI then
-drafts a GitHub Release with both APKs and notes generated from the commit subjects since the
-previous tag. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
-[`0011`](docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md) and
-[`0012`](docs/decisions/0012-release-notes-are-generated-from-commit-subjects.md).
+and once its CI run has passed, push a tag `vMAJOR.MINOR.PATCH` on that commit. CI runs again on
+the tag, and once its build and its tests on an emulator have both passed, drafts a GitHub Release
+with both APKs and notes generated from the commit subjects since the previous tag.
+See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
+[`0011`](docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md),
+[`0012`](docs/decisions/0012-release-notes-are-generated-from-commit-subjects.md) and
+[`0091`](docs/decisions/0091-a-release-is-drafted-only-once-the-emulator-job-has-driven-its-release-build-through-the-interruptions.md).
 
 ## Documentation
 

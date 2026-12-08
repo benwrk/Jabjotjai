@@ -10,6 +10,7 @@ date: 2026-12-05
 # 0060 — CI drives a recording through its interruptions on the release build, not the debug one
 
 Amends: `0011`, `0048`
+Amended by: `0091`
 
 ## Context
 

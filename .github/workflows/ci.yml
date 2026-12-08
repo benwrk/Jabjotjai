@@ -2,9 +2,10 @@
 # that both APKs are signed with the project's stable key (decision 0010) and keeps the debug APK as
 # a downloadable artifact; a pull request is signed with a key made for the run and keeps no APK
 # (decisions 0059 and 0073). A version tag (vMAJOR.MINOR.PATCH) on a commit already on master builds
-# as master does, then attaches both APKs to a draft GitHub Release with notes generated from the
-# commit subjects (decision 0012), which the owner publishes. Decision 0011 records the choices made
-# here. Commit messages are checked by the commit-msg hook only, not here (decision 0070).
+# as master does, then, once the emulator job has passed as well, attaches both APKs to a draft
+# GitHub Release with notes generated from the commit subjects (decision 0012), which the owner
+# publishes. Decision 0011 records the choices made here. Commit messages are checked by the
+# commit-msg hook only, not here (decision 0070).
 #
 # Beside the build, the emulator job runs the instrumented tests and scripts/interruptions.sh on an
 # Android emulator it starts itself (decisions 0021 and 0048).
@@ -325,7 +326,7 @@ jobs:
   # drives a recording through the interruptions that end the app's process, on one emulator that
   # this job starts itself rather than through Gradle Managed Devices, so the script drives the same
   # emulator the tests ran on (decisions 0021 and 0048). Independent of the build job, so the two
-  # run side by side.
+  # run side by side; the release job waits for both (decision 0091).
   emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -649,8 +650,14 @@ jobs:
             app/build/emulator/
           if-no-files-found: ignore
 
+  # Needs the emulator job as well as the build job: only that job runs the release build, the one
+  # users install, and drives it through the interruptions (decision 0060), so no draft is made of
+  # a tag whose release build failed them (decision 0091). With no status check of its own
+  # in `if`, the job runs only when both succeeded ("A default status check of success() is applied
+  # unless you include one of these functions", docs.github.com/en/actions/reference/
+  # workflows-and-actions/expressions, read 2026-12-08).
   release:
-    needs: build
+    needs: [build, emulator]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
