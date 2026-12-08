@@ -149,10 +149,19 @@ fun TrendTrace(
             drawPath(path, color, style = stroke)
         }
 
-        // Smaller where the row is too low for one end above the other, so they never change places.
+        // Smaller where the row is too low for one end above the other, so they never change places, and
+        // where an end has more digits than the room kept for them, so it never stands into the trace.
         val margin = scaleMargin(size.height, SCALE_MARGIN.toPx())
-        val lineHeight = textMeasurer.measure(high.toString(), SCALE_STYLE).size.height
-        val style = SCALE_STYLE.copy(fontSize = SCALE_STYLE.fontSize * scaleShrink(size.height, lineHeight.toFloat(), margin))
+        val usualTop = textMeasurer.measure(high.toString(), SCALE_STYLE).size
+        val usualBottom = textMeasurer.measure(low.toString(), SCALE_STYLE).size
+        val shrink = scaleShrink(
+            size.height,
+            usualTop.height.toFloat(),
+            margin,
+            widestEnd = maxOf(usualTop.width, usualBottom.width).toFloat(),
+            room = scaleWidth - 2 * SCALE_MARGIN.toPx(),
+        )
+        val style = SCALE_STYLE.copy(fontSize = SCALE_STYLE.fontSize * shrink)
         val top = textMeasurer.measure(high.toString(), style)
         val bottom = textMeasurer.measure(low.toString(), style)
         val outline = Stroke(width = TEXT_OUTLINE.toPx(), join = StrokeJoin.Round)
@@ -176,8 +185,11 @@ private val SCALE_STYLE = TextStyle(color = MonitorColors.Secondary, fontSize = 
 private val SCALE_MARGIN = 4.dp
 
 /**
- * How much of the right of a row of [signal] its scale takes, in px: room for the most digits it may
- * have, so the trace does not move as the scale changes.
+ * How much of the right of a row of [signal] its scale takes, in px: room for the digits its ends have
+ * but in a rare case, so the trace does not move as the scale changes. An RR end has five digits only
+ * where its automatic range reaches 10,000 ms, as when the values it fits were sent without skin contact
+ * or no ceiling is set; such an end is written smaller to fit (see [scaleShrink]), rather than every RR
+ * row giving up a digit's width of its trace for it.
  */
 @Composable
 private fun rememberScaleWidth(signal: TraceSignal): Float {
@@ -192,9 +204,12 @@ internal fun scaleMargin(height: Float, usual: Float): Float = minOf(usual, heig
 
 /**
  * What to multiply the size of a scale's ends by, so that two lines, each [lineHeight] px at their
- * usual size, stand one above the other within a row [height] px tall, [margin] from its edges.
+ * usual size, stand one above the other within a row [height] px tall, [margin] from its edges, and
+ * the wider end, [widestEnd] px at its usual size, within the [room] px kept for the ends beside the
+ * trace (see [rememberScaleWidth]).
  */
-internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float): Float = ((height - 2 * margin) / (2 * lineHeight)).coerceAtMost(1f)
+internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float, widestEnd: Float = 0f, room: Float = Float.POSITIVE_INFINITY): Float =
+    minOf((height - 2 * margin) / (2 * lineHeight), room / widestEnd, 1f)
 
 /**
  * While a finger is held on the chart, at [heldX] across it, a line there on row [row] of this

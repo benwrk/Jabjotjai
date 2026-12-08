@@ -74,4 +74,22 @@ class MonitorTextTest {
         // Both lines and the margins just fill the row, so the lower starts no higher than the upper ends.
         assertEquals(low, 2 * 30f * shrink + 2 * margin, 0.01f)
     }
+
+    /**
+     * An RR row keeps room for four digits of its scale, and an automatic range of 10,000 ms or more
+     * has an end of five, which stood one digit into the trace. In the monitor's monospaced face each
+     * digit is as wide as the next.
+     */
+    @Test
+    fun aScaleEndWithMoreDigitsThanItsRoomIsWrittenSmallerToFitIt() {
+        val digit = 6f
+        val room = 4 * digit
+        assertEquals(1f, scaleShrink(height = 100f, lineHeight = 14f, margin = 4f, widestEnd = 4 * digit, room = room))
+        val shrink = scaleShrink(height = 100f, lineHeight = 14f, margin = 4f, widestEnd = 5 * digit, room = room)
+        assertEquals(0.8f, shrink, 1e-6f)
+        assertTrue(5 * digit * shrink <= room)
+        // In a row too low for both lines as well, whichever needs the smaller size sets it.
+        assertEquals(16f / 28f, scaleShrink(height = 20f, lineHeight = 14f, margin = 2f, widestEnd = 5 * digit, room = room), 1e-6f)
+        assertEquals(0.8f, scaleShrink(height = 40f, lineHeight = 14f, margin = 4f, widestEnd = 5 * digit, room = room), 1e-6f)
+    }
 }

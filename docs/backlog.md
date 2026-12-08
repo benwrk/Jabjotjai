@@ -271,10 +271,11 @@ as it is (`docs/wont-fix.md`). Still open:
 
 - **The top bar with the beep failing**, whose warning takes room there, has not been seen, since
   the beep cannot be made to fail from outside the app.
-- **An RR scale end of five digits** stands one digit into the trace. It takes an automatic range
-  of 10,000 ms or more, as when values sent without skin contact are shown.
+- **An RR scale end of five digits**, which stood one digit into the trace, is written smaller to fit
+  the room kept for the scale (`docs/spec.md` 0.13 item 78), seen in tests only. It takes an automatic
+  range of 10,000 ms or more, as when values sent without skin contact are shown.
 
-Done when each is settled, and the top bar has been seen with the beep failing.
+Done when the top bar has been seen with the beep failing, and a five-digit RR end on the test phone.
 
 ## See dropouts counted and said stream by stream on the test phone
 
