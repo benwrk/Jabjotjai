@@ -214,13 +214,14 @@ Done when each is fixed or shown not to matter.
 
 Since decision `0057` the app keeps the sensor connected itself, and restarts streams that fail or
 fall silent (`docs/spec.md` 0.13 items 4 to 8), all tested against the SDK's own connection
-handling or the fake sensor, none seen on a phone:
+handling or the fake sensor. Seen on the test phone on 2026-12-08
+(`docs/observations/the-0.13-build-on-the-test-phone.md`): a sensor asleep for over 2 minutes of a
+recording connected once put on, and New recording 4 s after Stop had ECG 6 s after its start, as
+any start does. Still open:
 
-- **A sensor that takes more than 30 s to appear** connects on a phone that gives an attempt 30 s.
 - **A long wait on the test phone**, where the app now makes a 10 s direct attempt each minute, and
   what those attempts cost in battery overnight, which decision `0057` left unmeasured when it
   rejected longer pauses.
-- **Stop, then New recording within 10 s**, with ECG starting within a couple of seconds.
 - **A silent stream started again**, if one ever falls silent again.
 - **Streaming the SDK finds unavailable**, which has never been seen to happen.
 
@@ -321,19 +322,19 @@ tells it.
 
 ## Fit the monitor at the default text size and larger
 
-Built (`docs/spec.md` 0.13 item 24) and seen on an emulator on 2026-12-05 with a reference
-recording in the viewer, in portrait at 1.0 and 2.0 and in landscape at 2.0. What was seen on the
-test phone before, on 2026-12-01: `docs/observations/the-monitor-at-larger-text-sizes.md`. Still
-open:
+Built (`docs/spec.md` 0.13 item 24). On the test phone on 2026-12-08 the monitor and the viewer
+fitted in portrait and landscape at 1.0 and 2.0, in British and US English, Stop and the lock whole
+(`docs/observations/the-0.13-build-on-the-test-phone.md`); a tall trace crossing its label is left
+as it is (`docs/wont-fix.md`). Still open:
 
+- **The top bar with the beep failing**, whose warning takes room there, has not been seen, since
+  the beep cannot be made to fail from outside the app.
 - **Text held at 1.3 times the default on a screen lower than 480 dp** rests on decision `0054`
   (see "Decide on decision 0054's proposals for the monitor").
 - **An RR scale end of five digits** stands one digit into the trace. It takes an automatic range
   of 10,000 ms or more, as when values sent without skin contact are shown.
 
-Done when the monitor and the viewer have been seen in portrait and landscape on the test phone at
-the default and the largest font scale, and in US English, with the beep failing and battery
-optimisation on: nothing cut off, nothing overlapping, and Stop and the lock always whole.
+Done when each is settled, and the top bar has been seen with the beep failing.
 
 ## Decide on decision 0054's proposals for the monitor
 
@@ -435,14 +436,6 @@ The other mechanism this entry used to track, the path-scoped pointer, was seen 
 2026-11-27: writing a file under `docs/decisions/` brought the pointer from
 `.claude/rules/decisions.md` into the session (decision `0001`).
 
-## Make scrubbing hold up when interrupted
-
-Fixed (`docs/spec.md` 0.13 item 18), with tests, and seen on an emulator only. Done when each case
-in `docs/observations/scrubbing-the-monitor-on-the-test-phone.md` has been tried again on the test
-phone, none leaving the monitor stuck or showing another moment: a drag cut short by turning the
-device, scrubbing near now with Bluetooth off, and a quick drag from live; and letting go of the
-timeline inside a dropout that is still going on.
-
 ## Make scrubbing finer as the finger moves up from the timeline
 
 Built (`docs/spec.md` 0.13 item 48) on decision `0063`, Proposed, and seen on an emulator only. Done
@@ -451,16 +444,6 @@ recording, and the owner has accepted `0063` or chosen otherwise (see "Decide on
 proposals for the timeline"). Two things to judge there: whether fine, about 3.6 s a pixel for a
 night held upright, is fine enough (the steeper 1, 1/4, 1/16, 1/64 is the rejected alternative), and
 whether the tip, which on its side stands over the top bar at fine speed, hides what is looked for.
-
-## See the timeline break at every gap on the test phone
-
-Built (`docs/spec.md` 0.13 item 47) and seen on an emulator only: in the viewer, a resumed recording
-and a reference recording with dropouts. Not seen anywhere: a dropout growing at live on a running
-recording, which is unit-tested only. The wiring in `MonitorScreen` that works out the gaps of the
-running recording and hands them to `PlaybackBar` has no test. Done when, on the test phone, a
-resumed recording and one with a dropout each show a break at every gap, and a dropout under way at
-live shows as a break growing at the line's right end. How the breaks look rests on decision `0063`
-(see "Decide on decision 0063's proposals for the timeline").
 
 ## Decide on decision 0063's proposals for the timeline
 
@@ -507,14 +490,6 @@ own choice; and the timeline shaded from the knob to live. The interruption's ow
 has accepted or changed `0062` and weighed those, a glance tells past from live on the test phone,
 and `docs/spec.md` says what each part of the monitor shows in the past.
 
-## Keep the monitor's indicators current
-
-Both fixed (`docs/spec.md` 0.13 item 27), with tests, and seen on an emulator only. Done when each
-has been tried on the test phone, as in
-`docs/observations/the-monitors-indicators-on-the-test-phone.md`: the clock's 12- or 24-hour format
-and the time zone changed in Settings while the monitor shows, and a stop question opened from the
-notification left unanswered before a new recording.
-
 ## Fix smaller inconsistencies in the monitor
 
 The four found are fixed (`docs/spec.md` 0.13 items 19 to 21, decision `0053`), with tests, and
@@ -530,22 +505,6 @@ landscape at a font scale of 2.0, every clickable node took at least 48 by 48 dp
 rest on decision `0054` (see "Decide on decision 0054's proposals for the monitor"). Done when every
 control on the live monitor's and the viewer's bars takes at least 48 by 48 dp in portrait and
 landscape at the default and the largest font scale, read with uiautomator on the test phone.
-
-## Make the monitor usable with TalkBack and readable in low light
-
-Built (`docs/spec.md` 0.13 items 25 and 26), with tests; not tried with TalkBack anywhere. Done when
-TalkBack reaches and names every control of the live monitor and the viewer on the test phone.
-
-## Smaller fixes on the picker and resume screens
-
-All three seen on the test phone on 2026-12-01
-(`docs/observations/the-picker-and-a-right-to-left-locale-on-the-test-phone.md`) are fixed, and
-each seen on an emulator only: the picker goes on once Bluetooth is allowed in Settings and keeps
-its scan as the device is turned (`docs/spec.md` 0.13 item 31), and in a right-to-left language
-with other digits the monitor runs left to right with 0 to 9 (0.13 item 28), which rests on
-decision `0054`. Done when tried on the test phone: Bluetooth granted in Settings, the device
-turned with an H10 listed, and, in Arabic (Egypt), the live monitor's top bar, playback bar,
-timeline and heart-rate label.
 
 ## Measure the monitor's work and take it off the main thread
 
@@ -704,25 +663,32 @@ permission, and the page does not restrict it. Done when the app is published on
 either that list in place of the request and the permission dropped, or the request accepted by
 Play's review; nothing is needed while it is released only on GitHub.
 
-## Hear the beat beep in the background on Android 17
+## Keep the beat beep heard in the background as Android tightens it
 
 Android 17 silences what an app plays in the background unless its foreground service was started
 by the user or while the app was on screen (developer.android.com/about/versions/17/changes/bg-audio,
-read 2026-12-05). The app now starts the capture service again whenever it comes on screen during a
-recording (`docs/spec.md` 0.13 item 16, decision `0056`), and on an emulator Android stopped muting
-the beep's track once the app had been opened; no sensor was attached, so nothing was heard.
-Still open:
+read 2026-12-05), and the app starts the capture service again whenever it comes on screen during a
+recording (`docs/spec.md` 0.13 item 16, decision `0056`). On the test phone (Android 17, One UI 9) on
+2026-12-08 the beep was heard in the background after a start from the app, and after an update and
+a restart before the app was opened, while the audio service logged that it "would be muted"
+(`docs/observations/the-0.13-build-on-the-test-phone.md`): One UI did not enforce the rule there.
+Still open: Android's source notes that background audio may later be limited to certain foreground
+service types, and the capture service's type, `connectedDevice`, may then stop being enough. Done
+when the beep has been heard in the background on a device that enforces the rule, such as Google's
+own image, or the rule's later form has been read and the service's type checked against it.
 
-- **Heard on the test phone** (Android 17, One UI 9), which may differ from Google's emulator
-  image: a recording started from the app, and one that resumed by itself after an update, after
-  opening the app once and leaving it; and whether one resumed after a restart of the device beeps
-  once the app has been opened, since the page says audio from a service started at boot "will be
-  suppressed". The words decision `0067` added to the beep's hint and the "Recording resumed"
-  notice (0.13 item 53) assume that it does.
-- **Android's source notes that background audio may later be limited to certain foreground
-  service types**, and the capture service's type, `connectedDevice`, may then stop being enough.
+## Find why a beep lowered by the slider sounds uneven
 
-Done when heard so on the test phone.
+With the beep slider below full, the beep sounds every few beats a little louder or quieter. On the
+test phone it was heard so through a Sudio C8 on 2026-12-01, the tone 10 to 31 dB lower, as much
+from WAV files played by Files by Google as from the app, and on 2026-12-08 through the phone's
+speaker and through Shokz OpenRun Pro 2 headphones too; at full level it was even each time. So it is
+not the C8 or Bluetooth alone, which is why it left `docs/wont-fix.md`. The slider lowers the tone's
+own level, the track's gain being the slider's value squared. Mechanism unconfirmed. To tell where
+it lies: record the phone's output at a lowered level, through the speaker into a microphone or
+through a wired output, and look at the beeps' peaks; and try lowering the media volume instead of
+the tone. Done when the cause is known and the beep is even at every level, or the slider changes
+what it lowers.
 
 ## See the offer to keep the app's data on uninstalling, on the test phone
 

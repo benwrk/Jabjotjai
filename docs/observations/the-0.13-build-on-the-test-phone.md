@@ -1,8 +1,9 @@
 # The 0.13 build on the test phone
 
-What the backlog's checks on the test phone showed on 2026-12-08, 17:45 to 18:35, on the Galaxy S25
+What the backlog's checks on the test phone showed on 2026-12-08, 17:45 to 19:00, on the Galaxy S25
 (Android 17, One UI 9) with the H10 worn: the debug build of commit `19d26b7`, installed at 17:31,
-and from 18:16 that of `03f0c7c`, whose notice that nothing is received comes after a minute. The
+from 18:16 that of `03f0c7c`, whose notice that nothing is received comes after a minute, and from
+18:53 that of `bb7a5e1`, below. The
 phone was driven over adb (`input`, `uiautomator dump`, `settings`, `cmd`) and read from screenshots,
 which are not kept in the repository, and from the raw files written. Every setting changed was put
 back afterwards.
@@ -77,11 +78,33 @@ back afterwards.
   the monitor, Main's card and the notification, and beeped. Since frames kept coming, the notice
   that nothing is received never came. An H10 shuts down only once off the strap and without a
   connection (`docs/raw-format.md`, "Three clocks"), so while the app holds it, it never does.
+  Decision `0072` followed, tried below.
 - **"Its beep stays silent until the app has been opened"**, in the "Recording resumed" notice
   (decision `0067`), was not true here: the beep played at once.
 - **A beep lowered by the slider sounded uneven** through the speaker and the Shokz alike, every few
   beats louder or quieter; at full level it was even. On 2026-12-01 only the Sudio C8 had been
   tried (`docs/wont-fix.md` until now).
+
+## The strap off again, with the build that goes by skin contact
+
+With the build of `bb7a5e1` (decision `0072`), installed at 18:53:40, a recording from 18:54:02,
+segment `20261208T115402Z-9553`, the H10 unclipped at about 18:55:01 and clipped back on at about
+18:59:22:
+
+- **The H10 reported the loss of contact about 10 s late.** From 18:55:01 to 18:55:10 every ECG
+  sample was 19,597 µV, its ceiling, while its `hr` records still said contact, repeating 79 bpm.
+  From 18:55:11 they said no contact, and the ECG fell off the ceiling into noise of 8 to 15 mV peak
+  to peak, 6 to 10 times the ECG's own, from 18:55:17: the jump the owner saw on the monitor, scaled
+  by its automatic gain.
+- **The screens went by the contact reported**: from 18:55:17 the monitor read "No skin contact" and
+  "No heart rate", and the notification "— bpm · Connected"; "No skin contact since 18:55" came at
+  18:56:17 and went when contact returned, at 18:59:29.
+- **The H10 also took time to recover.** Contact was reported again at 18:59:23. The ECG swung
+  between both ends of its range until 18:59:25 and was clean from 18:59:26, but the H10's heart rate
+  stayed at 148 bpm, its intervals giving about 80, until 18:59:36, and was 87 by 18:59:41, so the
+  monitor showed 148 for 13 s; its first intervals were 270, 2144, 1541 and 4739 ms, until 18:59:32.
+- **Once, at 18:57:03, the monitor read "Skin contact" and "Heart rate 79"** while the file had no
+  contact and 133 bpm at that second; one reading of the accessibility tree, not explained.
 
 ## Not done
 

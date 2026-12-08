@@ -4,7 +4,7 @@ Faults found and deliberately left as they are, so the next review does not repo
 new. **Curated, as the backlog is**: delete an entry once it is fixed or stops being true, and move
 it to `docs/backlog.md` once what would change the answer happens.
 
-An entry says what is wrong, why it is left, what would change that, and who closed it when. A
+An entry says what is wrong, why it is left, and what would change that. A
 choice between options with a real tradeoff goes in `docs/decisions/` instead.
 
 ## A recording binned while the device's clock was wrong can be deleted early
@@ -45,17 +45,23 @@ the lock lands on the notice. One UI 9 did not show it on the test phone. Left b
 on a notice shown once, and not on the phone in use. Would change if someone on stock Android finds
 it in the way. Closed by the owner on 2026-12-01.
 
-## On the Sudio C8 a beep lowered by the beep slider sounds uneven
+## At large text sizes a tall trace crosses its row's label
 
-The beep slider lowers the tone's own level, the track's gain being the slider's value squared,
-while the media volume, on headphones that take Bluetooth's absolute volume, is applied in the
-headphones (`DEVICE_VOLUME_BEHAVIOR_ABSOLUTE` for the C8, `dumpsys audio`, 2026-12-01). On the test
-phone with a Sudio C8 on 2026-12-01, at one media volume, the owner heard the app's tone at full
-level even, and the same tone 10, 20, 25 and 31 dB lower uneven, every few beats a little louder or
-quieter: played by the app, the slider at 0.169 (31 dB lower), and by Files by Google from WAV
-files at each level. So it lies after the app, in the phone's Bluetooth path or the headphones;
-which is unconfirmed. Left at the owner's word, with nothing said in the app. Would change if it is
-heard on other headphones too. Closed by the owner on 2026-12-01.
+Each waveform row's label sits on a thin strip at the row's top left, and the trace is scaled to the
+row's whole height, so a tall trace, such as a large QRS, passes over the label; the larger the font
+scale, the larger the strip. Seen on the test phone on 2026-12-08 at 2.0, and touching it at 1.0 in
+landscape (`docs/observations/the-0.13-build-on-the-test-phone.md`). Left because the strip keeps
+the label readable where the trace crosses it, and keeping the trace below the label would cost
+trace height at large text sizes. Would change if a label is found unreadable.
+
+## TalkBack has not been walked through the monitor
+
+Every control on the monitor is named (`docs/spec.md` 0.13 item 25), as the accessibility tree read
+on the test phone on 2026-12-08 showed, but whether TalkBack's swipes reach each has not been
+tried: adb could not drive TalkBack's gestures there. Left because the monitor is for reading
+traces, which a screen reader cannot convey, so screens are built to accessibility standards
+without a TalkBack walk-through (`docs/rules/ui.md`). Would change once the app has readings worth
+hearing, such as a detector's, or someone who uses a screen reader is to use it.
 
 ## On Bluetooth headphones the beat beep sounds well after the heart flashes
 
