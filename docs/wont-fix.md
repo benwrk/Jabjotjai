@@ -98,6 +98,20 @@ so a hole shows as a jump in it, and finding one is analysis, not the writer's t
 arrival on that same thread, so a stream it has not heard from for 10 s is written as
 `stream_silent` while the capture thread runs. Would change if frames are ever found lost this way.
 
+## CI's emulator job keeps a withdrawn emulator or system image until a higher revision comes
+
+The emulator job restores the newest cache entry saved for its system image, and sdkmanager replaces
+an installed package only when its repository offers a higher revision (`.github/workflows/ci.yml`, by
+the step that restores it; decision `0048`). So a revision Google withdraws, or an image it publishes
+again under the same revision, stays in the job until Google publishes a higher one or someone deletes
+the entry by hand, in the repository's Actions caches. Every run restores the entry, so GitHub's removal
+of an entry not accessed for 7 days does not reach it, if a restore counts as an access, which GitHub's
+page on caching does not define. Left because neither has been seen, and the job would still run
+whatever it restored, as it ran before Google changed it; keying the entry by the revisions the
+repository offers would mean asking sdkmanager for them before the restore. Would change if a run is
+found on a revision Google has withdrawn or replaced, or on one that fails where a fresh install passes.
+Found by a review of the workflow, traced from it and from the SDK tools' repository library, not seen.
+
 ## No real low-end phone is tried
 
 A recording has run only on the test phone, a flagship (Galaxy S25), and on emulators. Whether one holds
