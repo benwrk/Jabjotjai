@@ -740,3 +740,21 @@ detectors kept out of `MonitorModel`.
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in, and that each is worked out once per segment, from its first line,
 by one writer.
+
+## Decide what the app works out from the H10's own data first
+
+Ideas, not decided: what the app could work out from what the H10 records alone, before any other
+source (`docs/spec.md`, "Later", has the detectors, DFA alpha1, heart-rate recovery, drift against pace
+and running dynamics already). Our own beats from the ECG come first, since the sensor's own detection
+misses beats in movement and noise (`docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md`)
+and every measure below is built on beats:
+
+- **Measures of the night**: the lowest heart rate and heart-rate variability (RMSSD) through sleep, and
+  their trend from night to night, leaving out time without skin contact.
+- **Breathing rate** at rest and asleep, from the ECG and from the chest's movement.
+- **Sleep from the accelerometer**: position and movement through the night.
+- **Time in heart-rate zones and a training load** for each recording; how the zones' bounds are set is
+  open.
+
+Each needs the time base for derived output settled first (above, and decision `0108`). Done when the
+owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
