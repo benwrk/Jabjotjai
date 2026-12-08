@@ -1,9 +1,9 @@
 # Ideas
 
 What the app might do that has not been chosen: neither what a version must do, which is in
-`docs/spec.md`, nor work known to be outstanding, which is in `docs/backlog.md`. None is scheduled.
-**Curated, not accumulated**, as the backlog is: delete an idea that stops being wanted (git keeps
-the history), so every idea here is still open.
+`docs/spec.md`, nor work known to be outstanding, which is in `docs/backlog.md` (decision `0109`).
+None is scheduled. **Curated, not accumulated**, as the backlog is: delete an idea that stops being
+wanted (git keeps the history), so every idea here is still open.
 
 Each idea says what it is; under **Settled**, what a decision has already settled about it, if
 anything; under **Open**, what has to be decided or settled before it becomes work; and under
