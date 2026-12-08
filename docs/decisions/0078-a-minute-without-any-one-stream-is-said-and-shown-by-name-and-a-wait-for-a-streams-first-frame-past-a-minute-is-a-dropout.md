@@ -11,6 +11,7 @@ date: 2026-12-08
 
 Amends: `0052`, `0064`, `0071`
 Resolves: `0064`
+Amended by: `0095`
 
 ## Context
 

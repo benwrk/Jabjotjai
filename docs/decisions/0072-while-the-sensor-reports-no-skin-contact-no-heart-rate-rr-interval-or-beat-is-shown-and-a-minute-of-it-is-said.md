@@ -10,6 +10,7 @@ date: 2026-12-08
 # 0072 — While the sensor reports no skin contact, no heart rate, RR interval or beat is shown, and a minute of it is said
 
 Amends: `0052`, `0071`
+Amended by: `0095`
 
 ## Context
 

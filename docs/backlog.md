@@ -197,7 +197,8 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
   (or off) while it shows leaves it saying the old cause until something is received, as it already
   does for whether the sensor is connected. So does the notice of no skin contact through a dropout,
   or Bluetooth turned off, that follows it (decision `0072`). Saying the new cause in place would
-  need the notice posted again with `setOnlyAlertOnce`, and only while it is still shown.
+  need the notice posted again with `setOnlyAlertOnce`, and only while it is still shown, as it is
+  already said again when the streams missing change (decision `0095`).
 - **Main's "You won't be told if a recording stops"**, shown while notices are off, does not say
   that the notices that nothing is received, or that there is no skin contact, are lost too.
 

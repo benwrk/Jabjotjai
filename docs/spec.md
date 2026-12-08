@@ -1058,7 +1058,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
       "No skin contact since 18:17", "The sensor reports no skin contact. Put the strap on, electrodes
       moistened, or stop the recording." It goes once contact returns, or the recording ends. Of the
       two notices, the one whose cause began first is said, and it keeps its words until neither
-      holds.
+      holds. (It is said again in other words as the streams missing change since item 65.)
     - In the running recording's past and in the viewer, the monitor follows the contact of the
       moment shown.
 
@@ -1086,7 +1086,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
       segment's start, is said in the heard notice, naming it: "No ECG since 18:55", "Still recording
       motion and heart rate. Check the sensor, or stop the recording." With all three, it is item 1's
       notice that nothing is received. One notice is said at a time, the one whose cause began first,
-      and it keeps its words until none holds (item 55).
+      and it keeps its words until none holds (item 55). (It is said again in other words as the
+      streams missing change since item 65.)
     - While it lasts, the monitor at live says it across its chart, Main's card on its line of what
       the recording lost and the notification on its second line before its readings, each in the
       notice's words: "No ECG since 18:55", or "Nothing recorded since 18:55" for all three. Not while
@@ -1157,6 +1158,19 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 
     Tested with the fake sensor, whose test makes every write of the raw file fail, and on the JVM; a
     write was never made to fail during a real recording.
+65. **The notice of missing streams is said again in other words as they change** (decision `0095`),
+    in place of items 55's and 59's notice, which kept its words until no cause held and could go on
+    saying that a stream lost since was still recorded. Nothing received counts as every stream
+    missing, and no skin contact as none.
+    - A stream gone as well is heard: "No ECG or heart rate since 18:57" where it said "No ECG since
+      18:55", or that a stream is missing where it said no skin contact. A notice the user swiped away
+      comes back for it.
+    - A stream back is said silently, and only while the notice still shows: "No ECG since 18:55" where
+      it named heart rate too, or "No motion or heart rate since 18:55" where nothing was received.
+    - Whether the sensor is connected, and whether Bluetooth is on, keep the words the notice was
+      posted with, as before.
+
+    Seen in tests on the JVM and on an API 37 emulator.
 
 ## Later
 
