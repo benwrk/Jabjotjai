@@ -438,21 +438,25 @@ own choice; and the timeline shaded from the knob to live. The interruption's ow
 has accepted or changed `0062` and weighed those, a glance tells past from live on the test phone,
 and `docs/spec.md` says what each part of the monitor shows in the past.
 
-## Fix smaller inconsistencies in the monitor
+## Find why the ECG's gain changes within a gap at live but not when it is replayed
 
-The four found are fixed (`docs/spec.md` 0.13 items 19 to 21, decision `0053`), with tests, and
-seen on an emulator only. Done when a waveform row has been watched playing through a gap on the
-test phone, at live and in the past, and the monitor opened there with a trace of five rows draws
-at once.
+Seen on the test phone with the 0.13 build: at live, about 7 s into a gap, the ECG row's automatic
+gain went from ×0.25 to ×0.5, and the trace already drawn before the gap was drawn again at double
+the height. Replaying the same gap, the gain did not change. The same moment should be drawn at the
+same gain, live or replayed. Mechanism unconfirmed. A lead, not a finding: `AutoScale` takes a larger
+step once one has fitted for 8 s (`RAISE_AFTER_NS`), judged from the last 8 s of samples by each
+trace's own newest, and is updated by the screen's own clock, so what it is given during a gap may
+differ between a trace that stops growing at live and one read up to a playhead. Done when the cause
+is known and a gap is drawn at the same gain at live and replayed, with a test.
 
-## Give every control on the monitor's playback bar a 48 dp target
+## Find why the first ECG after a reconnection starts far above the baseline
 
-Built (`docs/spec.md` 0.13 item 23): on an emulator, with a reference recording in the viewer in
-landscape at a font scale of 2.0, every clickable node took at least 48 by 48 dp (uiautomator,
-2026-12-05). Sharing a target between neighbouring icons, and the timeline's reach over the chart,
-rest on decision `0054` (see "Decide on decision 0054's proposals for the monitor"). Done when every
-control on the live monitor's and the viewer's bars takes at least 48 by 48 dp in portrait and
-landscape at the default and the largest font scale, read with uiautomator on the test phone.
+Seen on the test phone with the 0.13 build: after a reconnection, the ECG's first samples start far
+above the baseline and settle onto it over about 1.5 s. The monitor draws that stretch clipped, as a
+white line along the top edge of the ECG row, through the row's label (`MonitorColors.Clipped`).
+Mechanism unconfirmed: it may be the sensor settling as its stream starts again. Done when the
+samples of such a stretch have been read from a kept recording's raw file, it is known whether the
+sensor sends them so, and whether the monitor should draw that stretch differently has been decided.
 
 ## Measure the monitor's work and take it off the main thread
 
