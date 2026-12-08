@@ -5,7 +5,11 @@ import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import java.util.TimeZone
 import kotlin.time.Duration.Companion.milliseconds
@@ -21,14 +25,24 @@ internal data class TimeSettings(val is24Hour: Boolean, val timeZone: String) {
     }
 }
 
-/** The device's [TimeSettings], looked at again every second for as long as what shows them does. */
+/**
+ * The device's [TimeSettings], looked at again every second while the screen is started, for as long
+ * as what shows them does. Nothing is read for the monitor while it is not on screen (`docs/spec.md`
+ * 0.13 item 22), so with the app in the background they are not looked at, and coming back looks
+ * again at once.
+ */
 @Composable
 internal fun rememberTimeSettings(): TimeSettings {
     val context = LocalContext.current
-    val settings by produceState(TimeSettings.now(context), context) {
-        while (true) {
-            value = TimeSettings.now(context)
-            delay(1_000.milliseconds)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    // The first value, read once: as an argument it was read again at every recomposition.
+    val initial = remember(context) { TimeSettings.now(context) }
+    val settings by produceState(initial, context, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = TimeSettings.now(context)
+                delay(1_000.milliseconds)
+            }
         }
     }
     return settings
