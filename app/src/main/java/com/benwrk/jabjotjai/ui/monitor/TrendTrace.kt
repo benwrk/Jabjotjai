@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.ChartTrace
+import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendReading
@@ -200,8 +201,9 @@ internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float): Float
  * heart-rate or RR [trace] and the value of [trends] nearest it, followed by [unit], with the time it
  * was received in the device's time format; moving the finger moves both, and lifting it takes them
  * away. Where no value drawn is near the finger, the row says no contact if one it leaves out for
- * that is, gap if its line is broken there, and otherwise gives only the time (see `trendReadingAt`).
- * [wallMsAt] turns a time on the device's monotonic clock into wall-clock time.
+ * that is, interruption if one of [interruptions] covers that time (decision `0086`), gap if its line is
+ * otherwise broken there, and otherwise gives only the time (see `trendReadingAt`). [wallMsAt] turns a
+ * time on the device's monotonic clock into wall-clock time.
  *
  * Over the scale, at the row's right, the finger reads the trace's right edge.
  *
@@ -218,6 +220,7 @@ fun TrendReadout(
     unit: String,
     filter: TrendFilter,
     wallMsAt: (Long) -> Long?,
+    interruptions: () -> List<TimelineGap>,
     color: Color,
     description: String,
     modifier: Modifier = Modifier,
@@ -225,6 +228,7 @@ fun TrendReadout(
     val textMeasurer = rememberTextMeasurer()
     val timeFormat = rememberReadoutTimeFormat(milliseconds = false)
     val withValue = stringResource(R.string.monitor_trend_readout)
+    val inInterruptionText = stringResource(R.string.monitor_readout_interruption)
     val inGapText = stringResource(R.string.monitor_readout_gap)
     val noContactText = stringResource(R.string.monitor_readout_no_contact)
     val timeOnly = stringResource(R.string.monitor_readout_time)
@@ -250,8 +254,12 @@ fun TrendReadout(
             // The root locale writes the value in the digits 0 to 9, as the rest of the monitor does (see MonitorText).
             is TrendReading.Value -> String.format(Locale.ROOT, withValue, reading.point.value, unit, time)
             is TrendReading.NoContact -> String.format(noContactText, time)
-            TrendReading.Break -> String.format(inGapText, time)
-            TrendReading.TimeOnly -> String.format(timeOnly, time)
+            TrendReading.Break, TrendReading.TimeOnly -> when {
+                // The line breaks at the end of the segment before one, so the break is said for what it is.
+                interruptions().any { t in it } -> String.format(inInterruptionText, time)
+                reading == TrendReading.Break -> String.format(inGapText, time)
+                else -> String.format(timeOnly, time)
+            }
         }
     }
 

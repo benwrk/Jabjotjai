@@ -71,6 +71,7 @@ class MonitorLanguageTest {
                             frameClock = frameClock,
                             playheadNs = 0L,
                             shownWallMs = null,
+                            interrupted = false,
                             beepError = null,
                             onStop = {},
                             locked = false,

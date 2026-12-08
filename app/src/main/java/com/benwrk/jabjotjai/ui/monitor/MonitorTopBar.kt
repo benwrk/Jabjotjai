@@ -90,6 +90,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   how many dropouts have begun by then
  * @param shownWallMs the wall-clock time of the moment shown, or null at live, where the clock is the
  *   device's own
+ * @param interrupted whether the moment shown lies in an interruption between two segments, when the
+ *   connection is said to be interrupted rather than as the segment before it left it (decision `0086`)
  * @param beepError why the beat beep stopped, or null while it works or is off
  * @param onStop stops the running recording; null for a finished one, which shows no Stop
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
@@ -102,6 +104,7 @@ fun MonitorTopBar(
     frameClock: State<Long>,
     playheadNs: Long,
     shownWallMs: Long?,
+    interrupted: Boolean,
     beepError: String?,
     onStop: (() -> Unit)?,
     locked: Boolean,
@@ -115,7 +118,7 @@ fun MonitorTopBar(
     Layout(
         content = {
             // One node for each of TopBarPart, in its order, though a part may hold nothing.
-            Box { SensorLabel(sensorId, sensorName, snapshot.connection) }
+            Box { SensorLabel(sensorId, sensorName, snapshot.connection, interrupted) }
             Box { ShownClock(device.value, shownWallMs) }
             Box { beepError?.let { BeepWarning(it) } }
             VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.dropoutsAt(playheadNs), heartRate?.lastRrMsToShow)
@@ -278,16 +281,22 @@ private val TOP_BAR_GROUP_GAP = 32.dp
 /** Between Stop's target and the lock's, whose circles stand further apart. */
 private val CONTROL_GAP = 8.dp
 
-/** The sensor's id, without the model name every sensor shares, which its tip gives; and its connection as an icon. */
+/**
+ * The sensor's id, without the model name every sensor shares, which its tip gives; and its connection as
+ * an icon. While [interrupted], between two segments, the icon is the one Disconnected shows, in the faint
+ * grey that stands back from the rest, and its tip in the secondary grey a tip can be read in: not an
+ * alarm, since the app was stopped, not the sensor lost (decision `0086`).
+ */
 @Composable
-private fun SensorLabel(sensorId: String, sensorName: String, connection: String?) {
-    val (icon, color, state) = when (connection) {
-        RawEvents.CONNECTED -> Triple(R.drawable.ic_link_connected, MonitorColors.Ecg, R.string.monitor_connected)
-        RawEvents.CONNECTING -> Triple(R.drawable.ic_link_searching, MonitorColors.Warning, R.string.monitor_connecting)
-        RawEvents.DISCONNECTED -> Triple(R.drawable.ic_link_lost, MonitorColors.Alarm, R.string.monitor_disconnected)
+private fun SensorLabel(sensorId: String, sensorName: String, connection: String?, interrupted: Boolean) {
+    val (icon, color, state) = when {
+        interrupted -> Triple(R.drawable.ic_link_lost, MonitorColors.Faint, R.string.monitor_interrupted)
+        connection == RawEvents.CONNECTED -> Triple(R.drawable.ic_link_connected, MonitorColors.Ecg, R.string.monitor_connected)
+        connection == RawEvents.CONNECTING -> Triple(R.drawable.ic_link_searching, MonitorColors.Warning, R.string.monitor_connecting)
+        connection == RawEvents.DISCONNECTED -> Triple(R.drawable.ic_link_lost, MonitorColors.Alarm, R.string.monitor_disconnected)
         else -> Triple(R.drawable.ic_link_searching, MonitorColors.Warning, R.string.monitor_waiting)
     }
-    WithTip(lines(sensorName, stringResource(state)), tint = color) {
+    WithTip(lines(sensorName, stringResource(state)), tint = if (interrupted) MonitorColors.Secondary else color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_sensor), contentDescription = null, tint = MonitorColors.Text, modifier = Modifier.size(18.dp))
             Text(

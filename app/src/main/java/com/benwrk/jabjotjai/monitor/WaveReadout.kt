@@ -51,7 +51,10 @@ fun inGap(gaps: List<SensorGap>, tNs: Long): Boolean = gaps.any { tNs > it.fromT
  * for the sweep, by the frame that arrived soonest after its last sample (see [ArrivalDelay]), and
  * the device's monotonic clock on its wall clock as the header's stamp places it.
  */
-fun sensorWallMs(tNs: Long, timing: FrameTiming, start: Stamp): Long {
-    val monoNs = tNs + (timing.receivedMonoNs - timing.lastSampleTNs)
-    return start.wallMs + Math.floorDiv(monoNs - start.monoNs, 1_000_000L)
-}
+fun sensorWallMs(tNs: Long, timing: FrameTiming, start: Stamp): Long = start.wallMs + Math.floorDiv(sensorMonoNs(tNs, timing) - start.monoNs, 1_000_000L)
+
+/**
+ * [tNs] on the sensor's clock placed on the device's monotonic clock as [timing] places it for the sweep,
+ * by the frame that arrived soonest after its last sample: where the timeline's gaps and interruptions are.
+ */
+fun sensorMonoNs(tNs: Long, timing: FrameTiming): Long = tNs + (timing.receivedMonoNs - timing.lastSampleTNs)

@@ -32,6 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.HeartRate
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.raw.RawEvents
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,6 +84,7 @@ class MonitorTopBarTest {
     private var width by mutableStateOf(411.dp)
     private var fontScale by mutableStateOf(1f)
     private var shownWallMs by mutableStateOf<Long?>(null)
+    private var interrupted by mutableStateOf(false)
 
     /** The moment the bar shows, at a playhead of 0. */
     private val vitals = mutableStateOf(MonitorSnapshot.EMPTY)
@@ -107,6 +109,7 @@ class MonitorTopBarTest {
                         frameClock = frameClock,
                         playheadNs = 0L,
                         shownWallMs = shownWallMs,
+                        interrupted = interrupted,
                         beepError = "no audio track",
                         onStop = {},
                         locked = false,
@@ -233,6 +236,22 @@ class MonitorTopBarTest {
         assertEquals("without contact: no 167 bpm, no 690 ms, a dash", listOf(0, 0, 1), listOf(heard(heartRate), heard(rr), heard(noRr)))
         assertEquals(1, heard(context.getString(R.string.spoken_heart_rate_none)))
         assertEquals(1, heard(context.getString(R.string.monitor_contact_none)))
+    }
+
+    /**
+     * Over an interruption between two segments the connection is said to be interrupted, whatever the
+     * segment before it left it as (decision `0086`). It used to say that segment's last state, here
+     * Connected, though nothing was connected then.
+     */
+    @Test
+    fun overAnInterruptionTheConnectionIsInterruptedRatherThanTheLastStateBeforeIt() {
+        vitals.value = MonitorSnapshot.EMPTY.copy(connection = RawEvents.CONNECTED)
+        show(1000.dp)
+        fun heard(state: Int) = rule.onAllNodesWithContentDescription(context.getString(state), substring = true).fetchSemanticsNodes().size
+        assertEquals("before it", listOf(1, 0), listOf(heard(R.string.monitor_connected), heard(R.string.monitor_interrupted)))
+        interrupted = true
+        rule.waitForIdle()
+        assertEquals("over it", listOf(0, 1), listOf(heard(R.string.monitor_connected), heard(R.string.monitor_interrupted)))
     }
 
     /** Neither was marked as a button, though a tap on each does what it says: both are a tip's anchor (`WithTip`). */

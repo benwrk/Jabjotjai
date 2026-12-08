@@ -15,11 +15,13 @@ import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
+import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.TraceDisplay
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
+import com.benwrk.jabjotjai.monitor.TrendSpan
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.Sensor
@@ -66,7 +68,7 @@ class ChartReadoutTest {
     private val now = mutableLongStateOf(101 * s)
     private val heldX = mutableStateOf<Float?>(null)
 
-    private fun showGraph(trace: TraceSnapshot, gaps: List<SensorGap> = emptyList()): Float {
+    private fun showGraph(trace: TraceSnapshot, gaps: List<SensorGap> = emptyList(), interruptions: List<TimelineGap> = emptyList()): Float {
         val snapshot = mutableStateOf(MonitorSnapshot.EMPTY.copy(header = header, ecg = trace, ecgTiming = timing, ecgGaps = gaps))
         val widthPx = with(compose.density) { GRAPH_WIDTH.toPx() }
         compose.setContent {
@@ -77,6 +79,7 @@ class ChartReadoutTest {
                 channels = listOf(WaveChannel(name = null) { it.ecg }),
                 timing = { it.ecgTiming },
                 gaps = { it.ecgGaps },
+                interruptions = { interruptions },
                 unit = "µV",
                 // 100 mm across, so at 25 mm/s the graph shows 4 s, from 4 s to the cursor at 8 s.
                 pxPerMm = widthPx / 100f,
@@ -121,6 +124,61 @@ class ChartReadoutTest {
     }
 
     /**
+     * Between two segments, where the app was stopped, the graph says interruption (decision `0086`). It
+     * used to give only the time there, since no gap is recorded for it.
+     */
+    @Test
+    fun insideAnInterruptionTheGraphSaysInterruption() {
+        // No samples from 5.5 s to 6.5 s on the sensor's clock, which the timing places at 97.5 to 98.5 s
+        // on the device's, between two segments; the finger is at 6 s.
+        val width = showGraph(ecg(skip = 5_510_000_000L..6_490_000_000L), interruptions = listOf(TimelineGap(97_500_000_000L, 98_500_000_000L)))
+        heldX.value = width / 2
+        compose.onNode(hasContentDescription("interruption", substring = true)).assertExists()
+        compose.onAllNodes(hasContentDescription("µV", substring = true)).assertCountEquals(0)
+        // Beside it, where there are samples, they are read as before.
+        heldX.value = width / 4
+        compose.onNode(hasContentDescription("500 µV", substring = true)).assertExists()
+    }
+
+    /**
+     * A heart-rate row's line breaks at the end of the segment before an interruption, where it said gap;
+     * over the interruption it says interruption, as the waveform rows do (decision `0086`).
+     */
+    @Test
+    fun aHeartRateRowSaysInterruptionOverOneAndGapOverAnyOtherBreak() {
+        // 72 bpm once a second for 20 s, a break as that segment ends, then from 45 s to the minute.
+        val times = (0L..19L).map { it * s } + 19_500_000_000L + (45L..59L).map { it * s }
+        val values = times.map { if (it == 19_500_000_000L) TrendSnapshot.BREAK else 72 }
+        val heartRate = TrendSnapshot(times.toLongArray(), values.toIntArray(), BooleanArray(times.size) { true }, times.size)
+        val interruptions = mutableStateOf(listOf(TimelineGap(19_500_000_000L, 45 * s)))
+        val atMinute = mutableLongStateOf(60 * s)
+        compose.setContent {
+            TrendReadout(
+                trends = { listOf(heartRate) },
+                nowMonoNs = atMinute,
+                heldX = heldX,
+                // A minute across, scrolling, so the row runs from 0 s at its left to 60 s at its right.
+                trace = ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_1),
+                row = 0,
+                unit = "bpm",
+                filter = TrendFilter(),
+                wallMsAt = { it / 1_000_000 },
+                interruptions = { interruptions.value },
+                color = Color.Green,
+                description = "Heart rate chart",
+                modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),
+            )
+        }
+        // Halfway across, about 30 s in, whatever room the scale takes at the row's right.
+        heldX.value = with(compose.density) { GRAPH_WIDTH.toPx() } / 2
+        compose.onNode(hasContentDescription("interruption", substring = true)).assertExists()
+        // The same break, were it a dropout, is a gap.
+        interruptions.value = emptyList()
+        compose.onNode(hasContentDescription("gap", substring = true)).assertExists()
+        compose.onAllNodes(hasContentDescription("interruption", substring = true)).assertCountEquals(0)
+    }
+
+    /**
      * Set to a language written in other digits, the app's process formats in them wherever it is not
      * told otherwise, as the playback bar's times were on the test phone in Arabic (Egypt) on 2026-12-01.
      */
@@ -145,6 +203,7 @@ class ChartReadoutTest {
                     unit = "bpm",
                     filter = TrendFilter(),
                     wallMsAt = { it / 1_000_000 },
+                    interruptions = { emptyList() },
                     color = Color.Green,
                     description = "Heart rate chart",
                     modifier = Modifier.width(GRAPH_WIDTH).height(100.dp),

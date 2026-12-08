@@ -88,6 +88,7 @@ import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.ScaleLadder
 import com.benwrk.jabjotjai.monitor.SweepSpeed
+import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.TimelineSegment
 import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
@@ -96,6 +97,8 @@ import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.heartRateFilter
+import com.benwrk.jabjotjai.monitor.interruptions
+import com.benwrk.jabjotjai.monitor.interruptionsBetween
 import com.benwrk.jabjotjai.monitor.missingAt
 import com.benwrk.jabjotjai.monitor.onTimeline
 import com.benwrk.jabjotjai.monitor.positionNs
@@ -241,7 +244,8 @@ private fun Monitor(
     // result for another.
     val earlierTrends = viewModel.earlierTrends.collectAsStateWithLifecycle()
     val earlier = remember(segment) { derivedStateOf { earlierTrends.value.takeIf { it.segment == segment } ?: EarlierTrends.None } }
-    val viewing = viewModel.viewing.collectAsStateWithLifecycle().value?.takeIf { it.recording.id == viewed?.id }
+    val viewingState = viewModel.viewing.collectAsStateWithLifecycle()
+    val viewing = viewingState.value?.takeIf { it.recording.id == viewed?.id }
     // The whole recording's start, once its earlier segments are read; until then, this segment's.
     // A finished recording's, only once all its segments are read: until then nothing moves.
     val captureStartNs = if (finished) {
@@ -268,9 +272,21 @@ private fun Monitor(
             timelineGaps(startNs, timelineEndNs, read + listOfNotNull(running))
         }.orEmpty()
     }
+    // Where the app was stopped between two of its segments, which the top bar and the readings under a
+    // finger say (decision 0086): a finished recording's once its segments are read, and the running
+    // one's between the earlier segments read and the one being written. On the clock of the moment shown.
+    val interruptions = remember(finished, viewed?.id, segment) {
+        derivedStateOf {
+            if (finished) {
+                viewingState.value?.takeIf { it.recording.id == viewed.id }?.interruptions().orEmpty()
+            } else {
+                interruptionsBetween((earlier.value as? EarlierTrends.Read)?.segments.orEmpty(), live.value.snapshot.header)
+            }
+        }
+    }
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
-    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast) }
+    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast, interruptions) }
     val playheadAtSecond = shownPlayback.value.positionNs(secondsClock.value)
     // The wall-clock time of the moment shown, for the clock and the banner; none at live, where the
     // clock is the device's own. Placed by the header of the segment whose clock the times are on.
@@ -319,6 +335,7 @@ private fun Monitor(
                             frameClock = displayClock,
                             playheadNs = playheadAtSecond,
                             shownWallMs = shownWallMs,
+                            interrupted = interruptions.value.any { playheadAtSecond in it },
                             beepError = if (finished) null else beepError,
                             onStop = onStop,
                             locked = locked,
@@ -480,6 +497,8 @@ private class Bands(
     val finished: Boolean,
     /** Whether the running recording's past is shown, which the traces draw in muted colours (decision `0062`). */
     val inPast: State<Boolean>,
+    /** The interruptions between the recording's segments, which the readings under a finger say (decision `0086`). */
+    val interruptions: State<List<TimelineGap>>,
 ) {
     /** [signal]'s colour as the traces draw it: muted while the running recording's past is shown. */
     fun color(signal: Color): Color = if (inPast.value) MonitorColors.past(signal) else signal
@@ -589,6 +608,7 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
                 channels = listOf(WaveChannel(name = null) { it.ecg }),
                 timing = { it.ecgTiming },
                 gaps = { it.ecgGaps },
+                interruptions = { bands.interruptions.value },
                 unit = stringResource(R.string.monitor_uv),
                 pxPerMm = bands.pxPerMm,
                 mmPerSecond = { trace.speed.mmPerSecond },
@@ -649,6 +669,7 @@ private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, 
                 channels = axes.map { WaveChannel(it.name, it.trace) },
                 timing = { it.accTiming },
                 gaps = { it.accGaps },
+                interruptions = { bands.interruptions.value },
                 unit = stringResource(R.string.monitor_mg),
                 pxPerMm = bands.pxPerMm,
                 mmPerSecond = { trace.speed.mmPerSecond },
@@ -971,6 +992,7 @@ private fun TrendBand(
                 unit,
                 filter,
                 wallMsAt = { monoNs -> bands.trends.value.header?.let { wallMsAt(it, monoNs) } },
+                interruptions = { bands.interruptions.value },
                 color = color,
                 description = rowDescription(trace, row),
                 modifier = Modifier.fillMaxSize(),

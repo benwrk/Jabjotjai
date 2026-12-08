@@ -35,11 +35,13 @@ import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.Sweep
+import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.TraceDisplay
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.monitor.inGap
 import com.benwrk.jabjotjai.monitor.nearestSample
+import com.benwrk.jabjotjai.monitor.sensorMonoNs
 import com.benwrk.jabjotjai.monitor.sensorWallMs
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -108,8 +110,9 @@ internal class WaveChannel(val name: String?, val trace: (MonitorSnapshot) -> Tr
  * the trace draws there, as [SweepTrace] places samples: from [timing] and [nowMonoNs], at
  * [mmPerSecond] across a row [pxPerMm] to the millimetre, folded across its [rows] rows, sweeping or
  * scrolling as [display] says. A sample is shown only within [READOUT_REACH] of the finger, so
- * nothing is read across a gap; where there is none, the row says gap if one of [gaps] covers that
- * time, and otherwise gives only the time.
+ * nothing is read across a gap; where there is none, the row says interruption if one of
+ * [interruptions], on the device's monotonic clock, covers that time (decision `0086`), gap if one of
+ * [gaps] does, and otherwise gives only the time.
  *
  * The text is also the row's content description while the finger is held, so a test and a screen
  * reader can read it (decision `0021`); otherwise that is [description], what the row shows. The text
@@ -125,6 +128,7 @@ internal fun WaveReadout(
     channels: List<WaveChannel>,
     timing: (MonitorSnapshot) -> FrameTiming?,
     gaps: (MonitorSnapshot) -> List<SensorGap>,
+    interruptions: () -> List<TimelineGap>,
     unit: String,
     pxPerMm: Float,
     mmPerSecond: () -> Float,
@@ -138,6 +142,7 @@ internal fun WaveReadout(
     val textMeasurer = rememberTextMeasurer()
     val timeFormat = rememberReadoutTimeFormat(milliseconds = true)
     val withValue = stringResource(R.string.monitor_wave_readout)
+    val inInterruptionText = stringResource(R.string.monitor_readout_interruption)
     val inGapText = stringResource(R.string.monitor_readout_gap)
     val timeOnly = stringResource(R.string.monitor_readout_time)
     val reachPx = with(LocalDensity.current) { READOUT_REACH.toPx() }
@@ -160,7 +165,13 @@ internal fun WaveReadout(
             String.format(withValue, values, unit, timeFormat.format(Date(sensorWallMs(points.first().tNs, frameTiming, start))))
         } else {
             val time = timeFormat.format(Date(sensorWallMs(t, frameTiming, start)))
-            String.format(if (inGap(gaps(current), t)) inGapText else timeOnly, time)
+            val monoNs = sensorMonoNs(t, frameTiming)
+            val said = when {
+                interruptions().any { monoNs in it } -> inInterruptionText
+                inGap(gaps(current), t) -> inGapText
+                else -> timeOnly
+            }
+            String.format(said, time)
         }
     }
 

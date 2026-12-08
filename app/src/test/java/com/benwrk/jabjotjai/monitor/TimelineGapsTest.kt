@@ -1,5 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.HeaderRecord
+import com.benwrk.jabjotjai.raw.RAW_SCHEMA
+import com.benwrk.jabjotjai.raw.Sensor
+import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import org.junit.Assert.assertEquals
@@ -91,20 +96,15 @@ class TimelineGapsTest {
      */
     @Test
     fun aFinishedRecordingsGapsAreThoseItHoldsAndNotTheSecondItPlaysOnFor() {
-        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
         val found = sortedMapOf<String, List<TimelineGap>>()
         val starts = mutableMapOf<String, Long>()
-        for (schema in reference.listFiles { file -> file.isDirectory }.orEmpty().sorted()) {
-            val copy = File(folder.root, schema.name).apply { mkdirs() }
-            schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
-            for (recording in RecordingIndex.read(copy).recordings) {
-                val viewing = viewed(recording)
-                val gaps = viewing.timelineGaps()
-                for (gap in gaps) assertTrue("${recording.id}: $gap reaches past the last line, ${viewing.endNs}", gap.toNs <= viewing.endNs)
-                assertTrue(viewing.timelineEndNs > viewing.endNs)
-                found[recording.id] = gaps
-                starts[recording.id] = viewing.startNs
-            }
+        for (viewing in referenceViewings()) {
+            val recording = viewing.recording
+            val gaps = viewing.timelineGaps()
+            for (gap in gaps) assertTrue("${recording.id}: $gap reaches past the last line, ${viewing.endNs}", gap.toNs <= viewing.endNs)
+            assertTrue(viewing.timelineEndNs > viewing.endNs)
+            found[recording.id] = gaps
+            starts[recording.id] = viewing.startNs
         }
         val counts = found.mapValues { it.value.size }
         // 2.1: Bluetooth switched off twice, the second time until Stop, which ends that gap at the last line.
@@ -120,6 +120,80 @@ class TimelineGapsTest {
         // Every other reference recording holds no gap that the timeline marks.
         assertEquals("gaps in $found", 0, counts.filterKeys { it != "20261130T160236Z-f075" && it != "20261127T131351Z-3af1" && it !in waitedFor }.values.sum())
         assertTrue(bluetoothOff.last().toNs > bluetoothOff.last().fromNs)
+    }
+
+    /**
+     * Of the reference recordings, only the 1.2 pair was resumed, and its one interruption is the stretch
+     * its timeline marks between its two segments (decision `0086`). 31fd continues a segment that is not
+     * kept, so it starts with no interruption before it.
+     */
+    @Test
+    fun aFinishedRecordingsInterruptionsAreThoseBetweenItsSegments() {
+        val viewings = referenceViewings().associateBy { it.recording.id }
+        val pair = requireNotNull(viewings["20261127T131351Z-3af1"])
+        assertEquals(2, pair.recording.segments.size)
+        val segments = (pair.read as EarlierTrends.Read).segments
+        assertEquals(listOf(TimelineGap(segments[0].endNs, segments[1].startNs)), pair.interruptions())
+        assertEquals(pair.timelineGaps(), pair.interruptions())
+        val others = viewings.filterKeys { it != pair.recording.id }.mapValues { it.value.interruptions() }
+        assertEquals("interruptions in $others", emptyList<TimelineGap>(), others.values.flatten())
+        assertTrue("31fd is among them", "20261127T152036Z-31fd" in others)
+    }
+
+    @Test
+    fun anInterruptionRunsFromASegmentsLastLineToTheStartOfTheOneThatContinuesIt() {
+        // Given in any order.
+        val segments = listOf(earlier("b", continues = "a", 130, 180), earlier("a", continues = null, 0, 100))
+        assertEquals(listOf(gap(100, 130)), interruptionsBetween(segments))
+        // The running recording's: the segment being written continues the last of those read.
+        assertEquals(listOf(gap(100, 130), gap(180, 200)), interruptionsBetween(segments, running = header("c", continues = "b", 200)))
+    }
+
+    /** Between two segments with one that could not be read between them is a part not read, not an interruption. */
+    @Test
+    fun besideASegmentThatCouldNotBeReadThereIsNoInterruption() {
+        val segments = listOf(earlier("a", continues = null, 0, 100), earlier("c", continues = "b", 200, 300))
+        assertEquals(emptyList<TimelineGap>(), interruptionsBetween(segments))
+        assertEquals(emptyList<TimelineGap>(), interruptionsBetween(segments.take(1), running = header("c", continues = "b", 200)))
+    }
+
+    /** A gap ends where recording resumes, so its last moment is not in it, as the playback bar has it. */
+    @Test
+    fun aGapHoldsItsStartButNotItsEnd() {
+        assertEquals(listOf(false, true, true, false), listOf(5 * s - 1, 5 * s, 10 * s - 1, 10 * s).map { it in gap(5, 10) })
+    }
+
+    private fun header(segment: String, continues: String?, startSeconds: Long) = HeaderRecord(
+        schema = RAW_SCHEMA,
+        segment = segment,
+        app = "test",
+        sdk = "9.0.0",
+        device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+        start = Stamp(wallMs = startSeconds * 1_000, monoNs = startSeconds * s),
+        sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
+        sensorEpoch = "2000-01-01",
+        continues = continues,
+    )
+
+    /** A segment read from [from] to [to] seconds on the timeline's clock, which continues [continues]. */
+    private fun earlier(segment: String, continues: String?, from: Long, to: Long) =
+        EarlierSegment(
+            File(folder.root, "$segment.jsonl"),
+            header(segment, continues, from),
+            shiftNs = 0,
+            startNs = from * s,
+            endNs = to * s,
+            timeline = CaptureTimeline(),
+        )
+
+    /** Every reference recording as the viewer has it once its segments are read, each copied out first. */
+    private fun referenceViewings(): List<Viewing> {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        return reference.listFiles { file -> file.isDirectory }.orEmpty().sorted().flatMap { schema ->
+            val copy = File(folder.root, schema.name).apply { mkdirs() }
+            schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
+            RecordingIndex.read(copy).recordings.map(::viewed)
+        }
     }
 
     /** [recording] as the viewer has it once its segments are read (see [MonitorViewModel.view]). */

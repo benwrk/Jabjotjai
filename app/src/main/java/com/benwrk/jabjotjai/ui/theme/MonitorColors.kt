@@ -19,8 +19,9 @@ object MonitorColors {
 
     /**
      * What stands back from the secondary text beside it: the recording's length under the
-     * playhead's time, and the dash for a skin contact that is not known. The darkest of the greys
-     * that text on black can be read in (`ContrastTest`).
+     * playhead's time, the dash for a skin contact that is not known, and the connection's icon over an
+     * interruption (decision `0086`). The darkest of the greys that text on black can be read in
+     * (`ContrastTest`).
      */
     val Faint = Palette.Grey48
     val Divider = Palette.Grey15
