@@ -238,12 +238,13 @@ seen on a phone, or shown not to happen.
 Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with a fake sensor on
 2026-12-05. Still open:
 
-- **Seen on the test phone**: the H10 asleep from the start of a recording, until the notice a
-  minute later (`docs/spec.md` 0.13 item 54, decision `0071`); and the strap taken off during one.
-  The H10 answers that by sending on without skin contact, as seen on 2026-12-08, so what is to be
-  seen is the notice of no skin contact a minute later, the dashes in place of the heart rate and the
-  RR interval, the beep and the heart's flash stopped, and all of it back once the strap is on again
-  (`docs/spec.md` 0.13 item 55, decision `0072`).
+- **Seen on the test phone** on 2026-12-08
+  (`docs/observations/the-0.13-build-on-the-test-phone.md`): the H10 asleep from the start of a
+  recording, until the notice a minute later (`docs/spec.md` 0.13 item 54, decision `0071`); and the
+  strap taken off during one, which the H10 answers by sending on without skin contact: the monitor
+  and the notification showed dashes for the heart rate, the notice of no skin contact came a minute
+  later, and it went once the strap was on again (0.13 item 55, decision `0072`). Not noted there:
+  Main's card, the beep and the heart's flash while the sensor reported no skin contact.
 - **Seen on the test phone with the device's Bluetooth off**: the request to turn Bluetooth on
   before New recording, and the card, the monitor, the notification and the notice after a minute
   while it is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only.
