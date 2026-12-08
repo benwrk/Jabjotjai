@@ -61,5 +61,5 @@ to the monitor's black to read as a break again.
 
 - `docs/spec.md` 0.13 items 47 and 48 change, and the backlog's "Make scrubbing finer as the finger
   moves up from the timeline" and "Decide on decision 0063's proposals for the timeline" are done.
-- `linePieces` in `PlaybackBar.kt` tells the gaps from the line, and `TIMELINE_MIN_BREAK` is the
-  narrowest gap.
+- `linePieces` in `PlaybackBar.kt` tells the gaps from the rest of the line, and `TIMELINE_MIN_GAP`,
+  which was `TIMELINE_MIN_BREAK`, is the narrowest a gap is drawn.

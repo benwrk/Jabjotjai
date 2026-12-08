@@ -54,42 +54,61 @@ class PlaybackBarTest {
     }
 
     @Test
-    fun aTimelineWithNoGapsIsOneUnbrokenLine() {
-        assertEquals(listOf(0f..1000f), linePieces(1000f, emptyList(), minBreakPx = 8f))
+    fun aTimelineWithNoGapsIsOneLine() {
+        assertEquals(listOf(line(0f, 1000f)), linePieces(1000f, emptyList(), minGapPx = 8f))
     }
 
     /** A night of 8 hours interrupted for 3, from its second hour. */
     @Test
-    fun theLineBreaksAcrossAGapAsLongAsTheGap() {
-        assertEquals(listOf(0f..125f, 500f..1000f), linePieces(1000f, listOf(0.125f..0.5f), minBreakPx = 8f))
+    fun aGapIsAPieceOfTheLineAsLongAsTheGap() {
+        assertEquals(listOf(line(0f, 125f), gap(125f, 500f), line(500f, 1000f)), linePieces(1000f, listOf(0.125f..0.5f), minGapPx = 8f))
     }
 
-    /** A dropout of 6 s in that night is under a pixel wide, so it is drawn as wide as the narrowest break, about its middle. */
+    /** A dropout of 6 s in that night is under a pixel wide, so it is drawn as wide as the narrowest gap, about its middle. */
     @Test
     fun aShortGapIsWidenedAboutItsMiddle() {
         val sixSeconds = 6f / (8 * 60 * 60)
         val gap = (0.5f - sixSeconds / 2)..(0.5f + sixSeconds / 2)
-        assertEquals(listOf(0f..496f, 504f..1000f), linePieces(1000f, listOf(gap), minBreakPx = 8f).map(::rounded))
+        assertEquals(listOf(line(0f, 496f), gap(496f, 504f), line(504f, 1000f)), linePieces(1000f, listOf(gap), minGapPx = 8f).map(::rounded))
     }
 
-    /** A dropout under way at live ends the line, and is widened back from its end rather than past it. */
+    /**
+     * A dropout under way at live is at the line's end, and is widened back from its end rather than
+     * past it. The line still runs to the end, through the gap, where a break used to read as the line
+     * ending there (decision `0077`).
+     */
     @Test
     fun aShortGapAtAnEndIsWidenedWithinTheLine() {
-        assertEquals(listOf(0f..992f), linePieces(1000f, listOf(0.9999f..1f), minBreakPx = 8f).map(::rounded))
-        assertEquals(listOf(8f..1000f), linePieces(1000f, listOf(0f..0.0001f), minBreakPx = 8f).map(::rounded))
+        assertEquals(listOf(line(0f, 992f), gap(992f, 1000f)), linePieces(1000f, listOf(0.9999f..1f), minGapPx = 8f).map(::rounded))
+        assertEquals(listOf(gap(0f, 8f), line(8f, 1000f)), linePieces(1000f, listOf(0f..0.0001f), minGapPx = 8f).map(::rounded))
     }
 
     @Test
-    fun breaksThatOverlapOnceWidenedLeaveNoSliverOfLineBetween() {
-        assertEquals(listOf(0f..496f, 506f..1000f), linePieces(1000f, listOf(0.5f..0.5f, 0.502f..0.502f), minBreakPx = 8f).map(::rounded))
+    fun gapsThatOverlapOnceWidenedAreOnePieceWithNoSliverOfLineBetween() {
+        assertEquals(
+            listOf(line(0f, 496f), gap(496f, 506f), line(506f, 1000f)),
+            linePieces(1000f, listOf(0.5f..0.5f, 0.502f..0.502f), minGapPx = 8f).map(::rounded),
+        )
     }
 
     @Test
-    fun aRecordingThatIsAllGapHasNoLine() {
-        assertEquals(emptyList<ClosedFloatingPointRange<Float>>(), linePieces(1000f, listOf(0f..1f), minBreakPx = 8f))
+    fun gapsThatMeetAreOnePiece() {
+        assertEquals(
+            listOf(line(0f, 100f), gap(100f, 300f), line(300f, 1000f)),
+            linePieces(1000f, listOf(0.1f..0.2f, 0.2f..0.3f), minGapPx = 8f).map(::rounded),
+        )
     }
+
+    @Test
+    fun aRecordingThatIsAllGapIsOneGap() {
+        assertEquals(listOf(gap(0f, 1000f)), linePieces(1000f, listOf(0f..1f), minGapPx = 8f))
+    }
+
+    private fun line(from: Float, to: Float) = LinePiece(from..to, gap = false)
+
+    private fun gap(from: Float, to: Float) = LinePiece(from..to, gap = true)
 
     /** To the nearest thousandth of a pixel, so float arithmetic does not decide a test about whole pixels. */
-    private fun rounded(piece: ClosedFloatingPointRange<Float>): ClosedFloatingPointRange<Float> =
-        (Math.round(piece.start * 1000) / 1000f)..(Math.round(piece.endInclusive * 1000) / 1000f)
+    private fun rounded(piece: LinePiece): LinePiece =
+        piece.copy(range = (Math.round(piece.range.start * 1000) / 1000f)..(Math.round(piece.range.endInclusive * 1000) / 1000f))
 }

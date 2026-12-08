@@ -81,25 +81,47 @@ class TimelineTest {
     }
 
     /**
-     * Read along the line, which is centred in the timeline's 24 dp at the top of the bar, and runs
-     * between the knob's centre at either end: 12 dp in from each side, then half the knob's 10 dp.
+     * Where nothing was recorded the line runs on as a thinner stretch in the dim grey of the line
+     * ahead of the knob (decision `0077`), where it used to break, and a break at an end read as the
+     * line ending there. Ahead of the knob the gap shows by being thinner; behind it, by being dimmer.
      */
     @Test
-    fun theLineBreaksWhereNothingWasRecorded() {
+    fun theLineRunsOnThinAndDimWhereNothingWasRecorded() {
         show()
+        // The knob at the start, so the whole line is ahead of it: the secondary grey at 30%, about
+        // 0.18 on black, 3 dp thick, and over the gap 1 dp.
+        val ahead = lineBrightness()
+        for (fraction in LINE) {
+            assertTrue("line at $fraction: ${ahead(fraction, 0f)}", ahead(fraction, 0f) > 0.1f)
+            assertTrue("line's edge at $fraction: ${ahead(fraction, 1f)}", ahead(fraction, 1f) > 0.1f)
+        }
+        for (fraction in GAP) {
+            assertTrue("gap at $fraction: ${ahead(fraction, 0f)}", ahead(fraction, 0f) > 0.1f)
+            assertTrue("gap's edge at $fraction: ${ahead(fraction, 1f)}", ahead(fraction, 1f) < 0.03f)
+        }
+
+        // The knob at the end, so the whole line is behind it and bright, about 0.7, but for the gap.
+        playback = Playback.Past(anchorNs = LENGTH_NS, anchorNowNs = LENGTH_NS, speed = 1f, paused = true, endNs = LENGTH_NS)
+        val played = lineBrightness()
+        for (fraction in LINE) assertTrue("played line at $fraction: ${played(fraction, 0f)}", played(fraction, 0f) > 0.5f)
+        for (fraction in GAP) assertTrue("gap behind the knob at $fraction: ${played(fraction, 0f)}", played(fraction, 0f) in 0.1f..0.3f)
+    }
+
+    /**
+     * How bright the bar is at a fraction along the line, and a number of dp above its middle. The line
+     * is centred in the timeline's 24 dp at the top of the bar, and runs between the knob's centre at
+     * either end: 12 dp in from each side, then half the knob's 10 dp.
+     */
+    private fun lineBrightness(): (Float, Float) -> Float {
         rule.waitForIdle()
         val image = rule.onNodeWithTag(BAR).captureToImage().toPixelMap()
         val density = rule.density.density
-        val lineY = (12.dp.value * density).toInt()
         val lineStart = 17.dp.value * density
         val lineWidth = image.width - 2 * lineStart
-        fun brightnessAt(fraction: Float): Float {
-            val pixel = image[(lineStart + fraction * lineWidth).toInt(), lineY]
-            return maxOf(pixel.red, pixel.green, pixel.blue)
+        return { fraction, aboveDp ->
+            val pixel = image[(lineStart + fraction * lineWidth).toInt(), ((12f - aboveDp) * density).toInt()]
+            maxOf(pixel.red, pixel.green, pixel.blue)
         }
-        // The line ahead of the knob is the secondary grey at 30%, about 0.18 on black.
-        for (fraction in listOf(0.25f, 0.45f, 0.8f, 0.95f)) assertTrue("line at $fraction: ${brightnessAt(fraction)}", brightnessAt(fraction) > 0.1f)
-        for (fraction in listOf(0.52f, 0.625f, 0.73f)) assertTrue("break at $fraction: ${brightnessAt(fraction)}", brightnessAt(fraction) < 0.03f)
     }
 
     @Test
@@ -227,6 +249,10 @@ class TimelineTest {
         const val GAP_TO_NS = 90_000_000_000L
         val WIDTH = 411.dp
         val ROOM_ABOVE = 320.dp
+
+        /** Places along the line, as fractions of it, where something was recorded, and where nothing was (1:00 to 1:30). */
+        val LINE = listOf(0.25f, 0.45f, 0.8f, 0.95f)
+        val GAP = listOf(0.52f, 0.625f, 0.73f)
 
         /** How far the finger slides sideways while the knob's travel is measured, and in how many steps. */
         val SIDEWAYS = 100.dp

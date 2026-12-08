@@ -103,9 +103,10 @@ import kotlin.math.roundToInt
  * volume, since the beep does not follow it; its time counts from its start; and at its end, play
  * and the forward jump are off, since there is nothing after it.
  *
- * The line breaks where nothing was recorded, so that where a recording has its gaps shows at a
- * glance: each break is a gap as it is long, and at least [TIMELINE_MIN_BREAK] wide, so a dropout
- * of seconds in a night still shows.
+ * Where nothing was recorded the line is a thin dim grey stretch (decision `0077`), so that where a
+ * recording has its gaps shows at a glance while the line still runs from its start to its end: each
+ * as long as its gap, and at least [TIMELINE_MIN_GAP] wide, so a dropout of seconds in a night still
+ * shows.
  *
  * @param startNs the recording's start, or null until its header has been read, or for a finished
  *   recording until its segments have been
@@ -137,7 +138,7 @@ fun PlaybackBar(
     val live = playback is Playback.Live
     val lengthNs = if (startNs == null) 0L else (endNs - startNs).coerceAtLeast(1L)
     // Each gap as fractions of the line, as the knob's place is.
-    val breaks = remember(gaps, startNs, lengthNs) {
+    val gapFractions = remember(gaps, startNs, lengthNs) {
         if (startNs == null) {
             emptyList()
         } else {
@@ -183,7 +184,7 @@ fun PlaybackBar(
     Column(modifier) {
         Timeline(
             value = fraction,
-            breaks = breaks,
+            gaps = gapFractions,
             onValueChange = {
                 if (startNs != null) {
                     val target = startNs + (it * lengthNs).toLong()
@@ -399,8 +400,8 @@ private fun ThinSliderDot(size: Dp, enabled: Boolean, reachAbove: Dp = 0.dp) {
 }
 
 /**
- * The recording's timeline: a thin line, broken at [breaks], given as fractions of the line, with a
- * small dot that grows while [active]. It takes touches over [TARGET_SIZE], [TIMELINE_REACH] of which
+ * The recording's timeline: a thin line, dim and thinner over [gaps], given as fractions of the line,
+ * with a small dot that grows while [active]. It takes touches over [TARGET_SIZE], [TIMELINE_REACH] of which
  * is over the foot of the chart, where it takes no room.
  *
  * A drag along it is made finer as the finger moves up from it ([FineScrub], decision `0063`), and
@@ -410,7 +411,7 @@ private fun ThinSliderDot(size: Dp, enabled: Boolean, reachAbove: Dp = 0.dp) {
 @Composable
 private fun Timeline(
     value: Float,
-    breaks: List<ClosedFloatingPointRange<Float>>,
+    gaps: List<ClosedFloatingPointRange<Float>>,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     enabled: Boolean,
@@ -481,7 +482,7 @@ private fun Timeline(
             // The thumb and the track each fill the slider's height, so that the dot and the line are
             // both centred in the part of it below the reach.
             thumb = { ThinSliderDot(if (active) TIMELINE_DOT + 4.dp else TIMELINE_DOT, enabled, reachAbove = TIMELINE_REACH) },
-            track = { sliderState -> TimelineLine(sliderState.coercedValueAsFraction, breaks, enabled, colors) },
+            track = { sliderState -> TimelineLine(sliderState.coercedValueAsFraction, gaps, enabled, colors) },
             modifier = Modifier.fillMaxSize().semantics {
                 contentDescription = description
                 stateDescription = where
@@ -494,22 +495,31 @@ private fun Timeline(
 }
 
 /**
- * The timeline's line, centred below the reach, with the part before the knob at [fraction] brighter
- * and broken at [breaks]. Material's own track draws no breaks. The slider places the knob at its
- * fraction of the track's width, so the line is drawn at the same fractions.
+ * The timeline's line, centred below the reach, with the part before the knob at [fraction] brighter,
+ * and over [gaps] a thinner stretch in the dim grey of the part ahead of the knob, either side of it
+ * (decision `0077`): behind the knob it shows by its grey, ahead of it by its thinness. Material's own
+ * track draws no gaps. The slider places the knob at its fraction of the track's width, so the line
+ * is drawn at the same fractions.
  */
 @Composable
-private fun TimelineLine(fraction: Float, breaks: List<ClosedFloatingPointRange<Float>>, enabled: Boolean, colors: SliderColors) {
+private fun TimelineLine(fraction: Float, gaps: List<ClosedFloatingPointRange<Float>>, enabled: Boolean, colors: SliderColors) {
     val played = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val ahead = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
     Box(Modifier.fillMaxHeight().padding(top = TIMELINE_REACH), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxWidth().height(TIMELINE_LINE_HEIGHT)) {
             val knobX = fraction * size.width
-            for (piece in linePieces(size.width, breaks, TIMELINE_MIN_BREAK.toPx())) {
-                val playedTo = piece.endInclusive.coerceAtMost(knobX)
-                if (playedTo > piece.start) drawRect(played, Offset(piece.start, 0f), Size(playedTo - piece.start, size.height))
-                val aheadFrom = piece.start.coerceAtLeast(knobX)
-                if (piece.endInclusive > aheadFrom) drawRect(ahead, Offset(aheadFrom, 0f), Size(piece.endInclusive - aheadFrom, size.height))
+            val gapHeight = TIMELINE_GAP_HEIGHT.toPx()
+            for (piece in linePieces(size.width, gaps, TIMELINE_MIN_GAP.toPx())) {
+                val from = piece.range.start
+                val to = piece.range.endInclusive
+                if (piece.gap) {
+                    drawRect(ahead, Offset(from, (size.height - gapHeight) / 2), Size(to - from, gapHeight))
+                    continue
+                }
+                val playedTo = to.coerceAtMost(knobX)
+                if (playedTo > from) drawRect(played, Offset(from, 0f), Size(playedTo - from, size.height))
+                val aheadFrom = from.coerceAtLeast(knobX)
+                if (to > aheadFrom) drawRect(ahead, Offset(aheadFrom, 0f), Size(to - aheadFrom, size.height))
             }
         }
     }
@@ -549,36 +559,49 @@ private fun ScrubSpeedTip(speed: ScrubSpeed, finger: Offset, topInRoot: Float) {
 /** How far above the finger the speed's tip stands: clear of a fingertip, which a 48 dp target is sized for. */
 private val SCRUB_TIP_ABOVE_FINGER = 56.dp
 
-/** The timeline's knob, and its line's thickness. */
+/** The timeline's knob, and its line's thickness, and the thickness of the line over a gap. */
 private val TIMELINE_DOT = 10.dp
 private val TIMELINE_LINE_HEIGHT = 3.dp
+private val TIMELINE_GAP_HEIGHT = 1.dp
 
-/** The narrowest a break in the timeline's line is drawn, however short its gap. */
-internal val TIMELINE_MIN_BREAK = 3.dp
+/** The narrowest a gap in the timeline's line is drawn, however short it is. */
+internal val TIMELINE_MIN_GAP = 3.dp
+
+/** A stretch of the timeline's line, in px along it: recorded, or a [gap], with nothing recorded in it. */
+internal data class LinePiece(val range: ClosedFloatingPointRange<Float>, val gap: Boolean)
 
 /**
- * Where the timeline's line is drawn along [width] px: everywhere but its [breaks], given as
- * fractions of the line, oldest first. A break narrower than [minBreakPx] is widened about its middle
- * to that, kept within the line, so that a dropout of a few seconds in a night still shows.
+ * The timeline's line along [width] px, from its start to its end, in pieces: its [gaps], given as
+ * fractions of the line, and what lies between them, oldest first. A gap narrower than [minGapPx] is
+ * widened about its middle to that, kept within the line, so that a dropout of a few seconds in a
+ * night still shows, and gaps that then meet or overlap are one piece.
  */
-internal fun linePieces(width: Float, breaks: List<ClosedFloatingPointRange<Float>>, minBreakPx: Float): List<ClosedFloatingPointRange<Float>> {
-    val drawnBreaks = breaks.map { fractions ->
+internal fun linePieces(width: Float, gaps: List<ClosedFloatingPointRange<Float>>, minGapPx: Float): List<LinePiece> {
+    val drawnGaps = gaps.map { fractions ->
         var from = fractions.start * width
         var to = fractions.endInclusive * width
-        if (to - from < minBreakPx) {
-            val middle = ((from + to) / 2).coerceIn(minBreakPx / 2, (width - minBreakPx / 2).coerceAtLeast(minBreakPx / 2))
-            from = middle - minBreakPx / 2
-            to = middle + minBreakPx / 2
+        if (to - from < minGapPx) {
+            val middle = ((from + to) / 2).coerceIn(minGapPx / 2, (width - minGapPx / 2).coerceAtLeast(minGapPx / 2))
+            from = middle - minGapPx / 2
+            to = middle + minGapPx / 2
         }
         from.coerceAtLeast(0f)..to.coerceAtMost(width)
     }.sortedBy { it.start }
-    val pieces = ArrayList<ClosedFloatingPointRange<Float>>()
+    val pieces = ArrayList<LinePiece>()
     var drawnTo = 0f
-    for (drawnBreak in drawnBreaks) {
-        if (drawnBreak.start > drawnTo) pieces += drawnTo..drawnBreak.start
-        drawnTo = maxOf(drawnTo, drawnBreak.endInclusive)
+    for (gap in drawnGaps) {
+        val last = pieces.lastOrNull()
+        if (gap.start > drawnTo) {
+            pieces += LinePiece(drawnTo..gap.start, gap = false)
+            pieces += LinePiece(gap, gap = true)
+        } else if (last != null && last.gap) {
+            pieces[pieces.size - 1] = LinePiece(last.range.start..maxOf(last.range.endInclusive, gap.endInclusive), gap = true)
+        } else {
+            pieces += LinePiece(gap, gap = true)
+        }
+        drawnTo = maxOf(drawnTo, gap.endInclusive)
     }
-    if (width > drawnTo) pieces += drawnTo..width
+    if (width > drawnTo) pieces += LinePiece(drawnTo..width, gap = false)
     return pieces
 }
 
