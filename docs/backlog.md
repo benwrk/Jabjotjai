@@ -50,7 +50,8 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
   features (0.13 item 67).
 - **The README says "gaps" for the count on the monitor and in the notification**, which is the
   recording's dropouts and says "Dropouts" since 0.13 item 49, and does not say that the notification
-  shows how long the recording has run, which it does since 0.13 item 61.
+  shows how long the recording has run, which it does since 0.13 item 61, or that it has Mute beep or
+  Unmute beep beside Stop, which it has since 0.13 item 68.
 - **The README's screenshots of Main and a recording's page give lengths in two units**, where they are
   written in three since 0.13 item 60.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
