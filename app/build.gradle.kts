@@ -187,10 +187,28 @@ tasks.named("preBuild") { dependsOn(kotlinOnly) }
 // ANDROID_SERIAL names some (AGP 9.5.3's ConnectedDeviceProvider, read 2026-12-05). So they run only
 // when it names nothing but emulators. Android Studio sets it to the devices its test run is aimed at
 // (GradleConnectedAndroidTestInvoker in Android Studio's android.jar, read 2026-12-05).
+//
+// Given --serial, on itself or on connectedCheck, a connected test run tests the devices that names
+// and ignores ANDROID_SERIAL (DeviceProviderInstrumentTestTask.run and getTargetSerials in AGP
+// 9.5.3's sources, read 2026-12-08). So a build given --serial is refused whatever it names; with
+// AGP 9.5.3 such a run fails before any test anyway (decision 0048). The option is looked for in the
+// tasks the build was asked for, Gradle's record of the command line, rather than in the plugin's
+// internal and deprecated task class, so it is seen whichever task it was given to.
+val serialOptionGiven = gradle.startParameter.taskRequests.any { request -> request.args.any { it == "--serial" || it.startsWith("--serial=") } }
 tasks.matching { it.name.startsWith("connected") || it.name.startsWith("uninstall") }.configureEach {
     val task = name
     val serials = providers.environmentVariable("ANDROID_SERIAL").orElse("")
+    // Copied, so that the action, which the configuration cache stores, holds a Boolean rather
+    // than a reference to this script.
+    val serialGiven = serialOptionGiven
     doFirst {
+        if (serialGiven) {
+            throw GradleException(
+                "$task can uninstall the app, which deletes its recordings, so it runs only on the emulators ANDROID_SERIAL names, " +
+                    "and --serial would have it ignore ANDROID_SERIAL. Leave out --serial and set ANDROID_SERIAL to an emulator, " +
+                    "such as emulator-5554, or for the tests run api37DebugAndroidTest.",
+            )
+        }
         if (!serials.get().split(',').all { it.startsWith("emulator-") }) {
             throw GradleException(
                 "$task can uninstall the app, which deletes its recordings, so it runs only on emulators. " +
