@@ -82,7 +82,14 @@ running() { [ -n "$(shell pidof "$package")" ]; }
 not_running() { ! running; }
 # Whether the bin holds recording $1 down to its segment $2: segments go there oldest first.
 in_bin() { adb shell ls "$files/bin/$1/$2.jsonl" > /dev/null 2>&1; }
-in_recents() { shell dumpsys activity recents | grep -q "$package"; }
+# Whether a task of the app's own is in recent apps, told by its component, package/activity. The
+# package name alone also matches the test APK's, com.benwrk.jabjotjai.test, whose task stays there
+# after the instrumented tests, which leave that APK installed (gradle.properties): the app's card
+# could then never be seen to go (CI's API 36 emulator and a local one of the same image,
+# 2026-12-08). grep reads to the end, where -q stops at the first match and closes the pipe on the
+# tr writing into it: on GitHub's runner that tr printed "write error: Broken pipe" rather than
+# ending quietly (mechanism unconfirmed).
+in_recents() { shell dumpsys activity recents | grep "cmp=$package/" > /dev/null; }
 not_in_recents() { ! in_recents; }
 
 # When the watchdog's alarm is due, in ms since the device started up; nothing while none is set. The
@@ -161,19 +168,26 @@ clear_all_label() {
     done
 }
 
-# Taps Clear all, which ends the list of recent apps to the left of its oldest card; first drags the
-# list right across the app's card to bring it into view when it is not.
+# Taps Clear all, which ends the list of recent apps to the left of its oldest card. Until it is in
+# view, drags the list right, about a card at a time: every older task's card stands between it and
+# the app's, such as the test APK's after the instrumented tests (CI's API 36 emulator, 2026-12-08).
 tap_clear_all() {
+    # The last line is the size in use: wm size gives the physical size, then any override (API 36,
+    # 2026-12-08).
+    size=$(shell wm size | sed -n 's/^.*: *\([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -n 1)
+    [ -n "$size" ] || die "wm size gave no size of the screen"
+    set -- $size
+    width=$1
+    middle=$(($2 / 2))
+    drags=0
     label=$(clear_all_label)
-    if [ -z "$label" ]; then
-        card=$(bounds_of content-desc Jabjotjai)
-        [ -n "$card" ] || die "the app's card is not on screen to scroll recent apps by"
-        set -- $card
-        shell input swipe $(($1 + 50)) $((($2 + $4) / 2)) "$3" $((($2 + $4) / 2)) 300
+    while [ -z "$label" ] && [ "$drags" -lt 10 ]; do
+        shell input swipe $((width / 5)) "$middle" $((width * 4 / 5)) "$middle" 300
+        drags=$((drags + 1))
         sleep 2
         label=$(clear_all_label)
-    fi
-    [ -n "$label" ] || die "no Clear all on screen"
+    done
+    [ -n "$label" ] || die "no Clear all on screen after dragging recent apps $drags times"
     tap_text "$label"
 }
 
