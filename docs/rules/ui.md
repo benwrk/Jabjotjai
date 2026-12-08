@@ -18,7 +18,7 @@ The one other red is the live mark, a dot that flashes wherever a recording is s
 LIVE on the monitor's playback bar, and before the start time on Main's panel for the running
 recording (`MaterialTheme.liveStyle`). The one other use of a signal's green is the connection's
 icon on that panel while the sensor is connected, as the monitor draws it, so the icon reads the
-same on both (the owner's choice, 2026-12-01). Everything a user operates takes the scheme's own
+same on both. Everything a user operates takes the scheme's own
 control colours.
 
 **Choose a button by emphasis.** One filled button carries a screen's main action. Tonal or
@@ -41,8 +41,7 @@ physiological interval keeps its clinical unit, as an RR interval keeps ms.
 **Build to accessibility standards as a matter of course.** Every control is named, every target is
 at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:1 for large text and
 icons), and what a screen reader would misread gets a spoken form. Trying a screen with TalkBack is
-not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud (the
-owner's choice).
+not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud.
 
 **Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
 while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as

@@ -85,7 +85,7 @@ Write it when the decision is made, not at the end of the task.
 
 ## Edit an entry, or keep it and write a new one
 
-The owner's rule: false information is corrected, a changed decision is a new entry.
+False information is corrected; a changed decision is a new entry.
 
 **An entry not yet pushed is a draft: edit it.** Fold a later change into it rather than write a
 second entry against it.
