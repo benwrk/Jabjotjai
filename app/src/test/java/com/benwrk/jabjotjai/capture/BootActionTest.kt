@@ -51,7 +51,7 @@ class BootActionTest {
 
     /**
      * Only Android's system process restarted, three days after the device itself started, whose
-     * clock of its own start runs on. Until 2026-12-05 this read as a stop after the start-up, as a
+     * clock of its own start runs on. This used to read as a stop after the start-up, as a
      * force-stop's is, and the rest of the night went unrecorded.
      */
     @Test
@@ -65,7 +65,7 @@ class BootActionTest {
         assertEquals(BootAction.Notify(longBefore), action(longBefore, systemRestart))
     }
 
-    /** Its file gets no line while it waits, so until 2026-12-05 it read as stopped when its sensor went. */
+    /** Its file gets no line while it waits, so it used to read as stopped when its sensor went. */
     @Test
     fun aRecordingThatHadWaitedForItsSensorForHoursIsResumed() {
         val waiting = stopped(lastWallMs = deviceWallMs - 3 * 3_600_000L, running = running(capturingWallMs = deviceWallMs - 60_000))
@@ -105,7 +105,7 @@ class BootActionTest {
         assertEquals(BootAction.None, action(stopped(deviceWallMs - 40_000, ended)))
     }
 
-    /** As when the device is still full after the restart. Until 2026-12-05 it read as nothing having stopped. */
+    /** As when the device is still full after the restart. It used to read as nothing having stopped. */
     @Test
     fun aRecordingThatMayHaveStoppedIsSaidOnce() {
         val cannotTell = Recovery.Failed("No space left on device", running(deviceWallMs - 40_000))

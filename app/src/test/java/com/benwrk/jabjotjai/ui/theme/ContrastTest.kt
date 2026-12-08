@@ -10,7 +10,7 @@ import kotlin.math.pow
  * Every pair of colours the screens draw text or a control in meets WCAG 2.2's contrast minimum:
  * 4.5:1 for text (success criterion 1.4.3), 3:1 for an icon, a control's boundary or a swatch
  * (1.4.11). Disabled controls are exempt from both, and are not checked. Nor is the monitor's credit
- * line, which the owner set very faint (decision `0018`).
+ * line, which is set very faint (decision `0018`).
  */
 class ContrastTest {
 

@@ -100,7 +100,7 @@ class RememberedSegmentTest {
         assertNull(RunningCaptureStore.load(context))
     }
 
-    /** Until 2026-12-05 it was forgotten as Stop's is, and its recording could not be resumed. */
+    /** It used to be forgotten as Stop's is, and its recording could not be resumed. */
     @Test
     fun theSegmentAnErrorEndedStaysRememberedWithWhy() {
         val captured = remember("captured")

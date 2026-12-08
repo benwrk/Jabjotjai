@@ -24,17 +24,17 @@ class ExitReasonsTest {
     @Test
     fun everyReasonIsNamedAsAndroidNamesItAndAnUnknownCodeKeepsItsNumber() {
         for ((code, name) in names) assertEquals(name, ExitReasons.name(code))
-        // 17 stood for the unknown until 2026-12-05, when the list was brought up to API 37.2.
+        // 17 stood for the unknown until the list was brought up to API 37.2.
         assertEquals("UNKNOWN_19", ExitReasons.name(19))
     }
 
     @Test
     fun everyReasonHasTheCauseTheOfferExplains() {
-        // A changed permission (8) was UNKNOWN until 2026-12-01: the offer then said "the app was
-        // stopped" and, with battery optimisation on, blamed it, though the reason was recorded. A
-        // changed package state (15) was UNKNOWN until 2026-12-01 too, though One UI's deep sleep
-        // gives it: the notice said "cause unknown" for a recording deep sleep ended (decision 0047).
-        // The memory limit (17) was UNKNOWN until 2026-12-05, so a recording it ended was not resumed.
+        // A changed permission (8) used to be UNKNOWN: the offer then said "the app was stopped"
+        // and, with battery optimisation on, blamed it, though the reason was recorded. A changed
+        // package state (15) used to be UNKNOWN too, though One UI's deep sleep gives it: the notice
+        // said "cause unknown" for a recording deep sleep ended (decision 0047). The memory limit
+        // (17) used to be UNKNOWN, so a recording it ended was not resumed.
         val causes = mapOf(
             0 to StopCause.UNKNOWN, 1 to StopCause.UNKNOWN, 2 to StopCause.OPERATING_SYSTEM, 3 to StopCause.OPERATING_SYSTEM,
             4 to StopCause.CRASHED, 5 to StopCause.CRASHED, 6 to StopCause.CRASHED, 7 to StopCause.UNKNOWN,

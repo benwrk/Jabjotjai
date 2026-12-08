@@ -29,14 +29,14 @@ class UpdatedLatelyTest {
         assertTrue(byUpdate.updatedLately(stoppedWallMs + RESUME_AFTER_UPDATE_MS))
     }
 
-    /** Until 2026-12-05 it resumed whenever the app was next opened, however long the strap had been off. */
+    /** It used to resume whenever the app was next opened, however long the strap had been off. */
     @Test
     fun oneAnUpdateStoppedYesterdayIsNot() {
         assertFalse(byUpdate.updatedLately(stoppedWallMs + RESUME_AFTER_UPDATE_MS + 1))
         assertFalse(stopped(ApplicationExitInfo.REASON_PACKAGE_UPDATED, lastLine = null).updatedLately(stoppedWallMs))
     }
 
-    /** Until 2026-12-05 the next update resumed one the operating system had stopped, said and left unanswered. */
+    /** The next update used to resume one the operating system had stopped, said and left unanswered. */
     @Test
     fun oneStoppedOtherwiseIsNotThisUpdatesToResume() {
         assertFalse(stopped(ApplicationExitInfo.REASON_LOW_MEMORY).updatedLately(stoppedWallMs + 400))

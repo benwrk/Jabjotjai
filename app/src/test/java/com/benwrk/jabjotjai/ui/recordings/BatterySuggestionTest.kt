@@ -88,7 +88,7 @@ class BatterySuggestionTest {
         assertNull(suggested(listOf(forceStopped), optimised = true, answeredWallMs = 0))
     }
 
-    // A restart leaves no record of the process's exit. Until 2026-12-05 its stop was followed by the
+    // A restart leaves no record of the process's exit. Its stop used to be followed by the
     // suggestion, as any other without one is: after a restart on 2026-12-01, Main blamed battery
     // optimisation.
     @Test
