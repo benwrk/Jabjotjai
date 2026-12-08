@@ -663,7 +663,8 @@ with another user of the app will need it:
   would repeat it.
 - **A file of its own beside the recording**, only ever added to, the newest entry for each field
   counting. It can be corrected, and can describe recordings already on the device, but it has to
-  travel with the raw files wherever they go.
+  travel with the raw files wherever they go. Named `<segment>.<kind>.<ext>` beside a segment, as
+  kept derived output is (decision `0087`), it moves with the segment to the bin and in a transfer.
 
 Still open: who a recording is of, and where that is stored; zstd, which would bring a native
 library into the app (whether Android's public API offers zstd has not been checked), or gzip,
@@ -673,25 +674,6 @@ chunks at all; deleting a `.jsonl` once its compressed copy is verified, which `
 that a written file is never changed should then allow in words; the internet permission and the
 README's "No internet access"; and encrypting chunks before they leave the device. Done when the
 owner has settled these and a decision records them.
-
-## Decide where a recording's kept derived output goes
-
-Main lists a file as a segment only if it is named `<segment>.jsonl`, with no other dot, so a file
-beside it such as `<segment>.rpeaks.jsonl` is not taken for a recording that cannot be read
-(`RecordingIndex`), and such files already move with their segment to the bin and back
-(`docs/raw-format.md`). The dropout counts are kept in the app's cache, since they can be worked out
-again (decision `0064`). Where kept derived output goes, the detectors' overlays and the notes file,
-is still the owner's to choose, best settled with the first detector or notes file. The options:
-
-- **Beside the segment, as `<segment>.<kind>.<ext>`**, which the bin and a device-to-device transfer
-  of `files/raw/` already carry.
-- **A folder of its own**, which deleting a recording and a transfer would leave behind unless both
-  learn about it.
-- **The app's cache**, which suits only what can be worked out again.
-
-The notes file's half is also in "Shape how recordings are stored and described, reach the user's
-own cloud, and stream live". Done when the owner has chosen, before the first detector or notes file
-is written.
 
 ## Choose the time base for derived output before the first detector
 
