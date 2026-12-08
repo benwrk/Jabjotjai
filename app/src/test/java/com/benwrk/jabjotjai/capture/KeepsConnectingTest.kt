@@ -215,6 +215,27 @@ class KeepsConnectingTest {
         recording.stop()
     }
 
+    /**
+     * A stream that fails is got back by connecting the sensor again (decision `0080`), and each
+     * disconnection costs every other stream, so one that fails on every connection is connected
+     * again less and less often.
+     */
+    @Test
+    fun aStreamThatFailsOnEveryConnectionIsConnectedAgainLessAndLessOften() {
+        val sensor = sensor()
+        sensor.heartRateFailsOnEveryConnection = true
+        val recording = connectedRecording(sensor)
+        pass(THREE_MINUTES_MS)
+        val connections = recording.count(RawEvents.CONNECTED)
+        // As for streaming found unavailable above: disconnected 5, 10, 20, 40 and 80 s after the
+        // failure, where a pause that did not grow would make about eighteen connections.
+        assertTrue("$connections connections in three minutes: ${recording.told()}", connections in 4..8)
+        // The last may not have been followed by its connection yet.
+        val disconnects = sensor.disconnects.get()
+        assertTrue("the link disconnected $disconnects times for $connections connections", disconnects in connections - 1..connections)
+        recording.stop()
+    }
+
     /** Asking after the recording has stopped would connect the sensor again with nothing recording it. */
     @Test
     fun aStoppedRecordingNoLongerAsksToConnect() {
@@ -316,6 +337,10 @@ class KeepsConnectingTest {
         /** Whether the SDK finds ECG and the accelerometer unable to stream on every connection. */
         @Volatile
         var streamingUnavailableOnEveryConnection = false
+
+        /** Whether the heart rate is reported ready on every connection, and fails as soon as it is started. */
+        @Volatile
+        var heartRateFailsOnEveryConnection = false
         val session: BDDeviceSessionImpl = sessionWithoutAndroid()
 
         private val android = object : ConnectionInterface {
@@ -380,6 +405,7 @@ class KeepsConnectingTest {
                     DeviceSessionState.SESSION_OPEN -> {
                         callback?.deviceConnected(SENSOR)
                         if (streamingUnavailableOnEveryConnection) streamingUnavailable()
+                        if (heartRateFailsOnEveryConnection) callback?.bleSdkFeatureReady(DEVICE_ID, PolarBleSdkFeature.FEATURE_HR)
                     }
                     DeviceSessionState.SESSION_OPEN_PARK -> if (previous == DeviceSessionState.SESSION_OPEN) disconnected(session)
                     DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) {
@@ -473,7 +499,10 @@ class KeepsConnectingTest {
         }
         override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> = flow { awaitCancellation() }
         override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> = flow { awaitCancellation() }
-        override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow { awaitCancellation() }
+        override fun startHrStreaming(identifier: String): Flow<PolarHrData> = flow {
+            if (heartRateFailsOnEveryConnection) throw IllegalStateException("the heart rate failed")
+            awaitCancellation()
+        }
         override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
     }
 

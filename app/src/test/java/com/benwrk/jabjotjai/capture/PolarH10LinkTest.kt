@@ -311,7 +311,7 @@ class PolarH10LinkTest {
         // The intake deals with the failure behind the frames, each step queued on it in turn.
         repeat(5) { intakeExecutor.submit {}.get(5, TimeUnit.SECONDS) }
         release.countDown()
-        sensor.awaitEcgCollection(2)
+        awaitStreamError(linked.file)
         linked.stop()
 
         val ofEcg = written(linked.file).filter { it is EcgRecord || (it as? EventRecord)?.event == RawEvents.STREAM_ERROR }
@@ -321,25 +321,47 @@ class PolarH10LinkTest {
     }
 
     /**
-     * A stream that fails while the sensor stays connected is recorded, with why, and started again,
-     * and its gap is written before the next frame.
+     * A stream that fails while the sensor stays connected is recorded, with why, and is not started
+     * again on that connection: the sensor is disconnected, before any other stream is ended, and the
+     * next connection starts every stream, the failed one's gap written before its next frame (decision
+     * `0080`).
      */
     @Test
-    fun aStreamThatFailsWhileConnectedIsStartedAgainAfterAGap() {
+    fun aStreamThatFailsWhileConnectedHasTheSensorConnectedAgainForEveryStream() {
         val linked = linked()
         val sensor = linked.sensor
         sensor.connect()
         sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
         val first = sensor.awaitEcgCollection(1)
+        val acc = sensor.awaitAccCollection(1)
+        val heartRate = sensor.awaitHeartRateCollection(1)
         first.send(ecgFrame(1))
         first.fail(failureFromTheSdk("Stop command from device"))
+        assertTrue("the sensor was left connected", sensor.disconnectAsked.await(10, TimeUnit.SECONDS))
+        assertEquals("started again on the same connection", 1, sensor.ecgStarts.get())
+        assertEquals(
+            "a stream was ended before the disconnection: its stop command could hold up the next connection",
+            setOf(acc, heartRate),
+            sensor.openWhenDisconnected,
+        )
+        sensor.disconnect()
+        assertTrue("the heart rate was left open after the disconnection", heartRate.ended.await(5, TimeUnit.SECONDS))
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
         sensor.awaitEcgCollection(2).send(ecgFrame(7))
+        sensor.awaitHeartRateCollection(2)
         awaitEcgLines(linked.file, 2)
         linked.stop()
 
-        val ofEcg = written(linked.file).filter { it is EcgRecord || it is GapRecord || (it as? EventRecord)?.stream == RawStreams.ECG }
+        val written = written(linked.file)
+        val ofEcg = written.filter {
+            it is EcgRecord || it is GapRecord || (it as? EventRecord)?.stream == RawStreams.ECG ||
+                (it as? EventRecord)?.event == RawEvents.DISCONNECTED
+        }
         assertEquals(
-            listOf("settings", "stream_started", "ecg [1]", "stream_error", "settings", "stream_started", "gap 1 to 7", "ecg [7]"),
+            listOf("settings", "stream_started", "ecg [1]", "stream_error", "disconnected", "settings", "stream_started", "gap 1 to 7", "ecg [7]"),
             ofEcg.map {
                 when (it) {
                     is EcgRecord -> "ecg ${it.tNs}"
@@ -351,6 +373,11 @@ class PolarH10LinkTest {
         val message = ofEcg.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }.message.orEmpty()
         assertTrue("the file does not say why: $message", "Stop command from device" in message)
         assertEquals(RawEvents.STREAM_ERROR, ofEcg.filterIsInstance<GapRecord>().single().reason)
+        assertEquals(
+            "the heart rate, ended by the disconnection, is not recorded as failing",
+            listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_STARTED),
+            written.filterIsInstance<EventRecord>().filter { it.stream == RawStreams.HR }.map { it.event },
+        )
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
@@ -362,7 +389,7 @@ class PolarH10LinkTest {
         sensor.connect()
         sensor.ready(PolarBleSdkFeature.FEATURE_HR)
         sensor.awaitHeartRateCollection(1).fail(CancellationException("Channel closed due to error", Exception("Attribute error 133")))
-        sensor.awaitHeartRateCollection(2)
+        awaitStreamError(linked.file)
         linked.stop()
         val message = written(linked.file).filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }.message.orEmpty()
         assertTrue("the file does not say why: $message", "Attribute error 133" in message)
@@ -429,9 +456,13 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
-    /** A collection can wait for a stream that will not come, as heart rate did for a whole recording: the app starts it again. */
+    /**
+     * A collection can wait for a stream that will not come, as heart rate did for a whole recording: the
+     * app disconnects the sensor, without ending the silent collection first, and the next connection
+     * starts every stream (decision `0080`).
+     */
     @Test
-    fun aStreamSilentWhileAnotherDeliversIsStartedAgain() {
+    fun aStreamSilentWhileAnotherDeliversHasTheSensorConnectedAgain() {
         val linked = linked()
         val sensor = linked.sensor
         sensor.connect()
@@ -439,21 +470,68 @@ class PolarH10LinkTest {
         sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
         val heartRate = sensor.awaitHeartRateCollection(1)
         val ecg = sensor.awaitEcgCollection(1)
-        repeat(25) { second ->
-            clock.skip(seconds = 1)
-            ecg.send(ecgFrame(second))
-            assertTrue("the intake did not take the frame", clock.awaitIntakeStamps(second + 1, timeoutMs = 5_000))
-            linked.checkSilence()
-        }
-        assertTrue("the silent stream was left as it was", heartRate.ended.await(5, TimeUnit.SECONDS))
+        val acc = sensor.awaitAccCollection(1)
+        ecgAndMotionForSeconds(linked, ecg, acc, seconds = 25)
+        assertTrue("the sensor was left connected", sensor.disconnectAsked.await(10, TimeUnit.SECONDS))
+        assertEquals("a stream was ended before the disconnection", setOf(heartRate, ecg, acc), sensor.openWhenDisconnected)
+        sensor.disconnect()
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
         sensor.awaitHeartRateCollection(2)
-        assertEquals("the stream that delivered was started again", 1, sensor.ecgCollections.size)
+        sensor.awaitEcgCollection(2)
         linked.stop()
+        val events = written(linked.file).filterIsInstance<EventRecord>()
         assertEquals(
             listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_SILENT, RawEvents.STREAM_ERROR, RawEvents.STREAM_STARTED),
-            written(linked.file).filterIsInstance<EventRecord>().filter { it.stream == RawStreams.HR }.map { it.event },
+            events.filter { it.stream == RawStreams.HR }.map { it.event },
+        )
+        assertEquals(
+            "only the heart rate was taken for missing",
+            listOf(RawStreams.HR),
+            events.filter { it.event == RawEvents.STREAM_ERROR }.map { it.stream },
         )
         assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /** A silent stream that delivers again during the pause before the disconnection needs none. */
+    @Test
+    fun aSilentStreamThatDeliversAgainBeforeThePauseEndsKeepsTheConnection() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val heartRate = sensor.awaitHeartRateCollection(1)
+        val ecg = sensor.awaitEcgCollection(1)
+        val acc = sensor.awaitAccCollection(1)
+        ecgAndMotionForSeconds(linked, ecg, acc, seconds = 25)
+        assertEquals(
+            "only the heart rate was taken for missing",
+            listOf(RawStreams.HR),
+            written(linked.file).filterIsInstance<EventRecord>().filter { it.event == RawEvents.STREAM_ERROR }.map { it.stream },
+        )
+        heartRate.send(PolarHrData(listOf(PolarHrData.PolarHrSample(60, 60, 0, emptyList(), emptyList(), false, true, true))))
+        assertTrue("the heart rate was never taken", clock.awaitIntakeStamps(2 * 25 + 1, timeoutMs = 5_000))
+        assertTrue("the sensor was disconnected", !sensor.disconnectAsked.await(8, TimeUnit.SECONDS))
+        linked.stop()
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /** An ECG and a motion frame a second for [seconds], on the clock the link reads, each second followed by a check for silence. */
+    private fun ecgAndMotionForSeconds(
+        linked: Linked,
+        ecg: ScriptedSensor.StreamCollection<PolarEcgData>,
+        acc: ScriptedSensor.StreamCollection<PolarAccelerometerData>,
+        seconds: Int,
+    ) {
+        repeat(seconds) { second ->
+            clock.skip(seconds = 1)
+            ecg.send(ecgFrame(second))
+            acc.send(accFrame(second))
+            assertTrue("the intake did not take the frames", clock.awaitIntakeStamps(2 * (second + 1), timeoutMs = 5_000))
+            linked.checkSilence()
+        }
     }
 
     /** With every stream silent the connection has stalled, and its frames may still arrive, late: starting the streams again would lose them. */
@@ -587,6 +665,12 @@ class PolarH10LinkTest {
         while (file.readLines().count { it.startsWith(ECG_LINE) } < count && System.nanoTime() < deadline) Thread.sleep(10)
     }
 
+    /** Waits until a `stream_error` is in [file], or 5 s have passed; the assertions say which. */
+    private fun awaitStreamError(file: File) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (file.readLines().none { STREAM_ERROR_EVENT in it } && System.nanoTime() < deadline) Thread.sleep(10)
+    }
+
     /**
      * The device's clocks, counting each time the intake thread reads them, which it does once for
      * every frame it stamps. The thread is told apart by identity, not by name: under these tests
@@ -705,8 +789,8 @@ class PolarH10LinkTest {
 
     /**
      * A sensor that reports only what the test tells it to, one callback at a time, as the SDK would
-     * report them. It keeps each ECG and heart-rate stream it is asked for, so the test can send frames
-     * into one, fail it, and see whether it was ended; its accelerometer delivers nothing.
+     * report them. It keeps each stream it is asked for, so the test can send frames into one, fail it,
+     * and see whether it was ended.
      */
     private class ScriptedSensor : SensorApi {
 
@@ -726,6 +810,7 @@ class PolarH10LinkTest {
         /** Counted when the link asks for the stream, on its capture thread. */
         val ecgStarts = AtomicInteger()
         val ecgCollections = CopyOnWriteArrayList<StreamCollection<PolarEcgData>>()
+        val accCollections = CopyOnWriteArrayList<StreamCollection<PolarAccelerometerData>>()
         val heartRateCollections = CopyOnWriteArrayList<StreamCollection<PolarHrData>>()
         val heartRateStarted = CountDownLatch(1)
 
@@ -748,6 +833,9 @@ class PolarH10LinkTest {
 
         /** As [awaitEcgCollection], for the heart rate. */
         fun awaitHeartRateCollection(number: Int): StreamCollection<PolarHrData> = await("heart rate", heartRateCollections, number)
+
+        /** As [awaitEcgCollection], for the accelerometer. */
+        fun awaitAccCollection(number: Int): StreamCollection<PolarAccelerometerData> = await("motion", accCollections, number)
 
         private fun <T> await(stream: String, collections: List<StreamCollection<T>>, number: Int): StreamCollection<T> {
             val deadline = System.nanoTime() + 5_000_000_000L
@@ -783,8 +871,16 @@ class PolarH10LinkTest {
 
         override fun disconnectFromDevice(identifier: String) {
             requireAddress(identifier)
+            if (disconnectAsked.count > 0) openWhenDisconnected = (ecgCollections + accCollections + heartRateCollections).filter { it.ended.count > 0 }.toSet()
             disconnectAsked.countDown()
         }
+
+        /**
+         * The collections still open when the link first asked to disconnect. One the
+         * link ended before then would have had the SDK send the sensor a stop command while connected.
+         */
+        @Volatile
+        var openWhenDisconnected: Set<StreamCollection<*>>? = null
 
         /** Counted down for the sensor to answer a request for a stream's settings; null to answer each at once. */
         @Volatile
@@ -831,7 +927,7 @@ class PolarH10LinkTest {
         override fun startAccStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarAccelerometerData> {
             requireAddress(identifier)
             startedWith[RawStreams.ACC] = sensorSetting.settings
-            return flow { awaitCancellation() }
+            return keptIn(accCollections)
         }
 
         override fun startHrStreaming(identifier: String): Flow<PolarHrData> {
@@ -848,6 +944,7 @@ class PolarH10LinkTest {
         const val ADDRESS = "02:00:00:00:00:01"
         const val ECG_LINE = "{\"type\":\"ecg\""
         const val HR_LINE = "{\"type\":\"hr\""
+        const val STREAM_ERROR_EVENT = "\"event\":\"stream_error\""
 
         val SENSOR = PolarDeviceInfo(
             DEVICE_ID,

@@ -139,8 +139,9 @@ data class DropoutState(
  * segment's start for a stream waited for, to the first frame after it of the last to come back, so
  * streams out together are counted once, and one still going on runs to whatever time [lostNs] is
  * asked for. A stream that falls silent while connected is not a gap (decision `0028`) until it is
- * started again (decision `0057`), whose `stream_error` opens a gap from its last frame, so that
- * silence is part of the dropout it begins. A silence that ends by itself is not counted here.
+ * taken for missing and the sensor is connected again for it (decisions `0057` and `0080`), whose
+ * `stream_error` opens a gap from its last frame, so that silence is part of the dropout it begins. A
+ * silence that ends by itself is not counted here.
  *
  * Not thread-safe: one reader feeds it.
  *

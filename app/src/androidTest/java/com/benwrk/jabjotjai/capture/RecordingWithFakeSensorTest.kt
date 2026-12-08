@@ -209,20 +209,37 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
-     * A stream that fails while the sensor stays connected is started again, after a gap; and one that
-     * fails just before the sensor disconnects, as ECG and the accelerometer did in a real dropout (see
+     * A stream that fails while the sensor stays connected is not started again on that connection: the
+     * sensor is disconnected and connected again, and every stream starts again after a gap, the failed
+     * one's for its failure and the others' for the disconnection (decision `0080`). One that fails just
+     * before the sensor disconnects, as ECG and the accelerometer did in a real dropout (see
      * `FakeSensor.fail`), has one gap for the two.
      */
     @Test
-    fun aStreamThatFailsHasOneGapWhetherOrNotADisconnectionFollows() {
+    fun aStreamThatFailsHasTheSensorConnectedAgainAndOneGapWhetherOrNotADisconnectionFollows() {
         val file = startRecording()
         await("frames of every stream") {
             records(file).takeIf { written -> written.any { it is EcgRecord } && written.any { it is AccRecord } && written.any { it is HrRecord } }
         }
         fun gaps() = records(file).filterIsInstance<GapRecord>().map { it.stream to it.reason }
         sensor.fail(RawStreams.ECG)
-        await("ECG to start again") { gaps().takeIf { it.isNotEmpty() } }
-        assertEquals(listOf(RawStreams.ECG to RawEvents.STREAM_ERROR), gaps())
+        await("every stream to start again on the next connection") { gaps().takeIf { first -> first.map { it.first }.toSet() == STREAMS } }
+        assertEquals(
+            setOf(RawStreams.ECG to RawEvents.STREAM_ERROR, RawStreams.ACC to RawEvents.DISCONNECTED, RawStreams.HR to RawEvents.DISCONNECTED),
+            gaps().toSet(),
+        )
+        val events = records(file).filterIsInstance<EventRecord>()
+        val disconnection = events.indexOfFirst { it.event == RawEvents.DISCONNECTED }
+        assertTrue(
+            "the failure is not written before the disconnection: $events",
+            events.indexOfFirst { it.event == RawEvents.STREAM_ERROR } in 0 until disconnection,
+        )
+        assertEquals(
+            "ECG started again on the connection it failed on",
+            1,
+            events.subList(0, disconnection).count { it.event == RawEvents.STREAM_STARTED && it.stream == RawStreams.ECG },
+        )
+        val firstGaps = gaps().size
 
         // Held as well, so that the two cannot deliver again between failing and the dropout: in the
         // real one the disconnection came 23 ms after the failures, too soon for either to start again.
@@ -237,13 +254,43 @@ class RecordingWithFakeSensorTest {
         Thread.sleep(DROPOUT_MS)
         for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) sensor.release(stream)
         sensor.comeBack()
-        await("a gap in every stream") { gaps().drop(1).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
+        await("a gap in every stream") { gaps().drop(firstGaps).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
         stopAndWait(file)
         assertEquals(
             setOf(RawStreams.ECG to RawEvents.STREAM_ERROR, RawStreams.ACC to RawEvents.STREAM_ERROR, RawStreams.HR to RawEvents.DISCONNECTED),
-            gaps().drop(1).toSet(),
+            gaps().drop(firstGaps).toSet(),
         )
-        assertEquals("one gap per stream", STREAMS.size, gaps().drop(1).size)
+        assertEquals("one gap per stream", STREAMS.size, gaps().drop(firstGaps).size)
+    }
+
+    /**
+     * A stream that stays silent while the others deliver, as Polar's issue 912 describes for motion, is
+     * taken for missing once 20 s have run out, and the sensor is disconnected and connected again, which
+     * brings every stream back (decision `0080`).
+     */
+    @Test
+    fun aStreamSilentWhileTheOthersDeliverHasTheSensorConnectedAgain() {
+        val file = startRecording()
+        await("motion before the silence") { records(file).takeIf { written -> written.any { it is AccRecord } } }
+        sensor.hold(RawStreams.ACC)
+        // Silent for 10 s, missing 10 s after that, then the pause before disconnecting.
+        await("the sensor disconnected for the silent motion", waitMs = 2 * WAIT_MS) {
+            records(file).filterIsInstance<EventRecord>().firstOrNull { it.event == RawEvents.DISCONNECTED }
+        }
+        sensor.release(RawStreams.ACC)
+        await("motion back after the gap") { records(file).filterIsInstance<GapRecord>().firstOrNull { it.stream == RawStreams.ACC } }
+        stopAndWait(file)
+
+        val written = records(file)
+        assertEquals(
+            listOf(RawEvents.SETTINGS, RawEvents.STREAM_STARTED, RawEvents.STREAM_SILENT, RawEvents.STREAM_ERROR, RawEvents.SETTINGS, RawEvents.STREAM_STARTED),
+            written.filterIsInstance<EventRecord>().filter { it.stream == RawStreams.ACC }.map { it.event },
+        )
+        val silent = written.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_SILENT }
+        val missing = written.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }
+        val missingAfterNs = missing.monoNs - checkNotNull(silent.sinceMonoNs)
+        assertTrue("taken for missing after ${missingAfterNs / 1_000_000} ms of silence", missingAfterNs in MISSING_NS..MISSING_NS + CHECK_SLACK_NS)
+        assertEquals(RawEvents.STREAM_ERROR, written.filterIsInstance<GapRecord>().single { it.stream == RawStreams.ACC }.reason)
     }
 
     /**
@@ -629,12 +676,12 @@ class RecordingWithFakeSensorTest {
         return lines.mapNotNull { (decode(it) as? RawLine.Record)?.record }
     }
 
-    /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
-    private fun <T : Any> await(what: String, check: () -> T?): T {
-        val deadline = SystemClock.elapsedRealtime() + WAIT_MS
+    /** Waits for [check] to give something, failing after [waitMs] with what was awaited. */
+    private fun <T : Any> await(what: String, waitMs: Long = WAIT_MS, check: () -> T?): T {
+        val deadline = SystemClock.elapsedRealtime() + waitMs
         while (true) {
             check()?.let { return it }
-            if (SystemClock.elapsedRealtime() > deadline) fail("waited $WAIT_MS ms for $what")
+            if (SystemClock.elapsedRealtime() > deadline) fail("waited $waitMs ms for $what")
             Thread.sleep(POLL_MS)
         }
     }
@@ -651,6 +698,9 @@ class RecordingWithFakeSensorTest {
 
         /** How long after the 10 s a silence may be written: the check runs about once a second. */
         const val CHECK_SLACK_NS = 2_000_000_000L
+
+        /** How long a stream is silent while the others deliver before it is taken for missing: 10 s past its 10 s silence (`PolarH10Link`). */
+        const val MISSING_NS = 2 * SILENCE_NS
         val STREAMS = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
     }
 }

@@ -18,7 +18,6 @@ import com.polar.sdk.api.model.PolarDeviceInfo
 import com.polar.sdk.api.model.PolarHealthThermometerData
 import com.polar.sdk.api.model.PolarSensorSetting
 import com.polar.sdk.api.model.PolarSensorSetting.SettingType
-import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
@@ -143,22 +141,20 @@ class PolarH10Link(
     /** When each stream's latest frame arrived, on the device's monotonic clock, set on [intake]. */
     private val arrivedNs = ConcurrentHashMap<String, Long>()
 
-    /** Completed to end a stream's latest collection, for [keepStreaming] to start it again. */
-    private val restarts = HashMap<String, CompletableJob>()
-
     /** Since when each silent stream has been silent with another one delivering, on the device's monotonic clock. */
     private val silentAloneSinceNs = HashMap<String, Long>()
 
     /**
-     * Records the streams that have fallen silent by [now] (see [SegmentCapture.checkSilence]), and ends
-     * one that has then been silent for [RESTART_AFTER_NS] with another delivering all the while, for
-     * [keepStreaming] to start it again (decision `0057`). Call it on [scope], every second or so.
+     * Records the streams that have fallen silent by [now] (see [SegmentCapture.checkSilence]), and takes
+     * one that has then been silent for [MISSING_AFTER_NS] with another delivering all the while for
+     * missing, to be got back by connecting the sensor again (see [reconnectFor]). Call it on [scope],
+     * every second or so.
      *
      * A collection can be open and waiting while the sensor's notifications are off: the SDK switches
      * them off when any one collection of the heart rate ends, and has some of its own
      * (`BleHrClient.observeHrNotifications`, SDK 9.0.0, read from its bytecode on 2026-12-05). With
      * every stream silent the connection itself has stalled, as it has for 5 s with every frame then
-     * arriving late (decision `0028`), and starting a stream again would lose those frames.
+     * arriving late (decision `0028`), and connecting again would lose those frames.
      */
     fun checkSilence(now: Stamp) {
         segment.checkSilence(now) { arrivedNs[it] }
@@ -166,9 +162,12 @@ class PolarH10Link(
             val alone = stream in segment.silentStreams && arrivedNs.any { (other, ns) -> other != stream && now.monoNs - ns < DELIVERING_NS }
             if (!alone) {
                 silentAloneSinceNs -= stream
-            } else if (now.monoNs - silentAloneSinceNs.getOrPut(stream) { now.monoNs } >= RESTART_AFTER_NS) {
+            } else if (now.monoNs - silentAloneSinceNs.getOrPut(stream) { now.monoNs } >= MISSING_AFTER_NS) {
                 silentAloneSinceNs -= stream
-                restarts[stream]?.complete()
+                // Its collection is left open: ended while connected, it would have the SDK send the
+                // sensor a stop command, which can hold up the next connection's streams (see [stop]).
+                segment.streamError(streamError(stream, SILENT_WHILE_ANOTHER_DELIVERED))
+                reconnectFor(listOf(stream), now.monoNs)
             }
         }
     }
@@ -211,36 +210,69 @@ class PolarH10Link(
         }
     }
 
-    /** Disconnects a sensor whose streaming the SDK called unavailable (see [reconnectForStreaming]). */
+    /** Disconnects the sensor to get missing streams back (see [reconnectFor]). */
     private var reconnecting: Job? = null
-    private var reconnectPauseMs = FIRST_RECONNECT_PAUSE_MS
+    private val reconnectPauses = ReconnectPauses()
+
+    /** When the sensor last connected, on the device's monotonic clock. */
+    private var connectedNs = 0L
+
+    /** The streams missing on this connection, each since when, on the device's monotonic clock (see [reconnectFor]). */
+    private val missingSinceNs = HashMap<String, Long>()
 
     /**
-     * Records that ECG and the accelerometer cannot start, and disconnects, for the SDK to look again
-     * once connected (decision `0057`). It looks whether the sensor's streaming is available only as
-     * the sensor connects, and calls it unavailable if its notifications could not be switched on
-     * (`BDBleApiImpl.setupDevice` and `isOnlineStreamingAvailable`, SDK 9.0.0, read on 2026-12-05).
-     * Heart rate does not depend on them and goes on, so the recording would otherwise look whole.
+     * [missing] went missing at [nowNs] while the sensor is connected: one failed or ended, fell silent
+     * while another delivered (see [checkSilence]), or could not start. The sensor is disconnected after
+     * the next of [reconnectPauses], unless each has delivered again by then, and the SDK is asked to
+     * connect it again, which starts every stream (decision `0080`), as Polar's own example app restarts
+     * its streams only once it has connected again (`OnlineRecordingViewModel.handleStreamError`,
+     * polar-ble-sdk tag 9.0.0, read 2026-12-08). A stream is not started again on the same connection.
      *
-     * The pause before disconnecting doubles from [FIRST_RECONNECT_PAUSE_MS] to
-     * [LONGEST_RECONNECT_PAUSE_MS] while streaming stays unavailable, since each disconnection
-     * interrupts the heart rate.
+     * Disconnecting comes before any collection is ended. The SDK sends the sensor a stop command when a
+     * collection ends while the sensor is connected, and waits up to 30 s for each command's answer
+     * under one lock that every later command waits for, which nothing interrupts
+     * (`BDBleApiImpl.startStreaming` and `BlePMDClient`, SDK 9.0.0, read 2026-12-08). Once
+     * disconnecting, the SDK's session is closing and it sends none (see [stop]), and the collections
+     * end as the disconnection is reported. A failed stream's own collection has ended before the app
+     * knows of it, so its stop command may still hold up the next connection's start.
      */
-    private fun reconnectForStreaming() {
-        // Not connected, the SDK looks again by itself as it connects; and where ECG is streaming, it
-        // has looked twice and found it available once.
-        if (!connected || RawStreams.ECG in streams) return
-        for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) segment.streamError(streamError(stream, STREAMING_UNAVAILABLE))
-        reconnecting?.cancel()
+    private fun reconnectFor(missing: Collection<String>, nowNs: Long) {
+        for (stream in missing) missingSinceNs.putIfAbsent(stream, nowNs)
+        if (!connected || reconnecting?.isActive == true) return
+        val firstPauseMs = reconnectPauses.next(connectedForNs = nowNs - connectedNs)
         reconnecting = scope.launch {
+            var pauseMs = firstPauseMs
             while (true) {
-                delay(reconnectPauseMs.milliseconds)
-                reconnectPauseMs = (reconnectPauseMs * 2).coerceAtMost(LONGEST_RECONNECT_PAUSE_MS)
-                // Disconnected from here, the SDK closes its session, so it is asked to connect at once.
+                delay(pauseMs.milliseconds)
+                if (!stillMissing()) return@launch
+                // Disconnected from here, the SDK closes its session, so it is asked to connect at once;
+                // and the streams that fail meanwhile are not recorded as failing (see [startStream]).
                 connected = false
                 disconnect()
+                // Again only if the disconnection is never reported, which would cancel this.
+                pauseMs = reconnectPauses.next(connectedForNs = 0)
             }
         }
+    }
+
+    /** Whether a stream that went missing on this connection has delivered nothing since. */
+    private fun stillMissing(): Boolean = missingSinceNs.any { (stream, sinceNs) -> (arrivedNs[stream] ?: Long.MIN_VALUE) < sinceNs }
+
+    /**
+     * Records that ECG and the accelerometer cannot start, and takes them for missing (see
+     * [reconnectFor]), for the SDK to look again once connected (decision `0057`). It looks whether the
+     * sensor's streaming is available only as the sensor connects, and calls it unavailable if its
+     * notifications could not be switched on (`BDBleApiImpl.setupDevice` and
+     * `isOnlineStreamingAvailable`, SDK 9.0.0, read on 2026-12-05). Heart rate does not depend on them and
+     * goes on, so the recording would otherwise look whole.
+     */
+    private fun reconnectForStreaming() {
+        // Not connected, the SDK looks again by itself as it connects; and where ECG has been started on
+        // this connection, it has looked twice and found it available once.
+        if (!connected || streams[RawStreams.ECG]?.connection == connection) return
+        val unavailable = listOf(RawStreams.ECG, RawStreams.ACC)
+        for (stream in unavailable) segment.streamError(streamError(stream, STREAMING_UNAVAILABLE))
+        reconnectFor(unavailable, clock.monoNs())
     }
 
     /** Stamps now, on the caller's thread, then runs [block] on the capture thread. */
@@ -290,17 +322,12 @@ class PolarH10Link(
         }
         // [stop] ends the taking, not the stream: the channel then closes once what was taken is
         // collected, where a cancelled collector would drop it.
-        val restart = Job().also { restarts[stream] = it }
         val closer = launch {
-            select {
-                closing.onJoin {}
-                restart.onJoin {}
-            }
+            closing.join()
             taking.cancel()
         }
         taking.join()
         closer.cancel()
-        if (restart.isCompleted) close(StreamFailed(StreamSilent()))
     }.buffer(Channel.UNLIMITED)
 
     private fun event(stamp: Stamp, event: String) = EventRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, event = event)
@@ -337,6 +364,7 @@ class PolarH10Link(
             onCaptureThread {
                 connection++
                 connected = true
+                connectedNs = it.monoNs
                 asking?.cancel()
                 segment.event(event(it, RawEvents.CONNECTED))
             }
@@ -351,7 +379,10 @@ class PolarH10Link(
                 // the next connection's streams switch on (see [startStream]).
                 streams.values.forEach { running -> running.job.cancel() }
                 streams.clear()
+                // The next connection starts every stream.
                 reconnecting?.cancel()
+                missingSinceNs.clear()
+                silentAloneSinceNs.clear()
                 askAgain(pauseAfterDisconnection(it, info.reason))
                 connected = false
                 segment.disconnected(
@@ -376,8 +407,13 @@ class PolarH10Link(
                 segment.event(event(it, RawEvents.FEATURE_READY).copy(feature = feature.name))
                 when (feature) {
                     PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING -> {
-                        reconnecting?.cancel()
-                        reconnectPauseMs = FIRST_RECONNECT_PAUSE_MS
+                        // The SDK's second look found streaming available after its first did not: ECG
+                        // and motion, missing only for that, start now. One that failed on this
+                        // connection stays missing, as it is not started again (see [startStream]).
+                        for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) {
+                            if (streams[stream]?.connection != connection) missingSinceNs -= stream
+                        }
+                        if (missingSinceNs.isEmpty()) reconnecting?.cancel()
                         startStream(RawStreams.ECG)
                         startStream(RawStreams.ACC)
                     }
@@ -414,24 +450,24 @@ class PolarH10Link(
      * switched on four times and then off, last, and no heart rate arrived afterwards. In a
      * recording where they ended switched on, heart rate arrived. The SDK switches them off whenever
      * one collection ends, however many others are open (see [checkSilence]), which may be why. So a
-     * stream already running on this connection is left alone; one left from an earlier connection is
+     * stream already started on this connection is left alone; one left from an earlier connection is
      * replaced.
      *
-     * A stream that fails, or ends, while the sensor stays connected is recorded and started again
-     * on the same connection (see [keepStreaming]), each try writing its `settings` and
-     * `stream_started` again. The collection that failed has ended by then rather than being
-     * cancelled, which is the case above; that the sensor streams again after such a restart has
-     * not yet been seen.
+     * A stream that fails, or ends, while the sensor stays connected is recorded and is not started
+     * again on that connection: the sensor is connected again, which starts every stream, each writing
+     * its `settings` and `stream_started` again (see [reconnectFor], decision `0080`). A stream that fails
+     * once the link has begun disconnecting the sensor itself is not recorded as failing: the
+     * disconnection that follows opens its gap.
      */
     private fun startStream(stream: String) {
         val running = streams[stream]
-        if (running != null && running.connection == connection && running.job.isActive) return
+        if (running != null && running.connection == connection) return
         running?.job?.cancel()
         val startedOn = connection
         streams[stream] = RunningStream(
             startedOn,
             scope.launch {
-                keepStreaming(
+                collectUntilMissing(
                     attempt = {
                         when (stream) {
                             RawStreams.ECG -> streamEcg()
@@ -439,9 +475,11 @@ class PolarH10Link(
                             RawStreams.HR -> streamHr()
                         }
                     },
-                    onError = { message -> segment.streamError(streamError(stream, message)) },
-                    wanted = { !stopped && connection == startedOn },
-                    nowMs = { clock.monoNs() / 1_000_000 },
+                    onMissing = { message ->
+                        segment.streamError(streamError(stream, message))
+                        reconnectFor(listOf(stream), clock.monoNs())
+                    },
+                    wanted = { !stopped && connected && connection == startedOn },
                 )
             },
         )
@@ -549,12 +587,11 @@ class PolarH10Link(
         /** What the file says ECG and the accelerometer failed with (see [reconnectForStreaming]). */
         private const val STREAMING_UNAVAILABLE = "the SDK found the sensor's streaming unavailable on this connection"
 
-        /** Time for the second of the SDK's two looks to find streaming available, as it did within 1.5 s of every connection in `raw-reference`. */
-        private const val FIRST_RECONNECT_PAUSE_MS = 5_000L
-        private const val LONGEST_RECONNECT_PAUSE_MS = 10 * 60_000L
+        /** What the file says a stream taken for missing in [checkSilence] failed with. */
+        private const val SILENT_WHILE_ANOTHER_DELIVERED = "silent while another stream delivered, so the sensor is connected again"
 
-        /** How long a stream is silent while another delivers before it is started again, on top of `SILENCE_NS`. */
-        private const val RESTART_AFTER_NS = 10_000_000_000L
+        /** How long a stream is silent while another delivers before it is taken for missing, on top of `SILENCE_NS`. */
+        private const val MISSING_AFTER_NS = 10_000_000_000L
 
         /** A stream whose last frame arrived within this is delivering: 99.99% of frames arrived within 2.4 s (decision `0028`). */
         private const val DELIVERING_NS = 3_000_000_000L
