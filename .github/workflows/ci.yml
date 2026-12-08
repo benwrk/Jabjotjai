@@ -296,15 +296,13 @@ jobs:
           Both APKs are signed with the project's key, whose certificate has the SHA-256 digest \`$SIGNING_CERT_SHA256\`.
 
           - \`jabjotjai-$version.apk\` is the release build, optimised with R8.
-          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit. It is here because the app cannot export a recording yet: installed over the release build it keeps the recordings, and, being debuggable, it lets them be copied off the phone over USB with \`adb shell run-as com.benwrk.jabjotjai\`. Anyone who has the phone unlocked, with USB debugging on and a computer it accepts, can do the same, even where only the release build is installed, since this APK installs over it.
+          - \`jabjotjai-$version-debug.apk\` is the debug build of the same commit, which every release keeps. Installed over the release build it keeps the recordings, and, being debuggable, it lets them be copied off the phone over USB with \`adb shell run-as com.benwrk.jabjotjai\`, the only way to copy them to a computer until the app can export. Anyone who has the phone unlocked, with USB debugging on and a computer it accepts, can do the same, even where only the release build is installed, since this APK installs over it.
           - \`jabjotjai-$version-mapping.txt.gz\` gives the names R8 shortened in the release build, for reading its crash traces.
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
 
-      # Kept, as each release keeps it, while it is the only way to copy recordings off a phone: it is
-      # debuggable, so `adb shell run-as` can read the app's files (decision 0068). Dropping it from
-      # releases closes nothing while this one stays, since either installs over the release build.
-      # Only master's: a pull request's is signed with a key made for the run, so it would not install
+      # Kept, as each release keeps its own for good (decisions 0068 and 0075): it is debuggable, so
+      # `adb shell run-as` can read the app's files. Only master's: a pull request's is signed with a key made for the run, so it would not install
       # over the app (decision 0073).
       - name: Keep the debug APK
         if: github.ref == 'refs/heads/master'
