@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,10 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
-import java.util.Date
 
 /**
  * The bar across the top of the monitor while it plays back a finished recording, naming it by
@@ -81,17 +78,14 @@ internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, 
 
 /**
  * Across the top of the running recording's chart while it shows the past, so the past is never
- * taken for live (decision `0062`): REPLAY, the playhead's time of day, [playheadWallMs], in the
- * device's format, and how far behind live it is, [behindMs]; and Go to live, which a tap anywhere on
- * it does, [onLive]. In the steel blue of the viewer's bar, which on the monitor means that what it
- * shows is not live. What does not fit beside Go to live on one line takes another.
+ * taken for live (decision `0062`): REPLAY, and Go to live, which a tap anywhere on it does, [onLive].
+ * It says nothing of the moment shown, which the top bar's clock gives, nor of how far behind live it
+ * is, which the playback bar's time gives (decision `0076`). In the steel blue of the viewer's bar,
+ * which on the monitor means that what it shows is not live.
  */
 @Composable
-internal fun ReplayBanner(playheadWallMs: Long?, behindMs: Long, onLive: () -> Unit, modifier: Modifier = Modifier) {
-    val resources = LocalResources.current
-    val timeFormat = rememberReadoutTimeFormat(milliseconds = false)
-    val time = playheadWallMs?.let { timeFormat.format(Date(it)) } ?: stringResource(R.string.monitor_no_value)
-    val spoken = stringResource(R.string.spoken_replay, time, Durations.spoken(resources, behindMs))
+internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier) {
+    val spoken = stringResource(R.string.spoken_replay)
     Box(
         modifier
             .fillMaxWidth()
@@ -102,24 +96,17 @@ internal fun ReplayBanner(playheadWallMs: Long?, behindMs: Long, onLive: () -> U
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // Said in words by the description, so a screen reader is not given the digits too. Cleared
-        // around the words, not on each, so a test still finds them where they are drawn.
+        // Said by the description, so a screen reader hears "Replay" rather than the capitals, and
+        // what a tap does by its label. Cleared around the words, not on each, so a test still finds
+        // them where they are drawn.
         Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(Modifier.weight(1f), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.monitor_replay),
-                    color = MonitorColors.Text,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-                Text(
-                    stringResource(R.string.monitor_replay_at, time, Durations.short(resources, behindMs)),
-                    color = MonitorColors.Text,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-            }
+            Text(
+                stringResource(R.string.monitor_replay),
+                color = MonitorColors.Text,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
+            )
             Text(stringResource(R.string.playback_go_live), color = MonitorColors.Text, style = MaterialTheme.typography.labelLarge, softWrap = false)
         }
     }

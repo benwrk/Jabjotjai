@@ -118,10 +118,9 @@
     <!-- The clock in the past or in a finished recording: the date and time at the playhead, not now. -->
     <string name="tip_clock_shown">Date and time shown</string>
     <string name="spoken_clock_shown">Date and time shown: %1$s</string>
-    <!-- Across the top of the chart while the running recording's monitor shows the past: the playhead's time of day, then how far behind live, as "24m10s". -->
+    <!-- Across the top of the chart while the running recording's monitor shows the past, beside "Go to live"; the top bar's clock and the playback bar give the moment (decision 0076). -->
     <string name="monitor_replay">REPLAY</string>
-    <string name="monitor_replay_at">%1$s · %2$s behind</string>
-    <string name="spoken_replay">Replay at %1$s, %2$s behind live</string>
+    <string name="spoken_replay">Replay</string>
     <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
     <string name="sensor_spoken">Sensor</string>
     <string name="tip_device_battery">Device battery %1$s</string>

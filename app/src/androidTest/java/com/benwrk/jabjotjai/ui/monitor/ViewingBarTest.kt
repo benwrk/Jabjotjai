@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,19 +64,20 @@ class ViewingBarTest {
     }
 
     /**
-     * The running recording's banner while it shows the past (decision `0062`): a tap anywhere on it
-     * goes live, it takes a finger, its words are whole and Go to live keeps to one line, and a screen
-     * reader hears where the playhead is in words.
+     * The running recording's banner while it shows the past: a tap anywhere on it goes live, it takes
+     * a finger, and its two words are whole, each on one line. It says only REPLAY and Go to live
+     * (decision `0076`): it used to give the moment shown and how far behind live it was too, which the
+     * top bar's clock and the playback bar already give.
      */
     @Test
-    fun theReplayBannerGoesLiveWhenTappedAndSaysHowFarBehindItIs() {
+    fun theReplayBannerSaysOnlyReplayAndGoesLiveWhenTapped() {
         var wentLive = 0
         rule.setContent {
             val context = LocalContext.current
             val density = remember(fontScale) { densityAt(context, fontScale) }
             CompositionLocalProvider(LocalDensity provides density) {
                 Box(Modifier.requiredWidth(width).testTag(BAR)) {
-                    ReplayBanner(playheadWallMs = LONGEST_DAY_MS, behindMs = 24 * 60_000L + 10_000L, onLive = { wentLive++ })
+                    ReplayBanner(onLive = { wentLive++ })
                 }
             }
         }
@@ -87,13 +87,13 @@ class ViewingBarTest {
                 fontScale = scale
                 val case = "$across at a text size of $scale"
                 rule.assertEveryControlTakesAFinger(BAR, case, count = 1)
-                rule.assertTextIsWhole(BAR, case, mayWrap = { it != "Go to live" && it != "REPLAY" })
+                rule.assertTextIsWhole(BAR, case)
             }
         }
         val shown = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
-        assertTrue("$shown", shown.any { it.endsWith("24m10s behind") })
-        rule.onNodeWithContentDescription("24 minutes 10 seconds behind live", substring = true).performClick()
+        assertEquals(listOf("REPLAY", "Go to live"), shown)
+        rule.onNodeWithContentDescription("Replay").performClick()
         assertEquals(1, wentLive)
     }
 

@@ -331,11 +331,7 @@ private fun Monitor(
                     }
                     if (inPast.value) {
                         ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
-                            ReplayBanner(
-                                playheadWallMs = shownWallMs,
-                                behindMs = ((secondsClock.value - playheadAtSecond) / 1_000_000L).coerceAtLeast(0),
-                                onLive = viewModel::goLive,
-                            )
+                            ReplayBanner(onLive = viewModel::goLive)
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {

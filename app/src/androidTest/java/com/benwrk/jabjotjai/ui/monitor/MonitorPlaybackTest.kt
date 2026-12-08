@@ -156,7 +156,7 @@ class MonitorPlaybackTest {
      */
     @Test
     fun inThePastABannerSaysSoAndATapOnItGoesLive() = onTheMonitor {
-        val banner = context.getString(R.string.spoken_replay, "\u0000", "").substringBefore('\u0000')
+        val banner = context.getString(R.string.spoken_replay)
         val shownClock = context.getString(R.string.tip_clock_shown)
         fun startingWith(prefix: String) = nodes().firstOrNull { it.contentDescription?.startsWith(prefix) == true }
         await("the device's clock, at live") { startingWith(context.getString(R.string.tip_clock)) }
