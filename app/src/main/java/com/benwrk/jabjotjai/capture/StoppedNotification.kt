@@ -87,9 +87,10 @@ object StoppedNotification {
 
     /**
      * The running recording has received nothing since [sinceWallMs], its sensor being [connected] or not,
-     * and the device's Bluetooth [bluetoothOff] or not, which is then the one thing to mend.
+     * and the device's Bluetooth [bluetoothOff] or not, which is then the one thing to mend. [heard], or
+     * only re-worded where it says fewer streams missing than the notice shown (decision `0095`).
      */
-    fun nothingReceived(context: Context, sinceWallMs: Long, connected: Boolean, bluetoothOff: Boolean = false) {
+    fun nothingReceived(context: Context, sinceWallMs: Long, connected: Boolean, bluetoothOff: Boolean = false, heard: Boolean = true) {
         val why = when {
             bluetoothOff -> R.string.nothing_received_bluetooth_off
             connected -> R.string.nothing_received_connected
@@ -101,30 +102,33 @@ object StoppedNotification {
             context.getString(why),
             resume = null,
             id = NOTHING_RECEIVED_ID,
+            heard = heard,
         )
     }
 
     /**
      * The running recording's sensor has reported no skin contact since [sinceWallMs], though it may send
      * on, as an H10 off the skin does (decision `0072`). Posted as the notice that nothing is received, so
-     * one takes the other's place and both go together.
+     * one takes the other's place and both go together. [heard], or only re-worded (decision `0095`).
      */
-    fun noSkinContact(context: Context, sinceWallMs: Long) {
+    fun noSkinContact(context: Context, sinceWallMs: Long, heard: Boolean = true) {
         post(
             context,
             context.getString(R.string.no_skin_contact_title, RecordingText.time(context, sinceWallMs)),
             context.getString(R.string.no_skin_contact_text),
             resume = null,
             id = NOTHING_RECEIVED_ID,
+            heard = heard,
         )
     }
 
     /**
      * The running recording has received none of [streams] since [sinceWallMs], while the others go on
      * (decision `0078`). Posted as the notice that nothing is received, so one takes the other's place and
-     * both go together.
+     * both go together. [heard], or only re-worded where it says fewer streams missing than the notice
+     * shown (decision `0095`).
      */
-    fun streamsMissing(context: Context, streams: Set<String>, sinceWallMs: Long) {
+    fun streamsMissing(context: Context, streams: Set<String>, sinceWallMs: Long, heard: Boolean = true) {
         val resources = context.resources
         post(
             context,
@@ -132,6 +136,7 @@ object StoppedNotification {
             context.getString(R.string.streams_missing_text, RecordingText.streamNames(resources, RECORDED_STREAMS - streams, R.string.streams_and)),
             resume = null,
             id = NOTHING_RECEIVED_ID,
+            heard = heard,
         )
     }
 
@@ -146,8 +151,14 @@ object StoppedNotification {
     private fun at(context: Context, unclean: UncleanEnd): String =
         RecordingText.moment(context, unclean.capturedUntilWallMs ?: unclean.note.notedWallMs, LocalDate.now())
 
-    /** @param resume the segment Resume resumes the recording of, or null for no Resume */
-    private fun post(context: Context, title: String, text: String, resume: String?, id: Int = NOTIFICATION_ID) {
+    /**
+     * @param resume the segment Resume resumes the recording of, or null for no Resume
+     * @param heard false to say a notice already shown again in other words, without a sound: posted with
+     *   `setOnlyAlertOnce`, which plays its sound only "if the notification is not already showing"
+     *   (`Notification.Builder.setOnlyAlertOnce`, SDK 37 source, read 2026-12-08), and so not posted at all
+     *   once it no longer shows, as after the user swiped it away (decision `0095`)
+     */
+    private fun post(context: Context, title: String, text: String, resume: String?, id: Int = NOTIFICATION_ID, heard: Boolean = true) {
         val manager = context.getSystemService(NotificationManager::class.java)
         // Posted all the same, but said in the log: a notice the user has turned off is otherwise
         // silently not shown, which would read as nothing having stopped.
@@ -168,6 +179,15 @@ object StoppedNotification {
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
+        if (!heard) {
+            // Active is "posted by the calling app" and "not yet been dismissed by the user" or cancelled by
+            // the app (`NotificationManager.getActiveNotifications`, SDK 37 source, read 2026-12-08).
+            if (manager.activeNotifications.none { it.id == id }) {
+                Log.i(TAG, "no longer shown, so not said again: $title")
+                return
+            }
+            builder.setOnlyAlertOnce(true)
+        }
         if (resume != null) {
             // Updated with each notice, as its extra names the segment to resume.
             val resumeIntent = PendingIntent.getActivity(

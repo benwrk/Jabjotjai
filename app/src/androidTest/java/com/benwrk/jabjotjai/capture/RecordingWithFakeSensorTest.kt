@@ -49,6 +49,7 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.polar.sdk.api.model.EcgSample
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -438,6 +439,39 @@ class RecordingWithFakeSensorTest {
         assertEquals("Still recording heart rate. Check the sensor, or stop the recording.", notificationText(StoppedNotification.CHANNEL_ID))
         StoppedNotification.cancelNothingReceived(context)
         await("the notice to go") { Unit.takeIf { notice() == null } }
+    }
+
+    /**
+     * Said again for fewer streams missing, the notice is posted to alert only once, so it is silent while
+     * it shows, and is not brought back once it no longer does; said for a stream more, it is posted to be
+     * heard, and comes back (decision `0095`). Cancelled here as the user's swipe takes it away: either way
+     * it is no longer among the app's active notifications.
+     */
+    @Test
+    fun aNoticeSaidAgainForFewerStreamsIsSilentAndOnlyWhileItShows() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun posted() = manager.activeNotifications.firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID }?.notification
+        fun Notification.title() = extras.getString(Notification.EXTRA_TITLE).orEmpty()
+        fun Notification.alertsOnlyOnce() = flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
+        val sinceWallMs = System.currentTimeMillis()
+
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG, RawStreams.HR), sinceWallMs)
+        val heard = await("the notice of two streams") { posted()?.takeIf { it.title().startsWith("No ECG or heart rate since ") } }
+        assertEquals(false, heard.alertsOnlyOnce())
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG), sinceWallMs, heard = false)
+        val reworded = await("the notice of one, in its place") { posted()?.takeIf { it.title().startsWith("No ECG since ") } }
+        assertEquals(true, reworded.alertsOnlyOnce())
+
+        StoppedNotification.cancelNothingReceived(context)
+        await("the notice to go") { Unit.takeIf { posted() == null } }
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG), sinceWallMs, heard = false)
+        Thread.sleep(NOTIFICATION_WAIT_MS)
+        assertNull("brought back for less missing", posted())
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG, RawStreams.ACC), sinceWallMs)
+        val back = await("the notice back, for a stream more") { posted()?.takeIf { it.title().startsWith("No ECG or motion since ") } }
+        assertEquals(false, back.alertsOnlyOnce())
+        StoppedNotification.cancelNothingReceived(context)
+        await("the notice to go") { Unit.takeIf { posted() == null } }
     }
 
     /**

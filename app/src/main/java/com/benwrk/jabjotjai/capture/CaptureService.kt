@@ -684,7 +684,8 @@ class CaptureService : Service() {
 
     /**
      * Says, heard, that the recording receives nothing, that its sensor reports no skin contact, or that
-     * some of its streams send nothing, once that has gone on for [NothingReceived.SAY_AFTER_NS].
+     * some of its streams send nothing, once that has gone on for [NothingReceived.SAY_AFTER_NS]; and says
+     * it again in other words as the streams missing change, heard only when more are (decision `0095`).
      */
     private suspend fun sayWhenNothingIsReceived() {
         val watch = NothingReceived()
@@ -694,20 +695,20 @@ class CaptureService : Service() {
             when (val step = watch.look(Capture.live.value, nowMonoNs)) {
                 is NothingReceived.Step.SayNothingReceived -> {
                     val sinceWallMs = wallMsAt(step.sinceMonoNs)
-                    Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}, Bluetooth off: ${step.bluetoothOff}")
-                    StoppedNotification.nothingReceived(this, sinceWallMs, step.connected, step.bluetoothOff)
+                    Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}, Bluetooth off: ${step.bluetoothOff}, heard: ${step.heard}")
+                    StoppedNotification.nothingReceived(this, sinceWallMs, step.connected, step.bluetoothOff, step.heard)
                 }
 
                 is NothingReceived.Step.SayNoContact -> {
                     val sinceWallMs = wallMsAt(step.sinceMonoNs)
-                    Log.w(TAG, "no skin contact since $sinceWallMs")
-                    StoppedNotification.noSkinContact(this, sinceWallMs)
+                    Log.w(TAG, "no skin contact since $sinceWallMs, heard: ${step.heard}")
+                    StoppedNotification.noSkinContact(this, sinceWallMs, step.heard)
                 }
 
                 is NothingReceived.Step.SayStreamsMissing -> {
                     val sinceWallMs = wallMsAt(step.sinceMonoNs)
-                    Log.w(TAG, "nothing of ${step.streams} since $sinceWallMs")
-                    StoppedNotification.streamsMissing(this, step.streams, sinceWallMs)
+                    Log.w(TAG, "nothing of ${step.streams} since $sinceWallMs, heard: ${step.heard}")
+                    StoppedNotification.streamsMissing(this, step.streams, sinceWallMs, step.heard)
                 }
 
                 NothingReceived.Step.TakeBack -> StoppedNotification.cancelNothingReceived(this)

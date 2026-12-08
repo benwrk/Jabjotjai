@@ -65,6 +65,99 @@ class NothingReceivedTest {
         assertEquals(NothingReceived.Step.TakeBack, at(backNs, ecgNs = backNs))
     }
 
+    /**
+     * ECG gone and then heart rate too: said again, heard, naming both, as more is lost (decision `0095`).
+     * The notice used to keep saying that heart rate was still recorded, and nothing was heard of it.
+     */
+    @Test
+    fun aSecondStreamGoneIsHeardNamingBoth() {
+        val ecgNs = startNs + 10 * minute
+        val hrNs = ecgNs + 2 * minute
+        fun at(nowNs: Long, hr: Long = nowNs) =
+            watch.look(live(nowNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs, RawStreams.HR to hr)), nowNs)
+        assertEquals(NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = ecgNs), at(ecgNs + sayAfterNs))
+        assertNull(at(hrNs + sayAfterNs - 1, hr = hrNs))
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG, RawStreams.HR), sinceMonoNs = hrNs, heard = true),
+            at(hrNs + sayAfterNs, hr = hrNs),
+        )
+        assertNull(at(hrNs + 5 * minute, hr = hrNs))
+    }
+
+    /**
+     * Two missing and then one back: said again in the words of the one still missing, silently, as less is
+     * lost (decision `0095`). Its time moves back to when that one was last received.
+     */
+    @Test
+    fun aStreamBackIsSaidAgainSilentlyNamingTheOnesStillMissing() {
+        val ecgNs = startNs + 10 * minute
+        val hrNs = ecgNs + 2 * minute
+        val missingBoth = mapOf(RawStreams.ECG to ecgNs, RawStreams.HR to hrNs)
+        val bothNs = hrNs + sayAfterNs
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG, RawStreams.HR), sinceMonoNs = hrNs),
+            watch.look(live(bothNs, RawEvents.CONNECTED, frames = missingBoth), bothNs),
+        )
+        val backNs = bothNs + 3 * minute
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = ecgNs, heard = false),
+            watch.look(live(backNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs)), backNs),
+        )
+        assertNull(watch.look(live(backNs + minute, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs)), backNs + minute))
+    }
+
+    /**
+     * Nothing received, and then ECG back while motion and heart rate stay missing: no longer that nothing is
+     * recorded, but which streams are still missing, silently. Both its lines were false once ECG was back.
+     */
+    @Test
+    fun nothingReceivedAndThenOneStreamBackIsSaidAgainSilentlyNamingTheOthers() {
+        val lastNs = startNs + 10 * minute
+        assertEquals(
+            NothingReceived.Step.SayNothingReceived(sinceMonoNs = lastNs, connected = true),
+            watch.look(live(lastNs, RawEvents.CONNECTED), lastNs + sayAfterNs),
+        )
+        val ecgBackNs = lastNs + 4 * minute
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ACC, RawStreams.HR), sinceMonoNs = lastNs, heard = false),
+            watch.look(live(lastNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgBackNs)), ecgBackNs),
+        )
+    }
+
+    /** One stream back and another gone between two looks: heard, since one is missing that was not named. */
+    @Test
+    fun oneStreamBackAndAnotherGoneIsHeard() {
+        val ecgNs = startNs + 10 * minute
+        val accNs = ecgNs + 30_000_000_000L
+        val saidNs = ecgNs + sayAfterNs
+        watch.look(live(saidNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs, RawStreams.ACC to saidNs)), saidNs)
+        val laterNs = accNs + 2 * minute
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ACC), sinceMonoNs = accNs, heard = true),
+            watch.look(live(laterNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ACC to accNs)), laterNs),
+        )
+    }
+
+    /**
+     * No skin contact said, and then contact back with ECG missing for a minute: a stream missing that was
+     * not named, so heard. The notice kept saying there was no contact.
+     */
+    @Test
+    fun aStreamMissingOnceContactIsBackIsHeard() {
+        val offNs = startNs + 60 * minute
+        val ecgNs = offNs + 30_000_000_000L
+        val saidNs = offNs + sayAfterNs
+        assertEquals(
+            NothingReceived.Step.SayNoContact(sinceMonoNs = offNs),
+            watch.look(live(saidNs, RawEvents.CONNECTED, noContactSinceNs = offNs, frames = mapOf(RawStreams.ECG to ecgNs)), saidNs),
+        )
+        val backNs = ecgNs + 2 * minute
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = ecgNs, heard = true),
+            watch.look(live(backNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs)), backNs),
+        )
+    }
+
     /** A stream that has sent nothing since the segment started is missing from the start, the others coming. */
     @Test
     fun aStreamThatNeverCameIsSaidFromTheStart() {
