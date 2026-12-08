@@ -339,14 +339,37 @@ the running recording's past the REPLAY banner takes height from the rows, so a 
 edge is drawn a step lower than at live (`0107`, "Open"). Done when a gap has been watched at live
 and replayed on the test phone without the gain changing within it.
 
-## Find why the first ECG after a reconnection starts far above the baseline
+## Decide how the monitor draws the ECG's first seconds after a new connection
 
 Seen on the test phone with the 0.13 build: after a reconnection, the ECG's first samples start far
 above the baseline and settle onto it over about 1.5 s. The monitor draws that stretch clipped, as a
 white line along the top edge of the ECG row, through the row's label (`MonitorColors.Clipped`).
-Mechanism unconfirmed: it may be the sensor settling as its stream starts again. Done when the
-samples of such a stretch have been read from a kept recording's raw file, it is known whether the
-sensor sends them so, and whether the monitor should draw that stretch differently has been decided.
+
+The sensor sends them so (`docs/observations/the-h10s-ecg-starts-far-above-its-baseline-on-a-new-connection.md`):
+in 11 of 13 reconnections in the kept recordings, and 94 of 192 segments' starts, the first quarter
+second lay 1.5 to 6.1 mV above the baseline, halved within half a second and came within 100 µV of it
+after 1.3 to 6.6 s. The others started on the baseline, so a stretch cannot be told from the time
+since the connection alone. Mechanism unconfirmed. The raw file keeps every sample whichever is
+chosen: each is only how the monitor draws them.
+
+- **As drawn now**: every sample where it lies, clipped at the row's edge and marked so. Nothing is
+  hidden or judged, and a start on the baseline is drawn as one. The clipped line crosses the row's
+  label for as long as the stretch stands beyond the row's edge, and the automatic gain counts the
+  stretch like any other samples: where it stays high for more than the two seconds the gain sets
+  aside at each end, the gain steps down, and comes back up only once the stretch has been out of
+  the last 8 s for 8 s (decision `0107`).
+- **Marked as settling**: drawn as now, in a look of its own, such as muted or with a mark, and left
+  out of the automatic gain. It needs a rule for where the stretch ends that holds at live, before the
+  baseline to come is known: a fixed time after each new connection's first ECG frame (7 s covers
+  every one read, and marks the starts on the baseline as well), or the samples' slow level against a
+  limit, which a QRS must not trip.
+- **Left out of the trace while kept in the file**: not drawn, by the same rule, and left out of the
+  automatic gain, so the trace starts on its baseline. The blank needs a look of its own, since an
+  empty stretch on the monitor reads as a dropout (`AGENTS.md`, "The raw data"), and the reading under
+  a finger has to say why it is blank, as it says no contact. Decision `0072`'s leaving out of what
+  the sensor sends without skin contact is the nearest precedent.
+
+Done when one is chosen.
 
 ## Measure the monitor's work and take it off the main thread
 
