@@ -99,6 +99,17 @@ data class BandScale(val index: Int, val centre: Int)
  */
 val DisplaySettings.beepGain: Float get() = beepVolume * beepVolume
 
+/**
+ * These settings with the beep on, or muted, as the monitor's speaker and the notification's Mute beep
+ * and Unmute beep set it (decision `0097`): unmuting a volume left near nothing, below
+ * [MIN_UNMUTED_VOLUME], brings it back to full, so that the beep is heard.
+ */
+fun DisplaySettings.withBeep(on: Boolean): DisplaySettings =
+    if (on) copy(beep = true, beepVolume = if (beepVolume < MIN_UNMUTED_VOLUME) 1f else beepVolume) else copy(beep = false)
+
+/** The least volume unmuting keeps: one below it is taken back to full. */
+const val MIN_UNMUTED_VOLUME = 0.1f
+
 /** The longest RR interval an RR trace counts towards its scale, unless set otherwise: 30 a minute. */
 const val DEFAULT_RR_CEILING_MS = 2_000
 

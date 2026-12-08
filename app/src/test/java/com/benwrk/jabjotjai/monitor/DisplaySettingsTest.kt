@@ -173,4 +173,24 @@ class DisplaySettingsTest {
         // Traces kept that cannot be read are not made up from what was kept before them.
         assertEquals(DEFAULT_CHART_TRACES, DisplaySettingsForm.read(keptBy08 + ("chart_traces" to "[]")).traces)
     }
+
+    /**
+     * Muting and unmuting, from the monitor's speaker or the notification (decision `0097`), keep the
+     * volume, unless unmuting finds it near nothing, when the beep comes back at full; whatever the beep
+     * was, each sets what it says.
+     */
+    @Test
+    fun muteAndUnmuteSetWhatTheySayAndUnmutingNearNothingComesBackAtFull() {
+        val quiet = DisplaySettings(beep = true, beepVolume = 0.4f, beepInBackground = true)
+        assertEquals(quiet.copy(beep = false), quiet.withBeep(on = false))
+        assertEquals(quiet.copy(beep = false), quiet.copy(beep = false).withBeep(on = false))
+        assertEquals(quiet, quiet.copy(beep = false).withBeep(on = true))
+        assertEquals(quiet, quiet.withBeep(on = true))
+        assertEquals(quiet.copy(beepVolume = 1f), quiet.copy(beep = false, beepVolume = 0.05f).withBeep(on = true))
+        assertEquals(
+            "at the least kept",
+            quiet.copy(beepVolume = MIN_UNMUTED_VOLUME),
+            quiet.copy(beep = false, beepVolume = MIN_UNMUTED_VOLUME).withBeep(on = true),
+        )
+    }
 }

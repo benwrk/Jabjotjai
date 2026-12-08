@@ -96,6 +96,12 @@
             android:name=".capture.WatchdogReceiver"
             android:exported="false" />
 
+        <!-- The recording notification's Mute beep and Unmute beep (decision 0097), which only the
+             app's own pending intents send. -->
+        <receiver
+            android:name=".capture.BeepReceiver"
+            android:exported="false" />
+
         <!-- Resumes a recording the device's restart stopped (decision 0044). Exported so the
              operating system's broadcast reaches it: ACTION_BOOT_COMPLETED "is a protected intent that
              can only be sent by the system" (Intent.ACTION_BOOT_COMPLETED, SDK 37 source, read

@@ -304,6 +304,9 @@
     <string name="capture_notification_rr">RR %1$d ms</string>
     <string name="capture_notification_contact">Contact %1$s</string>
     <string name="capture_notification_chip">HR %1$d</string>
+    <!-- The notification's action beside Stop, as the beep is on or off (decision 0097). -->
+    <string name="capture_notification_mute">Mute beep</string>
+    <string name="capture_notification_unmute">Unmute beep</string>
     <!-- Said when a recording stopped by any way but Stop (docs/spec.md 0.12 item 7). -->
     <string name="stopped_channel_name">Recording stopped</string>
     <string name="stopped_title">Recording stopped</string>

@@ -566,7 +566,48 @@ class RecordingWithFakeSensorTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         val posted = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
         assertTrue("not promotable: $posted", posted.hasPromotableCharacteristics())
+        // Promoted, with both its actions (decision `0097`): the flag is the system's, which "the posting
+        // app" can read (`Notification.FLAG_PROMOTED_ONGOING`, SDK 37 source, read 2026-12-08).
+        assertEquals(2, posted.actions.orEmpty().size)
+        assertTrue("not promoted: $posted", posted.flags and Notification.FLAG_PROMOTED_ONGOING != 0)
         stopAndWait(file)
+    }
+
+    /**
+     * Beside Stop, the notification has Unmute beep while the beep is off and Mute beep while it is on, each
+     * setting the beep as its label says, as the monitor's speaker does, and the label follows within a
+     * moment (decision `0097`).
+     */
+    @Test
+    fun theNotificationsBeepActionSetsTheBeepAndItsLabelFollows() {
+        DisplaySettingsStore.init(context)
+        val before = DisplaySettingsStore.settings.value
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun posted() = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
+        fun labels() = posted().actions.orEmpty().map { it.title.toString() }
+        fun tap(label: String) = posted().actions.orEmpty().single { it.title.toString() == label }.actionIntent.send()
+        val stop = context.getString(R.string.stop)
+        val mute = context.getString(R.string.capture_notification_mute)
+        val unmute = context.getString(R.string.capture_notification_unmute)
+        try {
+            DisplaySettingsStore.update { it.copy(beep = false, beepVolume = 0.05f) }
+            val file = startRecording()
+            await("Unmute beep beside Stop") { labels().takeIf { it == listOf(stop, unmute) } }
+            tap(unmute)
+            val unmuted = await("the beep on") { DisplaySettingsStore.settings.value.takeIf { it.beep } }
+            assertEquals("unmuted near nothing, at full", 1f, unmuted.beepVolume)
+            await("Mute beep in its place") { labels().takeIf { it == listOf(stop, mute) } }
+            tap(mute)
+            await("the beep off") { DisplaySettingsStore.settings.value.takeIf { !it.beep } }
+            await("Unmute beep again") { labels().takeIf { it == listOf(stop, unmute) } }
+            // From the monitor's speaker, as the screen sets it.
+            DisplaySettingsStore.update { it.copy(beep = true) }
+            await("Mute beep, set from elsewhere") { labels().takeIf { it == listOf(stop, mute) } }
+            await("a frame") { records(file).firstOrNull { it is EcgRecord } }
+            stopAndWait(file)
+        } finally {
+            DisplaySettingsStore.update { before }
+        }
     }
 
     private fun wakeAndUnlock() {

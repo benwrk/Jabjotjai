@@ -55,10 +55,12 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -226,7 +228,7 @@ class CaptureService : Service() {
         try {
             startForeground(
                 NOTIFICATION_ID,
-                notification(NotificationContent.STARTING.words(this)),
+                notification(NotificationContent.STARTING.words(this), DisplaySettingsStore.settings.value.beep),
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
         } catch (e: IllegalStateException) {
@@ -635,7 +637,9 @@ class CaptureService : Service() {
      * so it posts at most once a second, and only when what it says has changed;
      * see [NotificationContent.of] for what is left out while the screen is off. It looks just after
      * each whole second of the recording's length, which the notification counts to the second while
-     * the screen is on (decision `0085`), so the length is never seen to skip one.
+     * the screen is on (decision `0085`), so the length is never seen to skip one; and at once when
+     * the beep is muted or unmuted, which its action beside Stop follows (decision `0097`), more often
+     * only where the beep is set more than once in a second.
      *
      * While the user hides the heart rate on the lock screen, what it says there is posted in place of the
      * rest for as long as the lock screen shows, and already while the screen is off, so that it is there
@@ -648,7 +652,8 @@ class CaptureService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val power = getSystemService(PowerManager::class.java)
         val keyguard = getSystemService(KeyguardManager::class.java)
-        var shown: NotificationWords? = null
+        // What was posted: its words, and whether the beep was on, which its action beside Stop says.
+        var shown: Pair<NotificationWords, Boolean>? = null
         var couldShow = true
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
         // Main's card too.
@@ -673,11 +678,15 @@ class CaptureService : Service() {
             val showable = manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
             if (showable && !couldShow) shown = null
             couldShow = showable
-            if (words != shown && running) {
-                manager.notify(NOTIFICATION_ID, notification(words))
-                shown = words
+            val beep = DisplaySettingsStore.settings.value.beep
+            val posting = words to beep
+            if (posting != shown && running) {
+                manager.notify(NOTIFICATION_ID, notification(words, beep))
+                shown = posting
             }
-            delay(RunningFor.untilNextSecondMs(lengthMs).milliseconds)
+            // Or at once when the beep is muted or unmuted, from the notification or the monitor, so that
+            // the action beside Stop says what a tap on it will do within a moment (decision `0097`).
+            withTimeoutOrNull(RunningFor.untilNextSecondMs(lengthMs).milliseconds) { DisplaySettingsStore.settings.first { it.beep != beep } }
         }
     }
 
@@ -729,7 +738,8 @@ class CaptureService : Service() {
         }
     }
 
-    private fun notification(words: NotificationWords): Notification {
+    /** The recording's notification, saying [words], with Mute beep while the [beep] is on and Unmute beep while it is off. */
+    private fun notification(words: NotificationWords, beep: Boolean): Notification {
         val manager = getSystemService(NotificationManager::class.java)
         // Low: no sound, since what has to be heard goes on StoppedNotification's channel (decision
         // 0066). An existing channel's importance is changed only to a lower one, and only while the
@@ -752,6 +762,11 @@ class CaptureService : Service() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        // Sets the beep as its label says, at once and without opening the app: muting ends nothing,
+        // and a tap on a notification posted before the beep changed cannot do the opposite (decision
+        // `0097`). Each label its own intent's action, so each its own pending intent.
+        val setBeep = PendingIntent.getBroadcast(this, BEEP_REQUEST_CODE, BeepReceiver.intent(this, on = !beep), PendingIntent.FLAG_IMMUTABLE)
+        val beepLabel = getString(if (beep) R.string.capture_notification_mute else R.string.capture_notification_unmute)
         val icon = words.bpm?.let { HeartRateIcon.create(this, it) } ?: Icon.createWithResource(this, R.drawable.ic_stat_capture)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(icon)
@@ -776,6 +791,7 @@ class CaptureService : Service() {
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
+            .addAction(Notification.Action.Builder(null, beepLabel, setBeep).build())
             .apply { requestLiveUpdate(this, words) }
             .build()
     }
@@ -808,6 +824,7 @@ class CaptureService : Service() {
         private const val ACTION_STOP = "com.benwrk.jabjotjai.action.STOP_CAPTURE"
         private const val ACTION_ON_SCREEN = "com.benwrk.jabjotjai.action.ON_SCREEN"
         private const val STOP_REQUEST_CODE = 1
+        private const val BEEP_REQUEST_CODE = 2
         private const val EXTRA_SENSOR_ID = "sensor_id"
         private const val EXTRA_SENSOR_NAME = "sensor_name"
         private const val EXTRA_SENSOR_ADDRESS = "sensor_address"

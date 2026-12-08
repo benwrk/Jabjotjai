@@ -81,6 +81,7 @@ import com.benwrk.jabjotjai.monitor.elapsedText
 import com.benwrk.jabjotjai.monitor.paused
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.speed
+import com.benwrk.jabjotjai.monitor.withBeep
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -682,15 +683,7 @@ private fun BeepVolume(settings: DisplaySettings, onSettings: ((DisplaySettings)
     SmallIconButton(
         icon = if (settings.beep) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
         description = stringResource(if (settings.beep) R.string.playback_beep_mute else R.string.playback_beep_unmute),
-        onClick = {
-            onSettings {
-                if (it.beep) {
-                    it.copy(beep = false)
-                } else {
-                    it.copy(beep = true, beepVolume = if (it.beepVolume < MIN_UNMUTED_VOLUME) 1f else it.beepVolume)
-                }
-            }
-        },
+        onClick = { onSettings { it.withBeep(!it.beep) } },
     )
     if (sliderWidth == null) return
     val description = stringResource(R.string.playback_beep_volume)
@@ -762,9 +755,6 @@ private fun LiveButton(live: Boolean, onLive: () -> Unit) {
 
 /** The jump buttons' seconds, drawn inside their arrows. */
 private const val JUMP_SECONDS = (JUMP_NS / 1_000_000_000L).toInt()
-
-/** Below this, unmuting brings the volume back to full rather than to near silence. */
-private const val MIN_UNMUTED_VOLUME = 0.1f
 
 /** A circular arrow with the seconds it jumps inside it, as a video player draws it; grey when [enabled] is off. */
 @Composable
