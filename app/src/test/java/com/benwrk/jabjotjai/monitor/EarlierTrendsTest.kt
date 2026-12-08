@@ -66,6 +66,20 @@ class EarlierTrendsTest {
         assertEquals(-1095 * s, clockShiftNs(earlier, current))
     }
 
+    /**
+     * Two segments are taken for a restart of the device between them only once their clocks are more
+     * than 60 s apart (decision `0089`); up to that, the wall clock is taken to have been corrected, and
+     * the earlier times stay where they are. Nothing pinned the 60 s before.
+     */
+    @Test
+    fun clocksUpToAMinuteApartAreNotARestart() {
+        val earlier = header("a", wallMs = 1_000_000, monoNs = 100 * s)
+        // 300 s later on the wall clock and 240 s later on the monotonic one: the wall clock moved by 60 s.
+        assertEquals(0L, clockShiftNs(earlier, header("b", wallMs = 1_300_000, monoNs = 340 * s)))
+        // A nanosecond more is a restart, and the earlier times move by all of it.
+        assertEquals(-60 * s - 1, clockShiftNs(earlier, header("b", wallMs = 1_300_000, monoNs = 340 * s - 1)))
+    }
+
     @Test
     fun theEarlierFilesHeartRateComesFirstWithABreakBeforeThisFilesOwn() {
         val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)

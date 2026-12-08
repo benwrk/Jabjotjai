@@ -431,24 +431,16 @@ recorded a night whose `t_ns` has no hole outside a gap record; no run's exit re
 (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`) show an ANR; and whether capture
 moves to its own process has been decided from those results.
 
-## Decide how far back a resumed recording's timeline reaches
+## Read a running recording's earlier segments as they are needed, if a budget phone reads them too slowly
 
-`docs/spec.md` 0.6 item 4 says the timeline runs from the start of a resumed recording's first
-segment. While it runs, the code follows the chain back only until a segment started more than
-6 h before the current one (`TREND_HISTORY_NS`), or 200 segments, so a night resumed in its first
-hour and again after six loses its start until it has stopped; viewed once finished, it is read
-whole (`readRecordingTrends`). The bound exists because every resume reads the earlier segments
-again: 60 to 70 MB a second on the test phone, so six hours, about 220 MB, takes 3 to 4 s. Whether
-a restart came between two segments is guessed from their clocks differing by more than 60 s, so
-setting the device's clock by more than that without a restart would misplace an earlier segment.
-A count of start-ups in the header would replace the guess. `Settings.Global.BOOT_COUNT` counted a
-restart of only the system process as well on an API 37 emulator, and the app now keeps it beside
-the segment it remembers, not in the header (`StartUp`, decision `0058`).
-None of this is in a decision. A test pins the 6 h bound for a running recording and its absence
-for a finished one (`EarlierTrendsTest`); none pins the restart test's 60 s.
-
-Done when the owner has chosen, the spec and code agree, a decision records the bound and the
-restart test with their rejected options, and tests pin both.
+A running recording's timeline and its heart-rate and RR rows reach back only to the first earlier
+segment that started more than 6 hours before the running one, or 200 segments, since every resume
+reads the earlier segments again: 60 to 70 MB a second on the test phone, so six hours, about 220 MB,
+takes 3 to 4 s (decision `0089`). The replacement planned is to read them as they are needed, newest
+first in the background and at once when the timeline is scrubbed into one not yet read, for the
+running recording's monitor and the viewer alike. How fast reading is on a budget phone is being
+measured on a constrained emulator. Done when that measurement is recorded, and either it says reading
+is fast enough and this entry is closed, or the replacement is built.
 
 ## Decide how accurate running dynamics and distance must be before the app shows them
 

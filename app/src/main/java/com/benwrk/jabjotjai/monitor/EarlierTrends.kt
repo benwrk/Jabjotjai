@@ -32,8 +32,8 @@ const val TREND_HISTORY_NS: Long = 6 * 60 * 60_000_000_000L
  * again from zero, which shows as the gap between wall-clock and monotonic time at each segment's
  * start differing, and that difference moves the earlier times across. Network time corrections
  * are assumed to move the wall clock by far less than [RESTART_THRESHOLD_NS], and so are not taken
- * for a restart; how far they move it has not been measured (`docs/backlog.md`, "Decide how far
- * back a resumed recording's timeline reaches").
+ * for a restart; how far they move it has not been measured. Decision `0089` keeps the guess and its
+ * 60 s, which `EarlierTrendsTest` pins.
  */
 fun clockShiftNs(earlier: HeaderRecord, current: HeaderRecord): Long {
     val shift = (earlier.start.wallMs * 1_000_000 - earlier.start.monoNs) - (current.start.wallMs * 1_000_000 - current.start.monoNs)
