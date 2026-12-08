@@ -125,7 +125,7 @@ while the device is still full, the notice's Resume only dismisses it, because r
 tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
 is built.
 
-## Move the raw format to schema 3.0: the time zone in the header, and gap renamed dropout
+## Move the raw format to schema 3.0: the time zone and the build in the header, and gap renamed dropout
 
 One major version, so the format changes once (decision `0079`):
 
@@ -133,34 +133,19 @@ One major version, so the format changes once (decision `0079`):
   segment started, as the zone's id only, while every time in the file stays UTC and the app keeps
   showing times in the device's current zone. Every recording made until it is built stays without
   its zone. Still open in `0069`: whether a change of zone during a segment gets a record of its own.
+- **The build that wrote the segment in its header**, beside `app`, which goes on naming the version:
+  a field `build` holding `commit`, the commit it was built from, taken from git when it is built, and
+  `uncommitted_changes`, true when the tree had changes not committed. A build made outside a git
+  checkout leaves `build` out. A segment written between two releases then no longer passes for the
+  earlier release's.
 - **The `gap` record renamed `dropout`, and the `end` record's `open_gaps` renamed `open_dropouts`**,
   their fields as they are, so the format says what the screens say. A 3.0 reader renames them in 1.x
   and 2.x files as it reads them (decision `0006`).
 
 Not built yet. It takes a section in `docs/raw-format.md`, the decoders that upgrade older files,
 `RawCodecTest` and a 3.0 reference recording (`docs/rules/raw-format.md`), and the code that mirrors the
-schema's names, such as `GapRecord`, takes the new ones. It can carry the build's commit too, if chosen
-("Decide whether a segment's header names the commit of the build that wrote it"). Done when 3.0 is
-written and read, and `0069`'s open question is answered.
-
-## Decide whether a segment's header names the commit of the build that wrote it
-
-The header's `app` names the version in `app/version.txt`, which moves only just before a release,
-so a segment written by a build made between two releases names the earlier release, which did not
-write it (review of 2026-12-05). Only builds between releases are affected, the owner's own and
-CI's builds of master; no signal data is wrong, and files already written can be narrowed down by
-their start time against git history. The options:
-
-- **Store the build's commit**, taken from git at build time, with whether the tree had uncommitted
-  changes, as an optional header field: part of schema 3.0 if chosen before that is built (see "Move
-  the raw format to schema 3.0"), a section in `docs/raw-format.md`, and the README's release steps
-  changed with it.
-- **Move `app/version.txt` on straight after each release.** It makes a released version's name
-  mean that release only, but two builds between releases still read the same; and a device on
-  such a build refuses a later patch release of the older line, whose version code is lower.
-- **As now.**
-
-Done when the owner has chosen, and it is built if chosen.
+schema's names, such as `GapRecord`, takes the new ones; the build reads the commit and the state of the
+tree from git. Done when 3.0 is written and read, and `0069`'s open question is answered.
 
 ## Close the smaller gaps left in resuming
 
