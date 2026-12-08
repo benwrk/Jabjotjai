@@ -100,3 +100,13 @@ so a hole shows as a jump in it, and finding one is analysis, not the writer's t
 arrival on that same thread, so a stream it has not heard from for 10 s is written as
 `stream_silent` while the capture thread runs. Would change if frames are ever found lost this way.
 Closed by the owner on 2026-12-01.
+
+## No real low-end phone is tried
+
+A recording has run only on the test phone, a flagship (Galaxy S25), and on emulators. Whether one holds
+up where the CPU, memory and storage are slow, the screen lagging before the recording does, is to be
+shown on emulators constrained to one core and about 2 GB, under load (`docs/backlog.md`, "Prove a
+recording holds up on a constrained emulator, and keep a frozen screen from ending it"). Left because no
+low-end phone will be available to try it on. What an emulator leaves out, such as a slow phone's own
+storage and its maker's battery management, stays untried. Would change if someone on a budget phone
+reports trouble recording.

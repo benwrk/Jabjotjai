@@ -394,7 +394,7 @@ One version of that work folded on `Dispatchers.IO` with `conflate`, and the tra
 monitor on the test phone, live and replaying, has been recorded before and after, and folding and
 copying happen off the main thread, at most once per frame.
 
-## Prove a recording holds up on a low-end phone, and keep a frozen screen from ending it
+## Prove a recording holds up on a constrained emulator, and keep a frozen screen from ending it
 
 On a slow phone the screen should lag before the recording does. Capture writes on its own
 thread and the screens only read the file, so a slow screen does not hold up a write, and the
@@ -422,14 +422,15 @@ load is light: about 8 lines and 10 KB a second. Not measured, and three risks r
   covers the stretch, and frames already streaming arrive on Bluetooth's own thread, unaffected. How
   long the main thread stalls on a slow phone is not measured. Capture in its own process would
   remove this; moving the service's readers off the main thread only lessens it.
-- **Nothing has run on a low-end phone.** The test phone is a flagship.
+- **Nothing has run on a slow device.** The test phone is a flagship, and no real low-end phone will
+  be tried (`docs/wont-fix.md`), so constrained emulators stand in for one.
 
-Done when the service runs nothing on the main thread; the fake-sensor recording test passes on
-an emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
-monitor replaying at 8×, including a dropout while the main thread is busy; a low-end phone has
-recorded a night whose `t_ns` has no hole outside a gap record; no run's exit records
-(`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`) show an ANR; and whether capture
-moves to its own process has been decided from those results.
+Done when the service runs nothing on the main thread; the fake-sensor recording test passes on an
+emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
+monitor replaying at 8×, including a dropout while the main thread is busy; such an emulator has
+recorded a night with the fake sensor whose `t_ns` has no hole outside a gap record; no run's exit
+records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`) show an ANR; and whether
+capture moves to its own process has been decided from those results.
 
 ## Read a running recording's earlier segments as they are needed, if a budget phone reads them too slowly
 
