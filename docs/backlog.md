@@ -254,7 +254,7 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Decide whether to accept decisions 0065 to 0068 on the notification, the beep's words and the debug APK
+## Decide whether to accept decisions 0065 and 0066 on the notification
 
 Each is Proposed. What rests on them, built, and seen in tests or on an emulator only:
 
@@ -265,15 +265,6 @@ Each is Proposed. What rests on them, built, and seen in tests or on an emulator
   item 4). Still to see on a device that can hide silent notifications' icons, such as a Pixel:
   whether a promoted notification keeps its heart with them hidden, as AOSP's source reads, and
   whether an unpromoted one loses it.
-- **`0067` says in the background beep's hint and the "Recording resumed" notice, on Android 17 and
-  later, that a resumed recording's beep waits for the app to be opened** (0.13 item 53), rather than
-  leaving it unsaid or playing the beep as an alarm. Also left to the owner there: whether an
-  update, or the operating system starting the service again, should post a notice of its own while
-  the beep is wanted in the background, since neither posts one today.
-- **`0068` keeps the debug APK on releases and in CI**, while it is the only way to copy recordings
-  to a computer, with notes saying that it installs over the release build and lets anyone who can
-  use adb on the phone copy the recordings off. When the app can export, both places drop it
-  together, as `0068`'s "To undo it" says.
 
 Done when the owner has accepted each or chosen otherwise, and each says Accepted or a new entry
 replaces it.
