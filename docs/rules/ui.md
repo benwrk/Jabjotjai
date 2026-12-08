@@ -30,10 +30,13 @@ on/off setting is a switch. Back is a top app bar's navigation icon.
 receives no taps, so it is drawn with the disabled colours while still taking the tap that
 explains. A screen reader hears it as unavailable, with the reason.
 
-**Write every duration through `ui/Durations.kt`, in d, h, m and s.** That means the two largest
-units written together with no space, the second with two digits and left out when zero ("1d02h",
-"14h04m", "1m05s", "39s", "1h"), and below a second, tenths after a point ("0.4s"). With no space,
-a duration never breaks across two lines. Give a screen reader its spoken form
+**Write every duration through `ui/Durations.kt`, in d, h, m and s.** That means the three largest
+units written together with no space, each after the first with two digits ("2h15m08s", "1d02h15m",
+"1m05s", "39s"), and below a second, tenths after a point ("0.4s"). Units at the end are left out
+when zero ("2h15m", "1h"), and a zero between two units is kept ("1h00m08s"). A length that counts up
+while it is watched, as the running recording's on Main, keeps the zeros at
+its end too ("2h15m00s", `Durations.counting`), so it does not shorten for a second at each whole
+minute. With no space, a duration never breaks across two lines. Give a screen reader its spoken form
 (`Durations.spoken`), since "4m" can be read as metres. Two kinds of time are not durations and
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.

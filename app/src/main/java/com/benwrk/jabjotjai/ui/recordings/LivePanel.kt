@@ -145,10 +145,12 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
                     val lengthMs = (System.currentTimeMillis() - recording.startWallMs).coerceAtLeast(0)
                     val spoken = Durations.spoken(resources, lengthMs)
                     // As wide as the longest a length is written, so whether the title takes a second
-                    // line does not change as the recording grows.
-                    val room = widestOf(LocalTextStyle.current, Durations.short(resources, LONGEST_MINUTES_MS), Durations.short(resources, LONGEST_HOURS_MS))
+                    // line does not change as the recording grows. It counts up as it is watched, so it
+                    // keeps its zeros and does not shorten for a second at each whole minute.
+                    val room =
+                        widestOf(LocalTextStyle.current, Durations.counting(resources, LONGEST_MINUTES_MS), Durations.counting(resources, LONGEST_HOURS_MS))
                     Text(
-                        Durations.short(resources, lengthMs),
+                        Durations.counting(resources, lengthMs),
                         color = secondary,
                         modifier = Modifier.widthIn(min = room).semantics { contentDescription = spoken },
                     )
@@ -303,7 +305,8 @@ private fun runningDetails(
         appendSensor(sensor, sensor.spokenKind(resources.getString(R.string.sensor_spoken)))
         if (size != null) append(" · $size")
     }
-    val second = lost { Durations.short(resources, it) }.takeIf { it.isNotEmpty() }?.let { parts ->
+    // The time a dropout under way has lost counts up as it is watched, so it keeps its zeros, as the length does.
+    val second = lost { Durations.counting(resources, it) }.takeIf { it.isNotEmpty() }?.let { parts ->
         buildAnnotatedString {
             parts.forEachIndexed { index, (text, colour) ->
                 if (index > 0) append(" · ")
@@ -632,7 +635,7 @@ private fun widestOf(style: TextStyle, vararg samples: String): Dp {
     }
 }
 
-/** The longest a length is written in minutes and in hours, "59m59s" and "23h59m": the room the card keeps for it. */
+/** The longest a length is written in minutes and in hours, "59m59s" and "23h59m59s": the room the card keeps for it. */
 private const val LONGEST_MINUTES_MS = 3_599_000L
 private const val LONGEST_HOURS_MS = 86_399_000L
 
