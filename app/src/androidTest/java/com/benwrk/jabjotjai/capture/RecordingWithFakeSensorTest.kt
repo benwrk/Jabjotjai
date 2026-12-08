@@ -366,16 +366,40 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
-     * The notification as posted has what a Live Update needs, so it has no custom view (decision `0065`),
-     * on a channel that makes no sound (decision `0066`). Whether it is then promoted is the operating
-     * system's and the user's choice, so only the characteristics are asked for. The app asks for promotion
-     * from Android 16 QPR2, so on an earlier version the test is skipped.
+     * The recording's notification is posted on a channel that makes no sound (decision `0066`), on every
+     * version: unlike the Live Update below, nothing here waits for Android 16 QPR2.
+     */
+    @Test
+    fun theNotificationIsPostedOnAChannelThatMakesNoSound() {
+        val file = startRecording()
+        await("the notification") { notificationTitle() }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(CaptureService.CHANNEL_ID).importance)
+        // A recording that holds no frame goes to the bin when it stops (docs/spec.md, 0.8 item 8), where
+        // stopAndWait does not look.
+        await("a frame") { records(file).firstOrNull { it is EcgRecord } }
+        stopAndWait(file)
+    }
+
+    /**
+     * The notification as posted has what a Live Update needs, so it has no custom view (decision `0065`).
+     * Whether it is then promoted is the operating system's and the user's choice, so only the
+     * characteristics are asked for.
+     *
+     * Skipped before Android 16 QPR2 (API 36.1), where it cannot pass. An app can ask for promotion only
+     * from there (`Notification.Builder.setRequestPromotedOngoing`, since 36.1 in the android-37.2
+     * platform's `api-versions.xml`), so the app asks only there. And Android 16's first release judged
+     * the characteristics by an earlier rule, which wanted the notification colorized, where SDK 37's
+     * wants it not colorized and promotion asked for (`Notification.hasPromotableCharacteristics`, AOSP
+     * `android-16.0.0_r1` and SDK 37.0 sources, read 2026-12-08). Run without the assumption on CI's
+     * API 36.0 image, it failed "not promotable" (2026-12-08). CI's emulator job allows the skip only
+     * on an emulator before 36.1.
      */
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
-    fun theNotificationCanBeALiveUpdateOnAChannelThatMakesNoSound() {
+    fun theNotificationCanBeALiveUpdate() {
         assumeTrue(
-            "Live Updates are asked for from Android 16 QPR2",
+            "Live Updates are asked for from Android 16 QPR2 (API 36.1)",
             Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1,
         )
         wakeAndUnlock()
@@ -385,7 +409,6 @@ class RecordingWithFakeSensorTest {
         val manager = context.getSystemService(NotificationManager::class.java)
         val posted = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
         assertTrue("not promotable: $posted", posted.hasPromotableCharacteristics())
-        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(CaptureService.CHANNEL_ID).importance)
         stopAndWait(file)
     }
 

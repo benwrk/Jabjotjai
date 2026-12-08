@@ -457,6 +457,10 @@ jobs:
       # process ends first. Then keeps its screen on for the rest of the job, and enlarges logcat's
       # buffer so a failure's dump reaches back to the start of the tests. The lock screen needs no
       # dismissing: dumpsys window said isKeyguardShowing=false once it had booted (2026-12-01).
+      # Its Android version, major.minor, is kept for the check of which tests may skip: Android
+      # reads Build.VERSION.SDK_INT_FULL from the property read here (android.os.Build, AOSP
+      # android-16.0.0_r1 and SDK 37.0 sources), which this image gave as 36.0 on a local emulator
+      # of the same build, BE2A.250530.026.D1 (2026-12-08).
       - name: Wait for the emulator to boot
         id: boot
         run: |
@@ -479,6 +483,13 @@ jobs:
           "$adb" -s "$SERIAL" shell svc power stayon true
           "$adb" -s "$SERIAL" logcat -G 16M || echo "::warning::logcat's buffer could not be enlarged."
           "$adb" -s "$SERIAL" shell getprop ro.build.fingerprint
+          sdk_full=$("$adb" -s "$SERIAL" shell getprop ro.build.version.sdk_full | tr -d '\r')
+          if [[ ! "$sdk_full" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::The emulator gave no Android version: ro.build.version.sdk_full is '$sdk_full'."
+            exit 1
+          fi
+          echo "Android version $sdk_full"
+          echo "EMULATOR_SDK_FULL=$sdk_full" >> "$GITHUB_ENV"
           grep -E '^(hw\.device\.name|hw\.cpu\.ncore|hw\.ramSize|disk\.dataPartition\.size|image\.sysdir\.1) *=' \
             "$ANDROID_AVD_HOME/ci.avd/config.ini"
           grep -E 'emuglConfig_init|Graphics Adapter' "$RUNNER_TEMP/emulator.log" || true
@@ -526,14 +537,20 @@ jobs:
       # with only the two that need arguments skipped (ReadmeScreenshots, run by
       # scripts/readme-screenshots.sh, and StrapStallTest, which needs a worn sensor), and
       # InterruptedRecordingFilesTest, which skips itself when the script's files are missing, must
-      # have run and not been skipped.
+      # have run and not been skipped. One more may skip, on an emulator before Android 16 QPR2 (API
+      # 36.1) only, as this job's API 36.0 one is: RecordingWithFakeSensorTest's check that the
+      # notification can be a Live Update, which an app can ask for only from 36.1
+      # (Notification.Builder.setRequestPromotedOngoing, in the android-37.2 platform's
+      # api-versions.xml). The test says why it cannot pass before then.
       - name: Check that the tests ran rather than skipped
         if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
         run: |
           python3 - <<'EOF'
           import glob
+          import os
           import xml.etree.ElementTree as ET
 
+          # Each a test class, every test of which may skip, or one test, ClassName.testName.
           def check(name, pattern, may_skip):
               files = glob.glob(pattern, recursive=True)
               cases = [case for file in files for case in ET.parse(file).getroot().iter("testcase")]
@@ -544,7 +561,7 @@ jobs:
                   print(f"  skipped: {test}")
               for case in failed:
                   print(f"  failed: {case.get('classname')}.{case.get('name')}")
-              unexpected = [test for test in skipped if test.rsplit(".", 1)[0] not in may_skip]
+              unexpected = [test for test in skipped if test not in may_skip and test.rsplit(".", 1)[0] not in may_skip]
               problems = []
               if len(cases) == len(skipped):
                   problems.append("no test ran")
@@ -556,10 +573,14 @@ jobs:
                   print(f"::error::{name}: {problem}.")
               return not problems
 
+          instrumented_may_skip = {"com.benwrk.jabjotjai.ReadmeScreenshots", "com.benwrk.jabjotjai.capture.StrapStallTest"}
+          sdk_full = tuple(int(part) for part in os.environ["EMULATOR_SDK_FULL"].split("."))
+          if sdk_full < (36, 1):
+              instrumented_may_skip.add("com.benwrk.jabjotjai.capture.RecordingWithFakeSensorTest.theNotificationCanBeALiveUpdate")
           instrumented = check(
               "Instrumented tests",
               "app/build/outputs/androidTest-results/connected/**/TEST-*.xml",
-              {"com.benwrk.jabjotjai.ReadmeScreenshots", "com.benwrk.jabjotjai.capture.StrapStallTest"},
+              instrumented_may_skip,
           )
           interrupted = check(
               "InterruptedRecordingFilesTest",
