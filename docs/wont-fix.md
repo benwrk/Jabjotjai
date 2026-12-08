@@ -15,7 +15,7 @@ the next time the app opens with the right clock (`RecordingBin.purge`). Left be
 clock wrong at the moment of binning, which network time corrects soon after start-up, and the
 owner chose to bin it, so only the 30 days to change their mind are lost. Would change if a binned
 recording is ever found deleted early. Found by a review of the capture code, traced from the code,
-not seen; closed by the owner on 2026-12-01.
+not seen.
 
 ## A cut-short ending note is never written again
 
@@ -25,15 +25,14 @@ again: that segment stays "cannot tell" for good, never offered, and the app say
 cannot tell, when the watchdog, the re-created capture service or a start-up first finds it
 (decision `0058`). Left because the note is a few hundred bytes written once per stopped segment,
 the recording itself is untouched and listed, and what is lost is the one-tap resume. Would change
-if a torn note is ever found. Found by the same review, traced from the code, not seen; closed by the
-owner on 2026-12-01.
+if a torn note is ever found. Found by the same review, traced from the code, not seen.
 
 ## Two files with the same segment id are listed as one, silently
 
 `RecordingIndex.join` drops a second file whose header names the same segment id, without saying
 so. Left because the app cannot write one: a segment id is its start time plus a random suffix.
 Would change once the app reads files it did not write itself, such as from an import or a sync.
-Found by the same review, traced from the code; closed by the owner on 2026-12-01.
+Found by the same review, traced from the code.
 
 ## Stock Android's one-time "Viewing full screen" notice covers the monitor's lock
 
@@ -43,7 +42,7 @@ full screen", "To exit, swipe down from the top of your screen", and "Got it" (a
 2026-11-30, `ImmersiveModeConfirmation` in `dumpsys window`). Until "Got it" is tapped, a slide from
 the lock lands on the notice. One UI 9 did not show it on the test phone. Left because it is one tap
 on a notice shown once, and not on the phone in use. Would change if someone on stock Android finds
-it in the way. Closed by the owner on 2026-12-01.
+it in the way.
 
 ## At large text sizes a tall trace crosses its row's label
 
@@ -69,10 +68,10 @@ The beep is sounded when a beat comes due, and the output plays it once it has p
 audio path: on the test phone with a Sudio C8 the audio server gave that path a latency of 412 ms,
 60 ms of it the beep's own lead and the rest the Bluetooth link's (`dumpsys media.audio_flinger`,
 2026-12-01, decision `0050`), and the owner saw the delay against the heart's flash. Through the
-phone's speaker the path is shorter; not measured. Left for now at the owner's word. Would change if
+phone's speaker the path is shorter; not measured. Left for now. Would change if
 the beep and the flash are to line up on Bluetooth: the latency can be measured while playing
 (`AudioTrack.getTimestamp`), and then the flash shown that much later, or the beep sounded that much
-earlier where the beat is known in time. Closed by the owner on 2026-12-01.
+earlier where the beat is known in time.
 
 ## A move of recordings to a new phone has been tried only between emulators
 
@@ -81,10 +80,9 @@ settings. Two emulators have shown each part of that, a transfer carrying both s
 byte (`docs/observations/backup-and-transfer.md`), but not a real move: Google's own transfer
 between two devices, what a transfer does with more than 2 GB of recordings (decision `0042`), and
 whether Samsung's Smart Switch goes through Android's transfer at all are not seen, so
-`README.md`'s Data safety section does not say what a move carries. Left for now at the owner's
-word; it needs a second phone to move to. Would change when one is at hand, and then means trying
-a real move with recordings over and under 2 GB and saying in the README what it carries. Closed by
-the owner on 2026-12-01.
+`README.md`'s Data safety section does not say what a move carries. Left for now; it needs a
+second phone to move to. Would change when one is at hand, and then means trying a real move with
+recordings over and under 2 GB and saying in the README what it carries.
 
 ## A frame the sensor's SDK drops before the app takes it leaves no gap record
 
@@ -99,7 +97,6 @@ so a hole shows as a jump in it, and finding one is analysis, not the writer's t
 `0004` and `0028`). Heart rate has no sensor time, but the silence check counts from each frame's
 arrival on that same thread, so a stream it has not heard from for 10 s is written as
 `stream_silent` while the capture thread runs. Would change if frames are ever found lost this way.
-Closed by the owner on 2026-12-01.
 
 ## No real low-end phone is tried
 
