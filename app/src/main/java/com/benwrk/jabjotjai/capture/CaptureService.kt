@@ -124,6 +124,9 @@ class CaptureService : Service() {
     private val holdingRecovery = AtomicBoolean(false)
 
     // Touched only on the capture thread.
+
+    /** The segment the one being started or captured continues, if it resumes a recording. */
+    private var continues: String? = null
     private var file: File? = null
     private var segment: SegmentCapture? = null
     private var link: PolarH10Link? = null
@@ -264,6 +267,7 @@ class CaptureService : Service() {
         Watchdog.arm(this)
 
         scope.launch {
+            this@CaptureService.continues = continues
             val newSegment = try {
                 SegmentCapture.startIn(file, header) { RawWriter.create(it, clock::monoNs) }
             } catch (e: IOException) {
@@ -390,20 +394,13 @@ class CaptureService : Service() {
                 // here, as the watchdog would say it, a start that failed before its segment was made
                 // among them (decision `0045`).
                 Watchdog.disarm(this)
-                if (reason != STOP_BY_USER) sayEnded(reason)
+                if (reason != STOP_BY_USER) {
+                    StoppedNotification.ended(this, reason, EndedNotice.of(CaptureRecovery.find(this), startFailed = currentSegment == null, continues))
+                }
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // segment to recover and lists the recordings, finds this one already ended.
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
-        }
-    }
-
-    /** Says that the recording ended for [reason], other than Stop, with Resume if there is one to resume (decision `0058`). */
-    private fun sayEnded(reason: String) {
-        when (val found = CaptureRecovery.find(this)) {
-            is Recovery.Found -> StoppedNotification.stopped(this, found.unclean)
-            is Recovery.Failed -> StoppedNotification.ended(this, reason, resume = found.running.segment)
-            Recovery.None -> StoppedNotification.ended(this, reason, resume = null)
         }
     }
 

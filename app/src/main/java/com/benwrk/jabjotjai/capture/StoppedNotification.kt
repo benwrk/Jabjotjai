@@ -181,6 +181,14 @@ object StoppedNotification {
         manager.notify(id, builder.build())
     }
 
+    /** Says [notice], of a recording that ended for [reason]. */
+    fun ended(context: Context, reason: String, notice: EndedNotice) {
+        when (notice) {
+            is EndedNotice.Stopped -> stopped(context, notice.unclean)
+            is EndedNotice.Ended -> ended(context, reason, notice.resume)
+        }
+    }
+
     /** The channel of the notices that a recording stopped, which Main says is off when it is. */
     const val CHANNEL_ID = "stopped"
     private const val NOTIFICATION_ID = 2
@@ -188,4 +196,37 @@ object StoppedNotification {
     private const val OPEN_REQUEST_CODE = 10
     private const val RESUME_REQUEST_CODE = 11
     private const val TAG = "CaptureStopped"
+}
+
+/**
+ * What the capture service says of a recording it ended for a reason other than Stop (decisions `0045`
+ * and `0058`), decided apart from Android so it can be tested.
+ */
+sealed interface EndedNotice {
+    /** That [unclean] stopped, with why, when and Resume, as recovery offers it. */
+    data class Stopped(val unclean: UncleanEnd) : EndedNotice
+
+    /** That the recording ended, with Resume for the recording of [resume] if it is not null. */
+    data class Ended(val resume: String?) : EndedNotice
+
+    companion object {
+        /**
+         * Going by what recovery [found] once the recording had ended: the stop it offers, with Resume;
+         * otherwise that the recording ended, with Resume where there is a segment to resume.
+         *
+         * A start that never made its segment ([startFailed]) leaves remembered the segment remembered
+         * before it, which recovery then finds. That is the recording it was to continue, [continues],
+         * only for a resume, whose notice is that recording's. Any other, as when New recording could not
+         * make its file, is the recording before, which nothing ended now: the notice says only that the
+         * recording ended, with nothing to resume, where it gave the one before's why, when and Resume.
+         */
+        fun of(found: Recovery, startFailed: Boolean, continues: String?): EndedNotice {
+            if (startFailed && continues != found.running?.segment) return Ended(resume = null)
+            return when (found) {
+                is Recovery.Found -> Stopped(found.unclean)
+                is Recovery.Failed -> Ended(resume = found.running.segment)
+                Recovery.None -> Ended(resume = null)
+            }
+        }
+    }
 }
