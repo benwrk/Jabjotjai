@@ -1193,6 +1193,15 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     - The beep's warning that it cannot play shows on the viewer too.
 
     Seen in tests on the JVM and on an API 37 emulator; not yet heard on a device.
+68. **The recording's notification has Mute beep or Unmute beep beside Stop** (decision `0097`):
+    Mute beep while the beep is on and Unmute beep while it is off, each setting the beep as its label
+    says, as the monitor's speaker does, at once and without opening the app; unmuting a volume left
+    near nothing brings it back to full. The label follows within a moment of the beep being set, from
+    the notification or the monitor, and the notification is posted again without a sound. It stays a
+    Live Update: on an API 37 emulator it was promoted with both actions. Unmuted from the notification
+    with the beep not set to go on in the background, the beep is heard only once a monitor or the
+    viewer is on screen, as when unmuted there. Seen in tests on the JVM and on an API 37 emulator; not
+    yet on the test phone.
 
 ## Later
 
