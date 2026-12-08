@@ -49,10 +49,10 @@ and in the slowest tenth at 16 to 25 s, with heart rate at about 5 s; after a re
   or streams missing, one is said at a time, the one whose cause began first, as decision `0072` built
   it, and it keeps its words until none holds.
 - **The screens show which stream is missing**, in the same words, while the running recording is
-  shown live: on Main's card, in amber with what the recording lost; first on the notification's second
-  line; and across the middle of the monitor's chart in amber, as it says that the recording waits for
-  its sensor. Not while the recording waits for its sensor or the device's Bluetooth is off, which the
-  same places already say in place of the readings.
+  shown live: on Main's card, in amber with what the recording lost; on the notification's second line,
+  before its readings; and across the middle of the monitor's chart in amber, as it says that the
+  recording waits for its sensor. Not while the recording waits for its sensor or the device's
+  Bluetooth is off, which the same places already say in place of the readings.
 - **The screens keep the words "Dropouts" and "dropped out 2 times".** The raw format's own names
   follow in its next major version (decision `0079`).
 - **A silence that ends by itself is not time not recorded**, as decision `0028` has it: it is neither
