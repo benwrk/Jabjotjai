@@ -27,19 +27,12 @@ every build, the test phone's installed build has updated to it without an unins
 device, with the date), CI's secrets and expected certificate digest name the new key, and a
 decision records it.
 
-## Decide whether CI signs Dependabot's pull requests with a key made for the run
+## See CI build a pull request with a key made for its run, on GitHub
 
-Decision `0059`, Proposed, amends `0010` and `0011`: a pull request without the signing secrets, as
-Dependabot's are, is built with a key made for that run, and its APK is not kept, so Dependabot's
-pull requests can pass CI. Not yet run on GitHub. The options:
-
-- **Accept it.**
-- **Store the signing key as Dependabot secrets too**, which hands it to updates no one has
-  reviewed.
-- **Leave Dependabot's pull requests red.**
-
-Whichever is chosen, an update to a library the app ships still fails until
-`THIRD_PARTY_NOTICES.md` is regenerated. Done when the owner has chosen, and `0059` says Accepted or a new entry replaces it.
+Every pull request, whether or not its run can read the signing secrets, is built, tested and
+linted with a key made for that run, keeps no APK, and fails if an APK carries the stable key
+(decisions `0059` and `0073`). Not yet run on GitHub. Done when a pull request, such as one of
+Dependabot's, has been built so there, its APKs checked and none kept.
 
 ## Decide whether to rewrite history to take out the test sensor's real identifiers
 
