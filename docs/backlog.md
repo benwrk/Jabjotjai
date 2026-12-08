@@ -511,9 +511,18 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
-## Decide whether Main's recording card becomes a home-screen widget
+## Decide how the recording shows outside the app: a widget, picture-in-picture, or over other apps
 
-An idea to discuss before anything is built: the card at the top of Main as a widget. Not
+Ideas to discuss together before anything is built.
+
+**Picture-in-picture**: the live monitor shrunk to a small window that stays on top while other
+apps are used, entered on leaving the app, the platform's own way for a screen that plays on. It
+needs no permission; the window is small, takes few touches, and the monitor keeps drawing while
+it shows. **Drawing over other apps** instead would let the app place its own floating view
+anywhere, but needs the special "display over other apps" permission granted in Settings, and is
+the more intrusive of the two. Neither has been tried.
+
+**A home-screen widget**: the card at the top of Main as a widget. Not
 recording, it would offer Start, opening the app's own start flow with its permission and
 Bluetooth steps. Recording, it would show the heart rate, the connection and contact, how long it
 has run and the dropouts, with a tap opening the live monitor. A live ECG trace is left out: a
