@@ -574,9 +574,9 @@ check what the file and the monitor make of it.
 
 ## Shape how recordings are stored and described, reach the user's own cloud, and stream live
 
-Not decided; taking shape in discussion since 2026-11-28. The owner wants recordings to reach cloud
-storage later, a recording to be watchable live through a tunnel, rewindable the way a live video
-stream is, and recordings to carry more about themselves, such as who they are of. The storage is
+Not decided; taking shape in discussion. The aim is for recordings to reach cloud storage later, a
+recording to be watchable live through a tunnel, rewindable the way a live video stream is, and
+recordings to carry more about themselves, such as who they are of. The storage is
 the user's own: users bring their own cloud and carry its risks, where a store the project ran
 would make the project a provider holding health data. Whether that keeps the project clear of
 those liabilities is a legal question not answered here. Space is at a premium.
