@@ -513,6 +513,24 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
+## Decide whether the app logs the phone's satellite position during a recording
+
+An idea to discuss before anything is built. While recording, the phone is with the wearer, since the
+sensor reaches it only within Bluetooth range, so the phone's satellite position could give pace,
+distance, elevation and the route outdoors, beside the heart in the same file: speed per heartbeat,
+aerobic decoupling and the pace at the aerobic threshold without a watch. Indoors, as on a treadmill,
+there is no fix, and pace would have to come from the chest's accelerometer, cadence times a step
+length calibrated on runs outdoors, or from a treadmill speed typed in.
+
+To settle first: the platform's current rules for location while recording in the background (the
+permissions, including background location, and whether the foreground service needs a location type
+beside its connected-device one), read with receipts before designing; the battery it costs, which
+suits a run and not a night; that a raw file holding where someone went is sensitive, which matters
+once recordings are shared or reach a cloud; and the format, a stream of its own with each fix's own
+time beside the receive times, an additive minor version after 3.0. The options: logged whenever
+recording, chosen for each recording, or not at all, leaving pace to a watch's file. Done when the
+owner has chosen.
+
 ## Decide how the recording shows outside the app: a widget, picture-in-picture, or over other apps
 
 Ideas to discuss together before anything is built.
