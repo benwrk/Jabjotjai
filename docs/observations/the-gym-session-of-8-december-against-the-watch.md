@@ -20,6 +20,16 @@ remembered, not checked. Both files passed their CRC.
 - **The watch took its heart rate from the same H10 again.** Second by second, the watch's minus
   the H10's is +0.00 bpm on average and 0.05 bpm apart in absolute terms over the strength session,
   one second of 10,275 off by 3 bpm or more; −0.01 and 0.21 over the walk.
+- **The two clocks agree to within a second, and the data cannot say closer.** Both files hold UTC:
+  the FIT file in whole seconds, the raw file as the phone's receive time in milliseconds.
+  Shifted in steps of 0.05 s over the strength session, the watch's heart rate at its second T
+  matches the app's as received between T + 0.45 s and T + 1.45 s: 0.05 bpm apart on average and
+  the same value in 94.7% of seconds, against 0.52 bpm and 55.5% with no shift. Every shift inside
+  that second fits equally, as both update once a second. The figure adds the clocks' difference
+  to the delivery's: ANT+ to the watch, Bluetooth to the phone, and a receive time that comes 1.5
+  to 2.1 s after the beat (`the-h10-misses-beats-after-movement-and-in-noise.md`), so the two
+  cannot be told apart here. Lining a FIT file up with a recording to the second needs no
+  correction, or +1 s; finer needs the beats themselves.
 - **The H10 doubled 28 intervals in the strength session**, each doubled in the watch's intervals
   too, so from the sensor's own beat detection; not checked against the ECG. None in the walk.
 - **The watch's intervals lost 35 beats** that the H10's Bluetooth stream has whole; 19,140 of
