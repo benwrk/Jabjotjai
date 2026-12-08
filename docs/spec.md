@@ -46,9 +46,9 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    - a beep at each beat the sensor reports, off by default (none while it reports no skin contact
      since 0.13 item 55). It sounds while the monitor is on
      screen and, if the user also turns that on, in the background until the recording stops
-     (after a recording resumed by itself, only once the app has been opened: 0.13 item 16). It
-     follows the media volume, never interrupts other audio and never appears as media playing
-     (decision `0009`).
+     (after a recording resumed by itself, on some devices only once the app has been opened: 0.13
+     item 16). It follows the media volume, never interrupts other audio and never appears as media
+     playing (decision `0009`).
 
    A stretch of trace beyond the edge of its band is drawn on the edge and marked as clipped, so
    a peak the display cut off cannot pass for the shape of the wave.
@@ -760,8 +760,8 @@ device:
 Built on 2026-12-05 and not yet released. None of it has yet been tried on the test phone. An item
 that says no more about where it was seen was seen in tests, on the JVM or on an emulator
 (API 37). Items 9, 11, 13 and 15 rest on decision `0058`; items 23, 24 and 28 on decision `0054`;
-item 46 on decision `0062`; items 47 and 48 on decision `0063`; items 49 and 50 on decision `0064`;
-and item 53 on decision `0067`, all still Proposed (`docs/backlog.md`).
+item 46 on decision `0062`; items 47 and 48 on decision `0063`; and items 49 and 50 on decision
+`0064`, all still Proposed (`docs/backlog.md`).
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
@@ -827,9 +827,10 @@ and item 53 on decision `0067`, all still Proposed (`docs/backlog.md`).
     resumed after an update, after the operating system ended the app, or by the watchdog was
     started in the background, so its beep was silent in the background until it stopped. Now the
     app starts the capture service again whenever it comes on screen during a recording, which
-    changes nothing about the recording. Until the app has been opened, such a recording's beep is
-    still silent in the background. Seen on an API 37 emulator, where Android stopped muting the
-    beep's track once the app had been opened; not yet heard on the test phone.
+    changes nothing about the recording. Seen on an API 37 emulator, where Android stopped muting the
+    beep's track once the app had been opened, so until then such a recording's beep was silent in
+    the background. On the test phone (Android 17, One UI 9) on 2026-12-08 it was heard in the
+    background at once after an update and after a restart, before the app was opened (item 56).
 17. **Uninstalling the app offers to keep its data, from Android 15.** The operating system's
     uninstall dialog shows Keep app data, unticked, and the recordings kept are there when the app is
     installed again with the same key, which Android then counts as an update. On Android 13 and 14
@@ -1001,7 +1002,8 @@ and item 53 on decision `0067`, all still Proposed (`docs/backlog.md`).
     to be opened**, on Android 17 and later (decision `0067`). The hint under Keep beeping in the
     background says that after a recording resumes by itself its beep stays silent until the app has
     been opened, and the notice "Recording resumed" says the same while the beep is on in the
-    background too. Before Android 17 neither says it. Seen in tests on an API 37 emulator.
+    background too. Before Android 17 neither says it. Seen in tests on an API 37 emulator. (Replaced
+    by item 56: neither says it.)
 54. **The notice that a recording receives nothing comes after a minute** (decision `0071`), in
     place of item 1's 5 minutes: once nothing has been received for a minute since the recording
     started or resumed, or since its last frame, and again only after another minute with nothing.
@@ -1031,6 +1033,13 @@ and item 53 on decision `0067`, all still Proposed (`docs/backlog.md`).
     A sensor that does not report contact shows its values as before. The heart-rate and RR rows
     still leave out values sent without contact by default (0.7 item 5), and the raw file keeps
     every value as delivered.
+56. **The beep's setting and the notice that a recording resumed say nothing of the beep waiting
+    for the app to be opened** (decision `0074`), in place of item 53, on every version. On the test
+    phone the beep of a recording that resumed by itself played in the background before the app was
+    opened, so the words were untrue there (item 16). The hint under Keep beeping in the background
+    reads "Go on beeping when the app is not on screen, with the screen off too, until the recording
+    stops. Uses more battery.", and the notice "Recording resumed" says why and when the recording
+    stopped and that it resumed. Seen in tests on an API 37 emulator.
 
 ## Later
 
