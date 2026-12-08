@@ -200,9 +200,10 @@ Each release's notes, generated from its changes, are on the
 - **Tested on**: Samsung Galaxy S25, Android 17, One UI 9.0.
 - **Install**: the APK from [Releases](https://github.com/benwrk/Jabjotjai/releases).
   `jabjotjai-<version>.apk` is the release build, `jabjotjai-<version>-debug.apk` the debug build
-  of the same commit. The debug build is there because the app cannot export yet: it lets recordings
-  be copied off the phone over USB with `adb shell run-as`. Anyone with the phone unlocked and USB
-  debugging on can do the same, even over the release build, since the debug build installs over it.
+  of the same commit, which every release keeps. The debug build lets recordings be copied off the
+  phone over USB with `adb shell run-as`, the only way to copy them to a computer until the app can
+  export. Anyone with the phone unlocked and USB debugging on can do the same, even over the release
+  build, since the debug build installs over it.
 
 Every build is signed with the same key, so a newer version installs over an older one and keeps
 your recordings.
