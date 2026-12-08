@@ -10,9 +10,12 @@ import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.DropoutCounts
 import com.benwrk.jabjotjai.recordings.Dropouts
+import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.recordings.Segment
 import com.benwrk.jabjotjai.recordings.SegmentCount
+import com.benwrk.jabjotjai.recordings.SegmentEnding
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +99,42 @@ class LostPartsTest {
         assertEquals(emptyList<String>(), lostParts(StringResources(), recording, RecordingDropouts.Counting) { "$it ms" })
         assertEquals(emptyList<String>(), lostParts(StringResources(), recording, RecordingDropouts.Counted(Dropouts.NONE)) { "$it ms" })
     }
+
+    /**
+     * The running recording's card writes a length that is over as a row does, without the zeros at its
+     * end, "15m" (`docs/rules/ui.md`): its interruptions, and its dropouts once none is going on. Only
+     * while one goes on, and the time they lost counts up as it is watched, does that time keep them,
+     * "15m00s". The card wrote every length with them.
+     */
+    @Test
+    fun theRunningRecordingsCardKeepsTheZerosAtTheEndOnlyOfTheTimeADropoutGoingOnCountsUp() {
+        val quarterHour = 15 * 60_000L
+        // Interrupted for exactly a quarter of an hour, and a quarter of an hour lost to two dropouts.
+        val recording = Recording(listOf(segment("a", 0, hour), segment("b", hour + quarterHour, 2 * hour, continues = "a")))
+        assertEquals(quarterHour, recording.interruptedMs)
+        val dropouts = RecordingDropouts.Counted(Dropouts(count = 2, lostNs = quarterHour * 1_000_000))
+        val over = "string ${R.string.duration_minutes}: 15"
+        val countingUp = "string ${R.string.duration_minutes_seconds}: 15, 0"
+        val interrupted = "plural ${R.plurals.main_interrupted}: 1, 1, $over"
+
+        assertEquals(
+            listOf(interrupted, "plural ${R.plurals.main_dropouts}: 2, 2, $over"),
+            runningLostParts(StringResources(), recording, dropouts, dropoutGoingOn = false),
+        )
+        assertEquals(
+            listOf(interrupted, "plural ${R.plurals.main_dropouts}: 2, 2, $countingUp"),
+            runningLostParts(StringResources(), recording, dropouts, dropoutGoingOn = true),
+        )
+    }
+
+    /** A segment of its own file from [startMs] to its last line at [lastMs], on both clocks, which continues [continues]. */
+    private fun segment(id: String, startMs: Long, lastMs: Long, continues: String? = null) = Segment(
+        file = File(folder.root, "$id.jsonl"),
+        header = Samples.header.copy(segment = id, start = Stamp(startMs, startMs * 1_000_000), continues = continues),
+        bytes = 1,
+        last = Stamp(lastMs, lastMs * 1_000_000),
+        ending = SegmentEnding.Open,
+    )
 
     /** Android's resources throw in a JVM test; these give back which they were asked for and with what. */
     @Suppress("DEPRECATION")

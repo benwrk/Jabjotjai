@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import android.content.res.Resources
 import android.util.Log
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -69,6 +70,7 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.capture.NotificationContent
+import com.benwrk.jabjotjai.monitor.dropoutGoingOnAt
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
@@ -159,7 +161,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             // Says where a tap leads; the card itself is what is tapped, so it is not heard apart.
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = secondary)
         }
-        val (first, lost, spoken) = runningDetails(running, recording, live.dropouts(nowMonoNs), content, tail.bytes)
+        val (first, lost, spoken) = runningDetails(running, recording, live.dropouts(nowMonoNs), live.snapshot.dropoutGoingOnAt(nowMonoNs), content, tail.bytes)
         // Heard as one, as a row's details are.
         Column(inset.clearAndSetSemantics { contentDescription = spoken }) {
             Text(first, color = secondary, style = MaterialTheme.typography.bodySmall, inlineContent = sensorInlineContent(secondary))
@@ -268,17 +270,18 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
  * The running recording's details, as a row's are but for how it ended (`docs/spec.md` 0.12 item
  * 2): its sensor and its size on one line, which never wraps, so the size growing does not move
  * the card; and, in amber, which streams have been missing for a minute (decision `0078`), what it
- * lost as a row words it ([lostParts]), its [dropouts] as the capture service's reader has read them,
- * and a file that cannot be read, on a line of its own under it, or no line while there is nothing to
- * say. With them, how a screen reader says the whole. Its connection is the first of the [Readings].
- * The size is that of its earlier segments and of the running one as far as [runningBytes], once
- * read, so it grows as the recording does.
+ * lost as a row words it ([runningLostParts]), its [dropouts] as the capture service's reader has read
+ * them, [dropoutGoingOn] while one is, and a file that cannot be read, on a line of its own under it,
+ * or no line while there is nothing to say. With them, how a screen reader says the whole. Its
+ * connection is the first of the [Readings]. The size is that of its earlier segments and of the
+ * running one as far as [runningBytes], once read, so it grows as the recording does.
  */
 @Composable
 private fun runningDetails(
     running: CaptureState.Running,
     recording: Recording?,
     dropouts: RecordingDropouts,
+    dropoutGoingOn: Boolean,
     content: NotificationContent,
     runningBytes: Long?,
 ): Triple<AnnotatedString, AnnotatedString?, String> {
@@ -290,12 +293,12 @@ private fun runningDetails(
         RecordingText.size(context, earlier.sumOf { segment -> segment.bytes } + (runningBytes ?: runningSegment.sumOf { segment -> segment.bytes }))
     }
 
-    // Which streams are missing now (decision `0078`), what it lost, a file that cannot be read, a
-    // technical fault, and the space left once it runs low (`docs/spec.md` 0.12 item 6): each in amber,
-    // a warning (docs/rules/ui.md, decision `0043`).
-    fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
+    // Which streams are missing now (decision `0078`), what it lost, written by [lostOf], a file that
+    // cannot be read, a technical fault, and the space left once it runs low (`docs/spec.md` 0.12 item
+    // 6): each in amber, a warning (docs/rules/ui.md, decision `0043`).
+    fun lost(lostOf: (Recording) -> List<String>): List<Pair<String, Color>> = buildList {
         content.missingText(context)?.let { add(it to clinical.warning) }
-        if (recording != null) addAll(lostParts(resources, recording, dropouts, length).map { it to clinical.warning })
+        if (recording != null) addAll(lostOf(recording).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
         content.spaceLeftText(context)?.let { add(it to clinical.warning) }
     }
@@ -305,8 +308,7 @@ private fun runningDetails(
         appendSensor(sensor, sensor.spokenKind(resources.getString(R.string.sensor_spoken)))
         if (size != null) append(" · $size")
     }
-    // The time a dropout under way has lost counts up as it is watched, so it keeps its zeros, as the length does.
-    val second = lost { Durations.counting(resources, it) }.takeIf { it.isNotEmpty() }?.let { parts ->
+    val second = lost { runningLostParts(resources, it, dropouts, dropoutGoingOn) }.takeIf { it.isNotEmpty() }?.let { parts ->
         buildAnnotatedString {
             parts.forEachIndexed { index, (text, colour) ->
                 if (index > 0) append(" · ")
@@ -314,9 +316,24 @@ private fun runningDetails(
             }
         }
     }
-    val spoken = (listOfNotNull(running.sensorName, size) + lost { Durations.spoken(resources, it) }.map { it.first }).joinToString(", ")
+    val lostSpoken = lost { lostParts(resources, it, dropouts) { ms -> Durations.spoken(resources, ms) } }.map { it.first }
+    val spoken = (listOfNotNull(running.sensorName, size) + lostSpoken).joinToString(", ")
     return Triple(first, second, spoken)
 }
+
+/**
+ * What the running [recording] lost, as its card writes it: as a row words it ([lostParts]), each
+ * length as a length that is over, without the zeros at its end ("15m"), but for the dropouts' while
+ * one [dropoutGoingOn]: that one counts up as it is watched, so it keeps them ("15m00s") and does not
+ * shorten for a second at each whole minute (`docs/rules/ui.md`). The interruptions are all over.
+ */
+internal fun runningLostParts(resources: Resources, recording: Recording, dropouts: RecordingDropouts, dropoutGoingOn: Boolean): List<String> =
+    lostParts(
+        resources,
+        recording,
+        dropouts,
+        dropoutsLength = if (dropoutGoingOn) { ms -> Durations.counting(resources, ms) } else null,
+    ) { ms -> Durations.short(resources, ms) }
 
 /**
  * The connection, with the monitor's Bluetooth icons in its colours: green while connected, amber

@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.monitor.EarlierDropouts
 import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.monitor.dropoutGoingOnAt
 import com.benwrk.jabjotjai.monitor.dropoutsLostNs
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
@@ -23,6 +24,8 @@ import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationContentTest {
@@ -102,6 +105,9 @@ class NotificationContentTest {
         val counted = LiveReading.of(own, readError = null, timeline = null, earlierDropouts = earlier)
         assertEquals(4, NotificationContent.of(counted.snapshot, now, readFailed = false, screenOn = true).dropouts)
         assertEquals(62 * second, counted.snapshot.dropoutsLostNs(now))
+        // The one going on is what makes that time count up, as Main's card writes it.
+        assertTrue(counted.snapshot.dropoutGoingOnAt(now))
+        assertFalse(counted.snapshot.copy(dropoutSinceNs = null).dropoutGoingOnAt(now))
         assertEquals(RecordingDropouts.Counted(Dropouts(count = 4, lostNs = 62 * second)), counted.dropouts(now))
     }
 

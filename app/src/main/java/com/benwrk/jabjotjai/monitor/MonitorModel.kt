@@ -400,9 +400,16 @@ fun MonitorSnapshot.dropoutsAt(nowMonoNs: Long): Int = dropouts + (dropoutState.
  */
 fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long {
     val atNs = withinSegment(nowMonoNs)
+    return dropoutsEndedLostNs + (dropoutGoingOnSince(atNs)?.let { (atNs - it).coerceAtLeast(0L) } ?: 0L)
+}
+
+/** Whether a dropout is going on at [nowMonoNs], so that the time [dropoutsLostNs] gives counts up as it is watched. */
+fun MonitorSnapshot.dropoutGoingOnAt(nowMonoNs: Long): Boolean = dropoutGoingOnSince(withinSegment(nowMonoNs)) != null
+
+/** When the dropout going on at [atNs] began, one recorded or a wait for a stream's first frame that has lasted [MISSING_AFTER_NS]; null while none is. */
+private fun MonitorSnapshot.dropoutGoingOnSince(atNs: Long): Long? {
     val waitedSince = dropoutState.startNs?.takeIf { dropoutState.waitedOutAt(atNs).isNotEmpty() }
-    val since = listOfNotNull(dropoutSinceNs, waitedSince).minOrNull()
-    return dropoutsEndedLostNs + (since?.let { (atNs - it).coerceAtLeast(0L) } ?: 0L)
+    return listOfNotNull(dropoutSinceNs, waitedSince).minOrNull()
 }
 
 /** [atNs], or the segment's last line if it is no longer being written and ended before then. */

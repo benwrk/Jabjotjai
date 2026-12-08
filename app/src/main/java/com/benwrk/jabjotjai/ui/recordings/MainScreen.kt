@@ -670,7 +670,7 @@ private fun details(recording: Recording, dropouts: RecordingDropouts, nothingRe
     val size = RecordingText.size(context, recording.bytes)
 
     fun lost(length: (Long) -> String): List<String> = buildList {
-        addAll(lostParts(resources, recording, dropouts, length))
+        addAll(lostParts(resources, recording, dropouts, length = length))
         if (nothingRecorded) add(resources.getString(R.string.main_nothing_recorded))
     }
 
@@ -695,15 +695,22 @@ private fun details(recording: Recording, dropouts: RecordingDropouts, nothingRe
  * What [recording] lost, as its row and Main's panel for the running recording word it: its
  * interruptions and the time they lost; its [dropouts] and theirs (decision `0064`), or that they
  * could not be counted, and nothing while they are still being counted; and a missing beginning.
- * Each length is written by [length], given in ms.
+ * Each length is written by [length], given in ms, but the dropouts' by [dropoutsLength] where it is
+ * given, as the running recording's card writes it while a dropout goes on and the length counts up.
  */
-internal fun lostParts(resources: Resources, recording: Recording, dropouts: RecordingDropouts, length: (Long) -> String): List<String> = buildList {
+internal fun lostParts(
+    resources: Resources,
+    recording: Recording,
+    dropouts: RecordingDropouts,
+    dropoutsLength: ((Long) -> String)? = null,
+    length: (Long) -> String,
+): List<String> = buildList {
     if (recording.interruptions > 0) {
         add(resources.getQuantityString(R.plurals.main_interrupted, recording.interruptions, recording.interruptions, length(recording.interruptedMs)))
     }
     when (dropouts) {
         is RecordingDropouts.Counted -> dropouts.dropouts.takeIf { it.count > 0 }?.let { lost ->
-            add(resources.getQuantityString(R.plurals.main_dropouts, lost.count, lost.count, length(lost.lostNs / NS_PER_MS)))
+            add(resources.getQuantityString(R.plurals.main_dropouts, lost.count, lost.count, (dropoutsLength ?: length)(lost.lostNs / NS_PER_MS)))
         }
 
         is RecordingDropouts.Failed -> add(resources.getString(R.string.main_dropouts_unknown))
