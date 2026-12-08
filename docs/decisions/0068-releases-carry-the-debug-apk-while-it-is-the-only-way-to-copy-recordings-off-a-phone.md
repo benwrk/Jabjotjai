@@ -10,6 +10,7 @@ date: 2026-12-05
 # 0068 — Releases carry the debug APK while it is the only way to copy recordings off a phone, and say so
 
 Amends: `0011`
+Amended by: `0073`
 
 Corrected 2026-12-05: backup is on (`android:allowBackup="true"`, decision `0019`), not off as this
 entry said, citing `0008`; `adb backup` still takes no data from the release build, by Android 12's

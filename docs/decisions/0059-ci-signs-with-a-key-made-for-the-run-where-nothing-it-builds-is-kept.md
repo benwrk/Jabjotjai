@@ -1,7 +1,7 @@
 ---
 number: 0059
 title: 'CI signs with a key made for the run where nothing it builds is kept'
-status: Proposed
+status: Accepted
 component: repo
 area: tooling
 date: 2026-12-05
@@ -10,7 +10,7 @@ date: 2026-12-05
 # 0059 — CI signs with a key made for the run where nothing it builds is kept
 
 Amends: `0010`, `0011`
-Amended by: `0070`
+Amended by: `0070`, `0073`
 
 ## Context
 
@@ -22,7 +22,7 @@ and red said nothing about whether the update worked.
 
 ## Decision
 
-It is in `.github/workflows/ci.yml` and takes effect once pushed. The owner has not accepted it yet.
+It is in `.github/workflows/ci.yml`.
 
 - **A pull request whose run has no secrets is built, tested and linted with a key `keytool` makes
   for that run.** Its APKs are checked as others are, but for whose key signed them, and neither is
