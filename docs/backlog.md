@@ -158,6 +158,52 @@ while the device is still full, the notice's Resume only dismisses it, because r
 tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
 is built.
 
+## Decide whether a segment's header stores the time zone it was made in
+
+Every wall-clock time a raw file holds is UTC (`wall_ms` and the segment's name), and the app shows
+times in the device's current zone, which the owner wants kept (2026-12-08). What no file holds is
+the zone a recording was made in, and that cannot be added afterwards. The UTC instants stay exact,
+but once the device has changed zone, or the files are read elsewhere, a recording's local time of
+day can be worked out only from knowing where its wearer was (review of 2026-12-05).
+
+Others keep the zone beside UTC times, whichever zone they show. Health Connect gives each record a
+`startZoneOffset` and `endZoneOffset`, and its guide works them out from `ZoneId.systemDefault()`
+at the record's time rather than defaulting to UTC
+(developer.android.com/health-and-fitness/health-connect/write-data, read 2026-12-08). Strava's
+activities carry a `timezone` and a `utc_offset` beside the UTC `start_date`, in the API
+reference's sample responses (developers.strava.com/docs/reference, read 2026-12-08).
+
+The options:
+
+- **Store the zone's id and its UTC offset at the start** as an optional header field, with a
+  record when the device's zone changes during a segment. This is schema 2.2, a section in
+  `docs/raw-format.md`, `RawCodecTest` and a reference recording (`docs/rules/raw-format.md`).
+  Nothing on screen changes; showing a recording's own zone, or noting it beside a time, becomes
+  possible later.
+- **As now**: nothing stored.
+
+Every recording made before it is chosen stays without it. It can share the schema change with
+"Decide whether a segment's header names the commit of the build that wrote it". Done when the
+owner has chosen, and it is built if chosen.
+
+## Decide whether a segment's header names the commit of the build that wrote it
+
+The header's `app` names the version in `app/version.txt`, which moves only just before a release,
+so a segment written by a build made between two releases names the earlier release, which did not
+write it (review of 2026-12-05). Only builds between releases are affected, the owner's own and
+CI's builds of master; no signal data is wrong, and files already written can be narrowed down by
+their start time against git history. The options:
+
+- **Store the build's commit**, taken from git at build time, with whether the tree had uncommitted
+  changes, as an optional header field: schema 2.2, a section in `docs/raw-format.md`, and the
+  README's release steps changed with it.
+- **Move `app/version.txt` on straight after each release.** It makes a released version's name
+  mean that release only, but two builds between releases still read the same; and a device on
+  such a build refuses a later patch release of the older line, whose version code is lower.
+- **As now.**
+
+Done when the owner has chosen, and it is built if chosen.
+
 ## Close the smaller gaps left in resuming
 
 Each read from the code or reasoned out when resuming was reworked on 2026-12-05, not seen:
