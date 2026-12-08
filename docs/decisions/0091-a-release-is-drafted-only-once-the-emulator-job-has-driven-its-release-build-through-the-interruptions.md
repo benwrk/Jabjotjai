@@ -11,6 +11,12 @@ date: 2026-12-08
 
 Amends: `0011`, `0048`, `0060`
 
+Corrected: this entry spoke of the release APK a draft carries and the one the emulator job drives as
+one. The draft's is the build job's, signed with the stable key; the emulator job drives its own build
+of the same commit, signed with a key made for its run. That the draft's APK has been through the
+interruptions therefore assumes the two builds give the same code, R8's output included, which nothing
+checks (`.github/workflows/ci.yml`, the release job).
+
 ## Context
 
 Decision `0048` has the emulator job run "beside the build job, needing nothing from it", and says
