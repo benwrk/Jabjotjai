@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.GapRecord
@@ -80,6 +81,14 @@ class RecordingPlayerTest {
     /** A heart rate and an ECG sample received at each of [seconds], the sample taken as it arrived. */
     private fun received(seconds: LongRange): List<RawRecord> = seconds.flatMap { second ->
         listOf(EcgRecord(0, second * s, tNs = listOf(second * s), uV = listOf(0)), Samples.hr.copy(monoNs = second * s, bpm = bpmAt(second)))
+    }
+
+    /**
+     * As [received], with motion too, for a test that counts dropouts: a stream that sends nothing for a
+     * minute from a segment's start is a dropout (decision `0078`).
+     */
+    private fun receivedOfEveryStream(seconds: LongRange): List<RawRecord> = seconds.flatMap { second ->
+        received(second..second) + AccRecord(0, second * s, tNs = listOf(second * s), xMg = listOf(0), yMg = listOf(0), zMg = listOf(0))
     }
 
     private fun write(header: HeaderRecord, records: List<RawRecord>): File =
@@ -490,8 +499,8 @@ class RecordingPlayerTest {
     fun theDropoutCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
         fun gapEndingAt(second: Long): RawRecord =
             GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
-        write(header("a", startS = 100), received(101L..120) + gapEndingAt(120) + gapEndingAt(140) + received(141L..160))
-        write(header("b", startS = 200, continues = "a"), received(201L..210) + gapEndingAt(210) + received(211L..260))
+        write(header("a", startS = 100), receivedOfEveryStream(101L..120) + gapEndingAt(120) + gapEndingAt(140) + receivedOfEveryStream(141L..160))
+        write(header("b", startS = 200, continues = "a"), receivedOfEveryStream(201L..210) + gapEndingAt(210) + receivedOfEveryStream(211L..260))
         val recording = finishedRecording()
         val player = player(nowS = 5_000) { recording }
 

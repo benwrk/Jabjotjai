@@ -2,15 +2,17 @@ package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * When a recording that receives nothing, or whose sensor reports no skin contact, is said aloud
- * (decisions `0052`, `0071` and `0072`).
+ * When a recording that receives nothing, whose sensor reports no skin contact, or some of whose streams
+ * send nothing, is said aloud (decisions `0052`, `0071`, `0072` and `0078`).
  */
 class NothingReceivedTest {
 
@@ -18,25 +20,91 @@ class NothingReceivedTest {
     private val startNs = 100 * minute
 
     // Written out rather than read from NothingReceived.SAY_AFTER_NS, so that a change to it fails here. It
-    // was 5 minutes, and these tests with it, until the owner chose a minute on 2026-12-08 (decision `0071`).
+    // was 5 minutes, and these tests with it, until decision `0071`.
     private val sayAfterNs = minute
 
     private val watch = NothingReceived()
 
     /**
-     * The segment started at [startNs], as read with its last frame at [lastFrameNs], or none, and its
-     * sensor reporting no skin contact since [noContactSinceNs], or reporting it.
+     * The segment started at [startNs], as read with the last frame of every stream at [lastFrameNs], or
+     * none, but for those [frames] gives otherwise, and its sensor reporting no skin contact since
+     * [noContactSinceNs], or reporting it.
      */
-    private fun live(lastFrameNs: Long?, connection: String? = RawEvents.CONNECTING, readError: String? = null, noContactSinceNs: Long? = null) =
-        LiveReading(
+    private fun live(
+        lastFrameNs: Long?,
+        connection: String? = RawEvents.CONNECTING,
+        readError: String? = null,
+        noContactSinceNs: Long? = null,
+        frames: Map<String, Long> = emptyMap(),
+    ): LiveReading {
+        val every = lastFrameNs?.let { at -> RECORDED_STREAMS.associateWith { at } }.orEmpty() + frames
+        return LiveReading(
             MonitorSnapshot.EMPTY.copy(
                 header = Samples.header.copy(start = Stamp(wallMs = 0, monoNs = startNs)),
-                lastFrameMonoNs = lastFrameNs,
+                lastFrameMonoNs = every.values.maxOrNull(),
+                streamFramesMonoNs = every,
                 connection = connection,
                 noContactSinceMonoNs = noContactSinceNs,
             ),
             readError,
         )
+    }
+
+    /**
+     * ECG gone while heart rate and motion come: said once it has gone a minute, naming it, where only
+     * nothing at all received used to be said (decision `0078`), and taken back once it comes again.
+     */
+    @Test
+    fun aMinuteWithoutOneStreamIsSaidNamingIt() {
+        val ecgLastNs = startNs + 10 * minute
+        fun at(nowNs: Long, ecgNs: Long = ecgLastNs) = watch.look(live(nowNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs)), nowNs)
+        assertNull(at(ecgLastNs + sayAfterNs - 1))
+        assertEquals(NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = ecgLastNs), at(ecgLastNs + sayAfterNs))
+        assertNull(at(ecgLastNs + 5 * minute))
+        val backNs = ecgLastNs + 6 * minute
+        assertEquals(NothingReceived.Step.TakeBack, at(backNs, ecgNs = backNs))
+    }
+
+    /** A stream that has sent nothing since the segment started is missing from the start, the others coming. */
+    @Test
+    fun aStreamThatNeverCameIsSaidFromTheStart() {
+        val nowNs = startNs + sayAfterNs
+        val noEcg = live(nowNs, RawEvents.CONNECTED).let {
+            it.copy(
+                snapshot = it.snapshot.copy(
+                    streamFramesMonoNs =
+                    it.snapshot.streamFramesMonoNs - RawStreams.ECG,
+                ),
+            )
+        }
+        assertEquals(NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = startNs), watch.look(noEcg, nowNs))
+    }
+
+    /** Two missing: since the later of their last frames, when neither has come since. */
+    @Test
+    fun twoStreamsMissingAreSaidSinceTheLaterOfTheirLastFrames() {
+        val nowNs = startNs + 30 * minute
+        val ecgNs = nowNs - 3 * minute
+        val accNs = nowNs - 2 * minute
+        val step = watch.look(live(nowNs, RawEvents.CONNECTED, frames = mapOf(RawStreams.ECG to ecgNs, RawStreams.ACC to accNs)), nowNs)
+        assertEquals(NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG, RawStreams.ACC), sinceMonoNs = accNs), step)
+    }
+
+    /** Of a stream missing and no skin contact, the one that began first is said, as of every two (decision `0072`). */
+    @Test
+    fun ofAStreamMissingAndNoContactTheOneThatBeganFirstIsSaid() {
+        val nowNs = startNs + 30 * minute
+        val earlier = nowNs - 3 * minute
+        val later = nowNs - 2 * minute
+        assertEquals(
+            NothingReceived.Step.SayStreamsMissing(setOf(RawStreams.ECG), sinceMonoNs = earlier),
+            NothingReceived().look(live(nowNs, noContactSinceNs = later, frames = mapOf(RawStreams.ECG to earlier)), nowNs),
+        )
+        assertEquals(
+            NothingReceived.Step.SayNoContact(sinceMonoNs = earlier),
+            NothingReceived().look(live(nowNs, noContactSinceNs = earlier, frames = mapOf(RawStreams.ECG to later)), nowNs),
+        )
+    }
 
     /**
      * The H10 unclipped from its strap on the test phone on 2026-12-08 went on sending ECG, motion and heart

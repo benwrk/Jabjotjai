@@ -221,7 +221,7 @@ class ReferenceRecordingsTest {
             CaptureStateAt(
                 RawEvents.DISCONNECTED,
                 batteryPercentage = 100,
-                dropouts = DropoutState(count = 2, delivered = streams, out = streams),
+                dropouts = DropoutState(count = 2, delivered = streams, out = streams, startNs = recording.segments.single().header.start.monoNs),
                 bluetoothOff = true,
             ),
             segment.timeline.stateAt(segment.endNs),

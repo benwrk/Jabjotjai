@@ -52,6 +52,7 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
+import com.benwrk.jabjotjai.monitor.dropoutsAt
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
@@ -85,7 +86,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * marked with the history icon.
  *
  * @param vitals the moment shown, from which the connection and the vitals are read
- * @param playheadNs the playhead, on the recording's clock, for whether heart rate is still current
+ * @param playheadNs the playhead, on the recording's clock, for whether heart rate is still current and
+ *   how many dropouts have begun by then
  * @param shownWallMs the wall-clock time of the moment shown, or null at live, where the clock is the
  *   device's own
  * @param beepError why the beat beep stopped, or null while it works or is off
@@ -116,7 +118,7 @@ fun MonitorTopBar(
             Box { SensorLabel(sensorId, sensorName, snapshot.connection) }
             Box { ShownClock(device.value, shownWallMs) }
             Box { beepError?.let { BeepWarning(it) } }
-            VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.dropouts, heartRate?.lastRrMsToShow)
+            VitalsGrid(heartRate?.contact, snapshot.batteryPercentage, snapshot.dropoutsAt(playheadNs), heartRate?.lastRrMsToShow)
             HeartRateReadout(heartRate?.bpmToShow) {
                 BeatHeart({ vitals.value.beats }, frameClock, Modifier.size(24.dp))
             }

@@ -1,13 +1,8 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.EndRecord
-import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
-import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
-import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
 
@@ -19,11 +14,11 @@ import com.benwrk.jabjotjai.raw.RecordType
  * [readEarlierTrends] and [readRecordingTrends] map every other, so rewinding into any segment finds
  * the same places and the same state, and the timeline marks the same dropouts.
  *
- * A dropout is a gap record, from its stream's last frame to its first after. Until that record is
- * written, when the stream resumes, a dropout under way is read as the writer opens one
- * ([com.benwrk.jabjotjai.capture.SegmentCapture]): a disconnection loses every stream that has
- * delivered a frame, and a stream error loses its own stream, each from its last frame. An `end`
- * record's open gaps run to the end.
+ * Where the dropouts are is what [com.benwrk.jabjotjai.recordings.DropoutTracker] counts, so the
+ * timeline draws the dropouts the count counts and the time they lost (decisions `0064` and `0078`):
+ * each that has ended where the tracker places it, and the one going on, or a wait for a stream's
+ * first frame long enough to be one, as far as the timeline is drawn. An `end` record ends the one
+ * going on there.
  *
  * A line's time is its record's ([timeMonoNs]) if it was decoded, and otherwise the `mono_ns` its
  * text holds ([RawReader.Line.monoNs]). The two agree on every line [com.benwrk.jabjotjai.raw.RawCodec]
@@ -41,7 +36,7 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     /** The map, which a past reader may look things up in while lines are still being added. */
     val timeline = CaptureTimeline(stepNs)
 
-    private val captureState = CaptureStateTracker()
+    private val captureState = CaptureStateTracker(onDropoutEnded = { fromNs, toNs -> timeline.addDropout(fromNs + shiftNs, toNs + shiftNs) })
 
     /** The state as of the last line noted: at the segment's end, its own dropouts among it. */
     val state: CaptureStateAt get() = captureState.state
@@ -49,9 +44,6 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     /** The latest time of any line so far, moved by the shift; null until a line with a time. */
     var endNs: Long? = null
         private set
-
-    /** The receive time of each stream's last frame, moved by the shift, as a dropout starts from it. */
-    private val lastFrameNs = LinkedHashMap<String, Long>()
 
     /**
      * Notes [line], [decoded] being what it decodes to, or null for a line passed over undecoded. A
@@ -69,46 +61,22 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
             decoded == null -> streamOf(line.type)?.let { captureState.frame(it, receivedNs) } ?: false
             else -> false
         }
-        if (changed) timeline.addState(time, captureState.state)
-        noteDropouts(line.type, record, time)
+        if (changed) timeline.addState(time, captureState.state.shiftedBy(shiftNs))
+        if (record is EndRecord) {
+            captureState.dropoutSinceNs?.let { timeline.addDropout(it + shiftNs, time) }
+            timeline.noteGoingOn(dropoutSinceNs = null, waitingSinceNs = null)
+        } else {
+            timeline.noteGoingOn(captureState.dropoutSinceNs?.plus(shiftNs), captureState.state.dropouts.waitingSinceNs?.plus(shiftNs))
+        }
     }
 
     /**
-     * Notes what [record], of a line of [type] at [time], says of where the segment's dropouts are,
-     * for the timeline to mark. A waveform frame may be passed over undecoded, so a frame's stream is
-     * told from its line's type.
+     * This state with the segment's start moved by [ns], as a reader starting from it reads the
+     * segment's lines moved onto the clock it plays them on ([shiftedBy]), and waits for a first frame
+     * from there.
      */
-    private fun noteDropouts(type: RecordType?, record: RawRecord?, time: Long) {
-        when (record) {
-            is GapRecord -> {
-                timeline.addDropout(record.fromMonoNs + shiftNs, (record.toMonoNs ?: record.fromMonoNs) + shiftNs)
-                timeline.closeDropout(record.stream)
-            }
-
-            is EndRecord -> {
-                for (gap in record.openGaps) timeline.addDropout(gap.fromMonoNs + shiftNs, record.monoNs + shiftNs)
-                timeline.closeAllDropouts()
-            }
-
-            is EventRecord -> when (record.event) {
-                RawEvents.DISCONNECTED -> for ((stream, fromNs) in lastFrameNs) timeline.openDropout(stream, fromNs)
-                RawEvents.STREAM_ERROR -> record.stream?.let { stream -> lastFrameNs[stream]?.let { timeline.openDropout(stream, it) } }
-            }
-
-            is HeaderRecord -> {
-                lastFrameNs.clear()
-                timeline.closeAllDropouts()
-            }
-
-            else -> {
-                val stream = streamOf(type) ?: return
-                lastFrameNs[stream] = time
-                // The writer records a stream's gap just before the frame that ends it, which has
-                // closed it already. Were that record missing, the dropout still ends here.
-                timeline.endDropout(stream, time)
-            }
-        }
-    }
+    private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt =
+        if (ns == 0L) this else copy(dropouts = dropouts.copy(startNs = dropouts.startNs?.plus(ns)))
 
     private fun streamOf(type: RecordType?): String? = when (type) {
         RecordType.ECG -> RawStreams.ECG

@@ -6,6 +6,7 @@ import com.benwrk.jabjotjai.monitor.HR_STALE_NS
 import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.dropoutsLostNs
+import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -14,9 +15,12 @@ import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Dropouts
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -30,20 +34,20 @@ class NotificationContentTest {
      * A segment that started at [startMonoNs], connected, reported battery, and sent one heart rate a second
      * later, with [contact] as [contactSupported] says.
      */
+    private val header = HeaderRecord(
+        schema = RAW_SCHEMA,
+        segment = "20261127T120000Z-0000",
+        app = "0.1.0 (1000)",
+        sdk = "9.0.0",
+        device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
+        start = Stamp(wallMs = 0, monoNs = startMonoNs),
+        sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
+        sensorEpoch = "2000-01-01",
+    )
+
     private fun snapshot(contact: Boolean = true, contactSupported: Boolean = true): MonitorSnapshot {
         val model = MonitorModel(keepNs = 0)
-        model.setHeader(
-            HeaderRecord(
-                schema = RAW_SCHEMA,
-                segment = "20261127T120000Z-0000",
-                app = "0.1.0 (1000)",
-                sdk = "9.0.0",
-                device = Device(make = "samsung", model = "SM-S931B", android = "17", api = 37),
-                start = Stamp(wallMs = 0, monoNs = startMonoNs),
-                sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
-                sensorEpoch = "2000-01-01",
-            ),
-        )
+        model.setHeader(header)
         listOf(
             EventRecord(0, startMonoNs, RawEvents.CONNECTED),
             EventRecord(0, startMonoNs, RawEvents.BATTERY, levelPct = 90),
@@ -143,7 +147,8 @@ class NotificationContentTest {
             fresh,
         )
 
-        // 3725 s after the start the heart rate is stale, and its RR interval and contact go with it.
+        // 3725 s after the start the heart rate is stale, and its RR interval and contact go with it; and
+        // nothing has been received since its last record, a second after the start (decision `0078`).
         val stale = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 3_725 * second, readFailed = false, screenOn = true)
         assertEquals(
             NotificationContent(
@@ -154,9 +159,39 @@ class NotificationContentTest {
                 dropouts = 0,
                 batteryPercentage = 90,
                 readFailed = false,
+                missingStreams = RECORDED_STREAMS,
+                missingSinceWallMs = 1_000,
             ),
             stale,
         )
+    }
+
+    /**
+     * A stream that has sent nothing for a minute while the others go on is said beside the readings, with
+     * since when, and its wait from the segment's start is a dropout, counted at its minute though no line
+     * has been read since (decision `0078`). Neither used to be: ECG that never came while heart rate did
+     * went unsaid and uncounted.
+     */
+    @Test
+    fun aStreamMissingForAMinuteIsSaidWithSinceWhenAndCounted() {
+        val model = MonitorModel(keepNs = 0)
+        model.accept(RawLine.Record(header))
+        for (at in listOf(1L, 30L, 59L)) model.accept(RawLine.Record(Samples.hr.copy(monoNs = startMonoNs + at * second)))
+        fun at(seconds: Long, readFailed: Boolean = false) =
+            NotificationContent.of(model.snapshot(), startMonoNs + seconds * second, readFailed = readFailed, screenOn = true)
+
+        assertEquals(listOf(emptySet<String>(), 0), at(59).let { listOf(it.missingStreams, it.dropouts) })
+        val atTheMinute = at(60)
+        assertEquals(setOf(RawStreams.ECG, RawStreams.ACC), atTheMinute.missingStreams)
+        assertEquals(header.start.wallMs, atTheMinute.missingSinceWallMs)
+        assertEquals(1, atTheMinute.dropouts)
+
+        // Motion comes at 70 s: ECG alone is missing, still in the one dropout.
+        model.accept(RawLine.Record(AccRecord(0, startMonoNs + 70 * second, listOf(1), listOf(0), listOf(0), listOf(0))))
+        val later = at(71)
+        assertEquals(listOf(setOf(RawStreams.ECG), header.start.wallMs, 1), listOf(later.missingStreams, later.missingSinceWallMs, later.dropouts))
+        // A file that cannot be read says nothing of what is missing.
+        assertEquals(emptySet<String>(), at(71, readFailed = true).missingStreams)
     }
 
     @Test

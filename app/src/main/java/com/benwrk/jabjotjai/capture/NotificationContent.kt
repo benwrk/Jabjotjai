@@ -7,9 +7,12 @@ import androidx.annotation.StringRes
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.currentHeartRate
+import com.benwrk.jabjotjai.monitor.dropoutsAt
+import com.benwrk.jabjotjai.monitor.missingAt
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 
 /**
  * What the recording's notification is posted with: its [title] and [text], if any, and the heart rate
@@ -38,6 +41,10 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  * @param bluetoothOff the device's Bluetooth is off, so nothing can be received until it is turned on,
  *   which is said in place of the readings whatever was received before, and in place of what
  *   [waiting] says
+ * @param missingStreams the streams that have sent nothing for a minute, one or two of them while the
+ *   others go on, or all three (decision `0078`), said beside the readings; none while [readingsGiveWay],
+ *   which says it in their place
+ * @param missingSinceWallMs since when none of [missingStreams] has been received, on the wall clock
  */
 data class NotificationContent(
     val bpm: Int?,
@@ -50,6 +57,8 @@ data class NotificationContent(
     val spaceLeftBytes: Long? = null,
     val waiting: Boolean = false,
     val bluetoothOff: Boolean = false,
+    val missingStreams: Set<String> = emptySet(),
+    val missingSinceWallMs: Long? = null,
 ) {
     /** Whether the readings give way to what [waiting] or [bluetoothOff] says. */
     val readingsGiveWay: Boolean get() = waiting || bluetoothOff
@@ -84,11 +93,18 @@ data class NotificationContent(
     fun spaceLeftText(context: Context): String? =
         spaceLeftBytes?.let { context.getString(R.string.capture_space_left, Formatter.formatShortFileSize(context, it)) }
 
+    /** Which streams are missing, and since when, as "No ECG since 18:55" (decision `0078`); null while none is. */
+    fun missingText(context: Context): String? {
+        val sinceWallMs = missingSinceWallMs ?: return null
+        if (missingStreams.isEmpty()) return null
+        return RecordingText.missing(context.resources, missingStreams, RecordingText.time(context, sinceWallMs))
+    }
+
     /**
-     * The notification: the heart rate, the last RR interval and the connection, then the dropouts,
-     * the sensor's battery and skin contact; or, while [readingsGiveWay], that the recording waits for
-     * its sensor and what to do about it. Space running out comes before those, as what most needs
-     * doing (`docs/spec.md` 0.12 item 6).
+     * The notification: the heart rate, the last RR interval and the connection, then which streams are
+     * missing, the dropouts, the sensor's battery and skin contact; or, while [readingsGiveWay], that the
+     * recording waits for its sensor and what to do about it. Space running out comes before those, as
+     * what most needs doing (`docs/spec.md` 0.12 item 6).
      */
     fun words(context: Context): NotificationWords {
         val resources = context.resources
@@ -118,7 +134,7 @@ data class NotificationContent(
                 },
                 connectionText(resources),
             ).joinToString(" · "),
-            text = (listOfNotNull(spaceLeftText(context)) + readings).joinToString(" · "),
+            text = (listOfNotNull(spaceLeftText(context), missingText(context)) + readings).joinToString(" · "),
             bpm = bpm.takeUnless { readFailed },
         )
     }
@@ -159,18 +175,25 @@ data class NotificationContent(
          */
         fun of(snapshot: MonitorSnapshot, nowMonoNs: Long, readFailed: Boolean, screenOn: Boolean, freeBytes: Long? = null): NotificationContent {
             val heartRate = snapshot.currentHeartRate(nowMonoNs)?.takeIf { screenOn }
+            // A file that cannot be read does not say that nothing was received, nor how Bluetooth is.
+            val waiting = snapshot.waitingForSensor && !readFailed
+            val bluetoothOff = snapshot.bluetoothOff && !readFailed
+            val missing = snapshot.missingAt(nowMonoNs)?.takeUnless { readFailed || waiting || bluetoothOff }
+            val header = snapshot.header
             return NotificationContent(
                 bpm = heartRate?.bpmToShow,
                 rrMs = heartRate?.lastRrMsToShow,
                 contact = snapshot.currentHeartRate(nowMonoNs)?.contact,
                 connection = snapshot.connection,
-                dropouts = snapshot.dropouts,
+                dropouts = snapshot.dropoutsAt(nowMonoNs),
                 batteryPercentage = snapshot.batteryPercentage,
                 readFailed = readFailed,
                 spaceLeftBytes = freeBytes?.takeIf { it < DiskSpace.WARN_WHILE_RECORDING_BYTES }?.let { it / MEGABYTE * MEGABYTE },
-                // A file that cannot be read does not say that nothing was received, nor how Bluetooth is.
-                waiting = snapshot.waitingForSensor && !readFailed,
-                bluetoothOff = snapshot.bluetoothOff && !readFailed,
+                waiting = waiting,
+                bluetoothOff = bluetoothOff,
+                missingStreams = missing?.streams.orEmpty(),
+                // Placed on the wall clock by the segment's start, as every moment of it is.
+                missingSinceWallMs = missing?.let { streams -> header?.let { it.start.wallMs + (streams.sinceMonoNs - it.start.monoNs) / 1_000_000 } },
             )
         }
     }

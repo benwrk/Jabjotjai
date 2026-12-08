@@ -93,6 +93,7 @@ class TimelineGapsTest {
     fun aFinishedRecordingsGapsAreThoseItHoldsAndNotTheSecondItPlaysOnFor() {
         val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
         val found = sortedMapOf<String, List<TimelineGap>>()
+        val starts = mutableMapOf<String, Long>()
         for (schema in reference.listFiles { file -> file.isDirectory }.orEmpty().sorted()) {
             val copy = File(folder.root, schema.name).apply { mkdirs() }
             schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
@@ -102,15 +103,22 @@ class TimelineGapsTest {
                 for (gap in gaps) assertTrue("${recording.id}: $gap reaches past the last line, ${viewing.endNs}", gap.toNs <= viewing.endNs)
                 assertTrue(viewing.timelineEndNs > viewing.endNs)
                 found[recording.id] = gaps
+                starts[recording.id] = viewing.startNs
             }
         }
         val counts = found.mapValues { it.value.size }
         // 2.1: Bluetooth switched off twice, the second time until Stop, which ends that gap at the last line.
         assertEquals("gaps in $found", 2, counts["20261130T160236Z-f075"])
         val bluetoothOff = requireNotNull(found["20261130T160236Z-f075"])
-        // Every other reference recording holds no gap that the timeline marks, but for the 1.2 pair's interruption.
+        // The 1.2 pair's interruption.
         assertEquals("gaps in $found", 1, counts["20261127T131351Z-3af1"])
-        assertEquals("gaps in $found", 0, counts.filterKeys { it != "20261130T160236Z-f075" && it != "20261127T131351Z-3af1" }.values.sum())
+        // A wait for the first frames of over a minute is a dropout from the segment's start (decision
+        // `0078`): 1.0's sensor never connected in its 3 minutes, and 2.0's part of a run is cut from its
+        // header to lines 63 minutes later, so it reads as a sensor that sent nothing for that long.
+        val waitedFor = listOf("20261127T100423Z-3cf1", "20261128T151143Z-88c6")
+        for (id in waitedFor) assertEquals("gaps in $found", starts[id], found[id]?.singleOrNull()?.fromNs)
+        // Every other reference recording holds no gap that the timeline marks.
+        assertEquals("gaps in $found", 0, counts.filterKeys { it != "20261130T160236Z-f075" && it != "20261127T131351Z-3af1" && it !in waitedFor }.values.sum())
         assertTrue(bluetoothOff.last().toNs > bluetoothOff.last().fromNs)
     }
 

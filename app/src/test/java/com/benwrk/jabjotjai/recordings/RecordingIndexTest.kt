@@ -172,46 +172,52 @@ class RecordingIndexTest {
             recordings.map { r -> r.segments.map { it.id } },
         )
         assertEquals(2, recordings[1].interruptions)
-        // From 1500, the first segment's last line, to 2400, the second's first frame; and from 2500 to
-        // 3500, the end of the third, which received no frame. Each interruption used to end at the
-        // next segment's header, 1000 ms in all, leaving out the time a resumed segment spent
-        // connecting to the sensor, which no gap record covers either.
-        assertEquals(1900L, recordings[1].interruptedMs)
+        // From 1500, the first segment's last line, to 2000, the second's start; and from 2500 to 3000.
+        // Each interruption ended at the resumed segment's first frame, 1900 ms in all, which counted
+        // its wait for the sensor however short. The app was capturing through that wait, which counts
+        // as a dropout once it has lasted a minute, as at Start (decision `0078`).
+        assertEquals(1000L, recordings[1].interruptedMs)
         assertEquals(SegmentEnding.Ended("user_stop"), recordings[1].ending)
         assertEquals(2500L, recordings[1].durationMs)
         assertEquals(0L, recordings[0].interruptedMs)
     }
 
     /**
-     * Nothing is received between a resumed segment's header and its first frame, as the sensor is
-     * being connected to, so that time is not recorded either. In the reference pair the first frame
-     * of any kind, a heart rate, comes 4.7 s after the header.
+     * An interruption lasts from a segment's last line to the resumed segment's start, while the app was
+     * stopped. In the reference pair the resumed segment's first frame, a heart rate, came 4.7 s after
+     * its header: that wait was counted into the interruption, 178,608 ms, until decision `0078` counted
+     * a wait for a first frame only once it has lasted a minute, as a dropout, after a resume as at Start.
      */
     @Test
-    fun theTimeNotRecordedLastsUntilTheResumedSegmentsFirstFrame() {
+    fun anInterruptionLastsUntilTheResumedSegmentsStart() {
         val updated = RecordingIndex.read(File(reference, "1.2")).recordings.single { it.segments.size == 2 }
         val (before, after) = updated.segments
         val firstFrame = RawReader(after.file).lines().use { lines ->
             lines.asSequence().mapNotNull { (it.decoded as? RawLine.Record)?.record }.first { it is HrRecord || it is EcgRecord || it is AccRecord }
         }
         assertTrue("the header is not the first frame", firstFrame.receivedAt()!!.wallMs - after.header.start.wallMs > 4_000)
-        assertEquals(requireNotNull(firstFrame.receivedAt()).wallMs - before.lastWallMs, updated.interruptedMs)
-        assertEquals(178_608L, updated.interruptedMs)
+        assertEquals(after.header.start.wallMs - before.lastWallMs, updated.interruptedMs)
+        assertEquals(173_939L, updated.interruptedMs)
     }
 
-    /** As above, the sensor being off from the resume until Stop five hours later: nothing was received in all that time. */
+    /**
+     * The sensor off from a resume until Stop five hours later: the interruption is the second the app was
+     * stopped for, and the five hours are a dropout of the resumed segment (`DropoutsTest`), where they
+     * used to be counted into the interruption.
+     */
     @Test
-    fun theTimeNotRecordedCountsAResumedSegmentThatNeverReceivedAnything() {
+    fun aResumedSegmentThatNeverReceivedAnythingAddsNothingToTheInterruption() {
         val hour = 3_600_000L
         val resumedAt = hour + 1_000
         write("20261127T010000Z-0001", header("20261127T010000Z-0001", 0), ecgAt(hour))
-        write(
+        val resumed = write(
             "20261127T020000Z-0002",
             header("20261127T020000Z-0002", resumedAt, continues = "20261127T010000Z-0001"),
             connecting(resumedAt + 100),
             end(resumedAt + 5 * hour),
         )
-        assertEquals(1_000 + 5 * hour, RecordingIndex.read(folder.root).recordings.single().interruptedMs)
+        assertEquals(1_000L, RecordingIndex.read(folder.root).recordings.single().interruptedMs)
+        assertEquals(Dropouts(count = 1, lostNs = 5 * hour * 1_000_000), dropoutsIn(resumed))
     }
 
     @Test

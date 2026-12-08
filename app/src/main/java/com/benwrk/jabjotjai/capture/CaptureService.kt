@@ -677,8 +677,8 @@ class CaptureService : Service() {
     }
 
     /**
-     * Says, heard, that the recording receives nothing, or that its sensor reports no skin contact, once
-     * that has gone on for [NothingReceived.SAY_AFTER_NS].
+     * Says, heard, that the recording receives nothing, that its sensor reports no skin contact, or that
+     * some of its streams send nothing, once that has gone on for [NothingReceived.SAY_AFTER_NS].
      */
     private suspend fun sayWhenNothingIsReceived() {
         val watch = NothingReceived()
@@ -696,6 +696,12 @@ class CaptureService : Service() {
                     val sinceWallMs = wallMsAt(step.sinceMonoNs)
                     Log.w(TAG, "no skin contact since $sinceWallMs")
                     StoppedNotification.noSkinContact(this, sinceWallMs)
+                }
+
+                is NothingReceived.Step.SayStreamsMissing -> {
+                    val sinceWallMs = wallMsAt(step.sinceMonoNs)
+                    Log.w(TAG, "nothing of ${step.streams} since $sinceWallMs")
+                    StoppedNotification.streamsMissing(this, step.streams, sinceWallMs)
                 }
 
                 NothingReceived.Step.TakeBack -> StoppedNotification.cancelNothingReceived(this)

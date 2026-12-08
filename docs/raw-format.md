@@ -75,8 +75,9 @@ version's meaning.
   connects to the sensor has no `gap` record and no entry in `open_gaps`, and neither has the whole
   of a segment whose sensor never sent anything: the file holds only the connection's events there.
   In the reference recordings kept from their start, the first frame, a heart rate each time, came
-  4.7 to 6.8 s after the header (read 2026-12-05). The app counts that wait in a resumed segment as
-  part of the interruption before it.
+  4.7 to 6.8 s after the header (read 2026-12-05). The app counts a stream's wait from the header to
+  its first frame, or to the segment's end, as a dropout of that stream once it has lasted a minute,
+  and a shorter wait not at all (decision `0078`).
 - **A value of the sensor's Device Information can end in a NUL character** (`\u0000`), as the H10
   sent it: in the reference recordings every one does but the system id, such as
   `"5.0.0\u0000"`. Strip it before comparing.

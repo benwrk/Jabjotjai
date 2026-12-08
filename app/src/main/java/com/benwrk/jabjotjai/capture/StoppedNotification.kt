@@ -9,6 +9,7 @@ import android.content.Intent
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import java.time.LocalDate
@@ -23,7 +24,8 @@ import java.time.LocalDate
  * On the same channel, and beside it, a running recording that receives nothing is said (decision
  * `0052`, [nothingReceived]), until it receives something or ends; and, as one notice with it, one
  * whose sensor reports no skin contact (decision `0072`, [noSkinContact]), until it reports contact or
- * the recording ends.
+ * the recording ends, and one some of whose streams send nothing (decision `0078`, [streamsMissing]),
+ * until they send again or the recording ends.
  */
 object StoppedNotification {
     /** A recording found stopped, with why and when, and Resume. */
@@ -117,7 +119,23 @@ object StoppedNotification {
         )
     }
 
-    /** Takes back the notice that nothing is received, or that there is no skin contact, whichever shows. */
+    /**
+     * The running recording has received none of [streams] since [sinceWallMs], while the others go on
+     * (decision `0078`). Posted as the notice that nothing is received, so one takes the other's place and
+     * both go together.
+     */
+    fun streamsMissing(context: Context, streams: Set<String>, sinceWallMs: Long) {
+        val resources = context.resources
+        post(
+            context,
+            RecordingText.missing(resources, streams, RecordingText.time(context, sinceWallMs)),
+            context.getString(R.string.streams_missing_text, RecordingText.streamNames(resources, RECORDED_STREAMS - streams, R.string.streams_and)),
+            resume = null,
+            id = NOTHING_RECEIVED_ID,
+        )
+    }
+
+    /** Takes back the notice that nothing is received, that there is no skin contact, or that streams are missing, whichever shows. */
     fun cancelNothingReceived(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(NOTHING_RECEIVED_ID)
     }

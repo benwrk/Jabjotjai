@@ -317,6 +317,18 @@
          may send on, as an H10 off the skin does (decision 0072); %1$s is a time of day. -->
     <string name="no_skin_contact_title">No skin contact since %1$s</string>
     <string name="no_skin_contact_text">The sensor reports no skin contact. Put the strap on, electrodes moistened, or stop the recording.</string>
+    <!-- Said in its place, heard, after a minute without one or two of a recording's streams while the
+         others go on (decision 0078), and shown on the monitor, Main's card and the notification;
+         %1$s names the streams, as "ECG" or "ECG or motion", %2$s is a time of day. -->
+    <string name="streams_missing_title">No %1$s since %2$s</string>
+    <!-- %1$s names the streams still recorded, as "heart rate and motion". -->
+    <string name="streams_missing_text">Still recording %1$s. Check the sensor, or stop the recording.</string>
+    <!-- The streams by name in running text. -->
+    <string name="stream_ecg">ECG</string>
+    <string name="stream_acc">motion</string>
+    <string name="stream_hr">heart rate</string>
+    <string name="streams_or">%1$s or %2$s</string>
+    <string name="streams_and">%1$s and %2$s</string>
     <string name="capture_space_left">%1$s left on this device</string>
     <string name="capture_notification_read_error">Cannot read the recording</string>
 

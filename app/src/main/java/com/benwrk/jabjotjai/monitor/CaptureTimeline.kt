@@ -11,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.DropoutTracker
+import com.benwrk.jabjotjai.recordings.MISSING_AFTER_NS
 
 /** When a record happened on the device's monotonic clock: its receive time, or a gap's end, else its start. */
 fun RawRecord.timeMonoNs(): Long = when (this) {
@@ -48,11 +49,11 @@ data class CaptureStateAt(
  * The recording's connection, sensor battery and dropouts, and whether the device's Bluetooth is
  * off, as its records change them. The one place these rules are kept, so the running segment's
  * model and the reader of earlier segments agree on the state at every moment; the dropouts
- * themselves are counted by [DropoutTracker].
+ * themselves are counted by [DropoutTracker], which tells [onDropoutEnded] where each ran.
  */
-class CaptureStateTracker {
+class CaptureStateTracker(onDropoutEnded: (fromNs: Long, toNs: Long) -> Unit = { _, _ -> }) {
 
-    private val dropouts = DropoutTracker()
+    private val dropouts = DropoutTracker(onDropoutEnded)
 
     var state: CaptureStateAt = CaptureStateAt.INITIAL
         private set
@@ -130,51 +131,42 @@ class CaptureTimeline(private val stepNs: Long = STEP_NS) {
     private var stateTimes = LongArray(64)
     private val states = ArrayList<CaptureStateAt>()
 
-    /** The dropouts whose both ends are in the file, one for each stream's gap, in the order read. */
-    private val closedDropouts = ArrayList<TimelineGap>()
+    /** The dropouts that have ended, in the order they ended. */
+    private val endedDropouts = ArrayList<TimelineGap>()
 
-    /** Each stream lost and not yet recorded as a gap, with the receive time of its last frame. */
-    private val openDropouts = LinkedHashMap<String, Long>()
+    /** When the dropout going on began, if one is. */
+    private var goingOnSinceNs: Long? = null
 
-    /** Notes a stream's dropout from [fromNs] to [toNs], as its gap record, or an `end` record's open gap, gives it. */
+    /** The segment's start while a stream is still waited for, which becomes a dropout once that has lasted [MISSING_AFTER_NS]. */
+    private var waitingSinceNs: Long? = null
+
+    /** Notes a dropout that ran from [fromNs] to [toNs], as [DropoutTracker] places it once it has ended. */
     @Synchronized
     fun addDropout(fromNs: Long, toNs: Long) {
-        closedDropouts += TimelineGap(fromNs, maxOf(fromNs, toNs))
-    }
-
-    /** Notes that [stream] has delivered nothing since [fromNs], its last frame, and is not yet recorded as a gap. */
-    @Synchronized
-    fun openDropout(stream: String, fromNs: Long) {
-        openDropouts.putIfAbsent(stream, fromNs)
-    }
-
-    /** Notes that [stream]'s dropout, if it had one open, has been recorded as a gap, which says where it is. */
-    @Synchronized
-    fun closeDropout(stream: String) {
-        openDropouts.remove(stream)
-    }
-
-    /** Notes that [stream], if it had a dropout open, delivered again at [atNs], which ends it there. */
-    @Synchronized
-    fun endDropout(stream: String, atNs: Long) {
-        openDropouts.remove(stream)?.let { closedDropouts += TimelineGap(it, maxOf(it, atNs)) }
-    }
-
-    /** Notes that no stream is in a dropout still open: the segment has ended, or started. */
-    @Synchronized
-    fun closeAllDropouts() {
-        openDropouts.clear()
+        endedDropouts += TimelineGap(fromNs, maxOf(fromNs, toNs))
     }
 
     /**
-     * The stretches in which some stream delivered nothing because the connection or the stream was
-     * lost, oldest first and merged where they overlap, as a disconnection opens one for each stream at
-     * once. A dropout not yet recorded as a gap, which is recorded only when its stream resumes, is
-     * taken to run to [openUntilNs]: now, for the running segment, or its last line for any other.
+     * Notes, as of the last line read, when the dropout going on began, and the segment's start while
+     * a stream is still waited for; null for none.
      */
     @Synchronized
-    fun dropouts(openUntilNs: Long): List<TimelineGap> =
-        mergeGaps(closedDropouts + openDropouts.values.map { TimelineGap(it, maxOf(it, openUntilNs)) })
+    fun noteGoingOn(dropoutSinceNs: Long?, waitingSinceNs: Long?) {
+        goingOnSinceNs = dropoutSinceNs
+        this.waitingSinceNs = waitingSinceNs
+    }
+
+    /**
+     * The stretches the recording's dropouts lost (decision `0064`), as they are counted, oldest first
+     * and merged where they meet. One going on runs to [openUntilNs]: now, for the running segment, or
+     * its last line for any other; and so does a wait for a stream's first frame once it has lasted
+     * [MISSING_AFTER_NS] by then, from the segment's start (decision `0078`).
+     */
+    @Synchronized
+    fun dropouts(openUntilNs: Long): List<TimelineGap> {
+        val waited = waitingSinceNs?.takeIf { openUntilNs - it >= MISSING_AFTER_NS }
+        return mergeGaps(endedDropouts + listOfNotNull(goingOnSinceNs, waited).map { TimelineGap(it, maxOf(it, openUntilNs)) })
+    }
 
     /** Notes where a line received at [monoNs] starts, if a step has passed since the last note. */
     @Synchronized

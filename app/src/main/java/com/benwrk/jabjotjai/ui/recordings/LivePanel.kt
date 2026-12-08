@@ -112,7 +112,8 @@ import kotlin.math.abs
  * are ([NotificationContent]), with the heart rate at the row's end and the monitor's heart after
  * it, lit at each beat. Until the sensor has sent anything, the strip's and the readings' place says
  * that the recording waits for it, and what to do (decision `0052`); and so it does whenever the
- * device's Bluetooth is off, saying to turn it on (decision `0061`). A tap opens the monitor, as a
+ * device's Bluetooth is off, saying to turn it on (decision `0061`). Which streams have sent nothing
+ * for a minute it says in amber with what it lost (decision `0078`). A tap opens the monitor, as a
  * row's does. It is there to be glanced at: it shows what is current or nothing, so a heart rate gone
  * stale is a dash, never the last number, and so is one the sensor reports without skin contact
  * (decision `0072`).
@@ -264,11 +265,12 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
 /**
  * The running recording's details, as a row's are but for how it ended (`docs/spec.md` 0.12 item
  * 2): its sensor and its size on one line, which never wraps, so the size growing does not move
- * the card; and what it lost, in amber as a row words it ([lostParts]), its [dropouts] as the capture
- * service's reader has read them, and a file that cannot be read, on a line of its own under it, or
- * no line while there is nothing to say. With them, how a screen reader says the whole. Its connection is the first of the [Readings]. The size is that of
- * its earlier segments and of the running one as far as [runningBytes], once read, so it grows as
- * the recording does.
+ * the card; and, in amber, which streams have been missing for a minute (decision `0078`), what it
+ * lost as a row words it ([lostParts]), its [dropouts] as the capture service's reader has read them,
+ * and a file that cannot be read, on a line of its own under it, or no line while there is nothing to
+ * say. With them, how a screen reader says the whole. Its connection is the first of the [Readings].
+ * The size is that of its earlier segments and of the running one as far as [runningBytes], once
+ * read, so it grows as the recording does.
  */
 @Composable
 private fun runningDetails(
@@ -286,9 +288,11 @@ private fun runningDetails(
         RecordingText.size(context, earlier.sumOf { segment -> segment.bytes } + (runningBytes ?: runningSegment.sumOf { segment -> segment.bytes }))
     }
 
-    // What it lost, a file that cannot be read, a technical fault, and the space left once it runs
-    // low (`docs/spec.md` 0.12 item 6): each in amber, a warning (docs/rules/ui.md, decision `0043`).
+    // Which streams are missing now (decision `0078`), what it lost, a file that cannot be read, a
+    // technical fault, and the space left once it runs low (`docs/spec.md` 0.12 item 6): each in amber,
+    // a warning (docs/rules/ui.md, decision `0043`).
     fun lost(length: (Long) -> String): List<Pair<String, Color>> = buildList {
+        content.missingText(context)?.let { add(it to clinical.warning) }
         if (recording != null) addAll(lostParts(resources, recording, dropouts, length).map { it to clinical.warning })
         if (content.readFailed) add(resources.getString(R.string.capture_notification_read_error) to clinical.warning)
         content.spaceLeftText(context)?.let { add(it to clinical.warning) }

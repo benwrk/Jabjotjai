@@ -12,6 +12,7 @@ import com.benwrk.jabjotjai.monitor.EarlierDropouts
 import com.benwrk.jabjotjai.monitor.EarlierTrends
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.after
+import com.benwrk.jabjotjai.monitor.dropoutsAt
 import com.benwrk.jabjotjai.monitor.dropoutsLostNs
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.recordings.Dropouts
@@ -63,7 +64,7 @@ data class LiveReading(
         is EarlierDropouts.Counted -> counted(nowMonoNs)
     }
 
-    private fun counted(nowMonoNs: Long) = RecordingDropouts.Counted(Dropouts(snapshot.dropouts, snapshot.dropoutsLostNs(nowMonoNs)))
+    private fun counted(nowMonoNs: Long) = RecordingDropouts.Counted(Dropouts(snapshot.dropoutsAt(nowMonoNs), snapshot.dropoutsLostNs(nowMonoNs)))
 
     companion object {
         val EMPTY = LiveReading(MonitorSnapshot.EMPTY, readError = null)

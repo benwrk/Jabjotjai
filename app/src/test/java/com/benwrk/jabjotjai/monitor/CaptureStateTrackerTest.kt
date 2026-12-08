@@ -89,11 +89,15 @@ class CaptureStateTrackerTest {
         tracker.accept(heartRate)
         tracker.accept(event(RawEvents.DISCONNECTED))
         assertTrue(tracker.accept(Samples.header))
-        assertEquals(CaptureStateAt.INITIAL.copy(dropoutsBefore = 1), tracker.state)
+        val started = DropoutState(startNs = Samples.header.start.monoNs)
+        assertEquals(CaptureStateAt.INITIAL.copy(dropouts = started, dropoutsBefore = 1), tracker.state)
         assertEquals(1, tracker.state.dropoutCount)
-        // A segment's own header, its first line, changes nothing.
+        // A segment's own header, its first line, changes nothing but where its streams are waited for
+        // from (decision `0078`), which a reader starting part-way then has.
         assertFalse(tracker.accept(Samples.header.copy(segment = "20261127T091530Z-3f9a")))
-        assertFalse(CaptureStateTracker().accept(Samples.header))
+        val first = CaptureStateTracker()
+        assertTrue(first.accept(Samples.header))
+        assertEquals(CaptureStateAt.INITIAL.copy(dropouts = started), first.state)
     }
 
     @Test

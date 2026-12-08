@@ -77,6 +77,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.monitor.AutoScale
 import com.benwrk.jabjotjai.monitor.BandScale
 import com.benwrk.jabjotjai.monitor.ChartTrace
@@ -95,6 +96,7 @@ import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.heartRateFilter
+import com.benwrk.jabjotjai.monitor.missingAt
 import com.benwrk.jabjotjai.monitor.onTimeline
 import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
@@ -108,9 +110,11 @@ import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
 import kotlinx.coroutines.delay
+import java.util.Date
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -340,9 +344,7 @@ private fun Monitor(
                         if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
                         // Only while the live readings are drawn: an earlier segment of the same recording
                         // may be on screen otherwise.
-                        val snapshot = live.value.snapshot
-                        val waiting = live.value.readError == null && (snapshot.waitingForSensor || snapshot.bluetoothOff)
-                        if (!finished && shown.value.past == null && waiting) WaitingForSensor(traces, bluetoothOff = snapshot.bluetoothOff)
+                        if (!finished && shown.value.past == null) NothingOfTheSensor(live.value, secondsClock.value, traces)
                     }
                     ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                         PlaybackBar(
@@ -404,13 +406,39 @@ private fun MonitorWindow(settings: DisplaySettings, locked: Boolean, finished: 
 }
 
 /**
- * Says across the waveforms, in amber, that the recording waits for its sensor, which has sent nothing
- * since it started, and what to do about it (decision `0052`); or, with the device's Bluetooth off,
- * whatever was received before, to turn it on (decision `0061`). It stands in the middle of the
- * chart's middle row, as [Waveforms] lays [traces] out, clear of the labels at the tops of rows.
+ * Says across the waveforms, in amber, what the running recording, read as [live], is not receiving
+ * from its sensor at [nowMonoNs]: that it waits for its sensor, which has sent nothing since it started,
+ * and what to do about it (decision `0052`); with the device's Bluetooth off, whatever was received
+ * before, to turn it on (decision `0061`); or otherwise which of its streams have sent nothing for a
+ * minute, and since when, in the notice's words, as "No ECG since 18:55" (decision `0078`). Nothing
+ * while its file cannot be read, which says none of these.
  */
 @Composable
-private fun WaitingForSensor(traces: List<ChartTrace>, bluetoothOff: Boolean) {
+private fun NothingOfTheSensor(live: LiveReading, nowMonoNs: Long, traces: List<ChartTrace>) {
+    if (live.readError != null) return
+    val snapshot = live.snapshot
+    val said = when {
+        snapshot.bluetoothOff -> stringResource(R.string.waiting_for_bluetooth)
+
+        snapshot.waitingForSensor -> stringResource(R.string.waiting_for_sensor)
+
+        else -> {
+            val missing = snapshot.missingAt(nowMonoNs) ?: return
+            val header = snapshot.header ?: return
+            // In the monitor's own digits, as its other times are (see MonitorText).
+            val since = rememberReadoutTimeFormat(milliseconds = false).format(Date(wallMsAt(header, missing.sinceMonoNs)))
+            RecordingText.missing(LocalResources.current, missing.streams, since)
+        }
+    }
+    AcrossTheChart(traces, said)
+}
+
+/**
+ * [text] across the waveforms, in amber. It stands in the middle of the chart's middle row, as
+ * [Waveforms] lays [traces] out, clear of the labels at the tops of rows.
+ */
+@Composable
+private fun AcrossTheChart(traces: List<ChartTrace>, text: String) {
     val rows = traces.flatMap { trace -> List(trace.rows) { trace.rowShare(traces) } }
     val middle = (rows.size - 1) / 2
     Column(Modifier.fillMaxSize()) {
@@ -418,7 +446,7 @@ private fun WaitingForSensor(traces: List<ChartTrace>, bluetoothOff: Boolean) {
             Box(Modifier.weight(share).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (index == middle) {
                     Text(
-                        stringResource(if (bluetoothOff) R.string.waiting_for_bluetooth else R.string.waiting_for_sensor),
+                        text,
                         color = MonitorColors.Warning,
                         textAlign = TextAlign.Center,
                         // Whole however low the row is, and over the monitor's black, so a trace under

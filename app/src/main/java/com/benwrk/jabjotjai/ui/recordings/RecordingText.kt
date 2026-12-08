@@ -1,11 +1,15 @@
 package com.benwrk.jabjotjai.ui.recordings
 
 import android.content.Context
+import android.content.res.Resources
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import androidx.annotation.StringRes
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import java.time.Instant
 import java.time.LocalDate
@@ -20,6 +24,36 @@ internal object RecordingText {
 
     /** [wallMs] as a time of day, in the 12- or 24-hour format the device is set to. */
     fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
+
+    /**
+     * That [streams] have sent nothing since [time], a time of day already written (decision `0078`):
+     * "No ECG since 18:55" or "No ECG or motion since 18:55", and with every stream "Nothing recorded since
+     * 18:55", as the notice that nothing is received says it.
+     */
+    fun missing(resources: Resources, streams: Set<String>, time: String): String =
+        if (streams.containsAll(RECORDED_STREAMS)) {
+            resources.getString(R.string.nothing_received_title, time)
+        } else {
+            resources.getString(R.string.streams_missing_title, streamNames(resources, streams, R.string.streams_or), time)
+        }
+
+    /**
+     * [streams] by name in running text, "ECG", "motion" and "heart rate", in the order [RECORDED_STREAMS]
+     * lists them, the last two joined by [lastTwo], such as "%1$s or %2$s", and any before by commas.
+     */
+    fun streamNames(resources: Resources, streams: Set<String>, @StringRes lastTwo: Int): String {
+        val names = RECORDED_STREAMS.filter { it in streams }.map { stream ->
+            resources.getString(
+                when (stream) {
+                    RawStreams.ECG -> R.string.stream_ecg
+                    RawStreams.ACC -> R.string.stream_acc
+                    else -> R.string.stream_hr
+                },
+            )
+        }
+        if (names.size < 2) return names.joinToString()
+        return names.dropLast(2).joinToString("") { "$it, " } + resources.getString(lastTwo, names[names.size - 2], names.last())
+    }
 
     /** The date [wallMs] falls on, in the device's medium form, such as "28 Nov 2026". */
     fun date(context: Context, wallMs: Long): String = DateFormat.getMediumDateFormat(context).format(Date(wallMs))

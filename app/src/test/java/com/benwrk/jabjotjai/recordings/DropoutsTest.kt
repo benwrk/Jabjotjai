@@ -8,6 +8,7 @@ import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Samples
@@ -20,7 +21,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** How dropouts are counted, and the time they lost (decision `0064`). */
+/** How dropouts are counted, and the time they lost (decisions `0064` and `0078`). */
 class DropoutsTest {
 
     @get:Rule
@@ -33,8 +34,19 @@ class DropoutsTest {
 
     private val hour = 3_600_000L
 
+    private val minute = 60_000L
+
     private fun ecgAt(ms: Long) = Samples.ecg.copy(wallMs = ms, monoNs = ms * 1_000_000)
+    private fun accAt(ms: Long) = Samples.acc.copy(wallMs = ms, monoNs = ms * 1_000_000)
     private fun hrAt(ms: Long) = Samples.hr.copy(wallMs = ms, monoNs = ms * 1_000_000)
+    private fun headerAt(ms: Long) = Samples.header.copy(start = Stamp(ms, ms * 1_000_000))
+
+    /** A segment started at 0 that wrote [records] after its header, as [dropoutsIn] counts its file. */
+    private fun counted(vararg records: RawRecord): Dropouts {
+        val file = File(folder.root, "20261127T230000Z-0001.jsonl")
+        file.writeText((listOf(headerAt(0)) + records).joinToString("") { RawCodec.encode(it) + "\n" })
+        return dropoutsIn(file)
+    }
     private fun event(ms: Long, name: String, stream: String? = null) = EventRecord(wallMs = ms, monoNs = ms * 1_000_000, event = name, stream = stream)
 
     /**
@@ -73,7 +85,7 @@ class DropoutsTest {
         assertEquals(setOf(RawStreams.ECG), after[257].out)
         assertEquals(setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR), after[259].out)
         assertEquals(setOf(RawStreams.ECG), after[289].out)
-        assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)), after[290])
+        assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR), startNs = after[0].startNs), after[290])
         assertEquals(1, after[431].count)
         assertEquals(2, after[432].count)
         assertEquals(2, after.last().count)
@@ -86,14 +98,96 @@ class DropoutsTest {
         val file = File(folder.root, "20261127T230000Z-0001.jsonl")
         val segment = SegmentCapture(RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {}))
         segment.start(Samples.header.copy(segment = "20261127T230000Z-0001", start = Stamp(0, 0)))
-        segment.frame(ecgAt(0))
-        segment.frame(ecgAt(2 * hour))
+        // Every stream delivers: one that never did would be a dropout of its own (decision `0078`).
+        fun framesAt(ms: Long) {
+            segment.frame(ecgAt(ms))
+            segment.frame(accAt(ms))
+            segment.frame(hrAt(ms))
+        }
+        framesAt(0)
+        framesAt(2 * hour)
         segment.disconnected(event(2 * hour, RawEvents.DISCONNECTED))
         segment.event(event(6 * hour, RawEvents.CONNECTED))
-        segment.frame(ecgAt(6 * hour))
-        segment.frame(ecgAt(8 * hour))
+        framesAt(6 * hour)
+        framesAt(8 * hour)
         segment.end(Stamp(8 * hour, 8 * hour * 1_000_000), "user_stop")
         assertEquals(Dropouts(count = 1, lostNs = 4 * hour * 1_000_000), dropoutsIn(file))
+    }
+
+    /**
+     * The wait for a stream's first frame counts in full once it has lasted a minute, and not at all
+     * under it (decision `0078`). In the recordings kept, a normal start's first ECG came at a median of
+     * 6.4 s and at most 25 s. The wait used to count only after a resume, and however short.
+     */
+    @Test
+    fun aWaitForAStreamsFirstFrameIsADropoutFromTheStartOnceItHasLastedAMinute() {
+        assertEquals("under a minute", Dropouts.NONE, counted(hrAt(5_000), accAt(6_000), ecgAt(minute - 1), ecgAt(2 * minute)))
+        assertEquals(
+            "ECG after a minute and 10 s, heart rate and motion within seconds",
+            Dropouts(count = 1, lostNs = (minute + 10_000) * 1_000_000),
+            counted(hrAt(5_000), accAt(6_000), ecgAt(minute + 10_000), ecgAt(2 * minute)),
+        )
+    }
+
+    /** A sensor asleep at Start: every stream waited for, together, one dropout as long as the wait. */
+    @Test
+    fun aSensorThatSendsNothingForTwoMinutesIsOneDropoutOfTwoMinutes() {
+        assertEquals(
+            Dropouts(count = 1, lostNs = 2 * minute * 1_000_000),
+            counted(event(1_000, RawEvents.CONNECTING), hrAt(2 * minute), accAt(2 * minute), ecgAt(2 * minute), ecgAt(3 * minute)),
+        )
+    }
+
+    /**
+     * ECG unavailable from a segment's start while heart rate goes on is a dropout of ECG from the start
+     * to the end; it used to be no dropout at all, since no gap opens for a stream that never delivered.
+     * A disconnection while it lasts is part of the same dropout, as streams out together are.
+     */
+    @Test
+    fun aStreamThatNeverDeliversWhileAnotherDoesIsADropoutToTheEnd() {
+        val records = (0..10).flatMap { listOf(hrAt(it * minute + 1_000), accAt(it * minute + 1_000)) }
+        val endMs = 10 * minute + 2_000
+        assertEquals(Dropouts(count = 1, lostNs = endMs * 1_000_000), counted(*records.toTypedArray(), endAt(endMs)))
+    }
+
+    private fun endAt(ms: Long) = EndRecord(wallMs = ms, monoNs = ms * 1_000_000, reason = "user_stop")
+
+    /**
+     * The count moves at the minute, between two lines as at one, so a screen showing a sensor that has
+     * sent nothing counts it then, not at whatever line comes next.
+     */
+    @Test
+    fun aWaitIsCountedAtItsMinuteBeforeTheNextLine() {
+        val tracker = DropoutTracker()
+        tracker.accept(headerAt(0))
+        tracker.accept(event(1_000, RawEvents.CONNECTING))
+        assertEquals(0, tracker.state.countAt((minute - 1) * 1_000_000))
+        assertEquals(1, tracker.state.countAt(minute * 1_000_000))
+        assertEquals(90_000_000_000L, tracker.lostNs(untilNs = 90_000_000_000L))
+        assertEquals("not yet counted by a line", 0, tracker.state.count)
+        assertTrue(tracker.accept(hrAt(minute + 5_000)))
+        assertEquals(1, tracker.state.count)
+        // Heart rate is back; ECG and motion are still waited for, in the same dropout.
+        assertEquals(setOf(RawStreams.ECG, RawStreams.ACC), tracker.state.out)
+        assertEquals(1, tracker.state.countAt(5 * minute * 1_000_000))
+    }
+
+    /** A silence that ends by itself is not time not recorded (decisions `0028` and `0078`). */
+    @Test
+    fun aSilenceThatEndsByItselfIsNoDropout() {
+        assertEquals(
+            Dropouts.NONE,
+            counted(
+                hrAt(1_000),
+                accAt(1_000),
+                ecgAt(1_000),
+                EventRecord(wallMs = 11_000, monoNs = 11_000_000_000, event = RawEvents.STREAM_SILENT, stream = RawStreams.ECG, sinceMonoNs = 1_000_000_000),
+                hrAt(30_000),
+                accAt(30_000),
+                EventRecord(wallMs = 31_000, monoNs = 31_000_000_000, event = RawEvents.STREAM_HEARD, stream = RawStreams.ECG),
+                ecgAt(31_000),
+            ),
+        )
     }
 
     @Test
@@ -152,13 +246,15 @@ class DropoutsTest {
         assertEquals(3, tracker.state.count)
     }
 
+    /** It starts waiting for every stream from the header's start (decision `0078`). */
     @Test
     fun aHeaderStartsASegmentWithNoDropouts() {
         val tracker = DropoutTracker()
         tracker.accept(hrAt(0))
         tracker.accept(event(1, RawEvents.DISCONNECTED))
         assertTrue(tracker.accept(Samples.header))
-        assertEquals(DropoutState(), tracker.state)
+        assertEquals(DropoutState(startNs = Samples.header.start.monoNs), tracker.state)
+        assertEquals(RECORDED_STREAMS, tracker.state.waitingFor)
         assertFalse(tracker.accept(Samples.header))
     }
 

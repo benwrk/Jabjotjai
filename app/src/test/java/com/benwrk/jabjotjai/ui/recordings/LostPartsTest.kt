@@ -30,8 +30,17 @@ class LostPartsTest {
 
     private val hour = 3_600_000L
 
-    private fun ecgAt(wallMs: Long) = Samples.ecg.copy(wallMs = wallMs, monoNs = wallMs * 1_000_000)
     private fun event(wallMs: Long, event: String) = EventRecord(wallMs = wallMs, monoNs = wallMs * 1_000_000, event = event)
+
+    /**
+     * A frame of each stream at [wallMs]. Every stream delivers: one that never did would be a dropout of
+     * its own once a minute had passed (decision `0078`).
+     */
+    private fun SegmentCapture.framesAt(wallMs: Long) {
+        frame(Samples.ecg.copy(wallMs = wallMs, monoNs = wallMs * 1_000_000))
+        frame(Samples.acc.copy(wallMs = wallMs, monoNs = wallMs * 1_000_000))
+        frame(Samples.hr.copy(wallMs = wallMs, monoNs = wallMs * 1_000_000))
+    }
 
     /** Eight hours, the sensor out of range from the second to the sixth, the app running throughout. */
     private fun outOfRangeForFourHours(): File {
@@ -39,12 +48,12 @@ class LostPartsTest {
         val file = File(folder.newFolder("raw"), "$id.jsonl")
         val segment = SegmentCapture(RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {}))
         segment.start(Samples.header.copy(segment = id, start = Stamp(0, 0)))
-        segment.frame(ecgAt(0))
-        segment.frame(ecgAt(2 * hour))
+        segment.framesAt(0)
+        segment.framesAt(2 * hour)
         segment.disconnected(event(2 * hour, RawEvents.DISCONNECTED))
         segment.event(event(6 * hour, RawEvents.CONNECTED))
-        segment.frame(ecgAt(6 * hour))
-        segment.frame(ecgAt(8 * hour))
+        segment.framesAt(6 * hour)
+        segment.framesAt(8 * hour)
         segment.end(Stamp(8 * hour, 8 * hour * 1_000_000), "user_stop")
         return file
     }

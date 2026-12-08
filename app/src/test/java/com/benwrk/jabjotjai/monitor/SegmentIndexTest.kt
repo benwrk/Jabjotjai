@@ -19,6 +19,7 @@ import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.recordings.dropoutsIn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -138,7 +139,7 @@ class SegmentIndexTest {
         // The dropout is counted from the disconnection, while every stream is out, and once: the gap
         // records used to be counted as they came, 0 during the dropout and 2 after it.
         val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
-        val during = DropoutState(count = 1, delivered = streams, out = streams)
+        val during = DropoutState(count = 1, delivered = streams, out = streams, startNs = header.start.monoNs)
         assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 80, dropouts = during), finished.timeline.stateAt(105 * s))
         assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, dropouts = during.copy(out = emptySet())), finished.timeline.stateAt(115 * s))
     }
@@ -212,6 +213,9 @@ class SegmentIndexTest {
         assertEquals(CaptureTimeline.Mark(103 * s + shift, offsetOf103), index.timeline.markAtOrBefore(103 * s + shift))
         assertEquals(RawEvents.CONNECTED, index.timeline.stateAt(100 * s + 1 + shift).connection)
         assertNull(index.timeline.stateAt(100 * s + shift).connection)
+        // So is the start the streams are waited for from, as a reader starting there plays the lines moved.
+        assertEquals(100 * s + shift, index.timeline.stateAt(103 * s + shift).dropouts.startNs)
+        assertEquals(100 * s, index.state.dropouts.startNs)
     }
 
     /**
@@ -325,6 +329,48 @@ class SegmentIndexTest {
 
         assertEquals(listOf(TimelineGap(101 * s, 105 * s)), mappedSoFar(file).timeline.dropouts(openUntilNs = 200 * s))
         assertEquals(listOf(TimelineGap(101 * s, 105 * s)), mappedAsFinished().timeline.dropouts(openUntilNs = 200 * s))
+    }
+
+    /**
+     * A wait for the streams' first frames is drawn on the timeline as it is counted, from the segment's
+     * start once it has lasted a minute (decision `0078`): while it goes on, as far as the timeline is
+     * drawn, though no line has been written since; and once the streams come, to their first frames. A
+     * shorter wait is not drawn. The timeline used to draw neither.
+     */
+    @Test
+    fun aWaitForTheFirstFramesIsDrawnOnceItHasLastedAMinute() {
+        val waiting = mappedSoFar(write(encode(header, event(101 * s, RawEvents.CONNECTING)))).timeline
+        assertEquals(emptyList<TimelineGap>(), waiting.dropouts(openUntilNs = 159 * s))
+        assertEquals(listOf(TimelineGap(100 * s, 170 * s)), waiting.dropouts(openUntilNs = 170 * s))
+
+        val came = encode(header, event(101 * s, RawEvents.CONNECTING), hr(190 * s), ecg(190 * s), acc(190 * s), hr(200 * s))
+        assertEquals(listOf(TimelineGap(100 * s, 190 * s)), mappedSoFar(write(came)).timeline.dropouts(openUntilNs = 300 * s))
+
+        val soon = encode(header, hr(105 * s), ecg(106 * s), acc(106 * s), hr(300 * s))
+        assertEquals(emptyList<TimelineGap>(), mappedSoFar(write(soon)).timeline.dropouts(openUntilNs = 300 * s))
+    }
+
+    /**
+     * The timeline draws the dropouts the count counts (decisions `0077` and `0078`): in every reference
+     * recording, as many stretches as dropouts, as long in all as the time they lost. Until decision
+     * `0078` the timeline followed the gap records by a copy of the count's rules, which nothing checked.
+     */
+    @Test
+    fun theTimelineDrawsTheDropoutsTheCountCountsInEveryReferenceRecording() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        val files = reference.walk().filter { it.name.endsWith(".jsonl") }.toList()
+        var dropouts = 0
+        for (file in files) {
+            val index = mappedSoFar(file)
+            val drawn = index.timeline.dropouts(openUntilNs = requireNotNull(index.endNs))
+            val counted = dropoutsIn(file)
+            assertEquals(file.name, counted.count, drawn.size)
+            assertEquals(file.name, counted.lostNs, drawn.sumOf { it.toNs - it.fromNs })
+            dropouts += counted.count
+        }
+        // Not a vacuous agreement: 2.1's two Bluetooth dropouts, and the waits of 1.0 and of 2.0's part of a run.
+        assertEquals(8, files.size)
+        assertEquals(4, dropouts)
     }
 
     /** An earlier segment's dropouts are moved onto the clock it is read on, as its places are. */

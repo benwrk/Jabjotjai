@@ -67,13 +67,51 @@ sealed interface RecordingDropouts {
     }
 }
 
+/** The streams a segment records, each waited for from the segment's start until its first frame. */
+val RECORDED_STREAMS: Set<String> = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+
+/**
+ * How long a stream goes without a frame before it is missing, wherever that is told (decision
+ * `0078`): the heard notice and the screens that name it, and the count, where a wait this long for
+ * a stream's first frame in a segment is a dropout from the segment's start. A minute, the delay
+ * decision `0071` set for the notice. In the recordings kept, a normal start's first ECG came at a
+ * median of 6.4 s, and in the slowest tenth at 16 to 25 s.
+ */
+const val MISSING_AFTER_NS = 60_000_000_000L
+
 /**
  * Where counting a segment's dropouts stands at one of its lines: how many have begun, which streams
- * have delivered a frame, and which are out in the dropout going on. It is all that a reader starting
- * part-way through the file needs to count on from there, and it changes only as a dropout begins or
- * ends and at each stream's first frame, so a map of the file can note it at each change.
+ * have delivered a frame, which are out in the dropout going on, and when the segment started, from
+ * which a stream that has not delivered is waited for. It is all that a reader starting part-way
+ * through the file needs to count on from there, and it changes only as a dropout begins or ends, at
+ * each stream's first frame and at the header, so a map of the file can note it at each change.
  */
-data class DropoutState(val count: Int = 0, val delivered: Set<String> = emptySet(), val out: Set<String> = emptySet())
+data class DropoutState(
+    val count: Int = 0,
+    val delivered: Set<String> = emptySet(),
+    val out: Set<String> = emptySet(),
+    /** The segment's start, on the device's monotonic clock; null before its header is read. */
+    val startNs: Long? = null,
+) {
+    /** The streams waited for since [startNs]: neither delivered in the segment nor out. */
+    val waitingFor: Set<String> get() = if (startNs == null) emptySet() else RECORDED_STREAMS - delivered - out
+
+    /** The segment's start while a stream is still waited for, or null. */
+    val waitingSinceNs: Long? get() = startNs?.takeIf { waitingFor.isNotEmpty() }
+
+    /**
+     * Those of [waitingFor] that have been waited for [MISSING_AFTER_NS] by [atNs], each out from the
+     * segment's start (decision `0078`), though the next line read has yet to count them.
+     */
+    fun waitedOutAt(atNs: Long): Set<String> = if (startNs != null && atNs - startNs >= MISSING_AFTER_NS) waitingFor else emptySet()
+
+    /**
+     * How many dropouts have begun by [atNs]: as of the last line read, and one more if a wait has
+     * lasted [MISSING_AFTER_NS] since, unless it joins a dropout going on. Between lines nothing else
+     * changes the count, so a screen that asks at the moment it shows counts as the next line will.
+     */
+    fun countAt(atNs: Long): Int = count + if (out.isEmpty() && waitedOutAt(atNs).isNotEmpty()) 1 else 0
+}
 
 /**
  * Counts a segment's dropouts as its lines are read in order (decision `0064`): the connection lost,
@@ -91,17 +129,25 @@ data class DropoutState(val count: Int = 0, val delivered: Set<String> = emptySe
  * and one still going on is in it. A `gap` record for a stream not seen to go out, as where the event
  * that opened it cannot be read, is a dropout all the same, counted when that record is read.
  *
- * The time a dropout lost runs from the last frame before it of the first stream to go out to the
- * first frame after it of the last to come back, so streams out together are counted once, and one
- * still going on runs to whatever time [lostNs] is asked for. A stream that falls silent while
- * connected is not a gap (decision `0028`) until it is started again (decision `0057`), whose
- * `stream_error` opens a gap from its last frame, so that silence is part of the dropout it begins.
- * Neither a silence that ends by itself, nor the wait for a segment's first frame (see
- * [Recording.interruptedMs]), nor a stream that never delivered in the segment, is counted here.
+ * A stream that has not delivered in the segment is waited for from the segment's start, its header,
+ * and once that wait has lasted [MISSING_AFTER_NS] the stream is out from the start (decision
+ * `0078`): a sensor asleep at Start, or ECG that never comes while heart rate does. It is counted at
+ * the first line read after the minute, or at its first frame if that is the first line after it,
+ * and [DropoutState.countAt] counts it between lines. A shorter wait is not counted.
+ *
+ * The time a dropout lost runs from the last frame before it of the first stream to go out, or the
+ * segment's start for a stream waited for, to the first frame after it of the last to come back, so
+ * streams out together are counted once, and one still going on runs to whatever time [lostNs] is
+ * asked for. A stream that falls silent while connected is not a gap (decision `0028`) until it is
+ * started again (decision `0057`), whose `stream_error` opens a gap from its last frame, so that
+ * silence is part of the dropout it begins. A silence that ends by itself is not counted here.
  *
  * Not thread-safe: one reader feeds it.
+ *
+ * @param onEnded told where each dropout ran, from and to, once it has ended, as the timeline draws
+ *   it; not told of one going on where reading started, which it cannot place
  */
-class DropoutTracker {
+class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = { _, _ -> }) {
 
     /** Where counting stands; see [DropoutState]. */
     var state: DropoutState = DropoutState()
@@ -137,28 +183,45 @@ class DropoutTracker {
         endedLostNs = 0L
     }
 
-    /** Takes [record]'s effect; returns whether [state] changed. A header starts a segment, with no dropouts. */
-    fun accept(record: RawRecord): Boolean = when (record) {
-        is EcgRecord -> frame(RawStreams.ECG, record.monoNs)
-
-        is AccRecord -> frame(RawStreams.ACC, record.monoNs)
-
-        is HrRecord -> frame(RawStreams.HR, record.monoNs)
-
-        is EventRecord -> when (record.event) {
-            RawEvents.DISCONNECTED -> goOut(state.delivered, record.monoNs)
-            RawEvents.STREAM_ERROR -> record.stream?.takeIf { it in state.delivered }?.let { goOut(setOf(it), record.monoNs) } ?: false
-            else -> false
+    /**
+     * Takes [record]'s effect; returns whether [state] changed. A header starts a segment, with no
+     * dropouts, waiting for every stream from its start. Any other record first counts the streams
+     * waited for long enough by its time.
+     */
+    fun accept(record: RawRecord): Boolean {
+        if (record is HeaderRecord) {
+            val started = DropoutState(startNs = record.start.monoNs)
+            return (state != started).also { startFrom(started) }
         }
+        val waited = record.latestNs()?.let(::countWaitsBy) ?: false
+        val changed = when (record) {
+            is EcgRecord -> frame(RawStreams.ECG, record.monoNs)
 
-        is GapRecord -> {
-            val toNs = record.toMonoNs ?: record.fromMonoNs
-            comeBack(record.stream, record.fromMonoNs, toNs) || unannounced(record.fromMonoNs, toNs)
+            is AccRecord -> frame(RawStreams.ACC, record.monoNs)
+
+            is HrRecord -> frame(RawStreams.HR, record.monoNs)
+
+            is EventRecord -> when (record.event) {
+                // Each stream's last frame, unless reading started after it.
+                RawEvents.DISCONNECTED -> goOut(state.delivered) { lastFrameNs[it] ?: record.monoNs }
+                RawEvents.STREAM_ERROR -> record.stream?.takeIf { it in state.delivered }?.let { stream ->
+                    goOut(setOf(stream)) {
+                        lastFrameNs[it]
+                            ?: record.monoNs
+                    }
+                }
+                    ?: false
+                else -> false
+            }
+
+            is GapRecord -> {
+                val toNs = record.toMonoNs ?: record.fromMonoNs
+                comeBack(record.stream, record.fromMonoNs, toNs) || unannounced(record.fromMonoNs, toNs)
+            }
+
+            is EndRecord -> false
         }
-
-        is HeaderRecord -> (state != DropoutState()).also { startFrom(DropoutState()) }
-
-        is EndRecord -> false
+        return waited || changed
     }
 
     /**
@@ -166,24 +229,38 @@ class DropoutTracker {
      * text without decoding it. Returns whether [state] changed.
      */
     fun frame(stream: String, monoNs: Long): Boolean {
+        val waited = countWaitsBy(monoNs)
         val cameBack = comeBack(stream, fromNs = null, toNs = monoNs)
         lastFrameNs[stream] = monoNs
-        if (stream in state.delivered) return cameBack
+        if (stream in state.delivered) return waited || cameBack
         state = state.copy(delivered = state.delivered + stream)
         return true
     }
 
-    /** The time lost to dropouts by [untilNs], one going on counted up to then. */
+    /**
+     * The time lost to dropouts by [untilNs], one going on counted up to then, as is a wait for a first
+     * frame that has lasted [MISSING_AFTER_NS] by then.
+     */
     fun lostNs(untilNs: Long): Long {
-        val going = outSinceNs?.let { since -> (maxOf(untilNs, backByNs ?: untilNs) - since).coerceAtLeast(0L) } ?: 0L
+        val waitedSince = state.startNs?.takeIf { state.waitedOutAt(untilNs).isNotEmpty() }
+        val since = listOfNotNull(outSinceNs, waitedSince).minOrNull()
+        val going = since?.let { (maxOf(untilNs, backByNs ?: untilNs) - it).coerceAtLeast(0L) } ?: 0L
         return endedLostNs + going
     }
 
-    private fun goOut(streams: Set<String>, atNs: Long): Boolean {
+    /** Puts out, from the segment's start, the streams waited for [MISSING_AFTER_NS] by [atNs]. */
+    private fun countWaitsBy(atNs: Long): Boolean {
+        val waited = state.waitedOutAt(atNs)
+        val startNs = state.startNs
+        if (waited.isEmpty() || startNs == null) return false
+        return goOut(waited) { startNs }
+    }
+
+    /** Puts [streams] out, each from [sinceOf] it, beginning a dropout if none is going on. */
+    private fun goOut(streams: Set<String>, sinceOf: (String) -> Long): Boolean {
         val going = streams - state.out
         if (going.isEmpty()) return false
-        // Each stream's last frame, unless reading started after it.
-        val sinceNs = going.minOf { lastFrameNs[it] ?: atNs }
+        val sinceNs = going.minOf(sinceOf)
         if (state.out.isEmpty()) {
             state = state.copy(count = state.count + 1, out = going)
             outSinceNs = sinceNs
@@ -209,6 +286,7 @@ class DropoutTracker {
         }
         state = state.copy(count = state.count + 1)
         endedLostNs += (toNs - fromNs).coerceAtLeast(0L)
+        onEnded(fromNs, maxOf(fromNs, toNs))
         return true
     }
 
@@ -220,7 +298,9 @@ class DropoutTracker {
         val backNs = maxOf(backByNs ?: toNs, toNs)
         backByNs = backNs
         if (state.out.isEmpty()) {
-            endedLostNs += (backNs - (outSinceNs ?: backNs)).coerceAtLeast(0L)
+            val sinceNs = outSinceNs
+            endedLostNs += (backNs - (sinceNs ?: backNs)).coerceAtLeast(0L)
+            if (sinceNs != null) onEnded(sinceNs, maxOf(sinceNs, backNs))
             outSinceNs = null
             backByNs = null
         }
@@ -230,8 +310,9 @@ class DropoutTracker {
 
 /**
  * What [file]'s segment lost to dropouts, read from its first line to its last: how many began in
- * it, and the time they lost, one still open at its end counted to its last line. Waveform frames are
- * told by their line's type and time without being decoded, as most of a file is made of them.
+ * it, and the time they lost, one still open at its end counted to its last line, as is a wait for a
+ * stream's first frame that had lasted [MISSING_AFTER_NS] by then. Waveform frames are told by their
+ * line's type and time without being decoded, as most of a file is made of them.
  *
  * @throws IOException if the file cannot be read, or its header is of a schema this build cannot read
  */
@@ -248,7 +329,8 @@ fun dropoutsIn(file: File): Dropouts {
             if (timeNs != null) lastNs = maxOf(timeNs, lastNs ?: timeNs)
         }
     }
-    return Dropouts(tracker.state.count, lastNs?.let(tracker::lostNs) ?: 0L)
+    val endNs = lastNs ?: return Dropouts(tracker.state.count, 0L)
+    return Dropouts(tracker.state.countAt(endNs), tracker.lostNs(endNs))
 }
 
 /** The latest time this record holds on the device's monotonic clock: a gap's end, a header's start, or when it was received. */
@@ -320,8 +402,11 @@ class DropoutCounts(private val directory: File) {
     )
 
     companion object {
-        /** The way dropouts are counted; moved whenever [DropoutTracker] counts differently. */
-        const val VERSION = 1
+        /**
+         * The way dropouts are counted; moved whenever [DropoutTracker] counts differently. 2 counts a
+         * wait for a stream's first frame of [MISSING_AFTER_NS] or more (decision `0078`).
+         */
+        const val VERSION = 2
 
         private const val KEPT_SUFFIX = ".dropouts.json"
 

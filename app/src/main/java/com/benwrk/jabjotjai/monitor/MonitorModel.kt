@@ -11,7 +11,9 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.Dropouts
+import com.benwrk.jabjotjai.recordings.MISSING_AFTER_NS
 import java.util.Locale
 
 /** One channel's samples, oldest first: sensor timestamps and values as the file holds them. */
@@ -66,6 +68,11 @@ data class MonitorSnapshot(
      * clock; null while none has been.
      */
     val lastFrameMonoNs: Long? = null,
+    /**
+     * When each stream's latest frame was received in the segment being read, on the device's
+     * monotonic clock; a stream that has delivered none since its header is not in it.
+     */
+    val streamFramesMonoNs: Map<String, Long> = emptyMap(),
     val heartRate: HeartRate?,
     /**
      * When the sensor began reporting no skin contact, on the device's monotonic clock: the arrival of
@@ -88,6 +95,11 @@ data class MonitorSnapshot(
     val dropoutsEndedLostNs: Long = 0,
     /** When the dropout going on began, on the device's monotonic clock; null while none is. */
     val dropoutSinceNs: Long? = null,
+    /**
+     * Where counting the segment's own dropouts stands as of the last line read, from which a wait for
+     * a stream's first frame that has lasted [MISSING_AFTER_NS] since is counted too (see [dropoutsAt]).
+     */
+    val dropoutState: DropoutState = DropoutState(),
     /** Whether the device's Bluetooth is off, by the last [RawEvents.BLE_POWER] seen; nothing can be received until it is on. */
     val bluetoothOff: Boolean = false,
     /** When to signal the sensor's recent beats, on the device's monotonic clock, oldest first (see [BeatSchedule]). */
@@ -151,6 +163,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private var ecgTiming: FrameTiming? = null
     private var accTiming: FrameTiming? = null
     private var lastFrameMonoNs: Long? = null
+    private val streamFramesMonoNs = LinkedHashMap<String, Long>()
     private var heartRate: HeartRate? = null
     private var noContactSinceMonoNs: Long? = null
 
@@ -185,9 +198,12 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
             is RawLine.Malformed -> malformedLines++
             // The state and the history by the rules kept once for this segment's lines and earlier ones'.
             is RawLine.Record -> when (val record = line.record.also(captureState::accept).also { acceptTrends(it, shiftNs = 0) }) {
-                is HeaderRecord -> header = record
+                is HeaderRecord -> {
+                    header = record
+                    streamFramesMonoNs.clear()
+                }
                 is EcgRecord -> {
-                    received(record.monoNs)
+                    received(RawStreams.ECG, record.monoNs)
                     ecg.append(record.tNs, record.uV, keepNs)
                     record.tNs.lastOrNull()?.let {
                         ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
@@ -196,7 +212,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is AccRecord -> {
-                    received(record.monoNs)
+                    received(RawStreams.ACC, record.monoNs)
                     accX.append(record.tNs, record.xMg, keepNs)
                     accY.append(record.tNs, record.yMg, keepNs)
                     accZ.append(record.tNs, record.zMg, keepNs)
@@ -207,7 +223,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 }
 
                 is HrRecord -> {
-                    received(record.monoNs)
+                    received(RawStreams.HR, record.monoNs)
                     noContactSinceMonoNs = if (record.withContact) null else noContactSinceMonoNs ?: record.monoNs
                     record.rrMs.lastOrNull()?.let { lastRr = LastRr(it, record.monoNs) }
                     heartRate = HeartRate(
@@ -255,8 +271,9 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     }
 
     /** Each stream's frames are written in order, but one stream's can be written after another's later ones. */
-    private fun received(monoNs: Long) {
+    private fun received(stream: String, monoNs: Long) {
         lastFrameMonoNs = maxOf(monoNs, lastFrameMonoNs ?: monoNs)
+        streamFramesMonoNs[stream] = monoNs
     }
 
     /**
@@ -309,6 +326,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         ecgGaps = ecgGaps.snapshot(),
         accGaps = accGaps.snapshot(),
         lastFrameMonoNs = lastFrameMonoNs,
+        streamFramesMonoNs = streamFramesMonoNs.toMap(),
         heartRate = heartRate,
         noContactSinceMonoNs = noContactSinceMonoNs,
         batteryPercentage = captureState.state.batteryPercentage,
@@ -316,6 +334,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         dropouts = captureState.state.dropoutCount,
         dropoutsEndedLostNs = captureState.dropoutsEndedLostNs,
         dropoutSinceNs = captureState.dropoutSinceNs,
+        dropoutState = captureState.state.dropouts,
         bluetoothOff = captureState.state.bluetoothOff,
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
@@ -345,8 +364,23 @@ const val HR_STALE_NS: Long = 5_000_000_000L
 fun MonitorSnapshot.currentHeartRate(nowMonoNs: Long): HeartRate? =
     heartRate?.takeIf { nowMonoNs - it.receivedMonoNs < HR_STALE_NS }
 
-/** The time the dropouts read so far lost by [nowMonoNs], one still going on counted up to then. */
-fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long = dropoutsEndedLostNs + (dropoutSinceNs?.let { (nowMonoNs - it).coerceAtLeast(0L) } ?: 0L)
+/**
+ * The recording's dropouts by [nowMonoNs]: [MonitorSnapshot.dropouts], as of the last line read, and
+ * one more if a wait for a stream's first frame has lasted [MISSING_AFTER_NS] since, which the next
+ * line read would count (decision `0078`). So the count moves at the minute even while the sensor sends
+ * nothing and nothing is written, and the past reads the same at a moment between two lines.
+ */
+fun MonitorSnapshot.dropoutsAt(nowMonoNs: Long): Int = dropouts + (dropoutState.countAt(nowMonoNs) - dropoutState.count)
+
+/**
+ * The time the dropouts read so far lost by [nowMonoNs], one still going on counted up to then, as is
+ * a wait for a stream's first frame that has lasted [MISSING_AFTER_NS] by then, from the segment's start.
+ */
+fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long {
+    val waitedSince = dropoutState.startNs?.takeIf { dropoutState.waitedOutAt(nowMonoNs).isNotEmpty() }
+    val since = listOfNotNull(dropoutSinceNs, waitedSince).minOrNull()
+    return dropoutsEndedLostNs + (since?.let { (nowMonoNs - it).coerceAtLeast(0L) } ?: 0L)
+}
 
 /**
  * This reading of a segment with [earlier], what the recording's segments before it lost to
