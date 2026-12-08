@@ -757,11 +757,11 @@ device:
 
 ## 0.13: the next version
 
-Built on 2026-12-05 and not yet released. None of it has yet been tried on the test phone. An item
-that says no more about where it was seen was seen in tests, on the JVM or on an emulator
-(API 37). Items 9, 11, 13 and 15 rest on decision `0058`; items 23, 24 and 28 on decision `0054`;
-item 46 on decision `0062`; items 47 and 48 on decision `0063`; and items 49 and 50 on decision
-`0064`, all still Proposed (`docs/backlog.md`).
+Built and not yet released; much of it was tried on the test phone on 2026-12-08
+(`docs/observations/the-0.13-build-on-the-test-phone.md`). An item that says no more about where it
+was seen was seen in tests, on the JVM or on an emulator (API 37). Items 23, 24 and 28 rest on
+decision `0054`; item 46 on decision `0062`; items 47 and 48 on decision `0063`; and items 49 and 50
+on decision `0064`, all still Proposed (`docs/backlog.md`).
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
