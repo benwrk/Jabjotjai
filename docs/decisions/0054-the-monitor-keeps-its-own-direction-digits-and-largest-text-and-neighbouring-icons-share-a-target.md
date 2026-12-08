@@ -1,7 +1,7 @@
 ---
 number: 0054
 title: 'The monitor keeps its own direction, digits and largest text, and neighbouring icons share a target'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-05
@@ -26,8 +26,6 @@ Four things the monitor was asked to do work against one another on a phone's sc
   (`docs/observations/the-picker-and-a-right-to-left-locale-on-the-test-phone.md`).
 
 ## Decision
-
-Taken by an agent while the owner was away, so proposed, not accepted.
 
 - **Icons too small for a target each share one, and one tip** that says what each of them is, on a line
   of its own: the sensor and its connection; skin contact and gaps; the sensor's battery and the last RR

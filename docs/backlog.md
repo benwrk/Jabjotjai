@@ -230,19 +230,17 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Decide whether to accept decisions 0065 and 0066 on the notification
+## Decide whether to accept decision 0066 on the notification's channel
 
-Each is Proposed. What rests on them, built, and seen in tests or on an emulator only:
+Decision `0066` is Proposed: it keeps the notification's channel at low importance, with no sound
+(`docs/spec.md` 0.1 item 4), built, and seen in tests or on an emulator only. Still to see on a
+device that can hide silent notifications' icons, such as a Pixel: whether a promoted notification
+keeps its heart with them hidden, as AOSP's source reads, and whether an unpromoted one loses it.
+Decision `0065`, which keeps the notification on Android's template with no icons so it can stay a
+Live Update, is accepted; what promotion does on devices other than the test phone is still not
+known.
 
-- **`0065` keeps the notification on Android's template, with no custom view and no icons**, so it
-  can stay a Live Update; a custom layout with icons for RR, dropouts, battery and contact would
-  lose promotion. Still unknown: what promotion does on devices other than the test phone.
-- **`0066` keeps the notification's channel at low importance, with no sound** (`docs/spec.md` 0.1
-  item 4). Still to see on a device that can hide silent notifications' icons, such as a Pixel:
-  whether a promoted notification keeps its heart with them hidden, as AOSP's source reads, and
-  whether an unpromoted one loses it.
-
-Done when the owner has accepted each or chosen otherwise, and each says Accepted or a new entry
+Done when the owner has accepted `0066` or chosen otherwise, and it says Accepted or a new entry
 replaces it.
 
 ## Walk the user through exempting the app from battery management
@@ -277,34 +275,10 @@ as it is (`docs/wont-fix.md`). Still open:
 
 - **The top bar with the beep failing**, whose warning takes room there, has not been seen, since
   the beep cannot be made to fail from outside the app.
-- **Text held at 1.3 times the default on a screen lower than 480 dp** rests on decision `0054`
-  (see "Decide on decision 0054's proposals for the monitor").
 - **An RR scale end of five digits** stands one digit into the trace. It takes an automatic range
   of 10,000 ms or more, as when values sent without skin contact are shown.
 
 Done when each is settled, and the top bar has been seen with the beep failing.
-
-## Decide on decision 0054's proposals for the monitor
-
-Decision `0054` is Proposed. Built on it and seen on an emulator only (`docs/spec.md` 0.13 items 23,
-24 and 28):
-
-- **Neighbouring top-bar icons share one target and one tip**, or each gets a target of its own,
-  which costs about 96 dp of chart height. The shared tip takes the connection's colour for the
-  whole tip, so the sensor's name is drawn green, amber or red with it. The device's clock and
-  battery no longer share one: decision `0062` gives each a target of its own, the battery at the
-  bar's end beside Stop.
-- **The timeline takes touches 24 dp over the foot of the chart**, so a tap there seeks and leaves
-  live where it used to read the chart under the finger; or it takes touches only within the bar,
-  which takes 24 dp more from the traces.
-- **Text grows no larger than 1.3 times the default on a screen lower than 480 dp**; or the largest
-  text there too; or a cap however the phone is held.
-- **The monitor runs left to right and writes its numbers in 0 to 9 in every language**; or the
-  language's own digits, in another font, with digits that shift; or the traces mirrored too; or a
-  monospaced font that has those digits too, which `0054` does not list and would mean finding one
-  for each script, and its licence.
-
-Done when the owner has chosen, and `0054` says Accepted or a new entry replaces it.
 
 ## Decide whether to accept decision 0064 on dropouts
 

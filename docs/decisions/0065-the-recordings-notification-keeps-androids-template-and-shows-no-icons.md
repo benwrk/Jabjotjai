@@ -1,7 +1,7 @@
 ---
 number: 0065
 title: "The recording's notification keeps Android's template and shows no icons"
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-05
@@ -35,8 +35,6 @@ and did not keep the notification first (seen 2026-11-27, in `CaptureService`'s 
 request).
 
 ## Decision
-
-Taken by an agent while the owner was away, so proposed, not accepted.
 
 **The notification stays on Android's own template, with no custom view, so it shows no icons.** Its
 readings stay in words, and its one icon is the status-bar icon it already has, the heart with the
