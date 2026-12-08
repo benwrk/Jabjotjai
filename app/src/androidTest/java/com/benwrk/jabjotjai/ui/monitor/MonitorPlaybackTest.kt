@@ -25,6 +25,8 @@ import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
+import com.benwrk.jabjotjai.monitor.DisplaySettings
+import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.JUMP_NS
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
@@ -83,6 +85,20 @@ class MonitorPlaybackTest {
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
     }
 
+    /** The display settings before each test, which the app keeps, put back after it for the tests after it. */
+    private lateinit var settingsBefore: DisplaySettings
+
+    @Before
+    fun keepTheDisplaySettings() {
+        DisplaySettingsStore.init(context)
+        settingsBefore = DisplaySettingsStore.settings.value
+    }
+
+    @After
+    fun putBackTheDisplaySettings() {
+        DisplaySettingsStore.update { settingsBefore }
+    }
+
     /**
      * Turning the device recreates the activity with the finger still on the timeline. The slider then
      * never said the drag had finished, and the monitor stayed paused in the past, where neither Play
@@ -128,8 +144,10 @@ class MonitorPlaybackTest {
     @Test
     fun nothingIsReadForTheMonitorWhileItIsNotOnScreen() = onTheMonitor {
         val monitor = viewModel()
-        // Without the beep set to go on in the background, which until decision 0096 kept the past played behind Main.
-        onMain { monitor.updateDisplaySettings { it.copy(beepInBackground = false) } }
+        // With the beep on and set to go on in the background, which until decision 0096 kept the past
+        // played behind Main and in the background. With either off, as both are by default, a return of
+        // that would read nothing here, and pass.
+        onMain { monitor.updateDisplaySettings { it.copy(beep = true, beepInBackground = true) } }
         fun assertNothingRead(where: String) {
             SystemClock.sleep(SETTLE_MS)
             val waves = monitor.snapshot.value
