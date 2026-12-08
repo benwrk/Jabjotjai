@@ -20,8 +20,8 @@ background, that past went on being played and heard behind Main and with the ap
 22's one exception).
 
 The viewer of a finished recording (0.8 item 11) did not beep: the track lived in the capture service,
-which runs only while a recording does, and while one did, its live beats went on under the viewer,
-the past on the screen and the beep from now.
+which runs only while a recording does; and while one did, with the beep set to go on in the
+background, its live beats went on under the viewer, the past on the screen and the beep from now.
 
 ## Decision
 
