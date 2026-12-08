@@ -128,7 +128,7 @@ class RecordingPlayerTest {
         /** The running recording, with the segments this one continues, read as the capture service reads them. */
         fun recording(): PlayedRecording {
             val earlier = readEarlierTrends(MonitorModel(keepNs = 0), folder.root, header).read.played()
-            val segments = earlier + PlayedSegment(file, shiftNs = 0, header.start.monoNs, index.timeline, growing = true)
+            val segments = earlier + PlayedSegment(file, shiftNs = 0, header.start.monoNs, index.timeline, endNs = null)
             return PlayedRecording(header, segments.first().startNs, segments)
         }
     }
@@ -517,6 +517,38 @@ class RecordingPlayerTest {
         player.endScrub(215 * s)
         settle()
         assertEquals(3, player.past.dropouts)
+    }
+
+    /**
+     * Over the interruption after a segment, the count is what it was at the segment's last line: a wait
+     * for a stream's first frame that the segment ended within a minute of is not a dropout (decision
+     * `0078`), however far past a minute from the segment's start the playhead is. It read one more from
+     * then until the next segment, where Main's row and the timeline said none.
+     */
+    @Test
+    fun aWaitThatItsSegmentEndedWithinAMinuteIsNoDropoutOverTheInterruptionAfterIt() = runTest {
+        // ECG and heart rate from the start, motion never, and the segment ended 40 s in.
+        write(header("a", startS = 100), received(101L..140))
+        write(header("b", startS = 300, continues = "a"), receivedOfEveryStream(301L..360))
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        fun playheadNs() = player.playback.value.positionNs(nowNs())
+
+        player.open(Playback.Past(130 * s, 5_000 * s, speed = 1f, paused = false, endNs = 360 * s))
+        settle()
+        assertEquals(0, player.past.dropoutsAt(playheadNs()))
+        // 80 s past the first segment's start, in the interruption, and then paused further into it.
+        delay(50.seconds)
+        assertEquals(180.1, playheadNs() / 1e9, 1e-3)
+        assertEquals(0, player.past.dropoutsAt(playheadNs()))
+        player.togglePause()
+        player.endScrub(250 * s)
+        settle()
+        assertEquals(0, player.past.dropoutsAt(playheadNs()))
+        // In the second segment, which has every stream from its start.
+        player.endScrub(330 * s)
+        settle()
+        assertEquals(0, player.past.dropoutsAt(playheadNs()))
     }
 
     /** As when the app is left with the past playing, and come back to. */

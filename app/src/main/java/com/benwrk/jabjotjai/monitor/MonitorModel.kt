@@ -100,6 +100,12 @@ data class MonitorSnapshot(
      * a stream's first frame that has lasted [MISSING_AFTER_NS] since is counted too (see [dropoutsAt]).
      */
     val dropoutState: DropoutState = DropoutState(),
+    /**
+     * Where the segment being read ends, for one no longer being written: its last line, on the clock its
+     * lines were read on. Null for one still being written, as the live reading always is. A wait for a
+     * stream's first frame counts no further than this (see [dropoutsAt]): the segment ended there.
+     */
+    val segmentEndNs: Long? = null,
     /** Whether the device's Bluetooth is off, by the last [RawEvents.BLE_POWER] seen; nothing can be received until it is on. */
     val bluetoothOff: Boolean = false,
     /** When to signal the sensor's recent beats, on the device's monotonic clock, oldest first (see [BeatSchedule]). */
@@ -166,6 +172,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private val streamFramesMonoNs = LinkedHashMap<String, Long>()
     private var heartRate: HeartRate? = null
     private var noContactSinceMonoNs: Long? = null
+    private var segmentEndNs: Long? = null
 
     /**
      * The last RR interval the sensor reported, kept for the heart-rate records that bring none. The
@@ -190,6 +197,15 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      */
     fun startFrom(state: CaptureStateAt) {
         captureState.startFrom(state)
+    }
+
+    /**
+     * For a reader of a segment no longer being written, its last line, [endNs]; null for one still being
+     * written. Set for each segment read, as reading crosses from one into the next (see
+     * [MonitorSnapshot.segmentEndNs]).
+     */
+    fun segmentEndsAt(endNs: Long?) {
+        segmentEndNs = endNs
     }
 
     fun accept(line: RawLine) {
@@ -335,6 +351,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         dropoutsEndedLostNs = captureState.dropoutsEndedLostNs,
         dropoutSinceNs = captureState.dropoutSinceNs,
         dropoutState = captureState.state.dropouts,
+        segmentEndNs = segmentEndNs,
         bluetoothOff = captureState.state.bluetoothOff,
         beats = beats.recent().asList(),
         heartRateTrend = heartRateTrend.snapshot(),
@@ -369,18 +386,27 @@ fun MonitorSnapshot.currentHeartRate(nowMonoNs: Long): HeartRate? =
  * one more if a wait for a stream's first frame has lasted [MISSING_AFTER_NS] since, which the next
  * line read would count (decision `0078`). So the count moves at the minute even while the sensor sends
  * nothing and nothing is written, and the past reads the same at a moment between two lines.
+ *
+ * A segment no longer being written counts only to its last line ([MonitorSnapshot.segmentEndNs]), so
+ * that in the past, over the interruption after a segment that ended within a minute of its start, a
+ * wait it never finished is not counted; the running segment counts to [nowMonoNs].
  */
-fun MonitorSnapshot.dropoutsAt(nowMonoNs: Long): Int = dropouts + (dropoutState.countAt(nowMonoNs) - dropoutState.count)
+fun MonitorSnapshot.dropoutsAt(nowMonoNs: Long): Int = dropouts + (dropoutState.countAt(withinSegment(nowMonoNs)) - dropoutState.count)
 
 /**
  * The time the dropouts read so far lost by [nowMonoNs], one still going on counted up to then, as is
- * a wait for a stream's first frame that has lasted [MISSING_AFTER_NS] by then, from the segment's start.
+ * a wait for a stream's first frame that has lasted [MISSING_AFTER_NS] by then, from the segment's start;
+ * to the last line of a segment no longer being written, as [dropoutsAt] counts.
  */
 fun MonitorSnapshot.dropoutsLostNs(nowMonoNs: Long): Long {
-    val waitedSince = dropoutState.startNs?.takeIf { dropoutState.waitedOutAt(nowMonoNs).isNotEmpty() }
+    val atNs = withinSegment(nowMonoNs)
+    val waitedSince = dropoutState.startNs?.takeIf { dropoutState.waitedOutAt(atNs).isNotEmpty() }
     val since = listOfNotNull(dropoutSinceNs, waitedSince).minOrNull()
-    return dropoutsEndedLostNs + (since?.let { (nowMonoNs - it).coerceAtLeast(0L) } ?: 0L)
+    return dropoutsEndedLostNs + (since?.let { (atNs - it).coerceAtLeast(0L) } ?: 0L)
 }
+
+/** [atNs], or the segment's last line if it is no longer being written and ended before then. */
+private fun MonitorSnapshot.withinSegment(atNs: Long): Long = segmentEndNs?.let { minOf(atNs, it) } ?: atNs
 
 /**
  * This reading of a segment with [earlier], what the recording's segments before it lost to

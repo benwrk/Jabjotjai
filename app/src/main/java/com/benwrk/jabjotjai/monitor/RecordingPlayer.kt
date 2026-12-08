@@ -25,8 +25,8 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * A segment of a recording, as [RecordingPlayer] reads it: [shiftNs] places its times on the
  * recording's clock (see [clockShiftNs]), on which it starts at [startNs]; [timeline] maps those
- * times to places in [file]; and [growing] says whether it is still being written, as the running
- * recording's last segment is, or ends where its file does. [dropoutsBefore] is how many dropouts the
+ * times to places in [file]; and [endNs] is its last line, on the same clock, or null while it is still
+ * being written, as the running recording's last segment is. [dropoutsBefore] is how many dropouts the
  * recording's segments before it had, so the count shown runs across the whole recording (decision
  * `0064`).
  */
@@ -35,12 +35,15 @@ class PlayedSegment(
     val shiftNs: Long,
     val startNs: Long,
     val timeline: CaptureTimeline,
-    val growing: Boolean,
+    val endNs: Long?,
     val dropoutsBefore: Int = 0,
-)
+) {
+    /** Whether it is still being written, so never ends, rather than ending where its file does. */
+    val growing: Boolean get() = endNs == null
+}
 
 /** This segment, which is no longer being written, as the player reads it, after [dropoutsBefore] dropouts in the segments before it. */
-fun EarlierSegment.played(dropoutsBefore: Int): PlayedSegment = PlayedSegment(file, shiftNs, startNs, timeline, growing = false, dropoutsBefore)
+fun EarlierSegment.played(dropoutsBefore: Int): PlayedSegment = PlayedSegment(file, shiftNs, startNs, timeline, endNs, dropoutsBefore)
 
 /**
  * These segments, oldest first, as the player reads them, none still being written: each after the
@@ -283,7 +286,7 @@ class RecordingPlayer(
                 }
                 if (ahead) awaitPlayhead(time)
                 if (read is Read.Line) {
-                    model.accept(read.line)
+                    read.into(model)
                     unshown = true
                 }
             }
@@ -301,7 +304,7 @@ class RecordingPlayer(
         reportingReadErrors {
             readingFrom(from)
                 .takeWhile { read -> read is Read.Line && ((read.line as? RawLine.Record)?.record?.timeMonoNs() ?: Long.MIN_VALUE) <= targetNs }
-                .collect { read -> if (read is Read.Line) from.model.accept(read.line) }
+                .collect { read -> if (read is Read.Line) read.into(from.model) }
         }
         show(from.model.snapshot(), restart, mutablePlayback.value.pausedAt(targetNs, nowNs()))
     }
@@ -320,6 +323,8 @@ class RecordingPlayer(
         model.setHeader(played.header)
         val index = played.segments.indexOfLast { it.startNs <= fromNs }.coerceAtLeast(0)
         val segment = played.segments.getOrNull(index)
+        // Where it ends, before any of its lines is read, as from a mark at its last.
+        model.segmentEndsAt(segment?.endNs)
         // The segment's own state, after the dropouts of the segments before it.
         val before = CaptureStateAt.INITIAL.copy(dropoutsBefore = segment?.dropoutsBefore ?: 0)
         val timeline = segment?.timeline
@@ -334,7 +339,14 @@ class RecordingPlayer(
 
     /** What reading the past comes to next. */
     private sealed interface Read {
-        class Line(val line: RawLine) : Read
+        /** A [line] of the segment that ends at [segmentEndNs], or null if it is still being written. */
+        class Line(val line: RawLine, val segmentEndNs: Long?) : Read {
+            /** Takes it into [model], in its segment. */
+            fun into(model: MonitorModel) {
+                model.segmentEndsAt(segmentEndNs)
+                model.accept(line)
+            }
+        }
 
         /** The growing segment has been read as far as it has been written. */
         data object AtEnd : Read
@@ -353,12 +365,12 @@ class RecordingPlayer(
             val start = if (i == from.index) from.start else RawReader.Start.Beginning
             if (segment.growing) {
                 RawReader(segment.file).followWithEnds(start, dispatcher = dispatcher).collect { followed ->
-                    emit(if (followed is RawReader.Line) Read.Line(followed.decoded) else Read.AtEnd)
+                    emit(if (followed is RawReader.Line) Read.Line(followed.decoded, segmentEndNs = null) else Read.AtEnd)
                 }
             } else {
                 earlierLines(segment.file, (start as? RawReader.Start.At)?.offset ?: 0L, segment.shiftNs)
                     .catch { e -> if (e is IOException) onPassedOver(segment.file, e) else throw e }
-                    .collect { emit(Read.Line(it)) }
+                    .collect { emit(Read.Line(it, segment.endNs)) }
             }
         }
     }.flowOn(dispatcher)
