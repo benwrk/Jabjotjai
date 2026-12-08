@@ -100,9 +100,12 @@ import kotlin.math.roundToInt
  * speaker mutes or unmutes the beat beep, and the slider beside it sets its volume; dragging that
  * to nothing mutes it. The cog opens the display settings.
  *
- * A [finished] recording's line runs from its start to its end. It has no LIVE; its time counts from
- * its start; and at its end, play and the forward jump are off, since there is nothing after it. Its
- * speaker and volume are the same beep's, which follows it (decision `0096`).
+ * A [finished] recording's line runs from its start to its last line. It has no LIVE; its time counts
+ * from its start; and at its end, play and the forward jump are off, since there is nothing after it.
+ * Its speaker and volume are the same beep's, which follows it (decision `0096`). It plays on for a
+ * second past its last line, to [endNs], so the waveforms draw the last of it; the knob then stays at
+ * the line's end and the time at the recording's length, which is counted to its last line, as Main
+ * counts it.
  *
  * Where nothing was recorded the line is a thin dim grey stretch (decision `0077`), so that where a
  * recording has its gaps shows at a glance while the line still runs from its start to its end: each
@@ -112,9 +115,11 @@ import kotlin.math.roundToInt
  * @param startNs the recording's start, or null until its header has been read, or for a finished
  *   recording until its segments have been
  * @param nowNs the real time, which moves the playhead
- * @param endNs where the line ends: now for the running recording, just after a finished one's last line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
- * @param recordingSeconds how long the recording has run, shown under the playhead's time
- * @param gaps where the line has nothing recorded, between [startNs] and [endNs] (see [com.benwrk.jabjotjai.monitor.timelineGaps])
+ * @param endNs where playing ends, and the moment the line's very end seeks to: now for the running
+ *   recording, a second after a finished one's last line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
+ * @param recordedToNs where the line ends and the recording's length is counted to, shown under the
+ *   playhead's time: a finished recording's last line, and now, [endNs], for the running one
+ * @param gaps where the line has nothing recorded, between [startNs] and [recordedToNs] (see [com.benwrk.jabjotjai.monitor.timelineGaps])
  */
 @Composable
 fun PlaybackBar(
@@ -122,7 +127,6 @@ fun PlaybackBar(
     startNs: Long?,
     nowNs: Long,
     endNs: Long,
-    recordingSeconds: Long?,
     settings: DisplaySettings,
     onSettings: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onTogglePause: () -> Unit,
@@ -135,9 +139,10 @@ fun PlaybackBar(
     modifier: Modifier = Modifier,
     finished: Boolean = false,
     gaps: List<TimelineGap> = emptyList(),
+    recordedToNs: Long = endNs,
 ) {
     val live = playback is Playback.Live
-    val lengthNs = if (startNs == null) 0L else (endNs - startNs).coerceAtLeast(1L)
+    val lengthNs = if (startNs == null) 0L else (recordedToNs - startNs).coerceAtLeast(1L)
     // Each gap as fractions of the line, as the knob's place is.
     val gapFractions = remember(gaps, startNs, lengthNs) {
         if (startNs == null) {
@@ -154,7 +159,8 @@ fun PlaybackBar(
     val positionNs = draggedToNs ?: if (live) endNs else playback.positionNs(nowNs)
     val fraction = dragging ?: if (startNs == null || live) 1f else ((positionNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)
     val endDrag = {
-        // At the line's very end it means the end itself, which for a running recording is live.
+        // At the line's very end it means where playing ends: live for the running recording, and a
+        // second past a finished one's last line, so its waveforms show the last of it.
         val target = if (dragging == 1f) endNs else draggedToNs
         dragging = null
         draggedToNs = null
@@ -167,13 +173,16 @@ fun PlaybackBar(
     LifecycleStartEffect(Unit) { onStopOrDispose { endDragNow() } }
 
     // The playhead's time from the recording's start, and back from its end, in whole seconds: the
-    // moment the knob stands for, which while dragging is the one under the finger.
+    // moment the knob stands for, which while dragging is the one under the finger. Never past the
+    // recording's length, which a finished recording plays a second beyond.
     val fromStartNs = if (startNs == null) 0L else (positionNs - startNs).coerceIn(0L, lengthNs)
     val fromStart = fromStartNs / 1_000_000_000L
     val behind = (lengthNs - fromStartNs) / 1_000_000_000L
+    // How long the recording has run, shown under the playhead's time.
+    val recordingSeconds = lengthNs / 1_000_000_000L
     val resources = LocalResources.current
     val spokenFromStart = Durations.spoken(resources, fromStart * 1_000)
-    val spokenLength = Durations.spoken(resources, (recordingSeconds ?: 0) * 1_000)
+    val spokenLength = Durations.spoken(resources, recordingSeconds * 1_000)
     val timeline = stringResource(R.string.playback_timeline)
     // A gap ends where recording resumes, so its last moment is no longer in it.
     val inGap = gaps.any { positionNs >= it.fromNs && positionNs < it.toNs }
@@ -254,7 +263,7 @@ fun PlaybackBar(
                     ) {
                         Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
                         Text(
-                            elapsedText(recordingSeconds ?: 0).inCells(TIME_CELLS),
+                            elapsedText(recordingSeconds).inCells(TIME_CELLS),
                             color = MonitorColors.Faint,
                             fontFamily = MonitorMono,
                             style = MaterialTheme.typography.labelMedium,

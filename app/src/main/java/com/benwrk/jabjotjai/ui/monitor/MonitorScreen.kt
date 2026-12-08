@@ -254,7 +254,8 @@ private fun Monitor(
     } else {
         (earlier.value as? EarlierTrends.Read)?.segments?.firstOrNull()?.startNs ?: live.value.snapshot.header?.start?.monoNs
     }
-    // Where the timeline ends: now, or just after a finished recording's last line.
+    // Where playing stops: now, or a second after a finished recording's last line, so its waveforms
+    // draw the last of it. The playback bar's line and the length it shows stop at that last line.
     val timelineEndNs = viewing?.timelineEndNs ?: secondsClock.value
     // The running recording's past, which its traces show in muted colours under a banner that says so
     // (decision 0062); a finished recording has no live to be taken for.
@@ -370,7 +371,8 @@ private fun Monitor(
                             startNs = captureStartNs,
                             nowNs = secondsClock.value,
                             endNs = timelineEndNs,
-                            recordingSeconds = captureStartNs?.let { ((timelineEndNs - it) / 1_000_000_000L).coerceAtLeast(0) },
+                            // A finished recording's length counts to its last line, as Main's does.
+                            recordedToNs = viewing?.endNs ?: timelineEndNs,
                             finished = finished,
                             gaps = gaps,
                             settings = settings.value,

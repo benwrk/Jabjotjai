@@ -83,7 +83,6 @@ class MonitorLanguageTest {
                             startNs = 0L,
                             nowNs = MINUTE_NS,
                             endNs = MINUTE_NS,
-                            recordingSeconds = 60,
                             settings = DisplaySettings(),
                             onSettings = {},
                             onTogglePause = {},

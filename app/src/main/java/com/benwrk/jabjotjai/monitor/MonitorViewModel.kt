@@ -44,7 +44,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * (see [readRecordingTrends]).
  */
 data class Viewing(val recording: Recording, val startNs: Long, val endNs: Long, val read: EarlierTrends) {
-    /** Where its timeline ends and playing it stops: a moment after its last line, when the waveforms have drawn all of it (see [finishedEndNs]). */
+    /**
+     * Where its timeline ends and playing it stops: a moment after its last line, when the waveforms have
+     * drawn all of it (see [finishedEndNs]). The playback bar's line and the length it shows stop at
+     * [endNs], as Main's length does.
+     */
     val timelineEndNs: Long get() = finishedEndNs(endNs)
 }
 

@@ -13,6 +13,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasStateDescription
@@ -53,17 +55,17 @@ class TimelineTest {
 
     /**
      * A finished recording of two minutes with nothing recorded from 1:00 to 1:30, on the monitor's
-     * black, with room above for a finger moved up from the timeline.
+     * black, with room above for a finger moved up from the timeline, played to [playsToNs].
      */
-    private fun show() {
+    private fun show(playsToNs: Long = LENGTH_NS) {
         rule.setContent {
             Box(Modifier.background(MonitorColors.Background).padding(top = ROOM_ABOVE).requiredWidth(WIDTH).testTag(BAR)) {
                 PlaybackBar(
                     playback = playback,
                     startNs = 0L,
-                    nowNs = LENGTH_NS,
-                    endNs = LENGTH_NS,
-                    recordingSeconds = LENGTH_NS / 1_000_000_000L,
+                    nowNs = playsToNs,
+                    endNs = playsToNs,
+                    recordedToNs = LENGTH_NS,
                     settings = DisplaySettings(),
                     onSettings = {},
                     onTogglePause = {},
@@ -137,6 +139,35 @@ class TimelineTest {
         rule.waitForIdle()
         timeline.assert(hasStateDescription("1 minute 30 seconds into 2 minutes"))
     }
+
+    /**
+     * A finished recording plays on for a second past its last line, so its waveforms draw the last of
+     * it, but its line and its length stop at that line, as Main's length does (`docs/spec.md` 0.13
+     * item 69): the knob is at the line's end from the last line on, and the time shown and heard never
+     * passes the length. Counted to where playing ends, the bar said 0:02:01 of a recording Main called 2m.
+     */
+    @Test
+    fun aFinishedRecordingsLengthCountsToItsLastLineThoughItPlaysASecondPastIt() {
+        val playsToNs = LENGTH_NS + 1_000_000_000L
+        show(playsToNs)
+        val timeline = rule.onNodeWithContentDescription("Recording timeline")
+        for (positionNs in listOf(LENGTH_NS, LENGTH_NS + 500_000_000L, playsToNs)) {
+            playback = Playback.Past(anchorNs = positionNs, anchorNowNs = playsToNs, speed = 1f, paused = true, endNs = playsToNs)
+            rule.waitForIdle()
+            val knob = timeline.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+            assertEquals("the knob at $positionNs ns", 1f, knob, 1e-4f)
+            // The playhead's time, and under it the recording's length.
+            assertEquals("at $positionNs ns", listOf("0:02:00", "0:02:00"), shownTimes())
+            timeline.assert(hasStateDescription("2 minutes into 2 minutes"))
+        }
+    }
+
+    /** Every time the bar shows, as drawn, in the order drawn. */
+    private fun shownTimes(): List<String> = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .flatMap { it.config[SemanticsProperties.Text] }
+        .map { it.text.trim() }
+        .filter { TIME.matches(it) }
 
     /** Where the middle of the timeline's line is, in the root, as the bar is laid out. */
     private fun lineMiddle(): Offset {
@@ -249,6 +280,9 @@ class TimelineTest {
         const val LENGTH_NS = 120_000_000_000L
         const val GAP_FROM_NS = 60_000_000_000L
         const val GAP_TO_NS = 90_000_000_000L
+
+        /** A time as the bar writes it, "0:02:00". */
+        val TIME = Regex("""\d+:\d\d:\d\d""")
         val WIDTH = 411.dp
         val ROOM_ABOVE = 320.dp
 

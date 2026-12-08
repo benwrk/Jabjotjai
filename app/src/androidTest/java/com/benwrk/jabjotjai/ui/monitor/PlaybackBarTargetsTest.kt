@@ -63,7 +63,6 @@ class PlaybackBarTargetsTest {
                         startNs = 0L,
                         nowNs = 2 * MINUTE_NS,
                         endNs = 2 * MINUTE_NS,
-                        recordingSeconds = 120,
                         settings = DisplaySettings(),
                         onSettings = {},
                         onTogglePause = {},
