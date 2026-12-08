@@ -419,6 +419,16 @@ jobs:
       # No entry is ever saved under the key itself, so the newest entry with the prefix is restored:
       # "If there are multiple partial matches for a restore key, the action returns the most
       # recently created cache" (the page above).
+      #
+      # What it holds is never fetched again until Google offers a higher revision: sdkmanager
+      # replaces an installed package only when the repository's revision is higher
+      # (UpdatablePackage.isUpdate, "local.version < remote.version", in the repository library
+      # 32.5.3 named above, read 2026-12-09). So a revision Google withdraws, or an image it
+      # publishes again under the same revision, stays in this job until a higher one comes or
+      # someone deletes the entry by hand, in the repository's Actions caches. GitHub's removal of
+      # an entry "not accessed in over 7 days" (the page above) does not reach it while every run
+      # restores it, if a restore counts as an access, which the page does not define. Left so
+      # (docs/wont-fix.md).
       - name: Restore the emulator and its system image
         id: sdk-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
