@@ -9,6 +9,11 @@ date: 2026-12-08
 
 # 0089 — A running recording's timeline and trends reach back 6 hours or 200 segments, for now
 
+Corrected: the measurement this entry says is being made has been made. Opening a 494 MB night took
+about 14 s on an emulator limited to a budget phone's resources, from which a budget phone is estimated
+to take 72 to 99 s. Whether that is too slow, and so whether the replacement below is built, waits with
+the rest of the work for cheap phones until the owner has discussed it.
+
 ## Context
 
 A recording resumed after the app was stopped goes on in a new segment whose header names the one it
@@ -44,8 +49,7 @@ segment it remembers, not in the header (`StartUp`, decision `0058`).
   background, and at once when the timeline is scrubbed into one not yet read, for the running
   recording's monitor and the viewer alike, so that neither waits for the whole before showing the part
   in view, and the running recording's reaches back to its start. It is to be built if a measurement
-  on a constrained emulator says reading the earlier segments is too slow for a budget phone; that
-  measurement is being made.
+  on a constrained emulator says reading the earlier segments is too slow for a budget phone.
 
 ## Rejected
 
