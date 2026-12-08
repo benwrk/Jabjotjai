@@ -356,6 +356,30 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The notice that a stream is missing names it and the streams still recorded, and takes the place of
+     * the notice that nothing is received, as one notice with it (decision `0078`).
+     */
+    @Test
+    fun aNoticeThatAStreamIsMissingNamesItAndTakesThePlaceOfTheOthers() {
+        fun notice() = notificationTitle(StoppedNotification.CHANNEL_ID)
+        StoppedNotification.nothingReceived(context, System.currentTimeMillis(), connected = false)
+        await("the notice that nothing is received") { notice()?.takeIf { it.startsWith("Nothing recorded since ") } }
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG), System.currentTimeMillis())
+        await("the notice that ECG is missing in its place") { notice()?.takeIf { it.startsWith("No ECG since ") } }
+        assertEquals(
+            "Still recording motion and heart rate. Check the sensor, or stop the recording.",
+            notificationText(StoppedNotification.CHANNEL_ID),
+        )
+        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
+        assertEquals("one notice, not one beside the other", 1, notices.count { it.notification.channelId == StoppedNotification.CHANNEL_ID })
+        StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG, RawStreams.ACC), System.currentTimeMillis())
+        await("two streams named") { notice()?.takeIf { it.startsWith("No ECG or motion since ") } }
+        assertEquals("Still recording heart rate. Check the sensor, or stop the recording.", notificationText(StoppedNotification.CHANNEL_ID))
+        StoppedNotification.cancelNothingReceived(context)
+        await("the notice to go") { Unit.takeIf { notice() == null } }
+    }
+
+    /**
      * With the heart rate hidden on the lock screen, the notification says only that a recording runs from
      * when the screen goes off until the device is unlocked.
      */

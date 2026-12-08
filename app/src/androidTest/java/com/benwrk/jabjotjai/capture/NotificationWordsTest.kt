@@ -1,12 +1,16 @@
 package com.benwrk.jabjotjai.capture
 
+import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Date
 
 /**
  * How the recording's notification words what Main's card for the running recording shows. On a
@@ -87,6 +91,22 @@ class NotificationWordsTest {
         assertEquals("Recording", onLockScreen(null).title)
         // Nothing is being recorded while it waits, which the lock screen says too.
         assertEquals("Waiting for the sensor", content.copy(waiting = true).wordsOnLockScreen(context, 135 * minuteMs).title)
+    }
+
+    /**
+     * Which streams have been missing for a minute comes before the readings, named, with since when
+     * (decision `0078`), and all three are said as nothing recorded, as the notice says it.
+     */
+    @Test
+    fun aMissingStreamIsNamedBeforeTheReadings() {
+        val sinceWallMs = 1_795_766_523_219L
+        val time = DateFormat.getTimeFormat(context).format(Date(sinceWallMs))
+        val noEcg = content.copy(missingStreams = setOf(RawStreams.ECG), missingSinceWallMs = sinceWallMs)
+        assertEquals("No ECG since $time · Dropouts 2 · Battery 90% · Contact OK", noEcg.words(context).text)
+        assertEquals("No ECG since $time", noEcg.missingText(context))
+        assertEquals("No ECG or motion since $time", noEcg.copy(missingStreams = setOf(RawStreams.ACC, RawStreams.ECG)).missingText(context))
+        assertEquals("Nothing recorded since $time", noEcg.copy(missingStreams = RECORDED_STREAMS).missingText(context))
+        assertEquals(null, content.missingText(context))
     }
 
     @Test
