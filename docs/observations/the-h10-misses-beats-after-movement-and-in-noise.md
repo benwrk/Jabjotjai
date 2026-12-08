@@ -23,6 +23,17 @@ Each starts at the movement and ends on a QRS, with R waves at the usual rate be
 is not known: it is the sensor's firmware, and Polar does not document its beat detection;
 mechanism unconfirmed.
 
+Lifting, it misses single beats in the heaviest sets. In the strength session of 2026-12-08,
+recording `20261208T125309Z-5854`, 29 intervals were over 1.6 times the median of the five on each
+side, every one inside a set or within 10 s of its end, none in the rests: 16 in the five sets of
+bench press at 109 kg, 7 in two at 49 kg, the other 6 in five other sets. Each is twice its neighbours
+but one, three times. In the ECG, 10 s around each, a simple peak detection finds QRS a median 0.42
+to 0.55 s apart, none over 1.1 times the median: the heart did not skip. The ECG never reached the
+sensor's limits (−3.6 to +3.4 mV over the session); during sets it carried noise, median 10 µV
+against 3.7 µV at rest between 35 and 60 Hz, and baseline dips as deep as −3.5 mV, through which the
+QRS stay visible. The sets come from the watch's FIT file. That the noise is the chest muscles'
+own is the usual explanation for a chest strap, not checked here; mechanism unconfirmed.
+
 Running, it misses single beats instead. In the treadmill run of 2026-11-28, recording
 `20261128T151143Z-88c6`, 64 intervals were 2.0 times the median of the five on each side, and the
 ECG around each, 8 s either side with 38 to 41 QRS, has no two QRS more than 1.34 beats apart: the
