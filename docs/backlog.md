@@ -237,8 +237,12 @@ seen on a phone, or shown not to happen.
 Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with a fake sensor on
 2026-12-05. Still open:
 
-- **Seen on the test phone**: the H10 asleep from the start of a recording, and the strap taken off
-  during one, each until the notice a minute later (`docs/spec.md` 0.13 item 54, decision `0071`).
+- **Seen on the test phone**: the H10 asleep from the start of a recording, until the notice a
+  minute later (`docs/spec.md` 0.13 item 54, decision `0071`); and the strap taken off during one.
+  The H10 answers that by sending on without skin contact, as seen on 2026-12-08, so what is to be
+  seen is the notice of no skin contact a minute later, the dashes in place of the heart rate and the
+  RR interval, the beep and the heart's flash stopped, and all of it back once the strap is on again
+  (`docs/spec.md` 0.13 item 55, decision `0072`).
 - **Seen on the test phone with the device's Bluetooth off**: the request to turn Bluetooth on
   before New recording, and the card, the monitor, the notification and the notice after a minute
   while it is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only.
@@ -246,10 +250,11 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
   the test phone on 2026-12-08, while it still came after 5 minutes (decision `0071`).
 - **The notice that nothing is received keeps the cause it was posted with**: switching Bluetooth on
   (or off) while it shows leaves it saying the old cause until something is received, as it already
-  does for whether the sensor is connected. Saying the new cause in place would need the notice
-  posted again with `setOnlyAlertOnce`, and only while it is still shown.
+  does for whether the sensor is connected. So does the notice of no skin contact through a dropout,
+  or Bluetooth turned off, that follows it (decision `0072`). Saying the new cause in place would
+  need the notice posted again with `setOnlyAlertOnce`, and only while it is still shown.
 - **Main's "You won't be told if a recording stops"**, shown while notices are off, does not say
-  that the notice that nothing is received is lost too.
+  that the notices that nothing is received, or that there is no skin contact, are lost too.
 
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
