@@ -73,24 +73,64 @@ class NotificationWordsTest {
         val off = NotificationWords("Waiting for the sensor", "Turn on Bluetooth to record", bpm = null)
         assertEquals(off, content.copy(bluetoothOff = true).words(context))
         assertEquals(off, content.copy(waiting = true, bluetoothOff = true).words(context))
-        assertEquals(off, content.copy(bluetoothOff = true).wordsOnLockScreen(context, lengthMs = 60_000))
+        assertEquals(off, content.copy(bluetoothOff = true, runningFor = RunningFor(60_000, toTheSecond = true)).wordsOnLockScreen(context))
         assertEquals(
             "Waiting for the sensor: Bluetooth is off on this device, turn it on",
             context.getString(content.copy(bluetoothOff = true).inPlaceOfReadings),
         )
     }
 
+    /**
+     * How long the recording has run comes after what most needs doing and before the readings
+     * (decision `0085`): to the second while the screen is on, its zeros kept as it counts up, and in
+     * whole minutes while it is off. It used to be left out of the notification but on a lock screen that
+     * hides the heart rate.
+     */
+    @Test
+    fun howLongTheRecordingHasRunComesBeforeTheReadings() {
+        val minuteMs = 60_000L
+        fun text(screenOn: Boolean, lengthMs: Long) = content.copy(runningFor = RunningFor.of(lengthMs, screenOn)).words(context).text
+        assertEquals("2h15m08s · Dropouts 2 · Battery 90% · Contact OK", text(screenOn = true, 135 * minuteMs + 8_999))
+        assertEquals("2h15m00s · Dropouts 2 · Battery 90% · Contact OK", text(screenOn = true, 135 * minuteMs))
+        assertEquals("2h15m · Dropouts 2 · Battery 90% · Contact OK", text(screenOn = false, 135 * minuteMs + 59_999))
+        // With the screen off, nothing in its first minute; with it on, its seconds.
+        assertEquals("Dropouts 2 · Battery 90% · Contact OK", text(screenOn = false, minuteMs - 1))
+        assertEquals("59s · Dropouts 2 · Battery 90% · Contact OK", text(screenOn = true, minuteMs - 1))
+
+        val left = Formatter.formatShortFileSize(context, 500_000_000)
+        assertEquals(
+            "$left left on this device · 2h15m08s · Cannot read the recording",
+            content.copy(
+                readFailed = true,
+                spaceLeftBytes = 500_000_000,
+                runningFor = RunningFor.of(135 * minuteMs + 8_000, screenOn = true),
+            ).words(context).text,
+        )
+        // Nothing is being recorded while it waits for its sensor, so it says that alone.
+        assertEquals(
+            "Put the strap on to start recording",
+            content.copy(waiting = true, runningFor = RunningFor.of(135 * minuteMs, screenOn = true)).words(context).text,
+        )
+    }
+
     @Test
     fun onALockScreenThatHidesTheHeartRateItSaysOnlyThatARecordingRunsAndForHowLong() {
-        fun onLockScreen(lengthMs: Long?) = content.copy(spaceLeftBytes = 500_000_000).wordsOnLockScreen(context, lengthMs)
+        fun onLockScreen(runningFor: RunningFor?) = content.copy(spaceLeftBytes = 500_000_000, runningFor = runningFor).wordsOnLockScreen(context)
         val minuteMs = 60_000L
-        assertEquals(NotificationWords("Recording for 2h15m", text = null, bpm = null), onLockScreen(135 * minuteMs + 59_999))
-        assertEquals("Recording for 1m", onLockScreen(minuteMs).title)
-        // In its first minute, and while it is not known when the recording started.
-        assertEquals("Recording", onLockScreen(minuteMs - 1).title)
+        // With the screen off, in whole minutes, as before decision `0085`.
+        assertEquals(NotificationWords("Recording for 2h15m", text = null, bpm = null), onLockScreen(RunningFor.of(135 * minuteMs + 59_999, screenOn = false)))
+        assertEquals("Recording for 1m", onLockScreen(RunningFor.of(minuteMs, screenOn = false)).title)
+        // With the lock screen shown and the screen on, to the second, as anywhere else in the notification.
+        assertEquals("Recording for 2h15m08s", onLockScreen(RunningFor.of(135 * minuteMs + 8_999, screenOn = true)).title)
+        assertEquals("Recording for 59s", onLockScreen(RunningFor.of(minuteMs - 1, screenOn = true)).title)
+        // In its first minute with the screen off, and while it is not known when the recording started.
+        assertEquals("Recording", onLockScreen(RunningFor.of(minuteMs - 1, screenOn = false)).title)
         assertEquals("Recording", onLockScreen(null).title)
         // Nothing is being recorded while it waits, which the lock screen says too.
-        assertEquals("Waiting for the sensor", content.copy(waiting = true).wordsOnLockScreen(context, 135 * minuteMs).title)
+        assertEquals(
+            "Waiting for the sensor",
+            content.copy(waiting = true, runningFor = RunningFor.of(135 * minuteMs, screenOn = false)).wordsOnLockScreen(context).title,
+        )
     }
 
     /**

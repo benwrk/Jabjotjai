@@ -620,7 +620,9 @@ class CaptureService : Service() {
      * posted "many in less than one second"
      * (developer.android.com/develop/ui/views/notifications/build-notification, read 2026-11-27),
      * so it posts at most once a second, and only when what it says has changed;
-     * see [NotificationContent.of] for what is left out while the screen is off.
+     * see [NotificationContent.of] for what is left out while the screen is off. It looks just after
+     * each whole second of the recording's length, which the notification counts to the second while
+     * the screen is on (decision `0085`), so the length is never seen to skip one.
      *
      * While the user hides the heart rate on the lock screen, what it says there is posted in place of the
      * rest for as long as the lock screen shows, and already while the screen is off, so that it is there
@@ -645,11 +647,13 @@ class CaptureService : Service() {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
                 spaceLookedAtMonoNs = nowMonoNs
             }
-            val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value)
+            // From the recording's first segment's start, on the wall clock, as Main's card counts it.
+            val lengthMs = recordingStartWallMs?.let { SystemDeviceClock.wallMs() - it }
+            val content = NotificationContent.of(live.snapshot, nowMonoNs, live.readError != null, power.isInteractive, Capture.freeSpace.value, lengthMs)
             // `isKeyguardLocked` "Returns whether the lock screen (also known as Keyguard) is showing",
             // whether or not it asks for a PIN (`KeyguardManager`, SDK 37 source, read 2026-12-05).
             val hidden = DisplaySettingsStore.settings.value.hideHeartRateOnLockScreen && (!power.isInteractive || keyguard.isKeyguardLocked)
-            val words = if (hidden) content.wordsOnLockScreen(this, recordingStartWallMs?.let { SystemDeviceClock.wallMs() - it }) else content.words(this)
+            val words = if (hidden) content.wordsOnLockScreen(this) else content.words(this)
             // Posted again once notifications can show again, as after Turn on (decision `0046`):
             // one posted while they could not was dropped, and the words may not change for a while,
             // as while the sensor is connecting.
@@ -660,7 +664,7 @@ class CaptureService : Service() {
                 manager.notify(NOTIFICATION_ID, notification(words))
                 shown = words
             }
-            delay(NOTIFICATION_UPDATE_MS.milliseconds)
+            delay(RunningFor.untilNextSecondMs(lengthMs).milliseconds)
         }
     }
 
@@ -770,17 +774,16 @@ class CaptureService : Service() {
             .setContentText(words.text)
             // No time and no chronometer. One UI drew the chronometer against the end of the title, as
             // "HR 72 bpm06:52" (seen 2026-11-27), and it counts from `when`, which is not the start
-            // (below). How long the recording has run is said only in place of the readings, while the
-            // user hides the heart rate on the lock screen and the device is locked or its screen off
-            // (NotificationContent.wordsOnLockScreen).
+            // (below). How long the recording has run is written in the text instead, by the app
+            // (NotificationContent, decision 0085).
             .setShowWhen(false)
             // `when` is the time of what the notification shows, not the recording's start. One UI's
             // default "Sort notifications: By time" puts the newest first, and with the start time
             // every later notification sorted ahead of this one, until its icon fell behind the
             // three the status bar shows (seen 2026-11-27).
             .setWhen(SystemDeviceClock.wallMs())
-            // The owner's choice: heart rate shows on the lock screen, unless the user hides it there,
-            // when what is posted leaves it out. PUBLIC is documented as "Show this notification in its
+            // Heart rate shows on the lock screen, unless the user hides it there, when what is posted
+            // leaves it out. PUBLIC is documented as "Show this notification in its
             // entirety on all lockscreens" (Notification.VISIBILITY_PUBLIC, SDK 37 source, read
             // 2026-11-27).
             .setVisibility(Notification.VISIBILITY_PUBLIC)
@@ -835,7 +838,6 @@ class CaptureService : Service() {
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L
         private const val WAKE_LOCK_RENEW_MS = 60_000L
 
-        private const val NOTIFICATION_UPDATE_MS = 1_000L
         private const val NOTHING_RECEIVED_CHECK_MS = 1_000L
 
         /**

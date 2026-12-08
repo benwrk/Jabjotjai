@@ -287,7 +287,8 @@
     <string name="waiting_for_bluetooth">Waiting for the sensor: Bluetooth is off on this device, turn it on</string>
     <string name="capture_notification_bluetooth_off">Turn on Bluetooth to record</string>
     <!-- The whole notification on the lock screen while the heart rate is hidden there; %1$s is how long
-         the recording has run, such as "2h15m", and the second is for its first minute. -->
+         the recording has run, such as "2h15m08s" while the screen is on and "2h15m" while it is off,
+         and the second is for its first minute with the screen off (decision 0085). -->
     <string name="capture_notification_running_for">Recording for %1$s</string>
     <string name="capture_notification_running">Recording</string>
     <string name="capture_notification_hr">%1$d bpm</string>

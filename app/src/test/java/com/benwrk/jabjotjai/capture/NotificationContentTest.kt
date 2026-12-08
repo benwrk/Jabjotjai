@@ -129,8 +129,7 @@ class NotificationContentTest {
         assertEquals(3, NotificationContent.of(failed.snapshot, now, readFailed = false, screenOn = true).dropouts)
     }
 
-    // The notification used to show the time since the start; it now shows the last RR interval
-    // instead, which follows the heart rate: there while the heart rate is current and the screen on.
+    // The last RR interval follows the heart rate: there while the heart rate is current and the screen on.
     @Test
     fun withTheScreenOnItShowsTheHeartRateAndTheLastRrInterval() {
         val fresh = NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 2 * second, readFailed = false, screenOn = true)
@@ -209,6 +208,43 @@ class NotificationContentTest {
             ),
             content,
         )
+    }
+
+    /**
+     * How long the recording has run is kept to the second while the screen is on, as the notification
+     * counts it then, and to the minute while it is off, so that there it changes, and is posted, only
+     * once a minute (decision `0085`). It used to be said only on a lock screen that hides the heart
+     * rate, and only in whole minutes.
+     */
+    @Test
+    fun howLongTheRecordingHasRunIsToTheSecondWithTheScreenOnAndToTheMinuteWithItOff() {
+        val hourMs = 3_600_000L
+        val minuteMs = 60_000L
+        fun runningFor(screenOn: Boolean, lengthMs: Long?) =
+            NotificationContent.of(snapshot(), nowMonoNs = startMonoNs + 2 * second, readFailed = false, screenOn = screenOn, lengthMs = lengthMs).runningFor
+
+        val lengthMs = 2 * hourMs + 15 * minuteMs + 8_999
+        assertEquals(RunningFor(2 * hourMs + 15 * minuteMs + 8_000, toTheSecond = true), runningFor(screenOn = true, lengthMs))
+        assertEquals(RunningFor(2 * hourMs + 15 * minuteMs, toTheSecond = false), runningFor(screenOn = false, lengthMs))
+        // Not known, as before the recording's start has been read; and a wall clock set back before the
+        // start counts as none.
+        assertEquals(null, runningFor(screenOn = true, lengthMs = null))
+        assertEquals(RunningFor(0, toTheSecond = true), runningFor(screenOn = true, lengthMs = -5_000))
+    }
+
+    /**
+     * The notification looks again just after the length's next whole second, so that the time each look
+     * takes cannot add up to a second it never shows (decision `0085`). It used to wait a plain second.
+     */
+    @Test
+    fun theNextLookComesJustAfterTheLengthsNextWholeSecond() {
+        assertEquals(1_010L, RunningFor.untilNextSecondMs(8_000))
+        assertEquals(510L, RunningFor.untilNextSecondMs(8_500))
+        assertEquals(11L, RunningFor.untilNextSecondMs(8_999))
+        // Before the start, by a wall clock set back, the next whole second is still the next one.
+        assertEquals(510L, RunningFor.untilNextSecondMs(-500))
+        // With no length to follow, a second.
+        assertEquals(1_000L, RunningFor.untilNextSecondMs(null))
     }
 
     @Test

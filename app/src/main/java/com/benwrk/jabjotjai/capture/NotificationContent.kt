@@ -21,6 +21,45 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingText
 data class NotificationWords(val title: String, val text: String?, val bpm: Int?)
 
 /**
+ * How long the recording has run, as its notification says it (decision `0085`): [ms] to the second while
+ * the device's screen is on, [toTheSecond], so that it counts up as it is watched; and in whole minutes
+ * while the screen is off, so that the notification is posted at most once a minute while nobody sees it.
+ */
+data class RunningFor(val ms: Long, val toTheSecond: Boolean) {
+    /**
+     * As written: to the second with the zeros at its end kept, "2h15m00s", so it does not shorten at each
+     * whole minute; in whole minutes as any duration is, "2h15m", and nothing in the first minute.
+     */
+    fun text(resources: Resources): String? = when {
+        toTheSecond -> Durations.counting(resources, ms)
+        ms > 0 -> Durations.short(resources, ms)
+        else -> null
+    }
+
+    companion object {
+        private const val SECOND_MS = 1_000L
+        private const val MINUTE_MS = 60_000L
+
+        /** A length of [lengthMs] counted down to the second while [screenOn], and otherwise to the minute; less than none is none. */
+        fun of(lengthMs: Long, screenOn: Boolean): RunningFor {
+            val unit = if (screenOn) SECOND_MS else MINUTE_MS
+            return RunningFor(lengthMs.coerceAtLeast(0) / unit * unit, toTheSecond = screenOn)
+        }
+
+        /**
+         * How long to wait, from a look at a length of [lengthMs], until just after its next whole second,
+         * when what the notification says may next change; a second where the length is not known. Waiting
+         * a plain second from each look would let the time each look takes add up, until the notification
+         * skipped a second of the length.
+         */
+        fun untilNextSecondMs(lengthMs: Long?): Long = if (lengthMs == null) SECOND_MS else SECOND_MS - lengthMs.mod(SECOND_MS) + AFTER_THE_SECOND_MS
+
+        /** How far past the length's whole second the next look comes, so it never comes just before it. */
+        private const val AFTER_THE_SECOND_MS = 10L
+    }
+}
+
+/**
  * What the recording's notification and Main's card for the running recording say, taken from the raw
  * file as read so far. Both take their wording from here, so the two cannot drift apart.
  *
@@ -45,6 +84,8 @@ data class NotificationWords(val title: String, val text: String?, val bpm: Int?
  *   others go on, or all three (decision `0078`), said beside the readings; none while [readingsGiveWay],
  *   which says it in their place
  * @param missingSinceWallMs since when none of [missingStreams] has been received, on the wall clock
+ * @param runningFor how long the recording has run, or null while that is not known, as on Main's card,
+ *   which says it on its own
  */
 data class NotificationContent(
     val bpm: Int?,
@@ -59,6 +100,7 @@ data class NotificationContent(
     val bluetoothOff: Boolean = false,
     val missingStreams: Set<String> = emptySet(),
     val missingSinceWallMs: Long? = null,
+    val runningFor: RunningFor? = null,
 ) {
     /** Whether the readings give way to what [waiting] or [bluetoothOff] says. */
     val readingsGiveWay: Boolean get() = waiting || bluetoothOff
@@ -102,9 +144,10 @@ data class NotificationContent(
 
     /**
      * The notification: the heart rate, the last RR interval and the connection, then which streams are
-     * missing, the dropouts, the sensor's battery and skin contact; or, while [readingsGiveWay], that the
-     * recording waits for its sensor and what to do about it. Space running out comes before those, as
-     * what most needs doing (`docs/spec.md` 0.12 item 6).
+     * missing, how long the recording has run (decision `0085`), the dropouts, the sensor's battery and
+     * skin contact; or, while [readingsGiveWay], that the recording waits for its sensor and what to do
+     * about it. Space running out comes before those, as what most needs doing (`docs/spec.md` 0.12
+     * item 6).
      */
     fun words(context: Context): NotificationWords {
         val resources = context.resources
@@ -134,30 +177,25 @@ data class NotificationContent(
                 },
                 connectionText(resources),
             ).joinToString(" · "),
-            text = (listOfNotNull(spaceLeftText(context), missingText(context)) + readings).joinToString(" · "),
+            text = (listOfNotNull(spaceLeftText(context), missingText(context), runningFor?.text(resources)) + readings).joinToString(" · "),
             bpm = bpm.takeUnless { readFailed },
         )
     }
 
     /**
      * The notification on the lock screen of a user who hides the heart rate there: only that a recording
-     * is running, and for how long, [lengthMs], in whole minutes, or null if that is not known. While
-     * [readingsGiveWay] it says what [words] says instead, since nothing is being recorded then.
+     * is running, and for how long, as [runningFor] says it, or no more than that while that is not known
+     * or in its first minute with the screen off. While [readingsGiveWay] it says what [words] says
+     * instead, since nothing is being recorded then.
      */
-    fun wordsOnLockScreen(context: Context, lengthMs: Long?): NotificationWords {
+    fun wordsOnLockScreen(context: Context): NotificationWords {
         if (readingsGiveWay) return words(context)
-        val wholeMinutesMs = (lengthMs ?: 0) / MINUTE_MS * MINUTE_MS
-        val title = if (wholeMinutesMs > 0) {
-            context.getString(R.string.capture_notification_running_for, Durations.short(context.resources, wholeMinutesMs))
-        } else {
-            context.getString(R.string.capture_notification_running)
-        }
+        val title = runningFor?.text(context.resources)?.let { context.getString(R.string.capture_notification_running_for, it) }
+            ?: context.getString(R.string.capture_notification_running)
         return NotificationWords(title, text = null, bpm = null)
     }
 
     companion object {
-        private const val MINUTE_MS = 60_000L
-
         /** A megabyte in SI units, as Android's formatter writes sizes (`Formatter`, SDK 37 source, read 2026-12-01). */
         private const val MEGABYTE = 1_000_000L
 
@@ -171,9 +209,17 @@ data class NotificationContent(
          * moment after the screen wakes. The rest changes rarely and is kept. While the sensor
          * reports no skin contact, neither is shown, as the monitor shows neither (decision `0072`).
          * [freeBytes] is the space left as last looked at, which the content keeps only while it is
-         * low.
+         * low. [lengthMs] is how long the recording has run, which it keeps to the second while the
+         * screen is on and to the minute while it is off, for the same reason (decision `0085`).
          */
-        fun of(snapshot: MonitorSnapshot, nowMonoNs: Long, readFailed: Boolean, screenOn: Boolean, freeBytes: Long? = null): NotificationContent {
+        fun of(
+            snapshot: MonitorSnapshot,
+            nowMonoNs: Long,
+            readFailed: Boolean,
+            screenOn: Boolean,
+            freeBytes: Long? = null,
+            lengthMs: Long? = null,
+        ): NotificationContent {
             val heartRate = snapshot.currentHeartRate(nowMonoNs)?.takeIf { screenOn }
             // A file that cannot be read does not say that nothing was received, nor how Bluetooth is.
             val waiting = snapshot.waitingForSensor && !readFailed
@@ -194,6 +240,7 @@ data class NotificationContent(
                 missingStreams = missing?.streams.orEmpty(),
                 // Placed on the wall clock by the segment's start, as every moment of it is.
                 missingSinceWallMs = missing?.let { streams -> header?.let { it.start.wallMs + (streams.sinceMonoNs - it.start.monoNs) / 1_000_000 } },
+                runningFor = lengthMs?.let { RunningFor.of(it, screenOn) },
             )
         }
     }

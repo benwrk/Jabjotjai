@@ -44,8 +44,8 @@ object Durations {
     fun short(resources: Resources, ms: Long): String = written(resources, DurationParts.of(ms), zerosAtTheEnd = false)
 
     /**
-     * [ms] as written where it counts up while it is watched, as a running recording's length on Main:
-     * as [short], but with every unit kept at the end, zero or not
+     * [ms] as written where it counts up while it is watched, as a running recording's length on Main
+     * and in its notification: as [short], but with every unit kept at the end, zero or not
      * ("2h15m00s"), so that the text does not shorten for a second at each whole minute and grow again.
      * It changes length only when a larger unit first appears.
      */

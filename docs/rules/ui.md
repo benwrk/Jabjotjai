@@ -34,7 +34,7 @@ explains. A screen reader hears it as unavailable, with the reason.
 units written together with no space, each after the first with two digits ("2h15m08s", "1d02h15m",
 "1m05s", "39s"), and below a second, tenths after a point ("0.4s"). Units at the end are left out
 when zero ("2h15m", "1h"), and a zero between two units is kept ("1h00m08s"). A length that counts up
-while it is watched, as the running recording's on Main, keeps the zeros at
+while it is watched, as the running recording's on Main and in its notification, keeps the zeros at
 its end too ("2h15m00s", `Durations.counting`), so it does not shorten for a second at each whole
 minute. With no space, a duration never breaks across two lines. Give a screen reader its spoken form
 (`Durations.spoken`), since "4m" can be read as metres. Two kinds of time are not durations and

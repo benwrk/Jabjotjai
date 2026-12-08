@@ -407,6 +407,26 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The notification's second line counts how long the recording has run, before its readings: to the
+     * second while the screen is on, and in whole minutes while it is off, so nothing in the first minute
+     * (decision `0085`). It used to say nothing of it but on a lock screen that hides the heart rate.
+     */
+    @Test
+    fun theNotificationCountsHowLongTheRecordingHasRunToTheSecondWhileTheScreenIsOn() {
+        wakeAndUnlock()
+        val file = startRecording()
+        val counted = Regex("""(\d+)s · Dropouts .*""")
+        fun seconds() = notificationText()?.let(counted::matchEntire)?.groupValues?.get(1)?.toInt()
+        val first = await("the length in the notification") { seconds() }
+        await("the length a second later") { seconds()?.takeIf { it > first } }
+
+        shell("input keyevent KEYCODE_SLEEP")
+        val inWholeMinutes = Regex("""(\d+m · )?Dropouts .*""")
+        await("the length in whole minutes with the screen off") { notificationText()?.takeIf(inWholeMinutes::matches) }
+        stopAndWait(file)
+    }
+
+    /**
      * The recording's notification is posted on a channel that makes no sound (decision `0066`), on every
      * version: unlike the Live Update below, nothing here waits for Android 16 QPR2.
      */
