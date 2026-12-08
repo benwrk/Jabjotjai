@@ -168,7 +168,10 @@ class CaptureService : Service() {
      */
     private fun resumeAfterRestart(startId: Int) {
         when (val action = WatchdogAction.of(CaptureRecovery.find(this), mayStart = true)) {
-            WatchdogAction.None, WatchdogAction.Said -> Unit
+            WatchdogAction.None -> Unit
+            // Worded as the watchdog logs it, so that either finding a stop said can be told apart from
+            // its never having looked.
+            WatchdogAction.Said -> Log.i(TAG, "the stop found has been said already")
             is WatchdogAction.Resume -> {
                 val previous = action.unclean.running
                 // A start that does not go ahead with a notice to give says the recording could not be
