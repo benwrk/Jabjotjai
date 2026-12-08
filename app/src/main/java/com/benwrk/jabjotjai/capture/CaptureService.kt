@@ -164,19 +164,33 @@ class CaptureService : Service() {
 
     /**
      * Does at once what the watchdog would do once its alarm went off, 4 minutes later or more: resumes a
-     * stop that resumes by itself, and says any other, or one it could not resume.
+     * stop that resumes by itself, and says any other, or one it could not resume. A stop the watchdog
+     * has said already is not said again; resumed, it is said to have resumed, as the watchdog's own
+     * resumes are, where its notice used to go without a word.
      */
     private fun resumeAfterRestart(startId: Int) {
         when (val action = WatchdogAction.of(CaptureRecovery.find(this), mayStart = true)) {
-            WatchdogAction.None -> Unit
+            WatchdogAction.None, WatchdogAction.Said -> Unit
             is WatchdogAction.Resume -> {
                 val previous = action.unclean.running
-                start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment)
+                // A start that does not go ahead with a notice to give says the recording could not be
+                // resumed instead (see [start]).
+                val notice = if (action.stopSaid) StoppedNotification.resumedText(this, action.unclean) else null
+                start(previous.sensorId, previous.sensorName, previous.sensorAddress, continues = previous.segment, resumedNotice = notice)
                 if (running) return
-                StoppedNotification.stopped(this, action.unclean)
+                if (notice == null) {
+                    StoppedNotification.stopped(this, action.unclean)
+                    CaptureRecovery.stopSaid(this, previous.segment)
+                }
             }
-            is WatchdogAction.Notify -> StoppedNotification.stopped(this, action.unclean)
-            is WatchdogAction.NotifyUnknown -> StoppedNotification.unknown(this)
+            is WatchdogAction.Notify -> {
+                StoppedNotification.stopped(this, action.unclean)
+                CaptureRecovery.stopSaid(this, action.unclean.running.segment)
+            }
+            is WatchdogAction.NotifyUnknown -> {
+                StoppedNotification.unknown(this)
+                CaptureRecovery.stopSaid(this, action.segment)
+            }
         }
         // Said, so the watchdog need not say it again.
         Watchdog.disarm(this)

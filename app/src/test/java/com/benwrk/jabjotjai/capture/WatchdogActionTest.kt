@@ -42,8 +42,32 @@ class WatchdogActionTest {
     fun nothingStoppedIsLeftAloneAndAnUnreadableEndingIsSaid() {
         assertEquals(WatchdogAction.None, WatchdogAction.of(Recovery.None, mayStart = true))
         assertEquals(
-            WatchdogAction.NotifyUnknown("the note cannot be read"),
+            WatchdogAction.NotifyUnknown("the note cannot be read", running.segment),
             WatchdogAction.of(Recovery.Failed("the note cannot be read", running), mayStart = true),
         )
+    }
+
+    /**
+     * Said by the watchdog or by the capture service the operating system re-created, whichever found it
+     * first, a stop is not said again by the other: both said it, heard twice where they came more than a
+     * second apart.
+     */
+    @Test
+    fun aStopSaidAlreadyIsNotSaidAgain() {
+        fun said(reasonCode: Int?) = Recovery.Found(stopped(reasonCode).let { it.copy(running = it.running.copy(stopSaid = true)) })
+        assertEquals(WatchdogAction.Said, WatchdogAction.of(said(ApplicationExitInfo.REASON_CRASH), mayStart = true))
+        assertEquals(WatchdogAction.Said, WatchdogAction.of(said(ApplicationExitInfo.REASON_LOW_MEMORY), mayStart = false))
+        assertEquals(WatchdogAction.Said, WatchdogAction.of(Recovery.Failed("the note cannot be read", running.copy(stopSaid = true)), mayStart = true))
+    }
+
+    /** A stop said already that the app may resume is resumed all the same, and its resume is to be said. */
+    @Test
+    fun aStopSaidAlreadyIsResumedAndItsResumeIsToBeSaid() {
+        val unsaid = WatchdogAction.of(found(ApplicationExitInfo.REASON_LOW_MEMORY), mayStart = true) as WatchdogAction.Resume
+        assertEquals(false, unsaid.stopSaid)
+        val stopped = stopped(ApplicationExitInfo.REASON_LOW_MEMORY).let { it.copy(running = it.running.copy(stopSaid = true)) }
+        val said = WatchdogAction.of(Recovery.Found(stopped), mayStart = true)
+        assertEquals(WatchdogAction.Resume(stopped), said)
+        assertEquals(true, (said as WatchdogAction.Resume).stopSaid)
     }
 }

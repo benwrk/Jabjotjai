@@ -33,6 +33,8 @@ import java.io.IOException
  *   since ([StartUp.count])
  * @param noticedStartUp the start-up in which the app first noticed that it had stopped, or could not
  *   tell; null until it does
+ * @param stopSaid whether its stop has been said, by the watchdog or by the capture service the operating
+ *   system re-created, whichever came first, so that the other does not say it again
  */
 data class RunningCapture(
     val segment: String,
@@ -45,6 +47,7 @@ data class RunningCapture(
     val capturingWallMs: Long? = null,
     val startUp: Int? = null,
     val noticedStartUp: Int? = null,
+    val stopSaid: Boolean = false,
 )
 
 /** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
@@ -64,6 +67,7 @@ object RunningCaptureStore {
     private const val CAPTURING_WALL_MS = "capturing_wall_ms"
     private const val START_UP = "start_up"
     private const val NOTICED_START_UP = "noticed_start_up"
+    private const val STOP_SAID = "stop_said"
 
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
@@ -82,6 +86,7 @@ object RunningCaptureStore {
             running.capturingWallMs?.let { putLong(CAPTURING_WALL_MS, it) }
             running.startUp?.let { putInt(START_UP, it) }
             running.noticedStartUp?.let { putInt(NOTICED_START_UP, it) }
+            if (running.stopSaid) putBoolean(STOP_SAID, true)
         }
     }
 
@@ -107,6 +112,7 @@ object RunningCaptureStore {
             capturingWallMs = if (preferences.contains(CAPTURING_WALL_MS)) preferences.getLong(CAPTURING_WALL_MS, 0) else null,
             startUp = preferences.intOrNull(START_UP),
             noticedStartUp = preferences.intOrNull(NOTICED_START_UP),
+            stopSaid = preferences.getBoolean(STOP_SAID, false),
         )
     }
 
@@ -382,6 +388,17 @@ object CaptureRecovery {
     /** The start-up [count] has been acted on for the remembered segment: a boot broadcast yet to come in it is no start-up. */
     fun actedOn(context: Context, count: Int?) {
         guard.unlessHeld { RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(startUp = count)) } }
+    }
+
+    /**
+     * The stop of [segment] has been said, by the watchdog or by the capture service the operating system
+     * re-created ([RunningCapture.stopSaid]), if it is still the segment remembered. Both run on the main
+     * thread of the one process, so one has said it before the other looks.
+     */
+    fun stopSaid(context: Context, segment: String) {
+        guard.unlessHeld {
+            RunningCaptureStore.load(context)?.takeIf { it.segment == segment }?.let { RunningCaptureStore.save(context, it.copy(stopSaid = true)) }
+        }
     }
 
     /**

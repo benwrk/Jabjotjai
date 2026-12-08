@@ -26,7 +26,7 @@ class RememberedSegmentTest {
 
     @Test
     fun aSegmentIsRememberedWithNothingLeftOfTheOneBefore() {
-        RunningCaptureStore.save(context, remember("stopped").copy(endReason = "error", capturingWallMs = 1, startUp = 2, noticedStartUp = 3))
+        RunningCaptureStore.save(context, remember("stopped").copy(endReason = "error", capturingWallMs = 1, startUp = 2, noticedStartUp = 3, stopSaid = true))
         assertEquals(remember("captured"), RunningCaptureStore.load(context))
     }
 
@@ -45,6 +45,25 @@ class RememberedSegmentTest {
         assertTrue(startUp.isNewTo(stopped))
         CaptureRecovery.actedOn(context, startUp.count)
         assertFalse(startUp.isNewTo(RunningCaptureStore.load(context)!!))
+    }
+
+    /**
+     * Its stop said is kept with it, and only with it: a later segment starts unsaid, and nothing is marked
+     * while this process captures one.
+     */
+    @Test
+    fun aStopSaidIsKeptWithItsSegmentAndNoOther() {
+        val stopped = remember("stopped")
+        CaptureRecovery.stopSaid(context, "another")
+        assertEquals(stopped, RunningCaptureStore.load(context))
+        CaptureRecovery.stopSaid(context, "stopped")
+        assertEquals(stopped.copy(stopSaid = true), RunningCaptureStore.load(context))
+
+        CaptureRecovery.hold()
+        val captured = remember("captured")
+        assertEquals(false, RunningCaptureStore.load(context)?.stopSaid)
+        CaptureRecovery.stopSaid(context, "captured")
+        assertEquals(captured, RunningCaptureStore.load(context))
     }
 
     @Test

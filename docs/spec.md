@@ -823,7 +823,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     days ago could go on by itself when the app was opened or updated.
 12. **A stop found when the operating system starts the app's service again, as it does seconds
     after a crash, is announced at once**, with Resume, rather than by the watchdog 4 to 9 minutes
-    later.
+    later. (Said once, by whichever of the two finds it first, since item 66.)
 13. **A recording that an error ended, or whose service the operating system stopped, can be
     resumed** (decision `0058`), as One UI's Restricted battery setting stops it. It is offered on
     Main and in its notice, with why and when, and never resumes by itself, and the offer does not
@@ -1171,6 +1171,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
       posted with, as before.
 
     Seen in tests on the JVM and on an API 37 emulator.
+66. **A stop is said once** where the watchdog and the operating system starting the app's service
+    again (item 12) could both find it, minutes apart, and each said it, heard each time: whichever
+    finds it first says it, and the other says nothing of it. When the service started again then
+    resumes a stop the watchdog has said, "Recording resumed" is said, as the watchdog's own resumes
+    are, where the notice that it stopped went without a word. Seen in tests on the JVM and on an API
+    37 emulator.
 
 ## Later
 

@@ -109,6 +109,31 @@ class ResumableRecordingTest {
     }
 
     /**
+     * Said once by the service the operating system re-created, a stop is not said again: not by the
+     * service re-created once more, nor by the watchdog's alarm, which can find the same stop minutes later.
+     * Each said it, heard each time.
+     */
+    @Test
+    fun aStopSaidByTheReCreatedServiceIsNotSaidAgain() {
+        startRecording()
+        stopService()
+        StoppedNotification.cancel(context)
+        await("the first notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+        context.startService(Intent(context, CaptureService::class.java))
+        await("a notice that it stopped") { stoppedNotices().singleOrNull() }
+        assertEquals(true, RunningCaptureStore.load(context)?.stopSaid)
+
+        // As the user's swipe takes it away.
+        StoppedNotification.cancel(context)
+        await("the notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+        context.startService(Intent(context, CaptureService::class.java))
+        context.sendBroadcast(Intent(context, WatchdogReceiver::class.java))
+        SystemClock.sleep(SAID_AGAIN_WAIT_MS)
+        assertEquals("said again", emptyList<Notification>(), stoppedNotices())
+        assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
+    }
+
+    /**
      * The service takes a wake lock of its own only once it has started, and until then nothing else
      * keeps the device awake for a resume made while it slept.
      */
@@ -157,5 +182,8 @@ class ResumableRecordingTest {
     private companion object {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 100L
+
+        /** How long to wait for a notice that must not come, before taking it that none does. */
+        const val SAID_AGAIN_WAIT_MS = 3_000L
     }
 }

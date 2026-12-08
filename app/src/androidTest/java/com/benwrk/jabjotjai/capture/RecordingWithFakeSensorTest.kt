@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -642,6 +643,32 @@ class RecordingWithFakeSensorTest {
         } finally {
             // Left remembered only if it was not resumed, which would offer it to every later test.
             if (RunningCaptureStore.load(context)?.segment == stopped) RunningCaptureStore.clear(context)
+        }
+    }
+
+    /**
+     * A stop the watchdog has said, which the service the operating system re-creates then resumes, is said
+     * to have resumed, as the watchdog's own resumes are. Its notice that the recording stopped used to go
+     * without a word.
+     */
+    @Test
+    fun theResumeOfAStopTheWatchdogSaidIsSaid() {
+        await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
+        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_LOW_MEMORY)
+        RunningCaptureStore.save(context, checkNotNull(RunningCaptureStore.load(context)).copy(stopSaid = true))
+        try {
+            // With no action, as the operating system re-creating the service sends it.
+            context.startService(Intent(context, CaptureService::class.java))
+            val file = await("the recording to resume") { (Capture.state.value as? CaptureState.Running)?.file }
+            assertEquals(stopped, (records(file).first() as HeaderRecord).continues)
+            await("the notice that it resumed") {
+                notificationTitle(StoppedNotification.CHANNEL_ID)?.takeIf { it == context.getString(R.string.stopped_resumed_title) }
+            }
+            // A recording that holds no frame goes to the bin when it stops, where stopAndWait does not look.
+            await("frames in the new segment") { records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 } }
+        } finally {
+            if (RunningCaptureStore.load(context)?.segment == stopped) RunningCaptureStore.clear(context)
+            StoppedNotification.cancel(context)
         }
     }
 

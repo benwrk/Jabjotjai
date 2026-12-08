@@ -89,26 +89,38 @@ sealed interface WatchdogAction {
     /** Nothing stopped: a recording runs in this process, or none is remembered. */
     data object None : WatchdogAction
 
+    /** The stop found has been said already, by the watchdog or the re-created capture service, whichever came first. */
+    data object Said : WatchdogAction
+
     /** Resume [unclean], which stopped for a reason nobody chose, and say so. */
-    data class Resume(val unclean: UncleanEnd) : WatchdogAction
+    data class Resume(val unclean: UncleanEnd) : WatchdogAction {
+        /** Whether its stop has been said already, so that its resume is to be said too. */
+        val stopSaid: Boolean get() = unclean.running.stopSaid
+    }
 
     /** Say that [unclean] stopped, with Resume. */
     data class Notify(val unclean: UncleanEnd) : WatchdogAction
 
-    /** Say that a recording may have stopped, which recovery could not tell: [message] says why. */
-    data class NotifyUnknown(val message: String) : WatchdogAction
+    /** Say that the recording of [segment] may have stopped, which recovery could not tell: [message] says why. */
+    data class NotifyUnknown(val message: String, val segment: String) : WatchdogAction
 
     companion object {
         /**
          * Resumes only a stop the app would resume by itself (`StopCause.resumesByItself`: the
          * operating system, an update), and only where it [mayStart] the capture service from the
          * background; anything else is said, never resumed, since a crash resumed could crash again
-         * and Force stop or removing the app from Recents was usually meant (the owner's choice, 2026-12-01).
+         * and Force stop or removing the app from Recents was usually meant. A stop already said
+         * ([RunningCapture.stopSaid]) is not said again: the watchdog and the capture service the
+         * operating system re-created can each find it, minutes apart.
          */
         fun of(recovery: Recovery, mayStart: Boolean): WatchdogAction = when (recovery) {
             Recovery.None -> None
-            is Recovery.Found -> if (recovery.unclean.resumesByItself && mayStart) Resume(recovery.unclean) else Notify(recovery.unclean)
-            is Recovery.Failed -> NotifyUnknown(recovery.message)
+            is Recovery.Found -> when {
+                recovery.unclean.resumesByItself && mayStart -> Resume(recovery.unclean)
+                recovery.unclean.running.stopSaid -> Said
+                else -> Notify(recovery.unclean)
+            }
+            is Recovery.Failed -> if (recovery.running.stopSaid) Said else NotifyUnknown(recovery.message, recovery.running.segment)
         }
     }
 }
@@ -122,18 +134,24 @@ class WatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (val action = WatchdogAction.of(CaptureRecovery.find(context), Watchdog.mayStartCapture(context))) {
             WatchdogAction.None -> Log.i(TAG, "nothing stopped")
+            WatchdogAction.Said -> Log.i(TAG, "the stop found has been said already")
             is WatchdogAction.Resume -> {
                 Log.i(TAG, "resuming ${action.unclean.running.segment}, stopped: ${action.unclean.cause}")
                 val started = Capture.resume(context, action.unclean.running, resumedNotice = StoppedNotification.resumedText(context, action.unclean))
-                if (!started) StoppedNotification.stopped(context, action.unclean)
+                if (!started) {
+                    StoppedNotification.stopped(context, action.unclean)
+                    CaptureRecovery.stopSaid(context, action.unclean.running.segment)
+                }
             }
             is WatchdogAction.Notify -> {
                 Log.i(TAG, "${action.unclean.running.segment} stopped: ${action.unclean.cause}")
                 StoppedNotification.stopped(context, action.unclean)
+                CaptureRecovery.stopSaid(context, action.unclean.running.segment)
             }
             is WatchdogAction.NotifyUnknown -> {
                 Log.w(TAG, "cannot tell how the last segment ended: ${action.message}")
                 StoppedNotification.unknown(context)
+                CaptureRecovery.stopSaid(context, action.segment)
             }
         }
     }
