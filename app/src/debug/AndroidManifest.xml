@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into the debug build's manifest only. Two libraries only the debug build includes each
+     declare an activity that every other app on the device may start. ui-tooling's PreviewActivity
+     draws whatever composable an intent names, found by reflection, and checks only that the app is
+     debuggable, which the debug build is; ui-test-manifest's ComponentActivity is the empty activity
+     the Compose test rules start (their manifests and PreviewActivity's bytecode in Compose UI
+     1.13.1, read 2026-12-08). Every release carries the debug APK (decision 0075), so both are
+     closed to other apps here: unexported, an activity "can be launched only by components of the
+     same application, applications with the same user ID, or privileged system components"
+     (developer.android.com/guide/topics/manifest/activity-element, read 2026-12-08). The
+     instrumented tests, which run in the app's process, still start ComponentActivity. Whether
+     Android Studio can still run a preview on a device with this build was not tried. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            android:exported="false"
+            tools:node="merge"
+            tools:replace="android:exported" />
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false"
+            tools:node="merge"
+            tools:replace="android:exported" />
+    </application>
+
+</manifest>
