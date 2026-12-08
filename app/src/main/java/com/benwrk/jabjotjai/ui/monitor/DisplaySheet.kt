@@ -27,10 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.capture.ResumedBeep
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.RR_CEILINGS_MS
 import com.benwrk.jabjotjai.monitor.ScaleLadder
@@ -137,7 +135,7 @@ fun DisplaySheet(
                     // The beep itself is switched on and its volume set on the playback bar.
                     SwitchRow(
                         title = stringResource(R.string.display_beep_background),
-                        hint = ResumedBeep.backgroundHint(LocalResources.current),
+                        hint = stringResource(R.string.display_beep_background_hint),
                         checked = settings.beepInBackground,
                         onCheckedChange = { keep -> onChange { it.copy(beepInBackground = keep) } },
                         unavailable = if (settings.beep) null else unavailableBecause(stringResource(R.string.display_unavailable_beep), explain),

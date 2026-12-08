@@ -269,9 +269,6 @@
     <string name="signal_rr">RR</string>
     <string name="display_beep_background">Keep beeping in the background</string>
     <string name="display_beep_background_hint">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery.</string>
-    <!-- The same from Android 17, where the beep of a recording that resumed by itself sounds in the
-         background only once the app has been opened (decision 0067). -->
-    <string name="display_beep_background_hint_resumed">Go on beeping when the app is not on screen, with the screen off too, until the recording stops. After a recording resumes by itself, its beep stays silent until the app has been opened. Uses more battery.</string>
     <string name="display_hide_heart_rate">Hide heart rate on the lock screen</string>
     <string name="display_hide_heart_rate_hint">While the device is locked, the notification says only that a recording is running, and for how long.</string>
     <string name="display_keep_screen_on">Keep the screen on</string>
@@ -305,9 +302,6 @@
     <string name="stopped_text">%1$s %2$s.</string>
     <string name="stopped_resumed_title">Recording resumed</string>
     <string name="stopped_resumed_text">%1$s %2$s, and resumed by itself.</string>
-    <!-- Ends the notice that a recording resumed, from Android 17, while the beep is on in the
-         background too (decision 0067). -->
-    <string name="stopped_resumed_beep_waits">Its beep stays silent until the app has been opened.</string>
     <string name="stopped_unknown_title">Recording may have stopped</string>
     <string name="stopped_unknown_text">Whether the last recording stopped cannot be told. Open the app to see.</string>
     <string name="stopped_ended_text">%1$s.</string>

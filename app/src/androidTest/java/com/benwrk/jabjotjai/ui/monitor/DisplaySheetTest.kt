@@ -1,6 +1,5 @@
 package com.benwrk.jabjotjai.ui.monitor
 
-import android.os.Build
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,11 +18,12 @@ class DisplaySheetTest {
     val rule = createComposeRule()
 
     /**
-     * Under "Keep beeping in the background", from Android 17, the hint says that a resumed recording's
-     * beep waits for the app to be opened (decision `0067`); before it, it does not.
+     * Under "Keep beeping in the background" the hint says what the setting does and nothing of whether a
+     * resumed recording's beep waits for the app to be opened, on every version (decision `0074`). From
+     * Android 17 it used to say so (decision `0067`), which was untrue on the test phone.
      */
     @Test
-    fun theBeepsHintSaysFromAndroid17ThatAResumedRecordingsBeepWaitsForTheApp() {
+    fun theBeepsHintSaysNothingOfAResumedRecordingsBeepWaitingForTheApp() {
         rule.setContent {
             JabjotjaiTheme {
                 DisplaySheet(
@@ -36,10 +36,9 @@ class DisplaySheetTest {
                 )
             }
         }
-        val waits = "After a recording resumes by itself, its beep stays silent until the app has been opened."
-        rule.onAllNodesWithText(waits, substring = true, useUnmergedTree = true)
-            .assertCountEquals(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) 1 else 0)
-        // The setting itself is there, whichever hint it has.
+        val hint = "Go on beeping when the app is not on screen, with the screen off too, until the recording stops. Uses more battery."
+        rule.onAllNodesWithText(hint, useUnmergedTree = true).assertCountEquals(1)
+        rule.onAllNodesWithText("until the app has been opened", substring = true, useUnmergedTree = true).assertCountEquals(0)
         rule.onAllNodesWithText("Keep beeping in the background", useUnmergedTree = true).assertCountEquals(1)
     }
 }
