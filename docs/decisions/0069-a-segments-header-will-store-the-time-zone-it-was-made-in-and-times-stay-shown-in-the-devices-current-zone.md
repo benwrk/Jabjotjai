@@ -57,7 +57,8 @@ for later.
 **The offset at the start beside the id**, as Strava stores both. The owner, 2026-12-08: two
 values that can disagree are two sources of truth, and the id already gives the offset. They
 would disagree only if the device's time zone database and the reader's held different rules
-for that moment.
+for that moment, and a recording will be read on many devices in many places, so an out-of-date
+database on the one that recorded it should not be written into the file.
 
 **An offset alone, as Health Connect stores.** It is right only at the moment it was taken, so a
 segment running across a switch to or from summer time would show its later times an hour out, and
