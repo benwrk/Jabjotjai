@@ -9,7 +9,7 @@ date: 2026-12-05
 
 # 0052 — A recording that receives nothing says so, and is never stopped for it
 
-Amended by: `0061`, `0071`, `0072`
+Amended by: `0061`, `0071`, `0072`, `0078`
 
 ## Context
 

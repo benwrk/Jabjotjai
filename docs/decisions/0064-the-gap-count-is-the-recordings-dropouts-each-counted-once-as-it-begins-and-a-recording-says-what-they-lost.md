@@ -1,7 +1,7 @@
 ---
 number: 0064
 title: 'The gap count is the recording''s dropouts, each counted once as it begins, and a recording says what they lost'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-05
@@ -9,8 +9,11 @@ date: 2026-12-05
 
 # 0064 — The gap count is the recording's dropouts, each counted once as it begins, and a recording says what they lost
 
-Settled without the owner, at the owner's request that a backlog question with a clear winner be
-settled and noted down for review: `docs/backlog.md`, "Decide what the gap count counts".
+Amended by: `0078`
+Resolved by: `0078`, `0079`
+
+Settled at the owner's request that a backlog question with a clear winner be settled and noted down
+for review: `docs/backlog.md`, "Decide what the gap count counts".
 
 ## Context
 

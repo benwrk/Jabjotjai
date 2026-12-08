@@ -9,6 +9,8 @@ date: 2026-12-08
 
 # 0069 — A segment's header will store the time zone it was made in, and times stay shown in the device's current zone
 
+Amended by: `0079`
+
 ## Context
 
 Every wall-clock time a raw file holds is UTC: `wall_ms` counts milliseconds since 1970-01-01 UTC,

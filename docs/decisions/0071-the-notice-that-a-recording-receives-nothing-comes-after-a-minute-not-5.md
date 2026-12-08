@@ -10,7 +10,7 @@ date: 2026-12-08
 # 0071 — The notice that a recording receives nothing comes after a minute, not 5
 
 Amends: `0052`
-Amended by: `0072`
+Amended by: `0072`, `0078`
 
 ## Context
 

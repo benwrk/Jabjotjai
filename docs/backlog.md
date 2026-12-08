@@ -125,18 +125,23 @@ while the device is still full, the notice's Resume only dismisses it, because r
 tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
 is built.
 
-## Store the time zone in a segment's header
+## Move the raw format to schema 3.0: the time zone in the header, and gap renamed dropout
 
-Decision `0069`: each segment's header will store the zone the device was in when the segment
-started, as the zone's id only, while every time in the file stays UTC and the app
-keeps showing times in the device's current zone. Not built yet, by the owner's choice of when;
-every recording made until then stays without its zone.
+One major version, so the format changes once (decision `0079`):
 
-It is an optional field, so schema 2.2, with a section in `docs/raw-format.md`, `RawCodecTest` and
-a reference recording (`docs/rules/raw-format.md`). Still open in `0069`: whether a change of zone
-during a segment gets a record of its own. It can share the schema change with "Decide whether a
-segment's header names the commit of the build that wrote it". Done when it is built and the open
-question is answered.
+- **The time zone in each segment's header** (decision `0069`): the zone the device was in when the
+  segment started, as the zone's id only, while every time in the file stays UTC and the app keeps
+  showing times in the device's current zone. Every recording made until it is built stays without
+  its zone. Still open in `0069`: whether a change of zone during a segment gets a record of its own.
+- **The `gap` record renamed `dropout`, and the `end` record's `open_gaps` renamed `open_dropouts`**,
+  their fields as they are, so the format says what the screens say. A 3.0 reader renames them in 1.x
+  and 2.x files as it reads them (decision `0006`).
+
+Not built yet. It takes a section in `docs/raw-format.md`, the decoders that upgrade older files,
+`RawCodecTest` and a 3.0 reference recording (`docs/rules/raw-format.md`), and the code that mirrors the
+schema's names, such as `GapRecord`, takes the new ones. It can carry the build's commit too, if chosen
+("Decide whether a segment's header names the commit of the build that wrote it"). Done when 3.0 is
+written and read, and `0069`'s open question is answered.
 
 ## Decide whether a segment's header names the commit of the build that wrote it
 
@@ -147,8 +152,9 @@ CI's builds of master; no signal data is wrong, and files already written can be
 their start time against git history. The options:
 
 - **Store the build's commit**, taken from git at build time, with whether the tree had uncommitted
-  changes, as an optional header field: schema 2.2, a section in `docs/raw-format.md`, and the
-  README's release steps changed with it.
+  changes, as an optional header field: part of schema 3.0 if chosen before that is built (see "Move
+  the raw format to schema 3.0"), a section in `docs/raw-format.md`, and the README's release steps
+  changed with it.
 - **Move `app/version.txt` on straight after each release.** It makes a released version's name
   mean that release only, but two builds between releases still read the same; and a device on
   such a build refuses a later patch release of the older line, whose version code is lower.
@@ -280,26 +286,29 @@ as it is (`docs/wont-fix.md`). Still open:
 
 Done when each is settled, and the top bar has been seen with the beep failing.
 
-## Decide whether to accept decision 0064 on dropouts
+## See dropouts counted and said stream by stream on the test phone
 
-Decision `0064` is Proposed, settled without the owner at the owner's request. Built on it and seen
-on an emulator only (`docs/spec.md` 0.13 items 49 and 50): the gap count is the recording's dropouts,
-each loss of the connection or a stream counted once as it begins, across every segment and without
-the interruptions, and a recording says what its dropouts lost. Left to the owner, in its Open
-section:
+Decision `0064` makes the count the recording's dropouts, and decision `0078` settles what it left
+open: a minute without any one stream is said in the heard notice, naming it, and shown on the
+monitor, Main's card and the notification; the wait for a stream's first frame counts in full as a
+dropout once it passes a minute, after Start as after a resume, and an interruption ends at the
+resumed segment's start again; a silence that ends by itself does not count. Seen in tests only.
 
-- **The words** "Dropouts" and "dropped out 2 times".
-- **Whether a silence that ends by itself** (`stream_silent` to `stream_heard`) counts as time not
-  recorded. Decision `0028` says it is not a gap.
-- **Whether the wait for a recording's first frame after Start** counts as time not recorded, as it
-  now does after a resume (0.13 item 51).
-- **Whether a stream that never delivers in a segment while another does** counts: a resumed segment
-  whose heart rate comes back but whose ECG stays unavailable for hours says an interruption of a
-  few seconds and no dropout.
+On the test phone on 2026-12-08, before `0078`, Bluetooth switched off during a recording showed one
+dropout on the monitor and "dropped out 1 time, 2 minutes 28 seconds not recorded" on Main's row,
+and the timeline's gap grew (`docs/observations/the-0.13-build-on-the-test-phone.md`). Still to see
+there:
 
-Still to see on the test phone: Bluetooth switched off during a recording, and a resume, each on the
-monitor's count, the notification, Main's card and row, and the recording's page. Done when the
-owner has accepted `0064` or chosen otherwise, and each has been seen there.
+- **The H10 asleep at Start for over a minute**: one dropout from the start, counted at the minute,
+  on the monitor's count, the notification, Main's card and row, the recording's page and the
+  timeline.
+- **A resume**: an interruption of about a second on Main's row, where 0.13 counted the wait for the
+  first frame too (8 s on 2026-12-08).
+- **A stream missing while the others come**, if one can be made to: the notice naming it, and the
+  monitor, Main's card and the notification saying which.
+- **The recording's page** with dropouts.
+
+Done when each has been seen there, and the words for a missing stream judged (`0078`, "Open").
 
 ## Close the smaller faults left in counting dropouts and in the bin
 
