@@ -304,24 +304,6 @@ Each read from the code on 2026-12-05, not seen; none loses or misreports a reco
 
 Done when each is fixed or shown not to matter.
 
-## Decide how the monitor shows an interruption between segments in the past
-
-Playing a finished recording, or the running one's past, through the time between two of its
-segments, the waveform rows go blank as it passes (decision `0053`) and the timeline draws a gap there
-(decision `0077`), but the top bar's connection icon shows the earlier segment's last state, as the
-connection is the playhead's (decision `0062`), and the waveform readout gives only a time there,
-not "gap". Setting the connection to unknown would show "Waiting for the sensor" in amber, which is
-wrong for a recording that is over, so an interruption needs a wording, an icon and a colour of its
-own. The options:
-
-- **A connection state of its own**, such as "Not recording" or "Interrupted", with an icon and a
-  colour chosen under decision `0043`, where amber is for warnings and faults.
-- **No connection icon at all** over an interruption.
-- **The last state, greyed out.**
-
-Under any of these, the waveform readout would say "gap" over the interruption, as the heart-rate
-row does. Done when the owner has chosen and it is built.
-
 ## Confirm the `SessionStart` hook in a fresh Claude Code session
 
 It can only fire at session start, so it has not been observed working. Run
