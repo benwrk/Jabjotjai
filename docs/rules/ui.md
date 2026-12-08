@@ -42,7 +42,7 @@ physiological interval keeps its clinical unit, as an RR interval keeps ms.
 at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:1 for large text and
 icons), and what a screen reader would misread gets a spoken form. Trying a screen with TalkBack is
 not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud (the
-owner, 2026-12-08).
+owner's choice).
 
 **Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
 while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as

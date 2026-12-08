@@ -85,15 +85,15 @@ Write it when the decision is made, not at the end of the task.
 
 ## Edit an entry, or keep it and write a new one
 
-The owner's rule, 2026-12-01: false information is corrected, a changed decision is a new entry.
+The owner's rule: false information is corrected, a changed decision is a new entry.
 
 **An entry not yet pushed is a draft: edit it.** Fold a later change into it rather than write a
 second entry against it.
 
 **Correct a fact that was wrong in the entry itself**, pushed or not, and say so under its header
-in one dated line: what was wrong, what is right, and the source, such as `Corrected 2026-12-01:
-a transfer is limited to 2 GB, not unlimited (developer.android.com/…, read 2026-12-01).` Anyone
-who read the entry before then sees that it changed, and git keeps the old wording. If the right
+in one line: what was wrong, what is right, and the source, such as `Corrected: a transfer is
+limited to 2 GB, not unlimited (developer.android.com/…, read 2026-12-01).` Anyone who read the
+entry before sees that it changed, and git keeps the old wording and when it changed. If the right
 fact would have changed what was decided, it is not only a correction: write a new entry as well.
 
 **When the decision itself changes, keep the entry and write a new one**: reversed or replaced

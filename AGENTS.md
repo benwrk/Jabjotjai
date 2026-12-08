@@ -167,6 +167,9 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
 - **No internal planning shorthand**: no task or phase identifiers, no bare issue references.
   Explain the actual reason in place.
 - **No editorialising in comments.** State what the code does and why, plainly.
+- **No date that only says when something was written or decided**: git keeps that, and a
+  decision's frontmatter has its own. Date evidence only: when a source was read, in a receipt,
+  and when something was seen, in an observation or a finding.
 - **Nothing personal or machine-specific**: no personal names, no credentials, no absolute paths
   from anyone's machine, no chat-transcript voice, and no real sensor's id or Bluetooth address:
   write `A1B2C3D4` and `00:11:22:33:44:55`. The copyright line in `LICENSE`, the credit
