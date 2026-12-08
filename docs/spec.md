@@ -969,6 +969,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     contact since item 55.)
 43. **A finished recording plays to a second past its last line**, so the waveforms, drawn a second
     behind the playhead, show the last second it holds. Its timeline and its length run to there.
+    (Its timeline and its length stop at its last line, as Main's length does, since item 69.)
 44. **The viewer's bar and the heart-rate and RR rows say how many lines of a recording could not be
     read**, since storage could leave one damaged. They say it beside the parts that could not be
     read, so a blank such a line leaves never passes for samples the sensor did not send. Each such
@@ -1202,6 +1203,13 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     with the beep not set to go on in the background, the beep is heard only once a monitor or the
     viewer is on screen, as when unmuted there. Seen in tests on the JVM and on an API 37 emulator; not
     yet on the test phone.
+69. **A finished recording's length in the viewer counts to its last line, as Main's does**, in place
+    of item 43's a second past it, where the viewer said a second more than the recording's row and page.
+    The playback bar's line ends at the last line, and neither the playhead's time nor the length under
+    it, written or heard, passes the recording's length. It still plays a second past its last line, so
+    the waveforms show the last second it holds: for that second the knob stays at the line's end and
+    the time at the length, and the line's very end, dragged or set by a screen reader, goes to where
+    playing ends.
 
 ## Later
 
