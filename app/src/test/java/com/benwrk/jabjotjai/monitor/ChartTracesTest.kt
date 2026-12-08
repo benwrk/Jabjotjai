@@ -100,10 +100,12 @@ class ChartTracesTest {
         val s = 1_000_000_000L
         assertEquals(40 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 2), ChartTrace(ACC_X, speed = SweepSpeed.MM_6_25))).shownNs)
         assertEquals(30 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 3), ChartTrace(HR))).shownNs)
-        // Never less than the vitals and the automatic scales need.
-        assertEquals(10 * s, ChartHistory.of(listOf(ChartTrace(ECG, speed = SweepSpeed.MM_50))).shownNs)
-        assertEquals(10 * s, ChartHistory.of(listOf(ChartTrace(RR))).shownNs)
-        assertEquals(true, 10 * s >= AutoScale.LOOKBACK_NS)
+        // Never less than the vitals and the automatic scales need: since an automatic scale looks back
+        // over the last 8 s as they stood at each of the last 8 s, 17 s, where 10 s did for the last 8 s alone.
+        assertEquals(17 * s, ChartHistory.of(listOf(ChartTrace(ECG, speed = SweepSpeed.MM_50))).shownNs)
+        assertEquals(17 * s, ChartHistory.of(listOf(ChartTrace(RR))).shownNs)
+        assertEquals(20 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 2))).shownNs)
+        assertEquals(true, 17 * s > AutoScale.HISTORY_NS)
     }
 
     /** The live waveforms are read from that many bytes before the end of the file, so a slow sweep fills at once. */

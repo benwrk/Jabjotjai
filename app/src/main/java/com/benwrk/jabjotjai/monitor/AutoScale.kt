@@ -12,42 +12,36 @@ import kotlin.math.abs
  * down as soon as the trace would not fit, and steps up only once a larger step has fitted for
  * [RAISE_AFTER_NS], so the trace does not pump with every beat.
  *
- * Pure apart from its own state, and not thread-safe.
+ * The step follows from the samples alone, timed by the sensor's clock: the last [LOOKBACK_NS] as
+ * they stood at each second of the last [RAISE_AFTER_NS] (see [recentRanges]). So a moment is drawn at
+ * the same step whether the screen watched it arrive, played it back at another speed or jumped to
+ * it, and a gap, which brings no samples, cannot change it. Timed by the screen's clock, the hold ran
+ * on through a gap at live with no samples to judge, so a step that had fitted only the last second
+ * before the gap was taken partway through it. The bins are the sensor clock's whole seconds, so a
+ * bin once past never changes: measured back from the newest sample instead, every bin moved with
+ * each frame, and the step went up and down with them.
+ *
+ * Only where the band sits keeps a state of its own (see [update]). Not thread-safe.
  */
 class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(ladder.standardIndex, centre = 0)) {
 
     var scale: BandScale = initial
         private set
 
-    private var largerFitsSinceNs: Long? = null
-
     /**
      * @param traces the band's traces, all drawn at one scale
      * @param bandMm the band's height on the screen
-     * @param nowNs any monotonic clock, used only to time how long a larger step has fitted
      */
-    fun update(traces: List<TraceSnapshot>, bandMm: Float, nowNs: Long): BandScale {
+    fun update(traces: List<TraceSnapshot>, bandMm: Float): BandScale {
         if (bandMm <= 0f) return scale
-        val range = robustRange(traces) ?: return scale
-        val span = maxOf(range.last - range.first, ladder.minSpanSamples)
-        val fitting = ladder.largestFitting(span, bandMm * FILL)
-
-        var index = scale.index
-        when {
-            fitting < index -> {
-                index = fitting
-                largerFitsSinceNs = null
-            }
-
-            fitting > index -> {
-                val since = largerFitsSinceNs ?: nowNs.also { largerFitsSinceNs = it }
-                if (nowNs - since >= RAISE_AFTER_NS) {
-                    index = fitting
-                    largerFitsSinceNs = null
-                }
-            }
-
-            else -> largerFitsSinceNs = null
+        val ranges = recentRanges(traces)
+        val range = ranges.first() ?: return scale
+        // The smallest step any of them needs: a larger one is taken only once it has fitted every one.
+        // One with no samples, as in the first seconds of a trace or after a gap of more than
+        // LOOKBACK_NS, says nothing about a larger step, so it allows the standard one, as a fixed scale
+        // starts at, and no more.
+        val index = ranges.minOf { window ->
+            window?.let { ladder.largestFitting(maxOf(it.last - it.first, ladder.minSpanSamples), bandMm * FILL) } ?: ladder.standardIndex
         }
 
         // Moving the band only when the trace has drifted noticeably keeps it still at rest. With
@@ -66,6 +60,9 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
         const val OUTLIER_BINS: Int = 2
         const val RAISE_AFTER_NS: Long = 8_000_000_000L
 
+        /** How far back from the newest sample the scale looks: what [recentRanges] reads. */
+        const val HISTORY_NS: Long = LOOKBACK_NS + RAISE_AFTER_NS
+
         /** The share of the band's height the trace may fill. */
         const val FILL: Float = 0.8f
 
@@ -73,28 +70,46 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
         const val RECENTRE_FRACTION: Float = 0.1f
 
         /**
-         * The lowest and highest value of the last [LOOKBACK_NS] of [traces], each measured back
-         * from its own newest sample, after setting aside the [OUTLIER_BINS] bins with the most
-         * extreme values at each end. Null if there are no samples.
+         * The lowest and highest value of [traces] in the last [LOOKBACK_NS] of whole seconds of the
+         * sensor's clock, up to the one their newest sample is in, after setting aside the
+         * [OUTLIER_BINS] seconds with the most extreme values at each end. Null if there are no samples.
          */
-        fun robustRange(traces: List<TraceSnapshot>): IntRange? {
-            val bins = (LOOKBACK_NS / BIN_NS).toInt()
+        fun robustRange(traces: List<TraceSnapshot>): IntRange? = recentRanges(traces).first()
+
+        /**
+         * The range [robustRange] gives of [traces] as they stood in the second their newest sample is
+         * in and in each of the seconds before it, up to [RAISE_AFTER_NS] before, newest first. Null for
+         * one with no samples, as within a gap or before the trace starts; the first is null only where
+         * there are no samples at all.
+         */
+        internal fun recentRanges(traces: List<TraceSnapshot>): List<IntRange?> {
+            val bins = (HISTORY_NS / BIN_NS).toInt()
+            val window = (LOOKBACK_NS / BIN_NS).toInt()
+            val ranges = (RAISE_AFTER_NS / BIN_NS).toInt() + 1
+            // The sensor clock's second the newest sample of any trace is in; floorDiv rounds down
+            // before the clock's start as well, so every second is a bin of its own.
+            val newestSecond = traces.filter { it.size > 0 }.maxOfOrNull { Math.floorDiv(it.tNs[it.size - 1], BIN_NS) }
+                ?: return List(ranges) { null }
+            // By how many seconds each is before the newest.
             val lows = IntArray(bins) { Int.MAX_VALUE }
             val highs = IntArray(bins) { Int.MIN_VALUE }
             for (trace in traces) {
-                if (trace.size == 0) continue
-                val newest = trace.tNs[trace.size - 1]
                 for (i in trace.size - 1 downTo 0) {
-                    val age = newest - trace.tNs[i]
-                    if (age >= LOOKBACK_NS) break
-                    val bin = (age / BIN_NS).toInt()
+                    val back = newestSecond - Math.floorDiv(trace.tNs[i], BIN_NS)
+                    if (back >= bins) break
+                    val bin = back.toInt()
                     val value = trace.values[i]
                     if (value < lows[bin]) lows[bin] = value
                     if (value > highs[bin]) highs[bin] = value
                 }
             }
-            val filledLows = lows.filter { it != Int.MAX_VALUE }.sorted()
-            val filledHighs = highs.filter { it != Int.MIN_VALUE }.sortedDescending()
+            return (0 until ranges).map { back -> robustRange(lows, highs, back until back + window) }
+        }
+
+        /** The range of the bins [window] of [lows] and [highs], as [robustRange] sets outliers aside; null where none holds a sample. */
+        private fun robustRange(lows: IntArray, highs: IntArray, window: IntRange): IntRange? {
+            val filledLows = window.map { lows[it] }.filter { it != Int.MAX_VALUE }.sorted()
+            val filledHighs = window.map { highs[it] }.filter { it != Int.MIN_VALUE }.sortedDescending()
             if (filledLows.isEmpty()) return null
             // Never set aside more than a minority of the bins, as there are few just after a start.
             val skip = minOf(OUTLIER_BINS, (filledLows.size - 1) / 2)

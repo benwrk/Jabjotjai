@@ -327,16 +327,17 @@ The other mechanism this entry used to track, the path-scoped pointer, was seen 
 2026-11-27: writing a file under `docs/decisions/` brought the pointer from
 `.claude/rules/decisions.md` into the session (decision `0001`).
 
-## Find why the ECG's gain changes within a gap at live but not when it is replayed
+## See a gap drawn at one ECG gain on the test phone, at live and replayed
 
 Seen on the test phone with the 0.13 build: at live, about 7 s into a gap, the ECG row's automatic
 gain went from ×0.25 to ×0.5, and the trace already drawn before the gap was drawn again at double
-the height. Replaying the same gap, the gain did not change. The same moment should be drawn at the
-same gain, live or replayed. Mechanism unconfirmed. A lead, not a finding: `AutoScale` takes a larger
-step once one has fitted for 8 s (`RAISE_AFTER_NS`), judged from the last 8 s of samples by each
-trace's own newest, and is updated by the screen's own clock, so what it is given during a gap may
-differ between a trace that stops growing at live and one read up to a playhead. Done when the cause
-is known and a gap is drawn at the same gain at live and replayed, with a test.
+the height; replaying the same gap, the gain did not change. The likeliest cause, from the raw file:
+the 8 s a larger step had to fit before it was taken were timed by the screen's clock, which ran on
+through the gap with no samples to judge. The gain now follows from the samples received by the
+moment shown alone (decision `0107`, `docs/spec.md` 0.13 item 77), seen in tests only. Still open: in
+the running recording's past the REPLAY banner takes height from the rows, so a moment near a step's
+edge is drawn a step lower than at live (`0107`, "Open"). Done when a gap has been watched at live
+and replayed on the test phone without the gain changing within it.
 
 ## Find why the first ECG after a reconnection starts far above the baseline
 

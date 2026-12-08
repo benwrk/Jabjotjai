@@ -183,8 +183,12 @@ data class ChartHistory(val keepNs: Long, val shownNs: Long) {
         /** More than a segment's file takes: the reference recordings take up to 10.5 kB a second. */
         const val MOST_BYTES_PER_SECOND = 12_000L
 
-        /** Read however little the traces show, since the vitals and the automatic scales are read from it too. */
-        const val LEAST_SHOWN_NS = 10_000_000_000L
+        /**
+         * Read however little the traces show, since the vitals and the automatic scales are read from
+         * it too: all that an automatic scale judges from (see [AutoScale.recentRanges]), with a second
+         * to spare for when frames arrive, so a moment dragged to is drawn at the step it has when played.
+         */
+        const val LEAST_SHOWN_NS = AutoScale.HISTORY_NS + AutoScale.BIN_NS
 
         /**
          * What [traces] need: a sweep of [MonitorModel.DEFAULT_KEEP_NS] for each row of the waveform

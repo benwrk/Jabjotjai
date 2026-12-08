@@ -2,7 +2,6 @@ package com.benwrk.jabjotjai.ui.monitor
 
 import android.app.Activity
 import android.content.ContextWrapper
-import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -116,13 +116,8 @@ import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
-import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
-
-/** How often an automatic scale looks at its trace again. */
-private const val AUTO_SCALE_TICK_MS = 250L
 
 /**
  * The live monitor, laid out like a bedside patient monitor: waveforms sweeping on black, with the
@@ -882,9 +877,9 @@ internal fun pulseRoom(height: Float, labelBottom: Float, gap: Float): ClosedFlo
 
 /**
  * A waveform trace's scale on [ladder]: fixed at a [TraceScale.Step] around zero, or chosen by
- * [AutoScale] from the trace's recent [traces] to fit a row [bandMm] tall. Saved across the activity
- * being recreated, such as on rotation, so an automatic scale does not start over. Auto scaling runs
- * only while the screen is showing.
+ * [AutoScale] from the trace's recent [traces] to fit a row [bandMm] tall, worked out again whenever
+ * either changes. Saved across the activity being recreated, such as on rotation, so where the band
+ * sits does not start over. Auto scaling runs only while the screen is showing.
  */
 @Composable
 private fun rememberBandScale(
@@ -905,10 +900,10 @@ private fun rememberBandScale(
         }
         val autoScale = AutoScale(ladder, initial = scale.value)
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                scale.value = autoScale.update(traces(snapshot.value), bandMm(), SystemClock.elapsedRealtimeNanos())
-                delay(AUTO_SCALE_TICK_MS.milliseconds)
-            }
+            // snapshotFlow runs the block again whenever a state it read changes, here the samples read
+            // and the row's height, and skips results equal to the last. The step follows from those
+            // alone (see AutoScale), so the moment shown is drawn at it as soon as it is read.
+            snapshotFlow { traces(snapshot.value) to bandMm() }.collect { (lines, mm) -> scale.value = autoScale.update(lines, mm) }
         }
     }
     return scale

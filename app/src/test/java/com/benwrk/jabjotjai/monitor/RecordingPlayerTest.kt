@@ -594,10 +594,11 @@ class RecordingPlayerTest {
         settle()
         assertEquals("a sweep at the slowest speed", 310, player.ecgFromS())
 
-        // At 25 mm/s a drag reads the 10 s a sweep shows, and at 6.25 mm/s the 40 s it does.
+        // At 25 mm/s a drag reads the 17 s an automatic scale judges from, more than the 10 s a sweep
+        // shows, and at 6.25 mm/s the 40 s it shows.
         player.scrub(300 * s)
         settle()
-        assertEquals(290, player.ecgFromS())
+        assertEquals(283, player.ecgFromS())
         player.endScrub(300 * s)
         history.value = ChartHistory.of(listOf(ChartTrace(TraceSignal.ECG, speed = SweepSpeed.MM_6_25)))
         player.scrub(301 * s)

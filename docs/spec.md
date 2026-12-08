@@ -1217,3 +1217,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     (decision `0098`), in place of item 63's 10 minutes: 5, 10, 20 and 40 s, then a minute each time.
     A stream that can come back is back within a minute of when it could; one that fails on every
     connection costs the others a few seconds a minute.
+77. **A waveform's automatic gain follows from the samples received by the moment shown alone**
+    (decision `0107`), in place of 0.1 item 2's last few seconds as the screen watched them: it steps
+    down at once, and up only once a larger step has fitted the last 8 s as they stood at each of the
+    last 8 seconds, by the sensor's clock, and no further than the standard step until a trace has
+    that long behind it. A moment is drawn at the same gain at live, played back at any speed and
+    jumped or dragged to, in rows of the same height, and a gap no longer changes it, where at live the
+    test phone drew one again at twice the gain 7 s into it. Seen in tests on the JVM; not yet on the
+    test phone.
