@@ -254,19 +254,6 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Decide whether to accept decision 0061 on Bluetooth that is off
-
-Decision `0061` is Proposed and amends `0052`. Built on it and seen on an emulator only
-(`docs/spec.md` 0.13 item 32): New recording, and Resume on Main or in a notice, ask the operating
-system to turn Bluetooth on when it is off. The options:
-
-- **Accept it**: the recording starts whatever the request's answer, refusal included, and says
-  while it waits that Bluetooth is off.
-- **Start nothing when the request is refused or dismissed**, which Android reports alike
-  (`RESULT_CANCELED`), so a dismissal by mistake would refuse the start too.
-
-Done when the owner has chosen, and `0061` says Accepted or a new entry replaces it.
-
 ## Decide whether to accept decisions 0065 to 0068 on the notification, the beep's words and the debug APK
 
 Each is Proposed. What rests on them, built, and seen in tests or on an emulator only:

@@ -1,7 +1,7 @@
 ---
 number: 0061
 title: 'Bluetooth off is asked to be turned on before a recording, and said while one waits'
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-05
