@@ -10,6 +10,7 @@ date: 2026-12-08
 # 0080 — A missing stream is got back by connecting the sensor again, not by starting it again on the same connection
 
 Amends: `0057`
+Amended by: `0098`
 
 ## Context
 

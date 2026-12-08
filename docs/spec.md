@@ -1143,6 +1143,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     and motion found unavailable (item 5). A silent stream that delivers again during the pause keeps
     the connection. The missing stream and the disconnection that follows are one dropout. Tested
     against the SDK's own connection handling and with the fake sensor; not yet seen on a phone.
+    (The pauses stop growing at a minute since item 70.)
 64. **A recording that a failed write or sync ended is said the same way everywhere, and waits for
     space before it can be resumed** (decision `0081`). It is still offered and never resumes by itself
     (item 13), since a full device would fill again at once.
@@ -1209,6 +1210,10 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     the waveforms show the last second it holds: for that second the knob stays at the line's end and
     the time at the length, and the line's very end, dragged or set by a screen reader, goes to where
     playing ends.
+70. **The pause before connecting the sensor again for a missing stream grows to a minute at most**
+    (decision `0098`), in place of item 63's 10 minutes: 5, 10, 20 and 40 s, then a minute each time.
+    A stream that can come back is back within a minute of when it could; one that fails on every
+    connection costs the others a few seconds a minute.
 
 ## Later
 

@@ -241,9 +241,8 @@ class PolarH10Link(
         // again must deliver after this to count as back.
         for (stream in missing) missingSinceNs[stream] = nowNs
         if (!connected || reconnecting?.isActive == true) return
-        val firstPauseMs = reconnectPauses.next(connectedForNs = nowNs - connectedNs)
+        val pauseMs = reconnectPauses.next(connectedForNs = nowNs - connectedNs)
         reconnecting = scope.launch {
-            var pauseMs = firstPauseMs
             while (true) {
                 delay(pauseMs.milliseconds)
                 if (!stillMissing()) {
@@ -255,8 +254,9 @@ class PolarH10Link(
                 // and the streams that fail meanwhile are not recorded as failing (see [startStream]).
                 connected = false
                 disconnect()
-                // Again only if the disconnection is never reported, which would cancel this.
-                pauseMs = reconnectPauses.next(connectedForNs = 0)
+                // Again, after the same pause, only if the disconnection is never reported, which would
+                // cancel this. The next pause is taken only for the next disconnection the link makes: taken
+                // here, as each disconnection is asked for, the pauses grew four times each time.
             }
         }
     }

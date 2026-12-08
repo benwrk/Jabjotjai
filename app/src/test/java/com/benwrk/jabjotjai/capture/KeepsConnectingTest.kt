@@ -207,11 +207,9 @@ class KeepsConnectingTest {
         val sensor = sensor()
         sensor.streamingUnavailableOnEveryConnection = true
         val recording = connectedRecording(sensor)
-        pass(THREE_MINUTES_MS)
-        val connections = recording.count(RawEvents.CONNECTED)
-        // Disconnected 5, 10, 20, 40 and 80 s after connecting: six connections in three minutes, where
-        // a pause that did not grow would make about eighteen.
-        assertTrue("$connections connections in three minutes: ${recording.told()}", connections in 4..8)
+        // The five pauses take 135 s, and each connection a few seconds more.
+        pass(FOUR_MINUTES_MS)
+        recording.assertDisconnectedAfterThePauses()
         recording.stop()
     }
 
@@ -225,11 +223,9 @@ class KeepsConnectingTest {
         val sensor = sensor()
         sensor.heartRateFailsOnEveryConnection = true
         val recording = connectedRecording(sensor)
-        pass(THREE_MINUTES_MS)
+        pass(FOUR_MINUTES_MS)
+        recording.assertDisconnectedAfterThePauses()
         val connections = recording.count(RawEvents.CONNECTED)
-        // As for streaming found unavailable above: disconnected 5, 10, 20, 40 and 80 s after the
-        // failure, where a pause that did not grow would make about eighteen connections.
-        assertTrue("$connections connections in three minutes: ${recording.told()}", connections in 4..8)
         // The last may not have been followed by its connection yet.
         val disconnects = sensor.disconnects.get()
         assertTrue("the link disconnected $disconnects times for $connections connections", disconnects in connections - 1..connections)
@@ -278,6 +274,26 @@ class KeepsConnectingTest {
             .mapNotNull { ((RawCodec.decode(it) as? RawLine.Record)?.record as? EventRecord)?.event }
 
         fun count(event: String): Int = events().count { it == event }
+
+        /**
+         * Each connection is ended by the link 5, 10, 20, 40 and then 60 s after it came up (decision
+         * `0098`), give or take the moment the stream fails in it: pauses that grew four times each time,
+         * 5, 20 and 60 s, or that did not grow, fail this.
+         */
+        fun assertDisconnectedAfterThePauses() {
+            val timed = file.readLines().filter { it.isNotBlank() }.mapNotNull { (RawCodec.decode(it) as? RawLine.Record)?.record as? EventRecord }
+            val lasted = timed.withIndex().filter { it.value.event == RawEvents.CONNECTED }.mapNotNull { (i, connected) ->
+                timed.drop(i + 1).firstOrNull { it.event == RawEvents.DISCONNECTED }?.let { (it.monoNs - connected.monoNs) / 1_000_000 }
+            }
+            val pauses = listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
+            assertTrue("${lasted.size} connections ended in four minutes, lasting $lasted ms: ${told()}", lasted.size >= pauses.size)
+            for ((pauseMs, lastedMs) in pauses.zip(lasted)) {
+                assertTrue(
+                    "connections lasted $lasted ms, where each should last its pause, $pauses, and at most 3 s more",
+                    lastedMs in pauseMs..pauseMs + 3_000,
+                )
+            }
+        }
 
         fun told(): String =
             "the SDK's session is ${sensor.session.sessionState}, it was asked to connect ${sensor.asked.get()} time(s), and the file has ${events()}"
@@ -509,6 +525,7 @@ class KeepsConnectingTest {
     private companion object {
         const val SPEED = 50L
         const val THREE_MINUTES_MS = 3 * 60_000L
+        const val FOUR_MINUTES_MS = 4 * 60_000L
 
         /**
          * How soon after the SDK closes its session the app must ask again: the app's 1 s, with room for

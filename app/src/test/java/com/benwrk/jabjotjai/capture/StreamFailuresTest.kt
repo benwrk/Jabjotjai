@@ -90,12 +90,13 @@ class StreamFailuresTest {
         assertEquals(emptyList<String>(), told)
     }
 
+    /** Up to a minute, where decision `0080` had them grow to 10 minutes, as decision `0098` changed it. */
     @Test
     fun thePausesBeforeConnectingAgainDoubleUpToTheLongest() {
         val pauses = ReconnectPauses()
         assertEquals(
-            listOf(5_000L, 10_000L, 20_000L, 40_000L, 80_000L, 160_000L, 320_000L, 600_000L, 600_000L),
-            List(9) { pauses.next(connectedForNs = 2_000_000_000L) },
+            listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L),
+            List(6) { pauses.next(connectedForNs = 2_000_000_000L) },
         )
     }
 

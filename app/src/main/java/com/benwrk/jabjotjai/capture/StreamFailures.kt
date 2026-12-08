@@ -56,10 +56,10 @@ internal suspend fun collectUntilMissing(attempt: suspend () -> Unit, onMissing:
 internal const val ENDED_WITHOUT_ERROR = "the stream ended without an error"
 
 /**
- * The pauses before each disconnection the link makes to get missing streams back (decision `0080`):
- * [FIRST_MS] at first, then twice the last each time, up to [LONGEST_MS], since each disconnection
- * costs every other stream a few seconds. A stream that goes missing [SETTLED_NS] or more into a
- * connection starts them again from the first: that connection kept its streams for a while.
+ * The pauses before each disconnection the link makes to get missing streams back (decisions `0080`,
+ * `0098`): [FIRST_MS] at first, then twice the last each time, up to [LONGEST_MS], since each
+ * disconnection costs every other stream a few seconds. A stream that goes missing [SETTLED_NS] or
+ * more into a connection starts them again from the first: that connection kept its streams for a while.
  */
 internal class ReconnectPauses {
     private var nextMs = FIRST_MS
@@ -77,7 +77,9 @@ internal class ReconnectPauses {
          * looks to find streaming available, as it did within 1.5 s of every connection in `raw-reference`.
          */
         const val FIRST_MS = 5_000L
-        const val LONGEST_MS = 10 * 60_000L
+
+        /** A stream that can come back is back within a minute of when it could (decision `0098`). */
+        const val LONGEST_MS = 60_000L
         const val SETTLED_NS = 60_000_000_000L
     }
 }
