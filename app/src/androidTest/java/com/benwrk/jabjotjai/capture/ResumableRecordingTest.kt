@@ -123,7 +123,9 @@ class ResumableRecordingTest {
         await("the first notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
         context.startService(Intent(context, CaptureService::class.java))
         await("a notice that it stopped") { stoppedNotices().singleOrNull() }
-        assertEquals(true, RunningCaptureStore.load(context)?.stopSaid)
+        // The service posts the notice, then marks the stop said (`CaptureService.resumeAfterRestart`),
+        // so the notice can be listed a moment before the mark is saved: on CI's API 36 emulator it was.
+        await("the stop to be marked said") { true.takeIf { RunningCaptureStore.load(context)?.stopSaid == true } }
 
         // As the user's swipe takes it away.
         StoppedNotification.cancel(context)
