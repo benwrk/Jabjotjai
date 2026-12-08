@@ -238,15 +238,16 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 2026-12-05. Still open:
 
 - **Seen on the test phone**: the H10 asleep from the start of a recording, and the strap taken off
-  during one, each until the notice 5 minutes later.
+  during one, each until the notice a minute later (`docs/spec.md` 0.13 item 54, decision `0071`).
 - **Seen on the test phone with the device's Bluetooth off**: the request to turn Bluetooth on
-  before New recording, and the card, the monitor, the notification and the 5-minute notice while it
-  is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only. Main's card
-  after Bluetooth comes back on was not looked at there either.
-- **The 5-minute notice keeps the cause it was posted with**: switching Bluetooth on (or off) while
-  it shows leaves it saying the old cause until something is received, as it already does for
-  whether the sensor is connected. Saying the new cause in place would need the notice posted again
-  with `setOnlyAlertOnce`, and only while it is still shown.
+  before New recording, and the card, the monitor, the notification and the notice after a minute
+  while it is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only.
+  Main's card after Bluetooth comes back on was not looked at there either. The notice was seen on
+  the test phone on 2026-12-08, while it still came after 5 minutes (decision `0071`).
+- **The notice that nothing is received keeps the cause it was posted with**: switching Bluetooth on
+  (or off) while it shows leaves it saying the old cause until something is received, as it already
+  does for whether the sensor is connected. Saying the new cause in place would need the notice
+  posted again with `setOnlyAlertOnce`, and only while it is still shown.
 - **Main's "You won't be told if a recording stops"**, shown while notices are off, does not say
   that the notice that nothing is received is lost too.
 
