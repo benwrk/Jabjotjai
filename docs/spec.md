@@ -300,8 +300,8 @@ it on an emulator (Android 37) too, except:
    "11 short recordings", which opens to list them; none is left out (replaced by 0.9 item 5).
    Recorded data that cannot be read is said to be so under the list, and the files it is in are
    named only once that is tapped. Files are never otherwise shown in the list (decision `0022`).
-   (The time not recorded runs to the resumed segment's first frame since 0.13 item 51, and a row
-   says its dropouts too since 0.13 item 50.)
+   (A row says its dropouts too since 0.13 item 50, and a resumed segment's wait for its sensor
+   counts among them once it has lasted a minute since 0.13 item 59.)
 5. **While a recording runs, the app opens on the monitor**, as before, and Back goes to Main, where
    the running recording is a row at the top that opens the monitor again. The other recordings
    stay listed and can be opened while it runs. (Opening on the monitor replaced by 0.11 item 1.)
@@ -759,9 +759,7 @@ device:
 
 Built and not yet released; much of it was tried on the test phone on 2026-12-08
 (`docs/observations/the-0.13-build-on-the-test-phone.md`). An item that says no more about where it
-was seen was seen in tests, on the JVM or on an emulator (API 37). Items 23, 24 and 28 rest on
-decision `0054`; item 46 on decision `0062`; items 47 and 48 on decision `0063`; and items 49 and 50
-on decision `0064`, all still Proposed (`docs/backlog.md`).
+was seen was seen in tests, on the JVM or on an emulator (API 37).
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
@@ -774,8 +772,9 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
    The notice goes once something is received or the recording ends. The recording is never stopped
    by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone. (With the
    device's Bluetooth off, each says so instead since item 32; the notice comes after a minute, in
-   place of 5 minutes, since item 54; and a minute without skin contact is said too since item 55,
-   since a sensor off the skin goes on sending.)
+   place of 5 minutes, since item 54; a minute without skin contact is said too since item 55,
+   since a sensor off the skin goes on sending; and a minute without any one stream since item 59,
+   naming it.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -845,14 +844,16 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     drawn beside another's.
 19. **A waveform row moves on through a gap** (decision `0053`). While nothing arrives, its cursor
     goes on at the pace of the device's clock, so a gap is drawn as blank as it is long, at live and
-    in the past. A row that has had nothing for as long as it shows is empty.
+    in the past. A row that has had nothing for as long as it shows is empty. Seen on the test phone,
+    at live and in the past.
 20. **The past reads the same however the playhead got there.** The gap count, the connection and
     the sensor's battery are a segment's own, whether the playhead played into it from the segment
     before or jumped to it. (The gap count is the recording's dropouts up to the playhead, earlier
     segments included, since item 49.)
 21. **Opening the monitor draws what the traces show first.** It then reads back as far as the
     slowest speed would show for the trace of the most rows, so slowing a trace or folding it across
-    more rows fills it at once, at live, in the past and while dragging.
+    more rows fills it at once, at live, in the past and while dragging. On the test phone a trace of
+    five rows drew in full within 0.5 s of the monitor opening.
 22. **Nothing is read for the monitor while it is not on screen**, behind Main or with the app in
     the background: not the recording, and not the device's battery and clock for its top bar. The
     one exception is the running recording's past played at 2× or slower with the beep set to sound
@@ -864,8 +865,10 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     target each share one with a neighbour, under one tip that names each on its own line: the
     sensor and its connection; the device's clock and battery; skin contact and the gap count; the
     sensor's battery and the last RR interval; heart rate and the beat heart (decision `0054`). The
-    top bar takes as many rows as it needs, up to four. (The device's clock and battery each have a
-    target of their own since item 46, and the gap count is the recording's dropouts since item 49.)
+    top bar takes as many rows as it needs, up to four. On the test phone every control on the live
+    monitor's and the viewer's bars measured at least 48 by 48 dp, held upright and on its side, at
+    text sizes 1.0 and 2.0 (uiautomator). (The device's clock and battery each have a target of their
+    own since item 46, and the gap count is the recording's dropouts since item 49.)
 24. **Nothing on the monitor is cut off or overlaps at any text size.**
     - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
     - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
@@ -964,19 +967,23 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     the rest. The viewer has no banner and keeps its colours, and its clock always gives the moment
     shown. (This replaces in part 0.2 item 3, which left the connection and the clock at now; 0.3
     item 8, which put the device's battery beside its clock; and item 23's shared target of the
-    device's clock and battery, which now have a target each.)
+    device's clock and battery, which now have a target each. The banner reads only REPLAY and Go to
+    live since item 57.)
 47. **The timeline breaks at every gap** (decision `0063`): between segments, across a part that
     could not be read, and across every dropout, one still under way included, each break at least
     3 dp wide so that a dropout of seconds in a night still shows. The second a finished recording
     plays on past its last line (item 43) is not a gap. A screen reader hears "in a gap" after where
-    the knob is, when it is in one. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+    the knob is, when it is in one. Seen on an emulator (API 37) on 2026-12-05, and on the test phone
+    on 2026-12-08. (A gap is a thin dim grey stretch of the line, in place of a break, since item 58;
+    and a wait for a stream's first frame of over a minute is a gap too since item 59.)
 48. **Scrubbing is finer as the finger moves up from the timeline** (decision `0063`), as in Apple's
     iPod app on the iPhone: within 50 dp of the line the knob is under the finger, and in each 50 dp
     band above it moves a half, a quarter and an eighth as far as the finger. While dragging, a tip
     above the finger says the speed in words and, below the finest, that sliding up makes it finer.
     Coming back down brings the knob back under the finger without a jump, so a drag still reaches
     the end, and a key or a screen reader moves the knob to where it says, whatever height a drag
-    ended at. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+    ended at. Seen on an emulator (API 37) on 2026-12-05, and tried on the test phone with the 0.13
+    build.
 49. **The gap count is the recording's dropouts** (decision `0064`), in place of the number of gap
     records in the segment being written. A dropout is the connection lost or a stream failed while
     recording. Streams that go out together count once, a dropout is counted as it begins, one still
@@ -984,7 +991,8 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     it. The monitor's top bar, its tip ("Dropouts in this recording: 2"), the notification and Main's
     card call it "Dropouts". In the past, the monitor shows the recording's dropouts up to the
     playhead, in place of item 20's "a segment's own" for this count. The gap count named in 0.1
-    item 4, 0.2 item 3, 0.3 items 8 and 9, 0.10 item 11 and item 23 is this count.
+    item 4, 0.2 item 3, 0.3 items 8 and 9, 0.10 item 11 and item 23 is this count. (A wait for a
+    stream's first frame of over a minute is a dropout too since item 59.)
 50. **A recording says what its dropouts lost** (decision `0064`), in amber beside its interruptions,
     on Main's rows, the running recording's card, the bin and its page: "dropped out 2 times, 4h00m
     not recorded". Before, only interruptions were said (0.8 items 4 and 6, 0.10 item 10, 0.12
@@ -992,9 +1000,12 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     together counted once. Each file is read once in the background to count them, and the count is
     kept. Until then a row says nothing of them and the page says "Being counted". A file that cannot
     be read, including an earlier segment of the running recording, makes them "dropouts not known".
+    (They include a wait for a stream's first frame of over a minute since item 59, and are counted
+    again once for it.)
 51. **An interruption lasts until the resumed segment's first frame**, or to its end if it received
     none, in place of until its header (0.8 item 4), so the time spent connecting to the sensor again
-    is said as not recorded.
+    is said as not recorded. (Replaced by item 59: an interruption ends at the resumed segment's start
+    again, and the wait for its first frames counts as a dropout once it has lasted a minute.)
 52. **Restoring a recording whose files in the bin cannot be listed fails and deletes nothing**, and
     a recordings folder that cannot be listed is said as data that cannot be read, never as no
     recordings.
@@ -1009,7 +1020,8 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     started or resumed, or since its last frame, and again only after another minute with nothing.
     It is the same for every recording, not a setting. A recording started before the strap is put
     on is said if the strap takes more than a minute, and the notice goes once the first frame
-    arrives, as before. (A minute without skin contact is said too since item 55.)
+    arrives, as before. (A minute without skin contact is said too since item 55, and a minute
+    without any one stream since item 59.)
 55. **While the sensor reports no skin contact, no heart rate, RR interval or beat is shown, and a
     minute of it is said** (decision `0072`). An H10 taken off its strap goes on sending while the app
     holds its connection, and what it reports as heart rate then is not the heart's: on the test phone
@@ -1040,6 +1052,40 @@ on decision `0064`, all still Proposed (`docs/backlog.md`).
     reads "Go on beeping when the app is not on screen, with the screen off too, until the recording
     stops. Uses more battery.", and the notice "Recording resumed" says why and when the recording
     stopped and that it resumed. Seen in tests on an API 37 emulator.
+57. **The banner while the monitor shows the past says only REPLAY and Go to live** (decision
+    `0076`), in place of item 46's moment and how far behind live, which the top bar's clock and the
+    playback bar's time already give. A tap anywhere on it still goes live, and a screen reader hears
+    "Replay".
+58. **A gap on the timeline is a thin dim grey stretch of its line** (decision `0077`), in place of
+    item 47's break, which at the start or the end of the line read as the line ending there. The
+    stretch is the grey of the line ahead of the knob, a third as thick, so it shows behind the knob
+    by its grey and ahead of it by its thinness. Where the gaps are, and the 3 dp they are at least,
+    are as item 47 has them.
+59. **Dropouts and notices look at each stream** (decision `0078`):
+    - A minute without any one stream, ECG, motion or heart rate, counted from its last frame or the
+      segment's start, is said in the heard notice, naming it: "No ECG since 18:55", "Still recording
+      heart rate and motion. Check the sensor, or stop the recording." With all three, it is item 1's
+      notice that nothing is received. One notice is said at a time, the one whose cause began first,
+      and it keeps its words until none holds (item 55).
+    - While it lasts, the monitor at live says it across its chart, Main's card on its line of what
+      the recording lost and the notification on its second line before its readings, each in the
+      notice's words: "No ECG since 18:55", or "Nothing recorded since 18:55" for all three. Not while
+      they say that the recording waits for its sensor or that Bluetooth is off, in place of the readings.
+    - The wait for a stream's first frame in a segment, after Start or a resume, is a dropout of that
+      stream from the segment's start once it has lasted a minute: counted then, though nothing may
+      have been written since, on the monitor, the notification and Main's card, said with what it
+      lost on Main's rows, the bin and the recording's page, and drawn on the timeline. A shorter
+      wait counts for nothing. Streams waited for together are one dropout, as streams lost together
+      are, so a sensor asleep for two minutes after Start is one dropout of two minutes, and ECG that
+      never comes while heart rate does is one dropout of ECG, to the segment's end.
+    - An interruption ends at the resumed segment's start again, in place of item 51, so a resume's
+      wait counts as a start's does.
+    - A silence that ends by itself is not counted as not recorded, nor drawn on the timeline; a
+      minute of it is still said, since the notice goes by frames.
+    - The screens keep the words "Dropouts" and "dropped out 2 times". Every finished segment's
+      dropouts are counted again once, by these rules.
+
+    The monitor in the past and the viewer show a missing stream by the count and the timeline only.
 
 ## Later
 
