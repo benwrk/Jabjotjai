@@ -36,8 +36,6 @@ Others keep the zone beside UTC times, whichever zone they show:
 
 ## Decision
 
-The owner's, 2026-12-08.
-
 - **Each segment's header will store the zone the device was in when the segment started**, as the
   zone's id only, such as `Asia/Bangkok`. With a time zone database the id gives the offset from
   UTC at any instant of the segment, across a switch to or from summer time too. It is an optional
@@ -49,16 +47,16 @@ The owner's, 2026-12-08.
 
 ## Rejected
 
-**UTC only, with no zone stored.** The owner's first idea, 2026-12-08. Every time would be exact,
-but a recording's local time of day would be lost after a change of zone, and could not be added
-to recordings already made.
+**UTC only, with no zone stored.** The first idea. Every time would be exact, but a recording's
+local time of day would be lost after a change of zone, and could not be added to recordings
+already made.
 
-**Showing times in the zone a recording was made in.** The owner prefers the device's current
-zone, as the app shows today. Storing the zone leaves this, or noting the zone beside a time, open
-for later.
+**Showing times in the zone a recording was made in.** The device's current zone is preferred, as
+the app shows today. Storing the zone leaves this, or noting the zone beside a time, open for
+later.
 
-**The offset at the start beside the id**, as Strava stores both. The owner, 2026-12-08: two
-values that can disagree are two sources of truth, and the id already gives the offset. They
+**The offset at the start beside the id**, as Strava stores both. Two values that can disagree
+are two sources of truth, and the id already gives the offset. They
 would disagree only if the device's time zone database and the reader's held different rules
 for that moment, and a recording will be read on many devices in many places, so an out-of-date
 database on the one that recorded it should not be written into the file.
