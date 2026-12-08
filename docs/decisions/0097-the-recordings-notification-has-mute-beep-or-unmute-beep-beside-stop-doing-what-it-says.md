@@ -9,6 +9,11 @@ date: 2026-12-08
 
 # 0097 — The recording's notification has Mute beep or Unmute beep beside Stop, doing what it says
 
+Corrected: this entry both rejected offering Unmute beep only while the beep would be heard and left
+that open, under Open. It was rejected for what was built, which offers Unmute beep whenever the beep
+is off, as the monitor's speaker unmutes it; whether to offer it only where it would be heard stays
+open, to judge on the test phone.
+
 ## Context
 
 The beat beep is switched on and off by the speaker on the monitor's playback bar, and set to go on
@@ -48,8 +53,9 @@ had changed since the notification was posted.
 
 **Opening the app**, as Stop does. Stop asks first because it ends a recording; muting ends nothing.
 
-**Showing it only while the beep would be heard**: with the beep off, the monitor's speaker unmutes it
-whether or not anything is heard at that moment, and the notification's does the same.
+**Showing it only while the beep would be heard**, for now: with the beep off, the monitor's speaker
+unmutes it whether or not anything is heard at that moment, and the notification's does the same.
+Whether to after all is open, below.
 
 ## Evidence
 
