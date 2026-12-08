@@ -67,6 +67,14 @@ data class MonitorSnapshot(
      */
     val lastFrameMonoNs: Long? = null,
     val heartRate: HeartRate?,
+    /**
+     * When the sensor began reporting no skin contact, on the device's monotonic clock: the arrival of
+     * the first of the heart-rate records in a row, up to the latest, that report none. Null while the
+     * latest reports contact or does not report it at all, and before any has been read. Only
+     * heart-rate records carry contact, so a dropout does not end the stretch (decision `0072`).
+     * Counted from where reading started.
+     */
+    val noContactSinceMonoNs: Long? = null,
     val batteryPercentage: Int?,
     /** The last connection event seen: one of [RawEvents.CONNECTING], `CONNECTED`, `DISCONNECTED`. */
     val connection: String?,
@@ -144,6 +152,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private var accTiming: FrameTiming? = null
     private var lastFrameMonoNs: Long? = null
     private var heartRate: HeartRate? = null
+    private var noContactSinceMonoNs: Long? = null
 
     /**
      * The last RR interval the sensor reported, kept for the heart-rate records that bring none. The
@@ -199,6 +208,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
                 is HrRecord -> {
                     received(record.monoNs)
+                    noContactSinceMonoNs = if (record.withContact) null else noContactSinceMonoNs ?: record.monoNs
                     record.rrMs.lastOrNull()?.let { lastRr = LastRr(it, record.monoNs) }
                     heartRate = HeartRate(
                         bpm = record.bpm,
@@ -300,6 +310,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         accGaps = accGaps.snapshot(),
         lastFrameMonoNs = lastFrameMonoNs,
         heartRate = heartRate,
+        noContactSinceMonoNs = noContactSinceMonoNs,
         batteryPercentage = captureState.state.batteryPercentage,
         connection = captureState.state.connection,
         dropouts = captureState.state.dropoutCount,

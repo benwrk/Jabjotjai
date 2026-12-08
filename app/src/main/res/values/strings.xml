@@ -320,6 +320,10 @@
     <string name="nothing_received_not_connected">The sensor is not connected. Put the strap on, or stop the recording.</string>
     <string name="nothing_received_connected">The sensor is connected but sends nothing. Put the strap on, or stop the recording.</string>
     <string name="nothing_received_bluetooth_off">Bluetooth is off on this device. Turn it on, or stop the recording.</string>
+    <!-- Said in its place, heard, after a minute in which the sensor reported no skin contact, though it
+         may send on, as an H10 off the skin does (decision 0072); %1$s is a time of day. -->
+    <string name="no_skin_contact_title">No skin contact since %1$s</string>
+    <string name="no_skin_contact_text">The sensor reports no skin contact. Put the strap on, electrodes moistened, or stop the recording.</string>
     <string name="capture_space_left">%1$s left on this device</string>
     <string name="capture_notification_read_error">Cannot read the recording</string>
 

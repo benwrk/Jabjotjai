@@ -676,16 +676,26 @@ class CaptureService : Service() {
         }
     }
 
-    /** Says, heard, that the recording receives nothing, once that has gone on for [NothingReceived.SAY_AFTER_NS]. */
+    /**
+     * Says, heard, that the recording receives nothing, or that its sensor reports no skin contact, once
+     * that has gone on for [NothingReceived.SAY_AFTER_NS].
+     */
     private suspend fun sayWhenNothingIsReceived() {
         val watch = NothingReceived()
         while (true) {
             val nowMonoNs = SystemDeviceClock.monoNs()
+            fun wallMsAt(monoNs: Long) = SystemDeviceClock.wallMs() - (nowMonoNs - monoNs) / 1_000_000
             when (val step = watch.look(Capture.live.value, nowMonoNs)) {
-                is NothingReceived.Step.Say -> {
-                    val sinceWallMs = SystemDeviceClock.wallMs() - (nowMonoNs - step.sinceMonoNs) / 1_000_000
+                is NothingReceived.Step.SayNothingReceived -> {
+                    val sinceWallMs = wallMsAt(step.sinceMonoNs)
                     Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}, Bluetooth off: ${step.bluetoothOff}")
                     StoppedNotification.nothingReceived(this, sinceWallMs, step.connected, step.bluetoothOff)
+                }
+
+                is NothingReceived.Step.SayNoContact -> {
+                    val sinceWallMs = wallMsAt(step.sinceMonoNs)
+                    Log.w(TAG, "no skin contact since $sinceWallMs")
+                    StoppedNotification.noSkinContact(this, sinceWallMs)
                 }
 
                 NothingReceived.Step.TakeBack -> StoppedNotification.cancelNothingReceived(this)

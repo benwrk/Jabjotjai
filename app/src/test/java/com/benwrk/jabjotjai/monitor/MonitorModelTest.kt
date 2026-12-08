@@ -214,6 +214,30 @@ class MonitorModelTest {
         assertEquals(listOf(5_000_000_000L, 6_500_000_000L, 7_000_000_000L), model.snapshot().beats)
     }
 
+    /**
+     * What the notice of no skin contact counts from (decision `0072`): the first heart-rate record in a row
+     * without it. Only those records carry contact, so a dropout between two of them does not end it.
+     */
+    @Test
+    fun aStretchWithoutSkinContactRunsFromTheFirstRecordWithoutItToOneWithIt() {
+        val model = MonitorModel()
+        fun since() = model.snapshot().noContactSinceMonoNs
+        model.feed(hr(1_000_000_000L))
+        assertNull(since())
+        model.feed(
+            hr(2_000_000_000L, contact = false),
+            EcgRecord(0, 2_500_000_000L, listOf(1), listOf(10)),
+            EventRecord(0, 3_000_000_000L, RawEvents.DISCONNECTED, reason = "CONNECTION_LOST"),
+            hr(9_000_000_000L, contact = false),
+        )
+        assertEquals(2_000_000_000L, since())
+        model.feed(hr(10_000_000_000L))
+        assertNull(since())
+        // A sensor that does not report contact is never taken to have none.
+        model.feed(hr(11_000_000_000L, contact = false, contactSupported = false))
+        assertNull(since())
+    }
+
     @Test
     fun aSensorThatDoesNotReportContactStillHasItsBeatsSignalled() {
         val model = MonitorModel()

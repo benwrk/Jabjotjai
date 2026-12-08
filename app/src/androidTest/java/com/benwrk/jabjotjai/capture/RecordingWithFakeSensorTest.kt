@@ -339,6 +339,23 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The notice of no skin contact takes the place of the one that nothing is received, as one notice, and
+     * goes as that one goes (decision `0072`).
+     */
+    @Test
+    fun aNoticeOfNoSkinContactTakesThePlaceOfTheNoticeThatNothingIsReceivedAndGoesAsItDoes() {
+        fun notice() = notificationTitle(StoppedNotification.CHANNEL_ID)
+        StoppedNotification.nothingReceived(context, System.currentTimeMillis(), connected = false)
+        await("the notice that nothing is received") { notice()?.takeIf { it.startsWith("Nothing recorded since ") } }
+        StoppedNotification.noSkinContact(context, System.currentTimeMillis())
+        await("the notice of no skin contact in its place") { notice()?.takeIf { it.startsWith("No skin contact since ") } }
+        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
+        assertEquals("one notice, not one beside the other", 1, notices.count { it.notification.channelId == StoppedNotification.CHANNEL_ID })
+        StoppedNotification.cancelNothingReceived(context)
+        await("the notice to go") { Unit.takeIf { notice() == null } }
+    }
+
+    /**
      * With the heart rate hidden on the lock screen, the notification says only that a recording runs from
      * when the screen goes off until the device is unlocked.
      */

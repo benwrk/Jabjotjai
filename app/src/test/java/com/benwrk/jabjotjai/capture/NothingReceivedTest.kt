@@ -8,7 +8,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** When a recording that receives nothing is said aloud (decisions `0052` and `0071`). */
+/**
+ * When a recording that receives nothing, or whose sensor reports no skin contact, is said aloud
+ * (decisions `0052`, `0071` and `0072`).
+ */
 class NothingReceivedTest {
 
     private val minute = 60_000_000_000L
@@ -20,20 +23,95 @@ class NothingReceivedTest {
 
     private val watch = NothingReceived()
 
-    /** The segment started at [startNs], as read with its last frame at [lastFrameNs], or none. */
-    private fun live(lastFrameNs: Long?, connection: String? = RawEvents.CONNECTING, readError: String? = null) = LiveReading(
-        MonitorSnapshot.EMPTY.copy(
-            header = Samples.header.copy(start = Stamp(wallMs = 0, monoNs = startNs)),
-            lastFrameMonoNs = lastFrameNs,
-            connection = connection,
-        ),
-        readError,
-    )
+    /**
+     * The segment started at [startNs], as read with its last frame at [lastFrameNs], or none, and its
+     * sensor reporting no skin contact since [noContactSinceNs], or reporting it.
+     */
+    private fun live(lastFrameNs: Long?, connection: String? = RawEvents.CONNECTING, readError: String? = null, noContactSinceNs: Long? = null) =
+        LiveReading(
+            MonitorSnapshot.EMPTY.copy(
+                header = Samples.header.copy(start = Stamp(wallMs = 0, monoNs = startNs)),
+                lastFrameMonoNs = lastFrameNs,
+                connection = connection,
+                noContactSinceMonoNs = noContactSinceNs,
+            ),
+            readError,
+        )
+
+    /**
+     * The H10 unclipped from its strap on the test phone on 2026-12-08 went on sending ECG, motion and heart
+     * rate, with no skin contact in each heart-rate record, so the notice that nothing is received never
+     * came (decision `0072`).
+     */
+    @Test
+    fun aMinuteWithoutSkinContactIsSaidOnceThoughFramesKeepArriving() {
+        val offNs = startNs + 60 * minute
+        fun at(nowNs: Long) = watch.look(live(lastFrameNs = nowNs, RawEvents.CONNECTED, noContactSinceNs = offNs), nowNs)
+        assertNull(at(offNs + sayAfterNs - 1))
+        assertEquals(NothingReceived.Step.SayNoContact(sinceMonoNs = offNs), at(offNs + sayAfterNs))
+        assertNull(at(offNs + sayAfterNs + 1))
+        assertNull(at(offNs + 500 * minute))
+    }
+
+    @Test
+    fun itIsTakenBackOnceContactReturns() {
+        val offNs = startNs + 60 * minute
+        watch.look(live(lastFrameNs = offNs + sayAfterNs, noContactSinceNs = offNs), offNs + sayAfterNs)
+        val backNs = offNs + 3 * minute
+        assertEquals(NothingReceived.Step.TakeBack, watch.look(live(lastFrameNs = backNs), backNs))
+    }
+
+    /** Both have lasted a minute: no contact began first, since contact was reported in a frame. */
+    @Test
+    fun withoutContactAndThenNothingReceivedItIsNoContactThatIsSaid() {
+        val offNs = startNs + 60 * minute
+        val lastFrameNs = offNs + 10_000_000_000L
+        assertEquals(
+            NothingReceived.Step.SayNoContact(sinceMonoNs = offNs),
+            watch.look(live(lastFrameNs, RawEvents.DISCONNECTED, noContactSinceNs = offNs), lastFrameNs + sayAfterNs),
+        )
+    }
+
+    /**
+     * The strap off and then the connection lost: no skin contact still holds, with the same thing to do,
+     * so it is kept, until contact is reported again.
+     */
+    @Test
+    fun noContactSaidIsKeptThroughADropoutThatFollowsIt() {
+        val offNs = startNs + 60 * minute
+        watch.look(live(lastFrameNs = offNs + sayAfterNs, RawEvents.CONNECTED, noContactSinceNs = offNs), offNs + sayAfterNs)
+        val lostNs = offNs + 2 * minute
+        assertNull(watch.look(live(lostNs, RawEvents.DISCONNECTED, noContactSinceNs = offNs), lostNs + 10 * minute))
+        val backNs = lostNs + 20 * minute
+        assertEquals(NothingReceived.Step.TakeBack, watch.look(live(backNs, RawEvents.CONNECTED), backNs))
+    }
+
+    /**
+     * Nothing received, and then frames again without contact: what was said no longer holds, and no
+     * contact is said once it has lasted a minute.
+     */
+    @Test
+    fun nothingReceivedAndThenFramesWithoutContactIsTakenBackAndSaidAsNoContactAMinuteLater() {
+        val lastFrameNs = startNs + 60 * minute
+        watch.look(live(lastFrameNs, RawEvents.DISCONNECTED), lastFrameNs + sayAfterNs)
+        val backNs = lastFrameNs + 5 * minute
+        assertEquals(NothingReceived.Step.TakeBack, watch.look(live(backNs, RawEvents.CONNECTED, noContactSinceNs = backNs), backNs))
+        val laterNs = backNs + sayAfterNs
+        val later = live(laterNs, RawEvents.CONNECTED, noContactSinceNs = backNs)
+        assertEquals(NothingReceived.Step.SayNoContact(sinceMonoNs = backNs), watch.look(later, laterNs))
+    }
+
+    @Test
+    fun aFileThatCannotBeReadSaysNothingOfContact() {
+        val offNs = startNs + 60 * minute
+        val nowNs = offNs + 10 * minute
+        assertNull(watch.look(live(nowNs, readError = "the file got shorter", noContactSinceNs = offNs), nowNs))
+    }
 
     @Test
     fun aRecordingWhoseSensorNeverSentAnythingIsSaidOnceAfterAMinute() {
         assertNull(watch.look(live(null), startNs + sayAfterNs - 1))
-        assertEquals(NothingReceived.Step.Say(sinceMonoNs = startNs, connected = false), watch.look(live(null), startNs + sayAfterNs))
+        assertEquals(NothingReceived.Step.SayNothingReceived(sinceMonoNs = startNs, connected = false), watch.look(live(null), startNs + sayAfterNs))
         // Said once, however long it goes on.
         assertNull(watch.look(live(null), startNs + sayAfterNs + 1))
         assertNull(watch.look(live(null), startNs + 500 * minute))
@@ -44,7 +122,7 @@ class NothingReceivedTest {
         val lastFrameNs = startNs + 60 * minute
         assertNull(watch.look(live(lastFrameNs, RawEvents.DISCONNECTED), lastFrameNs + sayAfterNs - 1))
         assertEquals(
-            NothingReceived.Step.Say(sinceMonoNs = lastFrameNs, connected = false),
+            NothingReceived.Step.SayNothingReceived(sinceMonoNs = lastFrameNs, connected = false),
             watch.look(live(lastFrameNs, RawEvents.DISCONNECTED), lastFrameNs + sayAfterNs),
         )
     }
@@ -52,7 +130,7 @@ class NothingReceivedTest {
     @Test
     fun oneThatIsConnectedAndSendsNothingIsSaidToo() {
         assertEquals(
-            NothingReceived.Step.Say(sinceMonoNs = startNs, connected = true),
+            NothingReceived.Step.SayNothingReceived(sinceMonoNs = startNs, connected = true),
             watch.look(live(null, RawEvents.CONNECTED), startNs + sayAfterNs),
         )
     }
@@ -60,7 +138,8 @@ class NothingReceivedTest {
     @Test
     fun withTheDevicesBluetoothOffItSaysThatInPlaceOfTheSensor() {
         val off = live(null).let { it.copy(snapshot = it.snapshot.copy(bluetoothOff = true)) }
-        assertEquals(NothingReceived.Step.Say(sinceMonoNs = startNs, connected = false, bluetoothOff = true), watch.look(off, startNs + sayAfterNs))
+        val said = NothingReceived.Step.SayNothingReceived(sinceMonoNs = startNs, connected = false, bluetoothOff = true)
+        assertEquals(said, watch.look(off, startNs + sayAfterNs))
     }
 
     @Test
@@ -70,7 +149,7 @@ class NothingReceivedTest {
         assertEquals(NothingReceived.Step.TakeBack, watch.look(live(frameNs, RawEvents.CONNECTED), frameNs + 1))
         assertNull(watch.look(live(frameNs, RawEvents.CONNECTED), frameNs + sayAfterNs - 1))
         assertEquals(
-            NothingReceived.Step.Say(sinceMonoNs = frameNs, connected = false),
+            NothingReceived.Step.SayNothingReceived(sinceMonoNs = frameNs, connected = false),
             watch.look(live(frameNs, RawEvents.DISCONNECTED), frameNs + sayAfterNs),
         )
     }

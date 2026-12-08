@@ -22,7 +22,9 @@ import java.time.LocalDate
  * unless the start is the resume it announces, which the capture service says once it has started.
  *
  * On the same channel, and beside it, a running recording that receives nothing is said (decision
- * `0052`, [nothingReceived]), until it receives something or ends.
+ * `0052`, [nothingReceived]), until it receives something or ends; and, as one notice with it, one
+ * whose sensor reports no skin contact (decision `0072`, [noSkinContact]), until it reports contact or
+ * the recording ends.
  */
 object StoppedNotification {
     /** A recording found stopped, with why and when, and Resume. */
@@ -102,6 +104,22 @@ object StoppedNotification {
         )
     }
 
+    /**
+     * The running recording's sensor has reported no skin contact since [sinceWallMs], though it may send
+     * on, as an H10 off the skin does (decision `0072`). Posted as the notice that nothing is received, so
+     * one takes the other's place and both go together.
+     */
+    fun noSkinContact(context: Context, sinceWallMs: Long) {
+        post(
+            context,
+            context.getString(R.string.no_skin_contact_title, RecordingText.time(context, sinceWallMs)),
+            context.getString(R.string.no_skin_contact_text),
+            resume = null,
+            id = NOTHING_RECEIVED_ID,
+        )
+    }
+
+    /** Takes back the notice that nothing is received, or that there is no skin contact, whichever shows. */
     fun cancelNothingReceived(context: Context) {
         context.getSystemService(NotificationManager::class.java).cancel(NOTHING_RECEIVED_ID)
     }

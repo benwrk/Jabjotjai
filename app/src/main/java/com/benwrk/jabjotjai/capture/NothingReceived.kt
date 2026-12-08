@@ -4,10 +4,12 @@ import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.raw.RawEvents
 
 /**
- * Notices a running recording that receives nothing from its sensor, as when the strap was never put on
- * or has slipped off in the night (decisions `0052` and `0071`): said once nothing has come for
- * [SAY_AFTER_NS], and taken back once something does. Decided apart from Android so it can be tested;
- * the capture service looks every second or so, and never stops the recording for it.
+ * Notices a running recording that records nothing of the heart, as when the strap was never put on or
+ * has slipped off in the night: one that receives nothing from its sensor (decisions `0052` and `0071`),
+ * or whose sensor reports no skin contact, which an H10 off the skin does while it goes on sending
+ * (decision `0072`). Said once either has gone on for [SAY_AFTER_NS], and taken back once neither has.
+ * Decided apart from Android so it can be tested; the capture service looks every second or so, and
+ * never stops the recording for it.
  */
 internal class NothingReceived {
 
@@ -16,24 +18,46 @@ internal class NothingReceived {
          * Say that nothing has been recorded since [sinceMonoNs], the sensor being [connected] or not,
          * and the device's Bluetooth [bluetoothOff] or not, which is then what to mend.
          */
-        data class Say(val sinceMonoNs: Long, val connected: Boolean, val bluetoothOff: Boolean = false) : Step
+        data class SayNothingReceived(val sinceMonoNs: Long, val connected: Boolean, val bluetoothOff: Boolean = false) : Step
 
-        /** What was said may no longer hold: something has been received again, or the file can no longer be read to tell. */
+        /** Say that the sensor has reported no skin contact since [sinceMonoNs], so what it sends is not the heart's. */
+        data class SayNoContact(val sinceMonoNs: Long) : Step
+
+        /**
+         * What was said may no longer hold: something has been received again, with skin contact, or the
+         * file can no longer be read to tell.
+         */
         data object TakeBack : Step
     }
 
     private var said = false
 
-    /** What to do at [nowMonoNs], or null for nothing, going by the running segment's raw file as [live] has read it. */
+    /**
+     * What to do at [nowMonoNs], or null for nothing, going by the running segment's raw file as [live] has
+     * read it. Of the two, the one that began first is said: a stretch without contact begins no later
+     * than the last frame, so where both have lasted [SAY_AFTER_NS] it is no contact. What was said is
+     * kept until neither holds, as it still holds, with the same thing to do, when nothing is received
+     * after a stretch without contact.
+     */
     fun look(live: LiveReading, nowMonoNs: Long): Step? {
-        // A file that cannot be read does not say that nothing was received.
-        val since = nothingSinceNs(live.snapshot)?.takeIf { live.readError == null && nowMonoNs - it >= SAY_AFTER_NS }
+        // A file that cannot be read says neither that nothing was received nor how the sensor sat.
+        fun lasting(sinceNs: Long?): Long? = sinceNs?.takeIf { live.readError == null && nowMonoNs - it >= SAY_AFTER_NS }
+        val noContactSince = lasting(live.snapshot.noContactSinceMonoNs)
+        val nothingSince = lasting(nothingSinceNs(live.snapshot))
         val step = when {
-            since != null && !said -> Step.Say(since, connected = live.snapshot.connection == RawEvents.CONNECTED, bluetoothOff = live.snapshot.bluetoothOff)
-            since == null && said -> Step.TakeBack
+            said -> Step.TakeBack.takeIf { noContactSince == null && nothingSince == null }
+
+            noContactSince != null -> Step.SayNoContact(noContactSince)
+
+            nothingSince != null -> Step.SayNothingReceived(
+                nothingSince,
+                connected = live.snapshot.connection == RawEvents.CONNECTED,
+                bluetoothOff = live.snapshot.bluetoothOff,
+            )
+
             else -> null
         }
-        said = since != null
+        said = noContactSince != null || nothingSince != null
         return step
     }
 
@@ -42,8 +66,9 @@ internal class NothingReceived {
 
     companion object {
         /**
-         * A minute, the owner's choice (decision `0071`). In the recordings kept until then, all but two of
-         * 13 heart-rate dropouts ended sooner, so a dropout the sensor comes back from is seldom said.
+         * A minute, the owner's choice (decision `0071`), for no skin contact too (decision `0072`). In the
+         * recordings kept until then, all but two of 13 heart-rate dropouts ended sooner, so a dropout the
+         * sensor comes back from is seldom said.
          */
         const val SAY_AFTER_NS = 60_000_000_000L
     }
