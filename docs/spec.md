@@ -767,7 +767,8 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
    been recorded, whether the sensor is connected, and to put the strap on or stop the recording.
    The notice goes once something is received or the recording ends. The recording is never stopped
    by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone. (With the
-   device's Bluetooth off, each says so instead since item 32.)
+   device's Bluetooth off, each says so instead since item 32; the notice comes after a minute, in
+   place of 5 minutes, since item 54.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -904,7 +905,8 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
     off on this device, turn it on", the notification says "Waiting for the sensor", "Turn on
     Bluetooth to record", and the notice after 5 minutes "Bluetooth is off on this device. Turn it on,
     or stop the recording." The picker says Bluetooth is off, with Turn on Bluetooth, in place of its
-    scan, and scans once it is on. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+    scan, and scans once it is on. Seen on an emulator (API 37) on 2026-12-05; not on a device. (The
+    notice comes after a minute, in place of 5 minutes, since item 54.)
 33. **A recording asked for just before the device is turned still starts once its question is
     answered**, whether the operating system was asking for a permission or to turn Bluetooth on, or
     the app about notifications, where the answer reached a screen that had forgotten what was asked
@@ -991,6 +993,12 @@ and 50 on decision `0064`; and item 53 on decision `0067`, all still Proposed (`
     background says that after a recording resumes by itself its beep stays silent until the app has
     been opened, and the notice "Recording resumed" says the same while the beep is on in the
     background too. Before Android 17 neither says it. Seen in tests on an API 37 emulator.
+54. **The notice that a recording receives nothing comes after a minute** (decision `0071`), in
+    place of item 1's 5 minutes: once nothing has been received for a minute since the recording
+    started or resumed, or since its last frame, and again only after another minute with nothing.
+    It is the same for every recording, not a setting. A recording started before the strap is put
+    on is said if the strap takes more than a minute, and the notice goes once the first frame
+    arrives, as before.
 
 ## Later
 
