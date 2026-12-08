@@ -45,6 +45,17 @@ does not skip the broadcast. One UI's `CorePackageUpdate` logged "Found activity
 for the process" and "Going ahead with stop and kill" the first time, and "no process with
 activities in it" the second.
 
+On 2026-12-08 at 20:31 an install of a newer build stopped a recording during a gym session.
+Segment `20261208T125309Z-5854` has no end record; its ending note has the exit `PACKAGE_UPDATED`
+and its last line at 20:31:30.290, and `20261208T133131Z-9db7` started at
+20:31:31.310, continuing it. Its first connection, at 20:31:32.474, started heart rate, but at
+20:31:33.318 the SDK found ECG and accelerometer streaming unavailable on it and the connection
+dropped (`GATT_ERROR`, status 59). The second connection, at 20:31:35.845, started all three;
+the first accelerometer frame came at 20:31:39.894 and the first ECG frame at 20:31:40.309, so
+about 10 s went unrecorded. No gap record covers the disconnection, as no stream had delivered on
+that connection. Why the first connection after an update refused ECG and accelerometer is not
+known; mechanism unconfirmed.
+
 ## With the phone locked and its screen off
 
 At 20:27 on 2026-12-01 the installed build (HEAD 5f9c8ef plus the deep-sleep warning) was
