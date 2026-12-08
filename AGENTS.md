@@ -80,7 +80,8 @@ months later.
 - **Write through as data arrives**, so a crash costs seconds, not the recording.
 - **A dropout is a gap record, never a missing stretch.** Never stitch across a gap: a stitched
   discontinuity can look like a real physiological event. Analysis refuses to work across a gap
-  and excludes gap time from rates.
+  and excludes gap time from rates, and leaves out stretches the sensor reports without skin
+  contact, which the raw file still keeps (decision `0072`).
 - **Derived output is a separate, version-stamped overlay** that references raw by time.
   Artifacts are flagged, never deleted.
 - **One implementation of each detector.**
