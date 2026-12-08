@@ -49,4 +49,5 @@ real one has to be validated and written as a version-stamped overlay. It is kep
   these rules, a beep came a median 357 ms after its R wave was drawn (5th to 95th percentile 218
   to 509 ms), steady over the 11 minutes. The lag is how long the strap's reports take to arrive;
   the spread is unexplained so far (mechanism unconfirmed).
-- When the R-peak detector exists, the beep and the flash move to it (`docs/spec.md`, "Later").
+- When the R-peak detector exists, the beep and the flash move to it (`docs/ideas.md`, "Detectors,
+  as derived overlays").

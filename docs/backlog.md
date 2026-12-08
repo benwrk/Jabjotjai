@@ -560,8 +560,8 @@ stall the reader from the first line was still about 1.2 s late some 500 s later
 shows a paused moment, where the heart does not flash and the beep is silent, and decision `0009`
 accepts beats staying late after a late report. But a detector added where beats are worked out
 today would be one implementation with several answers, its filters and thresholds depending on
-where it started. Decision `0009` and `docs/spec.md` ("Later") already make detectors
-version-stamped overlays; what is missing is that derived output is worked out once per segment,
+where it started. Decision `0009` and `docs/ideas.md` ("Detectors, as derived overlays") already have
+detectors as version-stamped overlays; what is missing is that derived output is worked out once per segment,
 from its first line, by one reader that writes the overlay, which every screen then reads, with
 detectors kept out of `MonitorModel`.
 

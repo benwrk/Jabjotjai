@@ -16,7 +16,7 @@ under Open. Accepted, it answers the question decision `0034` leaves open.
 ## Context
 
 No derived output is kept yet. The first detector, the R-peak detector the beep and the heart's flash
-are to follow (decision `0009`, `docs/spec.md` "Later"), will write an overlay beside its segment
+are to follow (decision `0009`, `docs/ideas.md`), will write an overlay beside its segment
 (decision `0087`) that "references raw by time" (`AGENTS.md`). Which time has not been decided.
 
 ### The clocks, and where each breaks
@@ -83,7 +83,8 @@ reader too. A detector written there would be one implementation with several an
   and passes over a beat noticed more than 150 ms late (`LATE_BEEP_NS`).
 - **Be drawn**: the sweep draws the waveforms by `t_ns` (`TraceSnapshot`); the timeline, the playhead,
   the dropouts and the heart-rate and RR rows by `mono_ns`, on the recording's clock.
-- **Be lined up with outside records**, on UTC: a FIT file's pace and laps (`docs/spec.md`, "Later").
+- **Be lined up with outside records**, on UTC: a FIT file's pace and laps (`docs/ideas.md`, "A watch's
+  record of the same workout on the recording's timeline").
 
 ## The options
 

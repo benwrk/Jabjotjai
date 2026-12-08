@@ -12,8 +12,8 @@ date: 2026-12-08
 ## Context
 
 Derived output is a separate, version-stamped overlay that references raw by time (`AGENTS.md`, "The
-raw data"), and `docs/spec.md` ("Later") plans detectors as such overlays, and a file of notes about a
-recording, such as who it is of (`docs/backlog.md`, "Shape how recordings are stored and described").
+raw data"), and `docs/ideas.md` has detectors as such overlays ("Detectors, as derived overlays"), and a
+file of notes about a recording, such as who it is of ("How recordings are stored and described").
 None is written yet. What is derived and kept needs a place before the first one is.
 
 What the app does today with files beside a segment:
@@ -47,7 +47,8 @@ a notes file cannot be.
 ## Consequences
 
 - The backlog's "Decide where a recording's kept derived output goes" is done. Whether who a recording
-  is of goes in its header or in a notes file stays in "Shape how recordings are stored and described".
+  is of goes in its header or in a notes file stays in `docs/ideas.md`, "How recordings are stored and
+  described".
 - `<kind>` must never be `ending`, which the ending note takes.
 
 ## Open

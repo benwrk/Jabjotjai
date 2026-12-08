@@ -71,8 +71,8 @@ alone keeps no one out.
 the same way.
 
 **Dropping it from both now.** Recordings could then not be copied to a computer at all until the app
-can export them (`docs/backlog.md`, "Shape how recordings are stored and described, reach the user's own cloud, and
-stream live").
+can export them (`docs/ideas.md`, "Exporting a recording in standard formats" and "How recordings are
+stored and described, reach the user's own cloud, and stream live").
 
 **Leaving the notes as they were.** A tester picking between two APKs was not told that one of them
 opens the recordings to a computer.

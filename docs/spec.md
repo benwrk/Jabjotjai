@@ -320,7 +320,7 @@ it on an emulator (Android 37) too, except:
 6. **Tapping a recording opens its page**: when it started and ended, the sensor, its
    interruptions and the time they lost, and how it ended. Its files, each with its size and how it
    ended, are listed only in a section that stays closed until opened. View opens it in the
-   monitor (item 11); sharing it and exporting it are later (see "Later"). (A tap on Main opens the
+   monitor (item 11); sharing it and exporting it are later (`docs/ideas.md`). (A tap on Main opens the
    monitor since 0.10 item 8, View and Delete are icons since 0.10 item 9, and the page says its
    dropouts too since 0.13 item 50.)
 7. **A recording can be deleted, into a bin that keeps it for 30 days** (decisions `0020`, `0022`).

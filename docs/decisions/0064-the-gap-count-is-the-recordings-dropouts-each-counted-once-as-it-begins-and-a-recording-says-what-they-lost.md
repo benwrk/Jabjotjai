@@ -118,8 +118,8 @@ whole recording's, and the same moment has to read the same live and rewound.
 
 **Keeping each segment's count beside it in `files/raw/`**, as `<segment>.dropouts.json`. It would move
 with the recording to the bin and in a transfer, but it is worked out from the raw file and can be again,
-and where files derived from a recording are kept is not yet settled (`docs/backlog.md`, "Shape how
-recordings are stored and described").
+and where files derived from a recording are kept is not yet settled (`docs/ideas.md`, "How recordings
+are stored and described").
 
 **Reading every file at each listing, keeping nothing.** A night is about 310 MB, read at 60 to 70 MB a
 second on the test phone (`EarlierTrends.kt`, 2026-11-27), so seconds a night every time Main is opened.

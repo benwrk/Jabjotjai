@@ -63,7 +63,8 @@ Android's documentation, read 2026-11-28:
 
 **Recordings in the cloud backup.** A night is over ten times the 25 MB a backup may hold, and it
 goes only to the user's Google account at a time Android chooses. Recordings reaching the cloud is
-being shaped separately, as an upload to storage the user chooses (`docs/backlog.md`).
+being shaped separately, as an upload to storage the user chooses (`docs/ideas.md`, "How recordings
+are stored and described, reach the user's own cloud, and stream live").
 
 **`android:backupInForeground="true"`.** A backup could then shut the app down during a capture.
 

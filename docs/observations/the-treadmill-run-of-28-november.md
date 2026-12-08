@@ -1,6 +1,6 @@
 # The treadmill run of 28 November
 
-A reference for the R-peak detector and the running dynamics in `docs/spec.md`'s later list: a long
+A reference for the R-peak detector and the running dynamics in `docs/ideas.md`: a long
 run whose missed beats the ECG shows, with a watch's record of the same run to compare against.
 Moved here from the backlog, where it was kept as work; what is written below was
 seen on the dates it gives.
@@ -31,7 +31,7 @@ it outside the repository. Read together on 2026-11-30:
   ground contact time 208 ms, vertical ratio 5.9%, ground contact balance 47.3% left, step length
   1.21 m; cadence about 198 steps a minute, which the H10's accelerometer also gives.
 
-So it serves two things the spec lists for later: an R-peak detector, with the 64 beats the H10
+So it serves two ideas in `docs/ideas.md`: an R-peak detector, with the 64 beats the H10
 missed as ground truth, since the ECG shows each; and running dynamics from the H10's
 accelerometer, with the RD Pod's measures to compare against, which are estimates too (below).
 

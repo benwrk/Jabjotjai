@@ -36,8 +36,8 @@ missed.
 ## What the app works out from the H10's own data first
 
 Ideas, not decided: what the app could work out from what the H10 records alone, before any other
-source (`docs/spec.md`, "Later", has the detectors, DFA alpha1, heart-rate recovery, drift against pace
-and running dynamics already). Our own beats from the ECG come first, since the sensor's own detection
+source (the detectors, DFA alpha1, heart-rate recovery, drift against pace and running dynamics are
+ideas of their own here already). Our own beats from the ECG come first, since the sensor's own detection
 misses beats in movement and noise (`docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md`)
 and every measure below is built on beats:
 
@@ -48,8 +48,8 @@ and every measure below is built on beats:
 - **Time in heart-rate zones and a training load** for each recording; how the zones' bounds are set is
   open.
 
-**Open**: each needs the time base for derived output settled first (above, and decision `0108`).
-Done when the owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
+**Open**: each needs the time base for derived output settled first (`docs/backlog.md`, "Choose the
+time base for derived output before the first detector", and decision `0108`). Done when the owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
 
 **Related**: decision `0072`, by which analysis leaves out what the sensor reports without skin
 contact; "Detectors, as derived overlays", above.
@@ -71,12 +71,12 @@ rate's fall after stopping and its drift at one pace for one run.
 ## Running dynamics from the sensor's accelerometer
 
 Running dynamics from the sensor's accelerometer: cadence, vertical oscillation and ground
-contact time, to an accuracy still to be decided (`docs/backlog.md`), checked against the
+contact time, to an accuracy still to be decided (below), checked against the
 treadmill run in `docs/observations/`.
 
-**Open: how accurate running dynamics and distance must be before the app shows them.** The spec
-lists for later running dynamics from the sensor's accelerometer, and a watch's record of
-a workout on the recording's timeline. Each needs a target for accuracy, and something to check
+**Open: how accurate running dynamics and distance must be before the app shows them.** This file
+lists running dynamics from the sensor's accelerometer, and a watch's record of
+a workout on the recording's timeline (below). Each needs a target for accuracy, and something to check
 it against, before it is built. The treadmill run of 28 November
 (`docs/observations/the-treadmill-run-of-28-november.md`) has no ground truth for either: Garmin's
 running dynamics are off independent references in published work, and its treadmill distance is
@@ -156,7 +156,7 @@ case of it (`docs/observations/the-gym-session-of-8-december-against-the-watch.m
 `0108` proposes the one mapping between clocks it needs.
 
 **Open**: whether each device has a file of its own per segment or they share one; who a recording
-is of ("Shape how recordings are stored and described", below); and how imported files travel with a
+is of ("How recordings are stored and described", below); and how imported files travel with a
 recording to the bin, a backup or a cloud. Schema 3.0 keeps its single sensor in the header: the
 shape is not known yet, and a new source can come as a new stream, an additive change, or a later
 major once it is. Done when the owner has chosen the first source beyond the H10 and how it is

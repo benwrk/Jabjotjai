@@ -33,8 +33,9 @@ flag, so a real night, or the limit, could not be tried that way. The details ar
 - A transfer is not relied on to move a user's recordings. Past about six nights they exceed the
   limit, and what Android then does with the app's data, whether it moves part of it or none, is
   not documented on that page and not known. The README does not promise that a transfer moves
-  them; keeping recordings past a change of phone is for export or sync (`docs/backlog.md`, "Shape
-  how recordings are stored, reach the user's own cloud, and stream live").
+  them; keeping recordings past a change of phone is for export or sync (`docs/ideas.md`, "Exporting
+  a recording in standard formats" and "How recordings are stored and described, reach the user's
+  own cloud, and stream live").
 
 ## Open
 
