@@ -52,7 +52,7 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
 
 - **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
   held upright (`docs/spec.md` 0.13 item 23), the device's battery stands at the top bar's end
-  beside Stop even at live (0.13 item 46), and the timeline breaks at gaps (0.13 item 47).
+  beside Stop even at live (0.13 item 46), and the timeline draws its gaps in dim grey (0.13 item 47).
 - **The README says "gaps" for the count on the monitor and in the notification**, which is the
   recording's dropouts and says "Dropouts" since 0.13 item 49.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
@@ -341,8 +341,8 @@ on the reference recordings that the breaks, the count and the time lost agree.
 ## Decide how the monitor shows an interruption between segments in the past
 
 Playing a finished recording, or the running one's past, through the time between two of its
-segments, the waveform rows go blank as it passes (decision `0053`) and the timeline breaks there
-(decision `0063`), but the top bar's connection icon shows the earlier segment's last state, as the
+segments, the waveform rows go blank as it passes (decision `0053`) and the timeline draws a gap there
+(decision `0077`), but the top bar's connection icon shows the earlier segment's last state, as the
 connection is the playhead's (decision `0062`), and the waveform readout gives only a time there,
 not "gap". Setting the connection to unknown would show "Waiting for the sensor" in amber, which is
 wrong for a recording that is over, so an interruption needs a wording, an icon and a colour of its
@@ -366,34 +366,6 @@ observed.
 The other mechanism this entry used to track, the path-scoped pointer, was seen working on
 2026-11-27: writing a file under `docs/decisions/` brought the pointer from
 `.claude/rules/decisions.md` into the session (decision `0001`).
-
-## Make scrubbing finer as the finger moves up from the timeline
-
-Built (`docs/spec.md` 0.13 item 48) on decision `0063`, Proposed, and seen on an emulator only. Done
-when it has been tried on the test phone, held upright and on its side, with a night-long
-recording, and the owner has accepted `0063` or chosen otherwise (see "Decide on decision 0063's
-proposals for the timeline"). Two things to judge there: whether fine, about 3.6 s a pixel for a
-night held upright, is fine enough (the steeper 1, 1/4, 1/16, 1/64 is the rejected alternative), and
-whether the tip, which on its side stands over the top bar at fine speed, hides what is looked for.
-
-## Decide on decision 0063's proposals for the timeline
-
-Decision `0063` is Proposed. Built on it, seen on an emulator only (`docs/spec.md` 0.13 items 47 and
-48):
-
-- **Scrubbing speeds**: 1, 1/2, 1/4 and 1/8 in bands of 50 dp up from the line, after Apple's iPod
-  app and OBSlider; or steeper, such as 1, 1/4, 1/16 and 1/64; or zooming instead.
-- **The speed named in a tip above the finger at every speed**, with "Slide up for finer scrubbing"
-  under all but the finest.
-- **Gaps drawn as breaks in the line, in no colour**; or a colour of their own, which decision
-  `0043` keeps amber from.
-- **Whether stretches with nothing in them that are not gaps break the line too**: a segment
-  waiting for its sensor before any frame, and a stream written silent while connected. The first
-  includes the seconds a resumed segment spends connecting again: Main counts them as not recorded
-  (0.13 item 51), but the timeline's break for the interruption ends at the resumed segment's
-  header, so the line runs on unbroken over them.
-
-Done when the owner has chosen, and `0063` says Accepted or a new entry replaces it.
 
 ## Find why the ECG's gain changes within a gap at live but not when it is replayed
 

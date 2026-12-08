@@ -1,13 +1,16 @@
 ---
 number: 0063
 title: 'The timeline breaks where nothing was recorded, and scrubs finer as the finger moves up'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-05
 ---
 
 # 0063 — The timeline breaks where nothing was recorded, and scrubs finer as the finger moves up
+
+Amended by: `0077`
+Resolved by: `0077`
 
 ## Context
 
@@ -25,7 +28,7 @@ looked whole, and finding a dropout meant dragging through the night watching th
 
 The owner asked that a backlog question be settled without them where best practice, a clear
 winner or a strongly suggested option settles it, and noted down for them to review. Both are
-settled here by an agent while the owner was away, so this is proposed, not accepted.
+settled here.
 
 ## Decision
 
