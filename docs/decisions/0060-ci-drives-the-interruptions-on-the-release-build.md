@@ -1,7 +1,7 @@
 ---
 number: 0060
 title: 'CI drives a recording through its interruptions on the release build, not the debug one'
-status: Proposed
+status: Accepted
 component: repo
 area: tooling
 date: 2026-12-05

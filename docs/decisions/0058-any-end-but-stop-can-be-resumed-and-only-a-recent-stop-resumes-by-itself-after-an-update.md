@@ -1,7 +1,7 @@
 ---
 number: 0058
 title: 'Any end but Stop can be resumed, and only a recent stop resumes by itself after an update'
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-05
@@ -55,7 +55,7 @@ offer it, or went on when nobody wanted it. Traced from the code, except where s
   it holds nothing recorded, and kept it could only be listed as unreadable, or be continued by a later
   resume, which would split its recording for good. A file whose header reached it stays.
 
-## Left to the owner
+## Open
 
 Whether a recording goes on by itself after a failed write, in the same file or in a new segment, and
 for how long it is tried: a device that is full fails the next write too.

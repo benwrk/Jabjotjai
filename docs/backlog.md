@@ -41,20 +41,12 @@ and any clone keep its real id and Bluetooth addresses, and the id gives the add
 options: accept that, or rewrite the history, which means force-pushing and every clone being made
 again. Done when the owner has chosen.
 
-## See CI's new checks run on GitHub
+## See R8's mapping attached to a release on GitHub
 
-Each was checked on the development machine only, and takes effect once pushed:
-
-- **The emulator job** builds the release APK and drives it through `scripts/interruptions.sh`
-  (decision `0060`, Proposed), with lint's check of the release build left to the build job. Its
-  first run is the first of the release build there, of `adb reboot` on the runner's emulator, and
-  of the job's time against its 45-minute limit. It is also the first connected run under the guard
-  that lets connected and uninstall tasks run only where `ANDROID_SERIAL` names emulators, which the
-  job sets to its emulator's serial.
-- **The permission check** fails CI when either APK asks for a permission not listed in `ci.yml`.
-- **R8's mapping**, compressed, is attached to the draft release at the next version tag.
-
-Done when each has run on GitHub, and the owner has accepted decision `0060` or replaced it.
+The release build's R8 mapping, compressed, is attached to the draft release at the next version
+tag; nothing has tagged since it was added. The other checks added with it ran green on GitHub on
+2026-12-08, the emulator job driving the release build through `scripts/interruptions.sh`, restart
+included, in 14 minutes (decision `0060`). Done when the next tag's draft release carries it.
 
 ## Get ready to release 0.13
 
@@ -116,22 +108,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 `am_proc_start`; and logcat's `CorePackageUpdate` lines. Done when the cause is known, and either
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
-
-## Decide whether to accept decision 0058 on resuming
-
-Decision `0058` is Proposed. What rests on it, built and tested, seen on an emulator only:
-
-- **Only a stop an update made within the last hour resumes by itself** after the update
-  (`RESUME_AFTER_UPDATE_MS`, `docs/spec.md` 0.13 item 11); any older one is offered. The hour leaves
-  room for an update whose broadcast never came and an app opened soon after; it was not the
-  owner's choice.
-- **A stop for breaking one of Android 17's resource anomaly rules resumes by itself** (0.13
-  item 10), as the existing treatment of excessive resource use does, which no decision records.
-  The owner may want an anomaly offered rather than resumed, since it could come again.
-- **Every end by an error, or by the operating system stopping the service, is offered** (0.13
-  item 13), so New recording waits for that offer to be answered (0.11 item 6).
-
-Done when the owner has accepted `0058` or chosen otherwise, and the code and spec agree.
 
 ## Decide what happens after a write or a sync fails
 
