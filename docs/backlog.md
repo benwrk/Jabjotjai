@@ -513,6 +513,23 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
+## Shape the app for more sources than the H10, live and imported afterwards
+
+An idea for the distant future, to discuss before anything is built: the H10 as one source among
+several. Live sources, such as another strap, a power meter, a foot pod or the phone's own satellite
+position and motion, would be further streams in the one capture path, each named with its device.
+Sources brought in afterwards, such as a watch's FIT file, would be kept byte for byte as delivered,
+beside the recording, with where they came from, when and a checksum, never converted in place; how
+each lines up with the recording, the clock offset found, how and how surely, would be derived output,
+versioned, so a better method later changes nothing kept. The gym session of 2026-12-08 was a small
+case of it (`docs/observations/the-gym-session-of-8-december-against-the-watch.md`), and decision
+`0108` proposes the one mapping between clocks it needs. Open then: whether each device has a file of
+its own per segment or they share one; who a recording is of ("Shape how recordings are stored and
+described", below); and how imported files travel with a recording to the bin, a backup or a cloud.
+Schema 3.0 keeps its single sensor in the header: the shape is not known yet, and a new source can
+come as a new stream, an additive change, or a later major once it is. Done when the owner has chosen
+the first source beyond the H10 and how it is stored.
+
 ## Decide whether the app logs the phone's satellite position during a recording
 
 An idea to discuss before anything is built. While recording, the phone is with the wearer, since the
