@@ -9,7 +9,7 @@ date: 2026-12-08
 
 # 0086 — Over an interruption the monitor says Interrupted, in grey, and its readout says interruption
 
-Resolves: `0062`
+Resolves: `0062`, `0076`
 
 ## Context
 
