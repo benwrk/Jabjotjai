@@ -4,6 +4,9 @@ What the app must do, version by version, named by the app version that delivers
 `0005`). Why each choice was made, and what was rejected, is in `docs/decisions/`; the principles
 that hold for every version are in `AGENTS.md`; the raw file format is in `docs/raw-format.md`.
 
+What the app might do but has not been chosen is in `docs/ideas.md`, until it comes here as a
+version's item.
+
 An item that a later version replaced, in whole or in part, says so where it stands, naming the
 item that replaced it, so one with no such note still holds. A version that replaces an item adds
 that note in the same change.
@@ -1214,25 +1217,3 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     (decision `0098`), in place of item 63's 10 minutes: 5, 10, 20 and 40 s, then a minute each time.
     A stream that can come back is back within a minute of when it could; one that fails on every
     connection costs the others a few seconds a minute.
-
-## Later
-
-Not scheduled. Each becomes a version when it is specified:
-
-- sharing a recording with another user of the app;
-- exporting a recording in standard formats;
-- who a recording is of, and other notes about it (`docs/backlog.md`);
-- detectors, as derived overlays, each kept beside the segment it was worked out from (decision
-  `0087`). The monitor's beat beep and heart flash then follow the R-peak
-  detector instead of the sensor's reported beats (decision `0009`). Among them, marking the beats
-  the sensor did not report: an interval two or more times its neighbours with beats in the ECG
-  between, as after movement or in noise, checked against the recordings in `docs/observations/`;
-- a watch's record of the same workout, such as a FIT file, shown on the recording's timeline as a
-  derived overlay: pace, distance, laps and running dynamics;
-- training measures from the beat-to-beat intervals, as derived overlays: DFA alpha1 over time,
-  heart-rate recovery after stopping, and heart rate's drift against pace;
-- running dynamics from the sensor's accelerometer: cadence, vertical oscillation and ground
-  contact time, to an accuracy still to be decided (`docs/backlog.md`), checked against the
-  treadmill run in `docs/observations/`;
-- live sharing;
-- sync.

@@ -6,7 +6,9 @@ done or stops being true (git keeps the history), so every entry here is still t
 An entry says what is missing, why it matters, and what done looks like. A question whose options
 are already known is an entry titled "Decide …", its options written out, until the owner has
 chosen; work that waits on one links to it, and the decision that answers it is written then. A
-design still taking shape stays here, where it can change in place, until it is decided.
+design for known work still taking shape stays here, where it can change in place, until it is
+decided. Something the app might do that has not been chosen is an idea, in `docs/ideas.md`, until
+the owner chooses it.
 
 ## Back up the signing keystore somewhere that survives losing the machine
 
@@ -429,31 +431,6 @@ emulator limited to a budget phone's resources, from which a budget phone is est
 99 s. This waits, with the rest of the work for cheap phones, until the owner has discussed it. Done
 when either reading is judged fast enough and this entry is closed, or the replacement is built.
 
-## Decide how accurate running dynamics and distance must be before the app shows them
-
-The spec lists for later running dynamics from the sensor's accelerometer, and a watch's record of
-a workout on the recording's timeline. Each needs a target for accuracy, and something to check
-it against, before it is built. The treadmill run of 28 November
-(`docs/observations/the-treadmill-run-of-28-november.md`) has no ground truth for either: Garmin's
-running dynamics are off independent references in published work, and its treadmill distance is
-off by enough that the owner corrects it by hand after every run, yet Garmin's numbers are widely
-accepted by runners; the treadmill's own distance appears to be set speed times time, of unknown
-calibration. Finer effects, such as a treadmill's speed ramps moving distance between an
-interval's work and its recovery, are far smaller than these errors and not worth pursuing first.
-
-The options, which may differ by measure (cadence may already meet any of them):
-
-- **As good as Garmin's**: agree with a Garmin device about as well as Garmin's devices agree with
-  each other and with published references. Cheapest to check; accepts Garmin's errors as the bar.
-- **Against a true reference**: checked to a stated tolerance against something that measures the
-  thing itself, such as slow-motion video of the feet, the belt's measured speed or a force plate.
-- **Shown with its uncertainty**: shown as an estimate, its spread against a reference stated
-  beside it, with no fixed threshold.
-- **Not shown**: a measure no target can reach from a chest strap, such as ground contact time or
-  its left and right balance, is left out.
-
-Done when the owner has chosen, per measure, before either is built.
-
 ## Check the battery request against Google Play's policy before publishing there
 
 The app asks the operating system to let it run unrestricted with
@@ -513,64 +490,6 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
-## Shape the app for more sources than the H10, live and imported afterwards
-
-An idea for the distant future, to discuss before anything is built: the H10 as one source among
-several. Live sources, such as another strap, a power meter, a foot pod or the phone's own satellite
-position and motion, would be further streams in the one capture path, each named with its device.
-Sources brought in afterwards, such as a watch's FIT file, would be kept byte for byte as delivered,
-beside the recording, with where they came from, when and a checksum, never converted in place; how
-each lines up with the recording, the clock offset found, how and how surely, would be derived output,
-versioned, so a better method later changes nothing kept. The gym session of 2026-12-08 was a small
-case of it (`docs/observations/the-gym-session-of-8-december-against-the-watch.md`), and decision
-`0108` proposes the one mapping between clocks it needs. Open then: whether each device has a file of
-its own per segment or they share one; who a recording is of ("Shape how recordings are stored and
-described", below); and how imported files travel with a recording to the bin, a backup or a cloud.
-Schema 3.0 keeps its single sensor in the header: the shape is not known yet, and a new source can
-come as a new stream, an additive change, or a later major once it is. Done when the owner has chosen
-the first source beyond the H10 and how it is stored.
-
-## Decide whether the app logs the phone's satellite position during a recording
-
-An idea to discuss before anything is built. While recording, the phone is with the wearer, since the
-sensor reaches it only within Bluetooth range, so the phone's satellite position could give pace,
-distance, elevation and the route outdoors, beside the heart in the same file: speed per heartbeat,
-aerobic decoupling and the pace at the aerobic threshold without a watch. Indoors, as on a treadmill,
-there is no fix, and pace would have to come from the chest's accelerometer, cadence times a step
-length calibrated on runs outdoors, or from a treadmill speed typed in.
-
-To settle first: the platform's current rules for location while recording in the background (the
-permissions, including background location, and whether the foreground service needs a location type
-beside its connected-device one), read with receipts before designing; the battery it costs, which
-suits a run and not a night; that a raw file holding where someone went is sensitive, which matters
-once recordings are shared or reach a cloud; and the format, a stream of its own with each fix's own
-time beside the receive times, an additive minor version after 3.0. The options: logged whenever
-recording, chosen for each recording, or not at all, leaving pace to a watch's file. Done when the
-owner has chosen.
-
-## Decide how the recording shows outside the app: a widget, picture-in-picture, or over other apps
-
-Ideas to discuss together before anything is built.
-
-**Picture-in-picture**: the live monitor shrunk to a small window that stays on top while other
-apps are used, entered on leaving the app, the platform's own way for a screen that plays on. It
-needs no permission; the window is small, takes few touches, and the monitor keeps drawing while
-it shows. **Drawing over other apps** instead would let the app place its own floating view
-anywhere, but needs the special "display over other apps" permission granted in Settings, and is
-the more intrusive of the two. Neither has been tried.
-
-**A home-screen widget**: the card at the top of Main as a widget. Not
-recording, it would offer Start, opening the app's own start flow with its permission and
-Bluetooth steps. Recording, it would show the heart rate, the connection and contact, how long it
-has run and the dropouts, with a tap opening the live monitor. A live ECG trace is left out: a
-widget is drawn by the launcher from what the app sends it, so a moving trace would mean several
-updates a second, sent whether or not the widget is on screen; a heart-rate trend updated about
-once a minute would give the glance instead. Starting a recording from the widget without opening
-the app depends on whether a widget's tap lets an app start a foreground service from the
-background, which has not been checked. On Android 16 and later the recording's Live Update
-already shows the heart rate in the status bar and on the lock screen, so the widget's own gain is
-Start and one tap to the monitor. Done when the owner has chosen.
-
 ## Replace the placeholder launcher icon with a designed one
 
 Since 0.10 the launcher icon is the app's own drawing, but a placeholder: a lowercase j drawn as a
@@ -608,97 +527,6 @@ Decision `0021` promises a fake sensor whose clock can restart on cue, as an H10
 shuts down (`docs/raw-format.md`, "Three clocks"). The fake sensors can now fail a stream and drop
 out, but not that. Done when a test can restart the fake sensor's clock during a recording and
 check what the file and the monitor make of it.
-
-## Shape how recordings are stored and described, reach the user's own cloud, and stream live
-
-Not decided; taking shape in discussion. The aim is for recordings to reach cloud storage later, a
-recording to be watchable live through a tunnel, rewindable the way a live video stream is, and
-recordings to carry more about themselves, such as who they are of. The storage is
-the user's own: users bring their own cloud and carry its risks, where a store the project ran
-would make the project a provider holding health data. Whether that keeps the project clear of
-those liabilities is a legal question not answered here. Space is at a premium.
-
-The direction so far:
-
-- **Writing stays as it is**: plain `.jsonl`, written through, so a crash costs seconds and the
-  monitor reads the file being written (decision `0004`).
-- **A segment is cut into one-minute chunks** (decision `0022`), which are not yet something the
-  app knows. Today one file is one segment, and a boundary between files is an interruption, so
-  chunks chained as a resumed recording's segments are would each count as one (review of
-  2026-12-05): Main would count every boundary (`Recording.interruptions`), heart-rate and RR rows
-  would break at each, a running recording's timeline would reach back only 200 files, each new
-  running file would put a rewinding monitor back to live, and each new file's reader would read
-  every earlier one again. A connection dropped in a new file before its first frame would get no
-  gap record; one already open at a boundary is listed in the old file's `end` record, `open_gaps`,
-  but its closing `gap` record would be missing. The past reader does follow chained files, so a
-  finished recording would play through. So a chunk would first need to be its own thing: the
-  segment's id with a chunk number rather than `continues`, one reader that walks a segment's files
-  as one, and gap state carried across the boundary. The other way is to keep one `.jsonl` per
-  segment and compress and upload closed ranges of it, which needs no change to the readers.
-- **Each closed chunk is compressed** with zstd -19, checked to decompress to the same bytes, and
-  only then is its `.jsonl` deleted.
-- **Closed chunks upload to storage the user brings**, each a small file that can be retried on its
-  own. Nothing is stored on anything the project runs.
-- **Live is the device serving its own files** through the tunnel, with byte ranges: closed chunks
-  are the pieces a viewer rewinds through, and the chunk being written is the live edge, seconds
-  old. The cloud can serve closed chunks when the device cannot be reached, about a minute behind.
-  A viewer reads the same bytes with the same reader as the app, so live stays a reader of the raw
-  file.
-
-Measured on the recording of 2026-11-28, 04:51 to 13:23 (313,226,102 bytes, schema 1.2; the
-accelerometer records are 67.9% of the bytes, ECG 30.1%, heart rate 1.9%), on a desktop PC (Ubuntu
-22.04 under WSL; gzip 1.10, zstd 1.4.8, bgzip from htslib 1.13, xz 5.2.5), not on the test phone:
-
-| How                                     | Bytes      | Time on the PC                 |
-| --------------------------------------- | ---------- | ------------------------------ |
-| gzip -6, whole file                     | 87,649,046 | 14 s                           |
-| gzip -6, independent 16 KB blocks       | 95,757,429 |                                |
-| bgzip (64 KB blocks)                    | 84,151,702 |                                |
-| xz -1, whole file                       | 78,009,104 |                                |
-| zstd -3, whole file                     | 93,110,809 | 1.8 s, all cores               |
-| zstd -19, whole file                    | 64,699,950 | 70 s, all cores                |
-| gzip -6, 52 chunks of 10 minutes        | 87,688,500 | 0.18 s a chunk, one thread     |
-| zstd -19, 52 chunks of 10 minutes       | 65,581,523 | 2.45 s a chunk, one thread     |
-| gzip -6, 515 chunks of 1 minute         | 88,044,140 | 0.02 s a chunk, one thread     |
-| zstd -19, 515 chunks of 1 minute        | 67,635,788 | 0.13 s a chunk, one thread     |
-
-Ruled out so far:
-
-- **WFDB as the raw format.** A record has one sampling frequency, and other signals only at whole
-  multiples of it: "non-integer multiples of the base sampling frequency are not supported"
-  (physionet.org/physiotools/wag/header-5.htm, read 2026-11-28). The sensor's 130 Hz ECG and
-  200 Hz accelerometer cannot share a record, sample times follow from the frequency instead of
-  being stored as delivered, a dropout becomes a separate WFDB segment, and signal files are binary
-  (physionet.org/physiotools/wag/signal-5.htm). It may still be worth generating as an export.
-- **bgzip or seekable zstd as the format written during a recording.** Data waits in the
-  compressor until its block closes, so a crash loses the open block and a live reader sees only
-  closed blocks; small blocks to avoid that cost compression (16 KB blocks above).
-- **Compressing a whole recording only when it ends.** A night would upload only once it was over.
-- **A store the project runs.** The project would become a provider holding health data.
-
-Who a recording is of, and other notes about it, such as a tag for sleep or exercise (`AGENTS.md`:
-the recording type is a tag, not a mode), can go in one of two places, and sharing a recording
-with another user of the app will need it:
-
-- **The header, written at Start.** The raw file stays self-describing, but what it says cannot be
-  corrected, or added to recordings already made, without rewriting the file, which `AGENTS.md`
-  rules out: one correction rewrites the whole file, 313 MB for one night, with that much space
-  free while it is swapped in, and changes the file's checksum, so a copy already shared or
-  uploaded can no longer be checked against it. With one-minute chunks, every chunk's header
-  would repeat it.
-- **A file of its own beside the recording**, only ever added to, the newest entry for each field
-  counting. It can be corrected, and can describe recordings already on the device, but it has to
-  travel with the raw files wherever they go. Named `<segment>.<kind>.<ext>` beside a segment, as
-  kept derived output is (decision `0087`), it moves with the segment to the bin and in a transfer.
-
-Still open: who a recording is of, and where that is stored; zstd, which would bring a native
-library into the app (whether Android's public API offers zstd has not been checked), or gzip,
-which needs nothing added; where live comes from, and through what kind of tunnel; whether chunks
-are one minute or ten, which would do if live always comes from the device, or whether there are
-chunks at all; deleting a `.jsonl` once its compressed copy is verified, which `AGENTS.md`'s rule
-that a written file is never changed should then allow in words; the internet permission and the
-README's "No internet access"; and encrypting chunks before they leave the device. Done when the
-owner has settled these and a decision records them.
 
 ## Choose the time base for derived output before the first detector
 
@@ -740,21 +568,3 @@ detectors kept out of `MonitorModel`.
 Done when one module in `raw` holds these mappings, with tests, and a decision says which clock
 derived overlays are stamped in, and that each is worked out once per segment, from its first line,
 by one writer.
-
-## Decide what the app works out from the H10's own data first
-
-Ideas, not decided: what the app could work out from what the H10 records alone, before any other
-source (`docs/spec.md`, "Later", has the detectors, DFA alpha1, heart-rate recovery, drift against pace
-and running dynamics already). Our own beats from the ECG come first, since the sensor's own detection
-misses beats in movement and noise (`docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md`)
-and every measure below is built on beats:
-
-- **Measures of the night**: the lowest heart rate and heart-rate variability (RMSSD) through sleep, and
-  their trend from night to night, leaving out time without skin contact.
-- **Breathing rate** at rest and asleep, from the ECG and from the chest's movement.
-- **Sleep from the accelerometer**: position and movement through the night.
-- **Time in heart-rate zones and a training load** for each recording; how the zones' bounds are set is
-  open.
-
-Each needs the time base for derived output settled first (above, and decision `0108`). Done when the
-owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
