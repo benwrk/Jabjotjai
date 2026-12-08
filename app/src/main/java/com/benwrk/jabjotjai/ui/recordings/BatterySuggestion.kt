@@ -82,14 +82,15 @@ fun UncleanEnd.batteryMayBeWhy(bootWallMs: Long): Boolean = running.endReason ==
  * The suggestion in a panel above Main's start or running recording: what battery optimisation may
  * do, or that it may be why the app was stopped, then the request (decision `0017`), tonal, since
  * New recording or Resume stays the screen's main action, and Not now. Either answers it ([onAnswer]).
+ * The day of a stop is named as seen from [today], Main's, as the offer to resume names it.
  */
 @Composable
-internal fun BatterySuggestionPanel(suggestion: BatterySuggestion, onAnswer: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BatterySuggestionPanel(suggestion: BatterySuggestion, today: LocalDate, onAnswer: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
     val body = when (suggestion) {
         BatterySuggestion.FirstRun -> stringResource(R.string.battery_first_run)
-        is BatterySuggestion.AfterStop -> stringResource(R.string.battery_after_stop, RecordingText.moment(context, suggestion.stoppedWallMs, LocalDate.now()))
+        is BatterySuggestion.AfterStop -> stringResource(R.string.battery_after_stop, RecordingText.moment(context, suggestion.stoppedWallMs, today))
     }
     Panel(modifier.fillMaxWidth()) {
         Text(stringResource(R.string.battery_title), style = MaterialTheme.typography.titleMedium)

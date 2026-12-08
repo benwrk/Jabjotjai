@@ -1,8 +1,12 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,10 +25,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Date
 
 /**
  * The battery suggestion's two buttons stay whole at a large text size on a narrow phone, where in a
- * plain row the first left Not now a column of single letters, then no width at all.
+ * plain row the first left Not now a column of single letters, then no width at all; and the day of
+ * the stop it names follows Main's today.
  */
 @RunWith(AndroidJUnit4::class)
 class BatterySuggestionPanelTest {
@@ -40,7 +48,7 @@ class BatterySuggestionPanelTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
                 JabjotjaiTheme {
-                    Box(Modifier.width(360.dp)) { BatterySuggestionPanel(BatterySuggestion.FirstRun, onAnswer = {}) }
+                    Box(Modifier.width(360.dp)) { BatterySuggestionPanel(BatterySuggestion.FirstRun, TUESDAY, onAnswer = {}) }
                 }
             }
         }
@@ -51,5 +59,25 @@ class BatterySuggestionPanelTest {
         // Wider than it is tall, as one line of seven letters at any size is; a letter a line is not.
         assertTrue("Not now is ${bounds.width} by ${bounds.height}", bounds.width > bounds.height)
         assertTrue("Let it run unrestricted is ${run.width} wide", run.width > 0.dp)
+    }
+
+    /**
+     * Shown while nothing records, the suggestion can stay on screen into the next day, as Main's days
+     * do. It once read the date as it was composed, and went on saying "today" of the night before.
+     */
+    @Test
+    fun aStopNamedLastEveningIsYesterdayOnceTheDayHasChanged() {
+        val stoppedWallMs = TUESDAY.atTime(23, 50).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        var today by mutableStateOf(TUESDAY)
+        rule.setContent { JabjotjaiTheme { BatterySuggestionPanel(BatterySuggestion.AfterStop(stoppedWallMs), today, onAnswer = {}) } }
+        val time = DateFormat.getTimeFormat(context).format(Date(stoppedWallMs))
+        rule.onNodeWithText("stopped during a recording today at $time,", substring = true).assertExists()
+        today = TUESDAY.plusDays(1)
+        rule.onNodeWithText("stopped during a recording yesterday at $time,", substring = true).assertExists()
+    }
+
+    private companion object {
+        /** Main's today in these tests, a fixed day, so none of them depends on when it runs. */
+        val TUESDAY: LocalDate = LocalDate.of(2026, 12, 1)
     }
 }

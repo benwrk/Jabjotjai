@@ -283,7 +283,7 @@ fun MainScreen(
                     )
                 }
                 notificationsOff?.let { NotificationsOffPanel(it) }
-                batterySuggestion?.let { BatterySuggestionPanel(it, onAnswer = viewModel::answerBatterySuggestion) }
+                batterySuggestion?.let { BatterySuggestionPanel(it, today, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,
                     // growing down from the top; one already running when Main opens is simply there.
@@ -310,6 +310,7 @@ fun MainScreen(
                         // so the panel does not say it again for the same stop.
                         is Recovery.Found -> ResumeOffer(
                             offer.unclean,
+                            today,
                             onResume = {
                                 if (batteryInOffer) viewModel.answerBatterySuggestion()
                                 onResume(offer.unclean.running)

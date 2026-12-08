@@ -1,6 +1,9 @@
 package com.benwrk.jabjotjai.ui.picker
 
 import android.text.format.DateFormat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,7 +26,7 @@ import java.util.Date
 /**
  * The offer to resume says on which day the recording stopped as well as at what time, since it
  * can come the morning after a recording stopped in the night, and gives the time in the 12- or
- * 24-hour format the device is set to.
+ * 24-hour format the device is set to. The day is seen from Main's today, which the test sets.
  */
 @RunWith(AndroidJUnit4::class)
 class ResumeOfferTest {
@@ -33,24 +36,26 @@ class ResumeOfferTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /** Main's today, as `rememberToday` keeps it. */
+    private var today by mutableStateOf(TUESDAY)
+
     private fun show(stoppedWallMs: Long) {
         val segment = "20261127T091530Z-3f9a"
         val unclean = UncleanEnd(
             RunningCapture(segment, File(context.cacheDir, "$segment.jsonl"), "A0B1C2D3", "Polar H10 A0B1C2D3", "00:11:22:33:44:55"),
             EndingNote(segment = segment, notedWallMs = System.currentTimeMillis(), lastLine = Stamp(wallMs = stoppedWallMs, monoNs = 0)),
         )
-        rule.setContent { ResumeOffer(unclean, onResume = {}, onDismiss = {}) }
+        rule.setContent { ResumeOffer(unclean, today, onResume = {}, onDismiss = {}) }
     }
 
-    /** [hour]:[minute] on the day [daysAgo] days before today, in the device's time zone. */
+    /** [hour]:[minute] on the day [daysAgo] days before [TUESDAY], in the device's time zone. */
     private fun at(daysAgo: Long, hour: Int, minute: Int): Long =
-        LocalDate.now().minusDays(daysAgo).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        TUESDAY.minusDays(daysAgo).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun time(wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
 
     @Test
     fun oneThatStoppedTodaySaysToday() {
-        // A minute past midnight is today whenever the test runs.
         val stopped = at(0, 0, 1)
         show(stopped)
         rule.onNodeWithText("stopped today at ${time(stopped)}:", substring = true).assertExists()
@@ -60,6 +65,19 @@ class ResumeOfferTest {
     fun oneThatStoppedLastNightSaysYesterday() {
         val stopped = at(1, 23, 50)
         show(stopped)
+        rule.onNodeWithText("stopped yesterday at ${time(stopped)}:", substring = true).assertExists()
+    }
+
+    /**
+     * Shown while nothing records, the offer can stay on screen into the next day, as Main's days do.
+     * It once read the date as it was composed, and went on saying "today" of the night before.
+     */
+    @Test
+    fun anOfferLeftOnScreenOvernightSaysYesterdayOnceTheDayHasChanged() {
+        val stopped = at(0, 23, 50)
+        show(stopped)
+        rule.onNodeWithText("stopped today at ${time(stopped)}:", substring = true).assertExists()
+        today = TUESDAY.plusDays(1)
         rule.onNodeWithText("stopped yesterday at ${time(stopped)}:", substring = true).assertExists()
     }
 
@@ -88,7 +106,12 @@ class ResumeOfferTest {
             RunningCapture(segment, File(context.cacheDir, "$segment.jsonl"), "A0B1C2D3", "Polar H10 A0B1C2D3", "00:11:22:33:44:55"),
             EndingNote(segment = segment, notedWallMs = System.currentTimeMillis(), lastLine = null),
         )
-        rule.setContent { ResumeOffer(unclean, onResume = {}, onDismiss = {}) }
+        rule.setContent { ResumeOffer(unclean, today, onResume = {}, onDismiss = {}) }
         rule.onNodeWithText("The recording with Polar H10 A0B1C2D3 stopped: ", substring = true).assertExists()
+    }
+
+    private companion object {
+        /** Main's today in these tests, a fixed day, so none of them depends on when it runs. */
+        val TUESDAY: LocalDate = LocalDate.of(2026, 12, 1)
     }
 }

@@ -40,10 +40,14 @@ import java.time.LocalDate
  * when that is tapped, before the request opens. With [noSpace], the device is too full to resume in
  * (decision `0081`): the panel says that space must be freed first, and Resume is unavailable, saying
  * so when tapped.
+ *
+ * The day the recording stopped is named as seen from [today], Main's, which follows the date while
+ * Main shows, so an offer left on screen overnight says "yesterday" by the morning.
  */
 @Composable
 fun ResumeOffer(
     unclean: UncleanEnd,
+    today: LocalDate,
     onResume: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -52,7 +56,7 @@ fun ResumeOffer(
 ) {
     // With its day, since the offer can come the morning after a recording stopped in the night.
     val context = LocalContext.current
-    val stoppedAt = unclean.capturedUntilWallMs?.let { RecordingText.moment(context, it, LocalDate.now()) }
+    val stoppedAt = unclean.capturedUntilWallMs?.let { RecordingText.moment(context, it, today) }
     // No else branch: a new cause does not compile until it is given its wording here.
     val why = stringResource(
         when (unclean.cause) {
