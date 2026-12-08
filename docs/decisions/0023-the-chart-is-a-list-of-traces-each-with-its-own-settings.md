@@ -18,9 +18,8 @@ top row, and each signal had one gain across all its rows, so its rows could be 
 (0.5 item 4). Reading a layout in the cog menu meant following those links row by row, and
 changing one trace, such as making the ECG slower, meant finding the row its cascade began on.
 
-The owner (2026-11-30) asked for the chart to be built from what is monitored instead: add a
-signal, then set how many rows it folds across, how it moves, how tall it is, how fast, and its
-gain, and chose:
+The chart was to be built from what is monitored instead: add a signal, then set how many rows it
+folds across, how it moves, how tall it is, how fast, and its gain, with:
 
 - heights as a share of the chart, not a fixed size;
 - a gain of its own for each trace, not shared by traces of the same signal;
@@ -45,14 +44,14 @@ gain, and chose:
 
 **Rows linked to the row above** (0.4, 0.5): what a row did could not be read from the row itself.
 
-**One gain per signal across its rows** (0.5 item 4): kept rows comparable, but the owner wants
-each trace's gain set on its own; a trace's label gives its gain, so two traces of one signal can
+**One gain per signal across its rows** (0.5 item 4): kept rows comparable, but each trace's gain
+is set on its own; a trace's label gives its gain, so two traces of one signal can
 still be compared by reading them.
 
 **A fixed height in millimetres**: the chart would not fill screens of other sizes; gain and speed
 already set the millimetres a trace is drawn at.
 
-**Sweep only for waveforms**: the owner wants scroll for every signal.
+**Sweep only for waveforms**: scroll is wanted for every signal.
 
 ## Consequences
 

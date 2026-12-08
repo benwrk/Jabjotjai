@@ -32,8 +32,6 @@ What CI's check did in practice:
 
 ## Decision
 
-The owner's, 2026-12-08.
-
 - **CI does not check commit messages.** The `commits` job is gone from `.github/workflows/ci.yml`.
 - **Commit messages stay one line**, as `AGENTS.md` says.
 - **The commit-msg hook stays**: it rejects a body and a subject not in the form, and strips

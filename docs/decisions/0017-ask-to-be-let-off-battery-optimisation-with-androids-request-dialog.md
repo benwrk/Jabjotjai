@@ -17,7 +17,7 @@ Resolved by: `0040`
 While battery optimisation is on for the app, Android may stop a long capture, or refuse the
 restart that resumes one it stopped (decision `0013`). The monitor shows an amber battery icon while
 it is on, and until now its tip told the user to find the app's battery setting themselves. The
-owner asked for the icon to take the user to where it is turned off.
+icon should take the user to where it is turned off.
 
 Android has two ways in (`android.provider.Settings`, SDK 37 source, read 2026-11-28):
 

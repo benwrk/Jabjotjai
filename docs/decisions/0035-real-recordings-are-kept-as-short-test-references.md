@@ -22,7 +22,7 @@ read 2026-12-01).
 
 ## Decision
 
-- **Test references are real recordings, or parts of them**, at the owner's choice: one for every
+- **Test references are real recordings, or parts of them**: one for every
   new schema version, and a part of any recording a test needs real data from.
 - **Each is kept short**: a part holds only the stretch its tests need, cut at whole lines and
   starting with the recording's header.
@@ -43,4 +43,4 @@ are, not in CI.
 **Whole long recordings.** Too large for the repository, and a file once committed stays in its
 history.
 
-**Moving every date and time by one offset.** The owner chose to keep them as recorded.
+**Moving every date and time by one offset.** They are kept as recorded.

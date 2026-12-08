@@ -15,9 +15,9 @@ Amended by: `0038`
 ## Context
 
 `AGENTS.md` keeps personal details out of committed files, and decision `0014` made the copyright
-line in `LICENSE`, which names the owner, the one exception. The owner asked for the credit "Made
-with ♥ in Bangkok by benwrk" in the app and in the documentation. It names the owner's GitHub
-handle, which the repository's address already shows, and the city they work in.
+line in `LICENSE`, which names the owner, the one exception. The credit "Made with ♥ in Bangkok
+by benwrk" is to appear in the app and in the documentation. It names the owner's GitHub handle,
+which the repository's address already shows, and the city they work in.
 
 ## Decision
 
@@ -35,12 +35,12 @@ handle, which the repository's address already shows, and the city they work in.
 
 ## Rejected
 
-**The owner's full name**, as the copyright line has it. The owner chose the handle.
+**The owner's full name**, as the copyright line has it. The handle was chosen instead.
 
 **The foot of the display settings**, under the app's version, and **two lines** on the playback
-bar, the version above the credit. Both were tried on the test phone; the owner chose one faint
-line on the monitor itself, and the display settings show neither.
+bar, the version above the credit. Both were tried on the test phone; one faint line on the
+monitor itself was chosen, and the display settings show neither.
 
-**The hollow heart, ♡.** The owner chose the solid one.
+**The hollow heart, ♡.** The solid one was chosen.
 
 **A screen of its own**, such as an "About" page. The app has none.

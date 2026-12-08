@@ -33,7 +33,7 @@ with them, and the owner saw that they looked crooked (2026-11-30).
 
 ## Rejected
 
-**Taking 0.8's pictures again with the option on.** The owner accepted cropping. A new run would
+**Taking 0.8's pictures again with the option on.** A new run would
 first need the test rebuilt for 0.8's chart rows, which the history does not hold (decision
 `0024`), for a strip that cropping removes as well.
 

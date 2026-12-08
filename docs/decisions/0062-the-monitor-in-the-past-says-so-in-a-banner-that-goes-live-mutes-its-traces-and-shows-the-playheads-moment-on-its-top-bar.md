@@ -29,8 +29,8 @@ that is all the playhead's moment, its clock labelled as such, with only what is
 device's battery and Stop, together apart from it. Its options to weigh once those have been used
 stay open (below).
 
-The owner has asked that a backlog question be settled without them where best practice, a clear
-winner or a strongly suggested option settles it, and noted down for them to review. This is such a
+A backlog question may be settled without waiting for review where best practice, a clear winner
+or a strongly suggested option settles it, and noted down to be reviewed. This is such a
 settlement.
 
 ## Decision

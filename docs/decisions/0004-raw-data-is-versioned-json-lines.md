@@ -9,10 +9,10 @@ date: 2026-11-27
 
 # 0004 — Raw data is JSON Lines with a major.minor schema, written through and tailed by the monitor
 
-Corrected 2026-12-01: "a sync to storage follows within a second" was not what was built. The
+Corrected: "a sync to storage follows within a second" was not what was built. The
 writer syncs at most once a second, checking as each record is written and on the capture loop's
 tick every second, so a record written just after a sync, before a quiet stretch, is synced up to
-about two seconds later. Found by a review of the capture code on that day; `docs/raw-format.md`
+about two seconds later. Found by a review of the capture code; `docs/raw-format.md`
 says so too now.
 
 ## Context
@@ -21,7 +21,7 @@ says so too now.
 files are plain and self-describing, timestamps are stored as delivered alongside the phone's
 wall and monotonic clocks, and live display is a reader tailing the raw file. Version 0.1
 (`docs/spec.md`) draws its monitor from that file, so the format had to exist before the first
-screen. The record shape was reviewed and accepted on 2026-11-27. The files are kept, so every
+screen. The record shape was reviewed and accepted. The files are kept, so every
 schema ever written must stay readable.
 
 ## Decision

@@ -22,8 +22,6 @@ out on 2026-12-01, the day `0040` was pushed.
 
 ## Decision
 
-The owner's choice, 2026-12-01:
-
 - Main's suggestion, once answered, comes back after the app is stopped during a recording by the
   operating system or for a cause unknown, whether the recording was resumed by itself or not: a
   segment ending noted after the last answer (`BatterySuggestion.of`). It says when the app was

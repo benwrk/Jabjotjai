@@ -9,8 +9,8 @@ date: 2026-11-27
 
 # 0033 — A cascade is one sweep folded across its rows
 
-Recorded on 2026-12-01, from the commits that built cascades (`73812ab`) and then changed them
-(`edb530d`), both on 2026-11-27, and the wording of `docs/spec.md` 0.4 item 2 before and after.
+Recorded from the commits that built cascades (`73812ab`) and then changed them
+(`edb530d`), and the wording of `docs/spec.md` 0.4 item 2 before and after.
 
 ## Context
 

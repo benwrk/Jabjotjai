@@ -15,7 +15,7 @@ Amended by: `0072`, `0078`
 ## Context
 
 Decision `0052` has the capture service say, heard, that a running recording receives nothing from
-its sensor once that has gone on for 5 minutes, the owner's choice of 2026-12-01: both when nothing
+its sensor once that has gone on for 5 minutes: both when nothing
 has come since the recording started or resumed, and when a recording that had been receiving stops
 receiving. The notice reads "Nothing recorded since" a time of day. It is said again only after
 another such stretch with nothing, and taken back once a frame arrives or the recording ends.
@@ -33,8 +33,6 @@ so at a minute it could have been said at most twice in all of them, and in that
 at most once, taken back seconds later.
 
 ## Decision
-
-The owner's choice, 2026-12-08:
 
 - **The notice comes after a minute with nothing received**, in place of 5 minutes, in both cases:
   nothing since the recording started or resumed, and nothing since a recording that had been
@@ -65,12 +63,12 @@ yet.
 the recordings kept had two, and in return leaves 4 more minutes unrecorded before a strap that has
 slipped off, or Bluetooth turned off, is said.
 
-**A setting for the delay.** The owner chose one delay for every recording. Nothing in the recordings
+**A setting for the delay.** One delay serves every recording. Nothing in the recordings
 kept asks for another, and a setting would be one more thing to explain on screen and to test in each
 of its states.
 
 **A longer delay before the first frame than after one**, to leave time to put the strap on after
-starting. The owner chose one delay for both cases; a start before the strap is on costs one notice,
+starting. One delay serves both cases; a start before the strap is on costs one notice,
 taken back once the strap goes on.
 
 ## Consequences

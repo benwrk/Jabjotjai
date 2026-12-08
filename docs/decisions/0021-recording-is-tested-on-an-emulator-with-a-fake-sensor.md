@@ -80,8 +80,6 @@ ECG, accelerometer and heart-rate frames as the SDK delivered them on the test p
 
 ## Decision
 
-The owner accepted it on 2026-11-28.
-
 - **The app reaches the sensor through an interface of its own**, `SensorApi`, holding the eight
   calls above with the SDK's own types. `PolarSensorApi` passes each to the SDK and does nothing
   else. `PolarH10Link` and the scan take a `SensorApi`; `PolarApi` stays the one place that
@@ -122,8 +120,8 @@ The owner accepted it on 2026-11-28.
   and One UI's own handling, such as the update that did not resume the recording while the app
   was on screen. Recommended, not required for a release, as the backlog asks.
 
-The owner chose the script, with the test phone as well at times (2026-11-28), over a separate
-test module and over leaving these to the test phone alone.
+The script, with the test phone as well at times, was chosen over a separate test module and over
+leaving these to the test phone alone.
 
 ## Rejected
 

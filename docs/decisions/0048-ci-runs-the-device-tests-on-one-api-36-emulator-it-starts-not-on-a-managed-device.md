@@ -78,10 +78,10 @@ signing in, and was not read.
 
 ## Decision
 
-The owner accepted it on 2026-12-01, having chosen an API 36 image for CI until the API 37 one is
-fixed, over running only the tests that do not draw plus the script, and over leaving the device
-tests out of CI; and, on the runner, removing the app from recent apps with Clear all when a swipe
-does not. This is what the `emulator` job in `.github/workflows/ci.yml` does.
+An API 36 image for CI until the API 37 one is fixed was chosen, over running only the tests that
+do not draw plus the script, and over leaving the device tests out of CI; and, on the runner,
+removing the app from recent apps with Clear all when a swipe does not. This is what the
+`emulator` job in `.github/workflows/ci.yml` does.
 
 - **CI tests on API 36 until Google fixes the API 37 image.** The app's target, API 37, stays
   checked on the test phone, with the sensor worn, as `0021` has it.
@@ -94,7 +94,7 @@ does not. This is what the `emulator` job in `.github/workflows/ci.yml` does.
   runs `InterruptedRecordingFilesTest` on the files it copied off. The script runs even when the
   instrumented tests failed, so each reports on its own.
 - **On the runner the app leaves recent apps by Clear all.** The script swipes its card away over
-  300 ms, then drags it the whole way up (600 ms before 2026-12-08, which a local API 36 emulator
+  300 ms, then drags it the whole way up (600 ms at first, which a local API 36 emulator
   never took; the drag removed the card 14 times in 14 there and 6 in 6 on API 37), and when both
   leave it there taps Clear all, saying so in the log; the checks
   after it are the same. On the runner neither swipe dismissed the card in three runs, the
@@ -149,6 +149,6 @@ on the test phone, which `0021` set out to change, and a check that cannot fail 
 - Decision `0021` gains `Amended by: 0048`.
 - The job keeps its own entry of Gradle's downloads, restored first, the build job's nearest when
   it has none, and saved only after a master run succeeds, as decision `0030` has the build job do.
-  Added 2026-12-01: the instrumented tests download what the build job never does, the test
+  Added: the instrumented tests download what the build job never does, the test
   platform's JUnit artifacts among them, and fetched afresh on its second master run they met Maven
   Central's 429 (run 46675593194).

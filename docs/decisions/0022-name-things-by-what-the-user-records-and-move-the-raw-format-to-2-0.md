@@ -18,8 +18,7 @@ By 0.8 the code, the docs and the screens used several words for each thing. The
 "capture" meant a file in some places (`docs/spec.md` 0.3: "a resumed capture is a new file") and
 the whole resumed run in others (0.6); "strap" and "sensor" each named the Polar H10 about 200
 times; and "phone" named a device that may be a tablet. Main, the new list of recordings, needed
-one word for what the user sees, and the owner asked that files stay out of sight unless asked
-for.
+one word for what the user sees, and files were to stay out of sight unless asked for.
 
 Polar's own words, read on 2026-11-28 through a fetching agent:
 

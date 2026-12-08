@@ -28,8 +28,6 @@ state of its own.
 
 ## Decision
 
-The owner chose this on 2026-12-01.
-
 - **Main warns for as long as the app is restricted in the background**, recording or not: a panel
   titled in amber, "Recordings stop when you leave the app", first among Main's warnings, saying
   what the restriction does and that running unrestricted, or an Optimised battery setting, lifts

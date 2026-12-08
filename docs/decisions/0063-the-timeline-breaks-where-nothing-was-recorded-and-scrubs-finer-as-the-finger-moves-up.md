@@ -16,8 +16,8 @@ Resolved by: `0077`
 
 The monitor's timeline runs across the screen's width from the recording's start to its end or
 now, so the longer the recording, the more time each pixel of a drag covers. On the test phone on
-its side the timeline is about 2,200 px across, so a three-hour recording is about 5 s a pixel. The
-owner's idea (2026-11-28, `docs/backlog.md`, "Make scrubbing finer as the finger moves up from the
+its side the timeline is about 2,200 px across, so a three-hour recording is about 5 s a pixel. An
+idea in the backlog (`docs/backlog.md`, "Make scrubbing finer as the finger moves up from the
 timeline"): while dragging, moving the finger up away from the timeline makes each pixel of
 sideways movement cover less time, so a moment can be found to the second without zooming. It left
 open how far up gives which fineness, and how the drag shows the fineness in use.
@@ -26,9 +26,8 @@ A review of the app found that the timeline was one unbroken line, though a reco
 interrupted between segments and can drop out within one: a night interrupted for three hours
 looked whole, and finding a dropout meant dragging through the night watching the heart-rate row.
 
-The owner asked that a backlog question be settled without them where best practice, a clear
-winner or a strongly suggested option settles it, and noted down for them to review. Both are
-settled here.
+A backlog question may be settled without waiting for review where best practice, a clear winner
+or a strongly suggested option settles it, and noted down to be reviewed. Both are settled here.
 
 ## Decision
 
@@ -75,7 +74,7 @@ an eight-hour night there is about 29 s a pixel at full speed and about 3.6 s at
 
 ## Rejected
 
-**Zooming the timeline**, by pinching or a control. The owner asked for a moment found without it.
+**Zooming the timeline**, by pinching or a control. A moment was to be found without it.
 
 **A fineness that changes smoothly with height.** There would be no words for the speed in use, and
 holding one fineness would mean holding one height exactly. The pattern this follows names a few.

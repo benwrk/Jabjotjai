@@ -9,7 +9,7 @@ date: 2026-11-27
 
 # 0007 — Connect to the strap by the address it is advertising from, not by its device id
 
-The sensor's id and addresses here are placeholders, put in place of the real ones on 2026-12-05.
+The sensor's id and addresses here are placeholders, put in place of the real ones.
 
 ## Context
 

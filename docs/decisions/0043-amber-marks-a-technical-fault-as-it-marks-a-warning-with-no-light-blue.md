@@ -20,15 +20,13 @@ on five things, none on the monitor: why the picker's scan or the last recording
 recovery failure's title, Main's line when a recording could not start, the running recording's
 card when its file could not be read, and a row whose ending note could not be read.
 
-The owner's view, 2026-12-01: nobody would know what light blue means. On a bedside monitor the
+Nobody would know what light blue means. On a bedside monitor the
 split tells a trained clinician whether to look at the patient or at the equipment. The app's user
 is both, untrained in the code, and does the same either way: reads the words, which say what is
 wrong. Light blue also sits close to the steel blue of the app's controls, so a fault read like a
 link.
 
 ## Decision
-
-The owner's choice, 2026-12-01:
 
 - A technical fault takes warning amber, as a warning does. The theme has no colour for faults, so
   none can be picked up again by a new screen.

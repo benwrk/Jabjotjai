@@ -9,8 +9,8 @@ date: 2026-11-28
 
 # 0049 — The monitor lock slides straight down, and hides the navigation rather than pinning the app
 
-The owner chose this on 2026-11-28, when the lock was built (`docs/spec.md` 0.8 item 10); it was
-written down on 2026-12-01 from the trials and the code's comments, where it had been kept.
+Decided when the lock was built (`docs/spec.md` 0.8 item 10), and written down later from the
+trials and the code's comments, where it had been kept.
 
 ## Context
 
@@ -42,7 +42,7 @@ On the test phone (One UI 9), on 2026-11-28:
 **A slide from the corner towards the middle.** One UI turns it into its pop-up window gesture.
 
 **App pinning.** It worked, the operating system asking "App is pinned" and unlocking unpinning it,
-but the owner preferred hiding the navigation, so that leaving takes two slides and no question, as
+but hiding the navigation was preferred, so that leaving takes two slides and no question, as
 in a game.
 
 ## Evidence
@@ -62,4 +62,4 @@ notice, "To exit, swipe down from the top of your screen", over the top of the m
 navigation is hidden; until it is dismissed with "Got it", a slide from the lock lands on the notice
 (an API 37 emulator, 2026-11-30; its window is `ImmersiveModeConfirmation` in `dumpsys window`).
 One UI 9 did not show it on the test phone. Whether to explain it, or keep the lock clear of it, was
-left open; the owner closed it as won't fix on 2026-12-01 (`docs/wont-fix.md`).
+left open, and is closed as won't fix (`docs/wont-fix.md`).

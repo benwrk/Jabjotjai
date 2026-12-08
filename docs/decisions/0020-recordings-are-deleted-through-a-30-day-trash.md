@@ -19,16 +19,16 @@ Until 0.8 the app had no list of recordings and no way to delete one: every file
 and two recorded nothing, one whose strap never connected in 3 minutes and one stopped 11 s after
 starting, while still connecting.
 
-The owner (2026-11-28): deleting should be allowed from the list, with some degree of
-recoverability, and asked whether a 30-day trash is the usual. It is a common default:
+Deleting should be allowed from the list, with some degree of recoverability, and the question
+was whether a 30-day trash is the usual. It is a common default:
 
 - Android's own trash for shared media keeps a trashed item until its `DATE_EXPIRES`, 30 days by
   default (developer.android.com's `MediaStore.MediaColumns` reference and XDA's article on Android
   11's trash, as summarised by a web search, 2026-11-28; not read word for word).
 - Google Photos cut its trash from 60 days to 30 (9to5google.com, 2026-09-08).
 
-The owner's first thought for a recording with nothing in it was not to save it at all; on the
-options below, the owner chose that it goes straight to the trash, and that the user is told.
+The first thought for a recording with nothing in it was not to save it at all; with the options
+below weighed, it goes straight to the trash, and the user is told.
 
 ## Decision
 

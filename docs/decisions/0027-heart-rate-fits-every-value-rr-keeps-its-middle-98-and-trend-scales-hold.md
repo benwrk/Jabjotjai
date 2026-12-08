@@ -14,7 +14,7 @@ date: 2026-11-30
 A heart-rate or RR trace's automatic scale was worked out afresh at every frame from the values in
 view (`docs/spec.md` 0.7 item 5): those of the middle 98%, rounded out to steps of 10 bpm or
 100 ms, at least 40 bpm or 400 ms wide, widened about their middle. Nothing records why 98%; it
-was not measured. The owner raised two things on 2026-11-30: the scale jumps when a value moves by
+was not measured. Two things were raised: the scale jumps when a value moves by
 one, and with 98% a heart rate that rises on getting up in the night would be drawn flat at the
 edge.
 

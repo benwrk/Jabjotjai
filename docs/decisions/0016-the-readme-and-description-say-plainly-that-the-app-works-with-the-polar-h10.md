@@ -16,7 +16,7 @@ Amends: `0015`
 Decision `0015` kept Polar's product names out of the README's headline and pitch and out of the
 repository description. Section 4.4 of Polar's SDK licence forbids using Polar's product names "for
 its marketing or advertising purposes" without Polar's written consent, and section 9.3 forbids
-implying any affiliation. The owner asked for the README and the repository description to say
+implying any affiliation. The README and the repository description need to say
 which strap the app works with.
 
 ## Decision

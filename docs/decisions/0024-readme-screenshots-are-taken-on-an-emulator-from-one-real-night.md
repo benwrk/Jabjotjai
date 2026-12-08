@@ -16,8 +16,7 @@ Amended by: `0029`
 
 `AGENTS.md` asks a release to update any README screenshot that no longer matches. Those of 0.7
 were taken by hand on the test phone, and show the sensor as `A0B1C2D3`; how that was done is not
-recorded. 0.8 was released with them on 2026-11-30, by the owner's choice,
-and a refresh left to the backlog.
+recorded. 0.8 was released with them on 2026-11-30, and a refresh left to the backlog.
 
 Decision `0021` gave the instrumented tests a fake sensor that replays a 37-second reference
 recording. A screenshot of the live monitor needs a recording running; one of a trend row needs

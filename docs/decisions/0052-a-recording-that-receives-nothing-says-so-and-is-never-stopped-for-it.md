@@ -26,8 +26,6 @@ putting the strap on is a usual order.
 
 ## Decision
 
-The owner chose this on 2026-12-01.
-
 - **Waiting means no frame yet**: no ECG, accelerometer or heart-rate frame since the recording
   started or resumed. A sensor that is connected and sends nothing is waited for too.
 - **It is said in words while it lasts**: on Main's card in place of its readings, in the notification

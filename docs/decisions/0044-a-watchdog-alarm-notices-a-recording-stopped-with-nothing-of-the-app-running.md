@@ -11,7 +11,7 @@ date: 2026-12-01
 
 Amended by: `0045`, `0058`
 
-Corrected 2026-12-01: three things this entry said of the platform were wrong. An exact alarm is
+Corrected: three things this entry said of the platform were wrong. An exact alarm is
 quicker in Doze ("at a nearly precise time in the future, even if battery-saving measures are in
 effect", developer.android.com/develop/background-work/services/alarms/schedule) and needs no
 permission for an app exempt from battery restrictions. The platform does say what happens to an
@@ -50,8 +50,6 @@ What the platform offers, read 2026-12-01:
   force-stop cancels it; whether it outlives an update, the pages do not say.
 
 ## Decision
-
-The owner's choices, 2026-12-01:
 
 - While a segment is captured, the capture service keeps an inexact alarm allowed while idle 5
   minutes ahead, moving it every minute; any end the service sees cancels it. If it goes off, the

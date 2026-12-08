@@ -47,7 +47,7 @@ On Android 17 and later only:
 
 The beep itself is unchanged, as decisions `0009`, `0050` and `0056` have it.
 
-## Left to the owner
+## Open
 
 **Whether an update, or the operating system starting the service again, posts a notice of its own**
 while the beep is wanted in the background. Neither posts one today, and a new notice would be heard,

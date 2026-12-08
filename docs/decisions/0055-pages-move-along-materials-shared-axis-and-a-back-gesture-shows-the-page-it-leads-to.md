@@ -11,9 +11,9 @@ date: 2026-12-05
 
 ## Context
 
-A page replaced the one before it at once, and a back gesture acted only when it had finished. On
-2026-12-05 the owner asked for a Material transition between screens, forward and back, and for
-Android's predictive back: sliding in from the edge draws the current screen away to show the one
+A page replaced the one before it at once, and a back gesture acted only when it had finished.
+The app was to gain a Material transition between screens, forward and back, and Android's
+predictive back: sliding in from the edge draws the current screen away to show the one
 it goes back to, and letting go early puts it back.
 
 What the sources say, read 2026-12-05:

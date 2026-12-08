@@ -24,8 +24,6 @@ once" (developer.android.com/training/permissions/requesting, read 2026-12-01).
 
 ## Decision
 
-The owner chose both on 2026-12-01.
-
 - **Bluetooth is asked for alone.** Notifications are never asked for in the same request.
 - **Before a recording the user starts, with New recording or Resume, the app asks about any
   notifications that are off, each time**: a dialog saying what is lost, with Allow and Not now.

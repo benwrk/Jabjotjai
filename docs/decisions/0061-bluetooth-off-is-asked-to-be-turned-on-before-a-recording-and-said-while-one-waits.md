@@ -65,7 +65,7 @@ source, read 2026-12-05).
 **Starting nothing when the request is refused.** A start is not refused for the sensor not being
 there yet (decision `0051`), and Bluetooth turned on a moment later, from the quick settings, would find
 nothing recording. Refusing the request and dismissing it give the same answer, so a start lost to a
-stray tap could not be told from one declined. Which of the two the owner wants is theirs to say; this
+stray tap could not be told from one declined. Which of the two is wanted is left open; this
 one keeps what the screen says honest either way.
 
 **Asking the operating system whether Bluetooth is on, for a recording's screens.** A second source

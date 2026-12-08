@@ -12,7 +12,7 @@ date: 2026-12-05
 Amends: `0011`
 Amended by: `0073`, `0075`
 
-Corrected 2026-12-05: backup is on (`android:allowBackup="true"`, decision `0019`), not off as this
+Corrected: backup is on (`android:allowBackup="true"`, decision `0019`), not off as this
 entry said, citing `0008`; `adb backup` still takes no data from the release build, by Android 12's
 restriction for apps that target it (developer.android.com/about/versions/12/behavior-changes-12, read
 2026-12-05). And the debug build is the only way to copy recordings to a computer, not the only way

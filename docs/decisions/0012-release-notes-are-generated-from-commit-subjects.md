@@ -13,7 +13,7 @@ Amended by: `0070`
 
 ## Context
 
-The owner asked for a changelog generated with every release. Each version tag already drafts a
+Every release needs a changelog generated with it. Each version tag already drafts a
 GitHub Release (decision `0011`), but its notes said nothing about what changed.
 
 Every commit is pushed straight to master, and the repository has had no pull requests. GitHub's
@@ -57,7 +57,7 @@ release pull requests. Here the owner sets the version by hand (decision `0005`)
 **git-cliff.** It does this well, but it is a new dependency for what a short POSIX script does.
 
 **A committed `CHANGELOG.md`.** It would have to be committed before each tag, adding a step to
-every release, and git already keeps the history. The owner chose release notes only.
+every release, and git already keeps the history.
 
 **Checking the form in CI only.** A malformed subject would be caught only after it is pushed,
 when it can no longer be reworded without rewriting history.

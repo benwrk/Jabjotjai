@@ -13,7 +13,7 @@ Amends: `0008`
 Resolves: `0008`
 Amended by: `0042`
 
-Corrected 2026-12-01: a device-to-device transfer is limited to 2 GB of an app's data, about six
+Corrected: a device-to-device transfer is limited to 2 GB of an app's data, about six
 nights of recordings, where this entry said it had no stated limit (developer.android.com/identity/
 data/testingbackup, read 2026-12-01). What that changes is in `0042`.
 
@@ -21,7 +21,7 @@ data/testingbackup, read 2026-12-01). What that changes is in `0042`.
 
 Decision `0008` turned Android's Auto Backup off, since the system shuts an app down while backing
 it up, and left open whether recordings should move to a new phone in a device-to-device
-transfer. The owner (2026-11-28): Auto Backup may be allowed, at least for settings, as long as it
+transfer. The answer: Auto Backup may be allowed, at least for settings, as long as it
 never gets the app killed; device-to-device transfer should be allowed.
 
 Android's documentation, read 2026-11-28:
@@ -67,8 +67,8 @@ being shaped separately, as an upload to storage the user chooses (`docs/backlog
 
 **`android:backupInForeground="true"`.** A backup could then shut the app down during a capture.
 
-**Leaving device-to-device transfer to whatever the phone does by default**, as `0008` did. The
-owner chose to allow it outright.
+**Leaving device-to-device transfer to whatever the phone does by default**, as `0008` did. It
+is allowed outright.
 
 ## Consequences
 

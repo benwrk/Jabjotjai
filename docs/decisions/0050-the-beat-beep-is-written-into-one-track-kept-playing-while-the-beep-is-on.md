@@ -21,7 +21,7 @@ details are under Evidence.
 
 ## Decision
 
-The owner chose this on 2026-12-01, having heard each step.
+This was chosen after the owner heard each step.
 
 - **One streaming track plays for as long as the beep is wanted**, silent between beeps. A beep
   changes only what is written next: the tone from its start, in 10 ms chunks (`ToneStream`), cutting

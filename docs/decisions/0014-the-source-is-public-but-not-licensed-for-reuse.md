@@ -20,18 +20,18 @@ a medical function.
 
 ## Decision
 
-`LICENSE`, chosen by the owner:
+`LICENSE`:
 
 - **All rights reserved.** The source is published to be read, not licensed: no open-source licence
   applies, and copying, modifying, distributing or building on it needs the copyright holder's
-  written permission. The owner may choose an open-source licence later.
+  written permission. An open-source licence may follow later.
 - **Testers may use the releases.** Anyone may install and run the APKs on the Releases page on
   their own devices, for their own use. Nothing else is granted.
 - **Not a medical device**, not for diagnosis, treatment or any medical decision.
 - **As is, without warranty or guarantee**, including of the accuracy, completeness or continuity
   of the data recorded, and with no liability for damages, the loss of recordings included.
 - Third-party components keep their own licences.
-- **The copyright line names the owner**, Benjapol Worakan, at the owner's choice. It is the one
+- **The copyright line names the owner**, Benjapol Worakan. It is the one
   exception to `AGENTS.md`'s rule against personal names in committed files, and that rule now
   says so.
 
@@ -40,13 +40,13 @@ review.
 
 ## Rejected
 
-**An open-source licence now.** The owner is not ready to license reuse.
+**An open-source licence now.** Reuse is not to be licensed yet.
 
 **Granting nothing at all.** Testers installing a release would then be using it without a
 licence.
 
 **Naming the holder as "the owner of the repository"** to keep within the no-personal-names rule.
-The owner chose their name.
+The line gives the holder's name instead.
 
 ## Consequences
 

@@ -29,8 +29,6 @@ battery management, end a recording is not known.
 
 ## Decision
 
-The owner's choice, 2026-12-01:
-
 - The monitor's amber battery icon goes.
 - Main suggests letting the app run unrestricted the first time it opens while battery optimisation
   is on, once, with the request dialog of decision `0017` or Not now. An install updated to the
@@ -40,7 +38,7 @@ The owner's choice, 2026-12-01:
   has a reason to change it.
 - Neither shows once the app runs unrestricted. The request itself, the permission it needs and the
   fallback to the list of apps stay as decision `0017` has them.
-- A notification at the moment a recording is ended, which the owner also asked for, waits for a
+- A notification at the moment a recording is ended, which was also asked for, waits for a
   watchdog: nothing of the app runs once the operating system has ended it (built since, decision
   `0044`). Until then the offer to resume says it.
 

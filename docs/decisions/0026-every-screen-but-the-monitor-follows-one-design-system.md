@@ -22,10 +22,10 @@ directly, and set their own sizes, spacing and alphas. Buttons were chosen scree
 "Back" text button standing in for a top app bar, and filter chips for every setting in the cog
 menu, whether it had two choices or seven.
 
-On 2026-11-30 the owner asked for the screens outside the monitor, the cog menu included, to
-follow the current Material guidelines, use buttons properly and follow the theme, through a
-proper design system rather than hard-coded values. The owner named bedside monitors and
-defibrillators (Philips IntelliVue, Stryker LIFEPAK and others) as the inspiration, for their look
+The screens outside the monitor, the cog menu included, were to follow the current Material
+guidelines, use buttons properly and follow the theme, through a proper design system rather
+than hard-coded values. Bedside monitors and defibrillators (Philips IntelliVue, Stryker LIFEPAK
+and others) were named as the inspiration, for their look
 where it fits as well as their organisation. The monitor itself is left as it is for now.
 
 What the IntelliVue MP20–MP90 Instructions for Use say, read 2026-11-30 (text extracted from the
@@ -78,11 +78,11 @@ button would share the colour that means ECG.
 **The wallpaper's colour (Android's dynamic colour).** It differs on every device, can clash
 with the signals' colours, and gives no stable design to check.
 
-**Material's standard dark surfaces everywhere.** These are tinted dark greys with no black. The
-owner chose black with raised panels, matching the monitor.
+**Material's standard dark surfaces everywhere.** These are tinted dark greys with no black.
+Black with raised panels, matching the monitor, was chosen instead.
 
 **Material 3 Expressive's full shape and motion.** Its pill shapes and morphing on press are
-livelier than a clinical instrument; the owner chose restrained shapes.
+livelier than a clinical instrument; restrained shapes were chosen.
 
 ## Consequences
 

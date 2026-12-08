@@ -9,7 +9,7 @@ date: 2026-11-27
 
 # 0009 — Signal beats from the strap's R-R intervals until the app has an R-peak detector
 
-Changed 2026-11-27, with no entry of its own: since commit `e72fe24` the beep can also sound in the
+Changed, with no entry of its own: since commit `e72fe24` the beep can also sound in the
 background, until the recording stops, where the user turns that on (`docs/spec.md` 0.1 item 2), not
 only while the monitor is on screen. Decision `0056` keeps it sounding there on Android 17.
 
@@ -39,8 +39,7 @@ drawn, but it would be a second implementation of a detector the project needs a
 `AGENTS.md` ("One implementation of each detector").
 
 **Building the R-peak detector now.** Detectors are scheduled after 0.1 in `docs/spec.md`, and the
-real one has to be validated and written as a version-stamped overlay. The owner chose to keep
-it for later.
+real one has to be validated and written as a version-stamped overlay. It is kept for later.
 
 **Beeping when each record arrives.** One or two beeps a second at once, not the heart's rhythm.
 

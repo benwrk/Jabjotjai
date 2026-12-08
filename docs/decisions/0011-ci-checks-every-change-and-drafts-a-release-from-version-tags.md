@@ -13,7 +13,7 @@ Amended by: `0021`, `0030`, `0059`, `0060`, `0068`, `0073`
 
 ## Context
 
-The repository is public on GitHub. The owner asked for CI that builds, tests and checks pushes
+The repository is public on GitHub. It needs CI that builds, tests and checks pushes
 and pull requests, and that publishes APKs for version tags on master, for people willing to test
 the app. Every build is signed with one stable key, read from four Gradle properties (decision
 `0010`).
@@ -68,7 +68,7 @@ the same way.
 **Trusting the build to have used the right key.** The certificate check reads the APK itself,
 so it holds even if the signing configuration changes.
 
-**A workflow artifact instead of a release for tags.** The owner chose a release.
+**A workflow artifact instead of a release for tags.** A release was chosen.
 
 **Publishing the release directly.** A draft leaves the public step with the owner.
 

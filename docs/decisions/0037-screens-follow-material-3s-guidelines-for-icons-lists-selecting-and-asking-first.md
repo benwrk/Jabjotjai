@@ -60,7 +60,7 @@ the top app bar, says how a selection mode's top bar looks, or covers empty stat
 - **Icon buttons name themselves** with an accessibility label and, when held, Material's plain
   tooltip, through `IconActionButton`.
 - **Icons are Material's filled ones**, in one style; restoring uses `restore_from_trash`, the icon
-  set's own icon for it, tried first on the owner's word.
+  set's own icon for it, which was tried first.
 - **A recording's tap opens it in the monitor**, and Details and Delete go in a ⋮ menu at the end of
   its row, so watching a recording takes one step and its page, with room for details that may
   become editable, is one more.
@@ -84,7 +84,7 @@ primary activity"; on a phone they crowd rows that already end in their actions.
 guidance would have it. Select starts with nothing chosen, so selecting would have to last until
 the cross, Back or an action, against Material 3's way out by unchoosing the last item; or keep two
 rules for the same empty selection, depending on how it was reached. Tried on the test phone, and
-turned down by the owner in favour of Material 3 as it stands.
+turned down in favour of Material 3 as it stands.
 
 **A dialog before restoring several.** Restoring can be undone, and dialogs are to be used
 sparingly; Undo in a snackbar is Material 3's way to amend such a choice.

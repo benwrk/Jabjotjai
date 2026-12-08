@@ -12,8 +12,8 @@ date: 2026-12-05
 Amended by: `0078`
 Resolved by: `0078`, `0079`
 
-Settled at the owner's request that a backlog question with a clear winner be settled and noted down
-for review: `docs/backlog.md`, "Decide what the gap count counts".
+Settled as a backlog question with a clear winner, and noted down for review: `docs/backlog.md`,
+"Decide what the gap count counts".
 
 ## Context
 
@@ -155,4 +155,4 @@ details and the page, and end an interruption at the next header again. The kept
 - Whether a stream that never delivers in a segment while another does counts as time not recorded:
   a resumed segment whose heart rate comes back but whose ECG stays unavailable for hours says an
   interruption of a few seconds and no dropout.
-- The words "dropped out 2 times" and "Dropouts", which are the owner's to judge.
+- The words "dropped out 2 times" and "Dropouts", which are yet to be judged.

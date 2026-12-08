@@ -9,7 +9,7 @@ date: 2026-12-01
 
 # 0051 — The picker lists only the sensors a scan hears
 
-The sensor's id here is a placeholder, put in place of the real one on 2026-12-05.
+The sensor's id here is a placeholder, put in place of the real one.
 
 ## Context
 
@@ -30,8 +30,6 @@ its bytecode on 2026-12-01).
 
 ## Decision
 
-The owner chose this on 2026-12-01.
-
 - **The picker lists a sensor only once the scan has heard it**: from the second report of one of
   its addresses in that scan, the first being possibly only the search's report of a paired device
   (`HeardSensors`). "No H10 found" then shows when no sensor is heard.
@@ -49,7 +47,7 @@ would add little beyond a choice of a sleeping sensor among several.
 after a recording, keeps its last real signal in that first report, so it would still be listed
 after it had gone.
 
-**Refusing New recording while the chosen sensor is not heard**, which the owner raised. It would
+**Refusing New recording while the chosen sensor is not heard**, which was raised. It would
 need a scan before every start, which New recording skips to start at once, and it would refuse a
 usual order: starting, then putting the strap on, which wakes the sensor. What it guards against, a
 recording waiting all night for a sensor that never comes, is in the backlog instead ("Say plainly

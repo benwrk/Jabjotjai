@@ -44,7 +44,7 @@ an empty Android user home also created a new `debug.keystore` (observed 2026-11
 - For now the stable key is the debug key that signed the installed build, so that build updates
   in place. The store file is a copy of that keystore kept outside the Android user home, so
   Android tooling can never replace it with a newly generated key.
-- The owner intends to replace it with a dedicated key later.
+- A dedicated key is to replace it later.
 
 ## Rejected
 

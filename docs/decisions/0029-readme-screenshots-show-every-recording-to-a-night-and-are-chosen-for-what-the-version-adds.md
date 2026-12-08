@@ -19,9 +19,8 @@ than the screen; that night's five recordings do not fill one. 0.9 also adds a l
 buttons on each recording's row, end times and a design for every screen around the monitor, and
 0.8's pictures showed none of these.
 
-The owner asked on 2026-11-30 for the pictures to be thought out again for 0.9 rather than 0.8's
-pages retaken, left the choice of what to show to the agent cutting the release, and allowed any
-of the recordings for it.
+The pictures were to be thought out again for 0.9 rather than 0.8's pages retaken, with the choice
+of what to show left to the agent cutting the release, and any of the recordings allowed for it.
 
 ## Decision
 
@@ -48,7 +47,7 @@ future.
 **Writing recordings to fill the list.** Made-up rows on Main would show the app holding data
 it never recorded, in a README about keeping data honestly.
 
-**Retaking 0.8's pictures.** The owner asked for the set to be thought out again.
+**Retaking 0.8's pictures.** The set was to be thought out again.
 
 ## Consequences
 

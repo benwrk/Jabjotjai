@@ -12,7 +12,7 @@ date: 2026-12-01
 Amends: `0011`
 Corrected by: `0031`
 
-Corrected 2026-12-01: Maven Central's 429 was not seen on 2026-11-27. The four runs that failed
+Corrected: Maven Central's 429 was not seen on 2026-11-27. The four runs that failed
 with "plugin was not found" that day logged no status code, as the step that records each
 repository's answer was not there yet. It was seen three times on 2026-11-30, in runs 46449734353,
 46460694001 and 46472896548, each on its first attempt (their logs, read 2026-12-01).
@@ -83,7 +83,7 @@ official page documenting it was found, so its trust and availability are not es
 
 ## Evidence
 
-Added 2026-12-01: the investigation this decision rests on, kept until then as a memory and
+Added: the investigation this decision rests on, kept until then as a memory and
 briefly as an observation, moved here so it sits with the decision it led to.
 ### What happened
 
@@ -146,7 +146,7 @@ Plugin Portal answered 200, and the `--debug` attempt gave "Received status code
 Too Many Requests". It saved a 129 MiB cache entry, which was deleted before the rerun.
 
 Two more runs the same day failed on their first attempt with the same 429 and passed when rerun:
-46460694001 at 16:20 UTC and 46472896548 at 17:24 UTC. Added 2026-12-01 from the runs' logs,
+46460694001 at 16:20 UTC and 46472896548 at 17:24 UTC. Added from the runs' logs,
 where this section had named only the first.
 
 Sonatype says a 429 "means the aggregate traffic Maven Central sees from your organization,
@@ -158,7 +158,7 @@ recorded no status code, so whether they were the same is not known.
 
 ## If it happens again
 
-Since this decision (2026-12-01) CI caches Gradle's downloads with `actions/cache`: a run whose
+Since this decision CI caches Gradle's downloads with `actions/cache`: a run whose
 build files changed restores the newest entry instead of starting empty, and a failed run saves
 nothing. A run now starts empty only when no entry exists, such as after a week without a run,
 when GitHub evicts them. The version, set in `app/version.txt`, is not in the key at all.
