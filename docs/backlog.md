@@ -556,8 +556,12 @@ not the C8 or Bluetooth alone, which is why it left `docs/wont-fix.md`. The slid
 own level, the track's gain being the slider's value squared. Mechanism unconfirmed. To tell where
 it lies: record the phone's output at a lowered level, through the speaker into a microphone or
 through a wired output, and look at the beeps' peaks; and try lowering the media volume instead of
-the tone. Done when the cause is known and the beep is even at every level, or the slider changes
-what it lowers.
+the tone. Another lead to try: something kept playing through the silence between beeps. The
+track already streams digital silence between them (`BeatBeeper`, `MODE_STREAM`), but an output
+path can treat exact zeros as nothing playing and ramp its gain or power down and up around each
+beep, which a quiet beep would show most; a signal far below hearing in place of the zeros, such as
+dither or a faint tone, would keep the path running. Done when the cause is known and the beep is
+even at every level, or the slider changes what it lowers.
 
 ## See the offer to keep the app's data on uninstalling, on the test phone
 
