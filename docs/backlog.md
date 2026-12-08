@@ -511,6 +511,20 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
+## Decide whether Main's recording card becomes a home-screen widget
+
+An idea to discuss before anything is built: the card at the top of Main as a widget. Not
+recording, it would offer Start, opening the app's own start flow with its permission and
+Bluetooth steps. Recording, it would show the heart rate, the connection and contact, how long it
+has run and the dropouts, with a tap opening the live monitor. A live ECG trace is left out: a
+widget is drawn by the launcher from what the app sends it, so a moving trace would mean several
+updates a second, sent whether or not the widget is on screen; a heart-rate trend updated about
+once a minute would give the glance instead. Starting a recording from the widget without opening
+the app depends on whether a widget's tap lets an app start a foreground service from the
+background, which has not been checked. On Android 16 and later the recording's Live Update
+already shows the heart rate in the status bar and on the lock screen, so the widget's own gain is
+Start and one tap to the monitor. Done when the owner has chosen.
+
 ## Replace the placeholder launcher icon with a designed one
 
 Since 0.10 the launcher icon is the app's own drawing, but a placeholder: a lowercase j drawn as a
