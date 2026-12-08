@@ -47,7 +47,10 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
   held upright (`docs/spec.md` 0.13 item 23), the device's battery stands at the top bar's end
   beside Stop even at live (0.13 item 46), and the timeline draws its gaps in dim grey (0.13 item 47).
 - **The README says "gaps" for the count on the monitor and in the notification**, which is the
-  recording's dropouts and says "Dropouts" since 0.13 item 49.
+  recording's dropouts and says "Dropouts" since 0.13 item 49, and does not say that the notification
+  shows how long the recording has run, which it does since 0.13 item 61.
+- **The README's screenshots of Main and a recording's page give lengths in two units**, where they are
+  written in three since 0.13 item 60.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
   offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
 - **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
