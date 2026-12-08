@@ -78,8 +78,8 @@ What follows from it, chosen in building it:
   timeline, take it from the time they are drawn at, live and in the past alike.
 - **The screens name a missing stream only at live.** In the running recording's past and in the
   viewer, the count and the timeline show it.
-- **The notice's words for streams missing**: "No ECG since 18:55" over "Still recording heart rate
-  and motion. Check the sensor, or stop the recording."
+- **The notice's words for streams missing**: "No ECG since 18:55" over "Still recording motion and
+  heart rate. Check the sensor, or stop the recording."
 - **Every finished segment's dropouts are counted again**, once, as the counting rules changed
   (`DropoutCounts.VERSION`).
 

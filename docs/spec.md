@@ -1064,7 +1064,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 59. **Dropouts and notices look at each stream** (decision `0078`):
     - A minute without any one stream, ECG, motion or heart rate, counted from its last frame or the
       segment's start, is said in the heard notice, naming it: "No ECG since 18:55", "Still recording
-      heart rate and motion. Check the sensor, or stop the recording." With all three, it is item 1's
+      motion and heart rate. Check the sensor, or stop the recording." With all three, it is item 1's
       notice that nothing is received. One notice is said at a time, the one whose cause began first,
       and it keeps its words until none holds (item 55).
     - While it lasts, the monitor at live says it across its chart, Main's card on its line of what
