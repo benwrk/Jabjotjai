@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -111,7 +112,8 @@ class ResumableRecordingTest {
     /**
      * Said once by the service the operating system re-created, a stop is not said again: not by the
      * service re-created once more, nor by the watchdog's alarm, which can find the same stop minutes later.
-     * Each said it, heard each time.
+     * Each said it, heard each time. Both are seen, in what they log, to have found the stop said before
+     * nothing is taken to have been said again: a wait alone passed as well with neither having run.
      */
     @Test
     fun aStopSaidByTheReCreatedServiceIsNotSaidAgain() {
@@ -126,8 +128,12 @@ class ResumableRecordingTest {
         // As the user's swipe takes it away.
         StoppedNotification.cancel(context)
         await("the notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+        val sinceWallMs = System.currentTimeMillis()
         context.startService(Intent(context, CaptureService::class.java))
         context.sendBroadcast(Intent(context, WatchdogReceiver::class.java))
+        await("the service, created again, to find the stop said") { true.takeIf { SAID_ALREADY in logged(SERVICE_TAG, sinceWallMs) } }
+        await("the watchdog to find the stop said") { true.takeIf { SAID_ALREADY in logged(WATCHDOG_TAG, sinceWallMs) } }
+        // A notice posted by either would still take a moment to be listed.
         SystemClock.sleep(SAID_AGAIN_WAIT_MS)
         assertEquals("said again", emptyList<Notification>(), stoppedNotices())
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
@@ -169,6 +175,16 @@ class ResumableRecordingTest {
     private fun stoppedNotices(): List<Notification> = context.getSystemService(NotificationManager::class.java).activeNotifications
         .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID }
 
+    /**
+     * What this process has logged under [tag] since [sinceWallMs], read from logcat's buffer, whose
+     * `-T` takes a time as seconds and milliseconds since the epoch.
+     */
+    private fun logged(tag: String, sinceWallMs: Long): String {
+        val since = "${sinceWallMs / 1000}.${(sinceWallMs % 1000).toString().padStart(3, '0')}"
+        val command = "logcat -d -T $since --pid=${Process.myPid()} -s $tag:I"
+        return ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+    }
+
     /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
     private fun <T : Any> await(what: String, check: () -> T?): T {
         val deadline = SystemClock.elapsedRealtime() + WAIT_MS
@@ -183,7 +199,12 @@ class ResumableRecordingTest {
         const val WAIT_MS = 20_000L
         const val POLL_MS = 100L
 
-        /** How long to wait for a notice that must not come, before taking it that none does. */
+        /** How long to wait for a notice that must not come, once what would post it has run, before taking it that none does. */
         const val SAID_AGAIN_WAIT_MS = 3_000L
+
+        /** What the capture service and the watchdog's receiver each log on finding a stop already said, under their tags. */
+        const val SAID_ALREADY = "the stop found has been said already"
+        const val SERVICE_TAG = "CaptureService"
+        const val WATCHDOG_TAG = "CaptureWatchdog"
     }
 }
