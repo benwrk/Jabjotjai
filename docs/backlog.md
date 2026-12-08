@@ -490,31 +490,6 @@ The options, which may differ by measure (cadence may already meet any of them):
 
 Done when the owner has chosen, per measure, before either is built.
 
-## Decide whether the notification shows the time since the start
-
-`docs/spec.md` 0.1 item 4 lists it; 0.3 item 9 and the code leave it out. Only with the heart rate
-hidden on the lock screen (0.13 item 2) does the notification say how long the recording has run,
-"Recording for 2h15m", and only while the device is locked or its screen off; `CaptureService`'s
-comment now says so. The platform's chronometer keeps the notification promotable
-(`hasPromotableCharacteristics`, SDK 37 source, looks at neither it nor `when`), but it counts from
-`when`, and two observations on the test phone go against setting `when` to the start: One UI drew
-the chronometer against the end of the title ("HR 72 bpm06:52"), and with `when` at the start, One
-UI's newest-first sort pushed the notification's icon out of the status bar (both 2026-11-27). The
-options:
-
-- **Leave it out**, and correct 0.1 item 4, which lists it.
-- **The platform's chronometer from the start.** It stays promotable, but `when` would be the start
-  again, which both observations go against, so it needs seeing on the test phone first.
-- **The time in whole minutes, such as "2h15m", in the second line of text**, as the lock-screen
-  words already have it. It costs one more post a minute and runs into neither observation, but
-  changes the lines 0.3 item 9 set out.
-- **`MetricStyle` with a stopwatch metric, on Android 17 only.** Its start does not depend on
-  `when` and it stays promotable, but the template changes and nobody has seen it on One UI.
-
-Whichever is chosen, the spec should also say that heart rate and RR leave the notification while
-the screen is off (`NotificationContent.of`). Done when the owner has chosen, and the spec, the code
-and its comments agree.
-
 ## Check the battery request against Google Play's policy before publishing there
 
 The app asks the operating system to let it run unrestricted with
