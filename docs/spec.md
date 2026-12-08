@@ -828,6 +828,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     resumed** (decision `0058`), as One UI's Restricted battery setting stops it. It is offered on
     Main and in its notice, with why and when, and never resumes by itself, and the offer does not
     put it down to battery optimisation. One in which nothing was recorded still goes to the bin.
+    (One a failed write or sync ended waits for space to be freed before it can be resumed, and is
+    said the same way on its row, since item 64.)
 14. **After a restart, a recording of which the app cannot tell whether it stopped is announced
     once**, as the watchdog announces it, rather than taken for none having stopped.
 15. **A recording waiting for its sensor resumes after a restart however long it waited** (decision
@@ -1139,6 +1141,22 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     and motion found unavailable (item 5). A silent stream that delivers again during the pause keeps
     the connection. The missing stream and the disconnection that follows are one dropout. Tested
     against the SDK's own connection handling and with the fake sensor; not yet seen on a phone.
+64. **A recording that a failed write or sync ended is said the same way everywhere, and waits for
+    space before it can be resumed** (decision `0081`). It is still offered and never resumes by itself
+    (item 13), since a full device would fill again at once.
+    - Where a full device kept its `end` record out of the file too, the app keeps why it ended it, so
+      the recording's row, the bin and its page say "Stopped unexpectedly (an error)", as the offer and
+      the notice do, where the row said "cause unknown".
+    - While the device holds less than about an hour of recording, as Main's warning says "less than
+      1h", the offer says "This device is too full to resume it. Free up space first." and its Resume
+      is unavailable, saying so when tapped. The notice's Resume opens Main and leaves the notice, where
+      it dismissed it.
+    - Where the device is too full even to note how the recording ended, Main's card that the last
+      recording could not be checked says to free up space, and Main looks again on coming back from
+      freeing it.
+
+    Tested with the fake sensor, whose test makes every write of the raw file fail, and on the JVM; a
+    write was never made to fail during a real recording.
 
 ## Later
 

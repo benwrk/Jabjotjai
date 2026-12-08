@@ -105,22 +105,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
-## Decide what happens after a write or a sync fails
-
-Today a recording ended by a failed write or sync stays remembered and is offered on Main and in
-its notice (`docs/spec.md` 0.13 item 13). The options:
-
-- **As now**: the recording ends and is offered.
-- **Keep trying in the same file for a while**, then end it.
-- **End the segment and start one that continues it**, after a pause that grows, deleting any file
-  that never got its header.
-
-Also open, whichever is chosen: if a full device keeps the `end` record out of the file, the
-recording's row says "cause unknown" while the offer and the notice say an error ended it; and
-while the device is still full, the notice's Resume only dismisses it, because recovery cannot yet
-tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
-is built.
-
 ## Move the raw format to schema 3.0: the time zone and the build in the header, and gap renamed dropout
 
 One major version, so the format changes once (decision `0079`):
