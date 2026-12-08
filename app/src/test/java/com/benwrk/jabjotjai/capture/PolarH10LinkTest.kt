@@ -518,18 +518,80 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
-    /** An ECG and a motion frame a second for [seconds], on the clock the link reads, each second followed by a check for silence. */
+    /**
+     * A silent stream that comes back by itself is still running, so it is watched again from its frame:
+     * silent again while another delivers, it has the sensor connected again (decision `0080`).
+     */
+    @Test
+    fun aSilentStreamThatCameBackIsConnectedAgainWhenItFallsSilentAgain() {
+        val (linked, heartRate) = silentHeartRateThatComesBack()
+        val sensor = linked.sensor
+        // By its end the connection is over a minute old, so the pause is the first again, 5 s.
+        ecgAndMotionForSeconds(linked, linked.ecg, linked.acc, seconds = 40, takenBefore = 2 * 25 + 1)
+        assertTrue("the sensor was left connected with the heart rate silent again", sensor.disconnectAsked.await(15, TimeUnit.SECONDS))
+        linked.stop()
+        assertEquals(
+            listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_SILENT, RawEvents.STREAM_ERROR, RawEvents.STREAM_SILENT, RawEvents.STREAM_ERROR),
+            written(linked.file).filterIsInstance<EventRecord>().filter { it.stream == RawStreams.HR }.map { it.event },
+        )
+        assertTrue("its collection was ended before the disconnection", heartRate in sensor.openWhenDisconnected.orEmpty())
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
+     * A silent stream that came back by itself and then fails is missing from when it fails, not from
+     * when it first went silent: it has the sensor connected again.
+     */
+    @Test
+    fun aSilentStreamThatCameBackAndThenFailsHasTheSensorConnectedAgain() {
+        val (linked, heartRate) = silentHeartRateThatComesBack()
+        clock.skip(seconds = 1)
+        heartRate.fail(CancellationException("Channel closed due to error", Exception("Attribute error 133")))
+        assertTrue("the sensor was left connected with the heart rate failed", linked.sensor.disconnectAsked.await(15, TimeUnit.SECONDS))
+        linked.stop()
+        assertEquals(
+            listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_SILENT, RawEvents.STREAM_ERROR, RawEvents.STREAM_ERROR),
+            written(linked.file).filterIsInstance<EventRecord>().filter { it.stream == RawStreams.HR }.map { it.event },
+        )
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
+     * Heart rate silent for 25 s while ECG and motion deliver, written as failed, then delivering again
+     * in the pause before the disconnection, which keeps the connection; returned once that pause is over.
+     */
+    private fun silentHeartRateThatComesBack(): Pair<Linked, ScriptedSensor.StreamCollection<PolarHrData>> {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_HR)
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val heartRate = sensor.awaitHeartRateCollection(1)
+        linked.ecg = sensor.awaitEcgCollection(1)
+        linked.acc = sensor.awaitAccCollection(1)
+        ecgAndMotionForSeconds(linked, linked.ecg, linked.acc, seconds = 25)
+        heartRate.send(PolarHrData(listOf(PolarHrData.PolarHrSample(60, 60, 0, emptyList(), emptyList(), false, true, true))))
+        assertTrue("the heart rate was never taken", clock.awaitIntakeStamps(2 * 25 + 1, timeoutMs = 5_000))
+        assertTrue("the sensor was disconnected though the heart rate came back", !sensor.disconnectAsked.await(8, TimeUnit.SECONDS))
+        return linked to heartRate
+    }
+
+    /**
+     * An ECG and a motion frame a second for [seconds], on the clock the link reads, each second followed by a
+     * check for silence; [takenBefore] is how many frames the intake took before.
+     */
     private fun ecgAndMotionForSeconds(
         linked: Linked,
         ecg: ScriptedSensor.StreamCollection<PolarEcgData>,
         acc: ScriptedSensor.StreamCollection<PolarAccelerometerData>,
         seconds: Int,
+        takenBefore: Int = 0,
     ) {
         repeat(seconds) { second ->
             clock.skip(seconds = 1)
             ecg.send(ecgFrame(second))
             acc.send(accFrame(second))
-            assertTrue("the intake did not take the frames", clock.awaitIntakeStamps(2 * (second + 1), timeoutMs = 5_000))
+            assertTrue("the intake did not take the frames", clock.awaitIntakeStamps(takenBefore + 2 * (second + 1), timeoutMs = 5_000))
             linked.checkSilence()
         }
     }
@@ -648,6 +710,10 @@ class PolarH10LinkTest {
         }
 
         fun checkSilence() = runBlocking { withContext(captureDispatcher) { link.checkSilence(clock.stamp()) } }
+
+        /** The first connection's ECG and motion, for a test that keeps them delivering across helpers. */
+        lateinit var ecg: ScriptedSensor.StreamCollection<PolarEcgData>
+        lateinit var acc: ScriptedSensor.StreamCollection<PolarAccelerometerData>
     }
 
     /** A [Linked] whose link has given the sensor its callback. */

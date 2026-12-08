@@ -296,4 +296,6 @@ written just before the stream's next frame. Between them the stream delivered n
 any samples were lost is read from the sensor timestamps either side, as for any jump in them.
 Neither is a gap: a silence can end with every sample arriving late. A disconnection or a
 `stream_error` ends the watch on the streams it affects, whose gaps then say what happened, and a
-stream is watched again from its next `stream_started`.
+stream is watched again from its next `stream_started`. From app 0.13 a stream can deliver again
+after its `stream_error` on the same connection, as one written as failing for its silence while
+another delivered can (decision `0080`); it is then watched again from that frame.

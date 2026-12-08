@@ -237,14 +237,20 @@ class PolarH10Link(
      * knows of it, so its stop command may still hold up the next connection's start.
      */
     private fun reconnectFor(missing: Collection<String>, nowNs: Long) {
-        for (stream in missing) missingSinceNs.putIfAbsent(stream, nowNs)
+        // Missing since now, though it went missing before: one that came back by itself and is missing
+        // again must deliver after this to count as back.
+        for (stream in missing) missingSinceNs[stream] = nowNs
         if (!connected || reconnecting?.isActive == true) return
         val firstPauseMs = reconnectPauses.next(connectedForNs = nowNs - connectedNs)
         reconnecting = scope.launch {
             var pauseMs = firstPauseMs
             while (true) {
                 delay(pauseMs.milliseconds)
-                if (!stillMissing()) return@launch
+                if (!stillMissing()) {
+                    // Each has delivered again, so none is missing any longer.
+                    missingSinceNs.clear()
+                    return@launch
+                }
                 // Disconnected from here, the SDK closes its session, so it is asked to connect at once;
                 // and the streams that fail meanwhile are not recorded as failing (see [startStream]).
                 connected = false

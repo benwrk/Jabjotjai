@@ -42,6 +42,12 @@ class SegmentCapture(private val writer: RawWriter) {
 
     private val silent = HashSet<String>()
 
+    /**
+     * The streams written as failing on this connection. One that delivers again, as one silent while
+     * another delivered can (decision `0080`), is still running, and is watched again from that frame.
+     */
+    private val failed = HashSet<String>()
+
     /** The streams written as silent and not heard from since. */
     val silentStreams: Set<String> get() = silent
 
@@ -56,6 +62,7 @@ class SegmentCapture(private val writer: RawWriter) {
             event.stream?.let { stream ->
                 heardSince[stream] = event.monoNs
                 silent -= stream
+                failed -= stream
             }
         }
     }
@@ -67,6 +74,7 @@ class SegmentCapture(private val writer: RawWriter) {
         // Its gaps say what happened; each stream is watched again from its next start.
         heardSince.clear()
         silent.clear()
+        failed.clear()
     }
 
     /** Records the error and opens a gap for its stream, unless that stream is already in one. */
@@ -76,6 +84,7 @@ class SegmentCapture(private val writer: RawWriter) {
             openGap(stream, RawEvents.STREAM_ERROR)
             heardSince -= stream
             silent -= stream
+            failed += stream
         }
     }
 
@@ -131,7 +140,7 @@ class SegmentCapture(private val writer: RawWriter) {
         }
         write(record)
         lastFrames[stream] = LastFrame(monoNs, lastTNs)
-        if (stream in heardSince) heardSince[stream] = monoNs
+        if (stream in heardSince || failed.remove(stream)) heardSince[stream] = monoNs
     }
 
     /** A stream that never delivered has nothing to resume, so it gets no gap. */
