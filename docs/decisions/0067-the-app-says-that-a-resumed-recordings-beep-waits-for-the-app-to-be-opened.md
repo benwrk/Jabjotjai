@@ -1,13 +1,15 @@
 ---
 number: 0067
 title: "The app says that a resumed recording's beep waits for the app to be opened"
-status: Proposed
+status: Superseded
 component: app
 area: ui
 date: 2026-12-05
 ---
 
 # 0067 — The app says that a resumed recording's beep waits for the app to be opened
+
+Superseded by: `0074`
 
 ## Context
 
