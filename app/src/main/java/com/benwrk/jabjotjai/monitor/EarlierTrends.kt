@@ -78,6 +78,8 @@ private const val MAX_EARLIER_SEGMENTS = 200
  * reader maps the running segment with, so the past reader can start part-way through it. For the
  * running recording it is one of the segments the running one continues; for a finished one, any
  * of its segments. [dropouts] is how many began in it (decision `0064`), as its reading counted them.
+ * [readWhole] is false for one that stopped being readable part-way, as at a read error: [endNs] is
+ * then where reading stopped, not its last line, which only the unread part after it holds.
  */
 class EarlierSegment(
     val file: File,
@@ -87,6 +89,7 @@ class EarlierSegment(
     val endNs: Long,
     val timeline: CaptureTimeline,
     val dropouts: Int = 0,
+    val readWhole: Boolean = true,
 )
 
 /**
@@ -148,7 +151,8 @@ fun readRecordingTrends(
  * A segment that cannot be read, or stops being readable part-way, is ended with a break where its
  * reading stopped and counted in [EarlierTrendsRead.unreadable], as is the segment where the chain
  * broke ([EarlierChain.brokenAt]); the rest are still read. A segment that could not be read at all
- * is not passed on to the past reader.
+ * is not passed on to the past reader, and one that stopped part-way is passed on as not read whole
+ * ([EarlierSegment.readWhole]).
  *
  * A line that is not a record it can read, as storage could leave one damaged in the middle of a
  * file, is reported, as `docs/raw-format.md` asks of a reader: counted in
@@ -182,8 +186,9 @@ private fun readSegments(
         val shift = clockShiftNs(header, clock)
         // Mapped by the same indexer as the running segment, so rewinding finds the same places.
         val index = SegmentIndex(shift)
-        // Whether the file's header was read, so its lines could be decoded.
+        // Whether the file's header was read, so its lines could be decoded, and whether every line was.
         var headerRead = false
+        var readWhole = true
         try {
             // Opening refuses a file whose header is of a schema this build cannot read.
             RawReader(file).lines().use { lines ->
@@ -215,13 +220,14 @@ private fun readSegments(
             // Unreadable from the start (a schema this reader does not know) or part-way (a read
             // error): what was read stays, broken off here.
             unreadable++
+            readWhole = false
         }
         before += file.length()
         val startNs = header.start.monoNs + shift
         val endNs = maxOf(startNs, index.endNs ?: startNs)
         model.endEarlier(endNs)
         // A segment whose header could not be read has nothing the past reader could read either.
-        if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline, index.state.dropouts.count)
+        if (headerRead) read += EarlierSegment(file, header, shift, startNs, endNs, index.timeline, index.state.dropouts.count, readWhole)
     }
     onProgress(1f)
     return EarlierTrendsRead(segments, total, unreadable, finished = true, read, malformed)

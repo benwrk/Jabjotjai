@@ -157,6 +157,23 @@ class TimelineGapsTest {
         assertEquals(emptyList<TimelineGap>(), interruptionsBetween(segments.take(1), running = header("c", continues = "b", 200)))
     }
 
+    /**
+     * After a segment that stopped being readable part-way, what follows up to the next segment is
+     * recorded data that could not be read and then the interruption, whose start is not known: it is a
+     * part not read, as beside a segment not read at all, and still a gap on the timeline. Taken from
+     * where reading stopped, it said "Interrupted" over recorded data, where Main counts the interruption
+     * from the segment's last line.
+     */
+    @Test
+    fun afterASegmentThatStoppedBeingReadablePartWayThereIsNoInterruption() {
+        val segments = listOf(earlier("a", continues = null, 0, 60, readWhole = false), earlier("b", continues = "a", 130, 180))
+        assertEquals(emptyList<TimelineGap>(), interruptionsBetween(segments))
+        assertEquals(emptyList<TimelineGap>(), interruptionsBetween(segments.take(1), running = header("b", continues = "a", 130)))
+        // The one after a segment read whole is still an interruption.
+        assertEquals(listOf(gap(180, 200)), interruptionsBetween(segments, running = header("c", continues = "b", 200)))
+        assertEquals(listOf(gap(60, 130)), timelineGaps(0, 180 * s, segments.map { it.onTimeline() }))
+    }
+
     /** A gap ends where recording resumes, so its last moment is not in it, as the playback bar has it. */
     @Test
     fun aGapHoldsItsStartButNotItsEnd() {
@@ -175,8 +192,11 @@ class TimelineGapsTest {
         continues = continues,
     )
 
-    /** A segment read from [from] to [to] seconds on the timeline's clock, which continues [continues]. */
-    private fun earlier(segment: String, continues: String?, from: Long, to: Long) =
+    /**
+     * A segment read from [from] to [to] seconds on the timeline's clock, which continues [continues]; to
+     * its last line, or with [readWhole] false only so far, where it stopped being readable.
+     */
+    private fun earlier(segment: String, continues: String?, from: Long, to: Long, readWhole: Boolean = true) =
         EarlierSegment(
             File(folder.root, "$segment.jsonl"),
             header(segment, continues, from),
@@ -184,6 +204,7 @@ class TimelineGapsTest {
             startNs = from * s,
             endNs = to * s,
             timeline = CaptureTimeline(),
+            readWhole = readWhole,
         )
 
     /** Every reference recording as the viewer has it once its segments are read, each copied out first. */

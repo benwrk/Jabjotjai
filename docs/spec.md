@@ -1135,7 +1135,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     the earlier segment's last state; and the reading under a held finger says "interruption" with the
     time, on the waveform rows, which gave only the time, and on the heart-rate and RR rows, which said
     "gap". Between two segments of which the later does not continue the earlier, as either side of one
-    that could not be read, is shown as before.
+    that could not be read, is shown as before, and so is the stretch after a segment that stops being
+    readable part-way, which holds recorded data that could not be read before the interruption.
 63. **A stream that goes missing while the sensor is connected is got back by connecting the sensor
     again** (decision `0080`), in place of item 8's starting it again on the same connection, and of
     starting again on the same connection a stream that fails. A stream that fails or ends, or stays

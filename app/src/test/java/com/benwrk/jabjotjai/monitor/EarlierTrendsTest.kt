@@ -23,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
 
 class EarlierTrendsTest {
 
@@ -170,6 +171,29 @@ class EarlierTrendsTest {
         assertEquals(0, read.unreadable)
         val trend = model.snapshot().heartRateTrend
         assertEquals(listOf(61, 63, TrendSnapshot.BREAK), trend.values.take(trend.size))
+    }
+
+    /**
+     * A segment that stops being readable part-way, as at a read error, keeps what was read, and is passed
+     * on as read only to where it stopped, so no interruption is taken to start there (see
+     * [interruptionsBetween]). A storage error cannot be made in a test; the report of a damaged line,
+     * made inside the same reading, throws the IOException one would.
+     */
+    @Test
+    fun aSegmentThatStopsBeingReadablePartWayIsPassedOnAsNotReadWhole() {
+        val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)
+        // Its last line, at 103 s, is never reached.
+        write(a, hr(101 * s, 61)).appendText("{\"type\":\"hr\",\"cut off\n" + RawCodec.encode(hr(103 * s, 63)) + "\n")
+        val b = header("b", wallMs = 1_010_000, monoNs = 110 * s, continues = "a")
+        write(b, hr(111 * s, 71))
+        val c = header("c", wallMs = 1_020_000, monoNs = 120 * s, continues = "b")
+
+        val read = readEarlierTrends(MonitorModel(), folder.root, c, onMalformed = { _, _ -> throw IOException("read error") })
+        assertEquals(1, read.unreadable)
+        assertEquals(listOf("a" to false, "b" to true), read.read.map { it.header.segment to it.readWhole })
+        assertEquals(101 * s, read.read.first().endNs)
+        // Only the interruption after the segment read whole, never one from 101 s, over the unread line at 103 s.
+        assertEquals(listOf(TimelineGap(111 * s, 120 * s)), interruptionsBetween(read.read, running = c))
     }
 
     @Test

@@ -59,15 +59,17 @@ fun Viewing.interruptions(): List<TimelineGap> = (read as? EarlierTrends.Read)?.
  *
  * Between two segments of which the later does not continue the earlier, as either side of one that
  * could not be read and so is not among [segments], is a part that could not be read, not an
- * interruption, and is left out.
+ * interruption, and is left out. So is what follows a segment that stopped being readable part-way
+ * ([EarlierSegment.readWhole]): from where its reading stopped it holds recorded data that could not
+ * be read, up to its last line, which is not known here, and only then the interruption.
  */
 fun interruptionsBetween(segments: List<EarlierSegment>, running: HeaderRecord? = null): List<TimelineGap> {
-    class Span(val segment: String, val continues: String?, val startNs: Long, val endNs: Long)
+    class Span(val segment: String, val continues: String?, val startNs: Long, val endNs: Long, val readWhole: Boolean)
 
-    val spans = segments.map { Span(it.header.segment, it.header.continues, it.startNs, it.endNs) } +
-        listOfNotNull(running?.let { Span(it.segment, it.continues, it.start.monoNs, it.start.monoNs) })
+    val spans = segments.map { Span(it.header.segment, it.header.continues, it.startNs, it.endNs, it.readWhole) } +
+        listOfNotNull(running?.let { Span(it.segment, it.continues, it.start.monoNs, it.start.monoNs, readWhole = true) })
     return spans.sortedBy { it.startNs }.zipWithNext().mapNotNull { (before, after) ->
-        TimelineGap(before.endNs, after.startNs).takeIf { after.continues == before.segment && it.toNs > it.fromNs }
+        TimelineGap(before.endNs, after.startNs).takeIf { after.continues == before.segment && before.readWhole && it.toNs > it.fromNs }
     }
 }
 
