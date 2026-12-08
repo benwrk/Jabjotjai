@@ -99,8 +99,8 @@ running, the way a live video stream can be rewound.
 
 Built and seen working on the test phone, except that an update does not always resume the
 recording by itself, even with the app off screen (item 2; `docs/backlog.md`, "Find why an update
-sometimes leaves a recording stopped with the app not in front"). The owner chose to release 0.3
-before this was settled.
+sometimes leaves a recording stopped with the app not in front"). 0.3 was released before this was
+settled.
 
 When the operating system stops the app, nothing of it runs, so a segment cannot end itself
 properly; it is noted and the recording resumed afterwards instead (decision `0013`).
@@ -700,8 +700,8 @@ device:
 5. **Amber marks a technical fault as it marks a warning** (decision `0043`), in place of 0.9's
    light blue, which no one could be expected to read as a fault: a scan or a start that failed, a
    file or an ending note that cannot be read, and the recovery failure's title.
-6. **The app warns before the device runs out of space**, a warning that stops nothing, with the
-   owner's thresholds, wide because the device writes other things meanwhile. The space is what
+6. **The app warns before the device runs out of space**, a warning that stops nothing, with its
+   thresholds wide because the device writes other things meanwhile. The space is what
    the app can still write, which stops short of a full disk: "attempts to allocate disk space
    beyond the returned value will fail" (`StorageManager.getAllocatableBytes`); on the emulator it
    was 866 MB where `df` showed 1.5 GB. With under 2 GB left, Main says how much, about how many
@@ -727,9 +727,8 @@ device:
    SDK 37 source). Before Android 14 an update gave the same reason as Force stop, so there an
    update is offered rather than resumed.
 9. **The battery suggestion says what running unrestricted buys**: "Running unrestricted also lets
-   the app resume, by itself, more of the recordings that stop unexpectedly" (the owner's wording),
-   as item 7's watchdog may resume only for an app running unrestricted. When it shows is as 0.11
-   item 5 has it.
+   the app resume, by itself, more of the recordings that stop unexpectedly", as item 7's watchdog
+   may resume only for an app running unrestricted. When it shows is as 0.11 item 5 has it.
 10. **Notifications are asked for on their own, and Main says while they are off** (decision
     `0046`). Bluetooth is asked for alone. Before New recording or Resume starts a recording, while
     notifications are refused or either channel is turned off, a dialog says what is lost, with
