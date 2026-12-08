@@ -143,9 +143,10 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    Numbers are in a monospaced font that ships with the app, so the monitor looks the same on
    every device, and each keeps a fixed width, so nothing moves as values change. On a narrow
    screen the bar takes two rows. How long the recording has run is shown under the timeline's
-   time, aligned to it. (The device's battery stands at the bar's end, apart from the rest, since
-   0.13 item 46, the gap count is the recording's dropouts since 0.13 item 49, and the heart rate
-   and the last RR interval are a dash while the sensor reports no skin contact since 0.13 item 55.)
+   time, aligned to it. (The bar takes as many rows as it needs, up to four, since 0.13 item 23,
+   the device's battery stands at the bar's end, apart from the rest, since 0.13 item 46, the gap
+   count is the recording's dropouts since 0.13 item 49, and the heart rate and the last RR
+   interval are a dash while the sensor reports no skin contact since 0.13 item 55.)
 9. **The notification** (also in 0.3): its first line is the heart rate, the last RR interval
    and the connection, its second the gap count, the sensor's battery and its skin contact. Its
    Stop opens the app and asks first, as the monitor's stop does. While the device's screen is off,
