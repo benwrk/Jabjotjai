@@ -676,7 +676,7 @@ class CaptureService : Service() {
         }
     }
 
-    /** Says, heard, that the recording receives nothing, once that has gone on for 5 minutes (see [NothingReceived]). */
+    /** Says, heard, that the recording receives nothing, once that has gone on for [NothingReceived.SAY_AFTER_NS]. */
     private suspend fun sayWhenNothingIsReceived() {
         val watch = NothingReceived()
         while (true) {

@@ -5,9 +5,9 @@ import com.benwrk.jabjotjai.raw.RawEvents
 
 /**
  * Notices a running recording that receives nothing from its sensor, as when the strap was never put on
- * or has slipped off in the night (decision `0052`): said once nothing has come for [SAY_AFTER_NS], and
- * taken back once something does. Decided apart from Android so it can be tested; the capture service
- * looks every second or so, and never stops the recording for it.
+ * or has slipped off in the night (decisions `0052` and `0071`): said once nothing has come for
+ * [SAY_AFTER_NS], and taken back once something does. Decided apart from Android so it can be tested;
+ * the capture service looks every second or so, and never stops the recording for it.
  */
 internal class NothingReceived {
 
@@ -41,7 +41,10 @@ internal class NothingReceived {
     private fun nothingSinceNs(snapshot: MonitorSnapshot): Long? = snapshot.lastFrameMonoNs ?: snapshot.header?.start?.monoNs
 
     companion object {
-        /** The owner's choice: long enough to put the strap on after starting, short enough to lose little of a night. */
-        const val SAY_AFTER_NS = 5 * 60_000_000_000L
+        /**
+         * A minute, the owner's choice (decision `0071`). In the recordings kept until then, all but two of
+         * 13 heart-rate dropouts ended sooner, so a dropout the sensor comes back from is seldom said.
+         */
+        const val SAY_AFTER_NS = 60_000_000_000L
     }
 }

@@ -62,7 +62,7 @@ class RunningSegmentReader(
     }
 
     companion object {
-        /** Well under the 5 minutes without a frame that are said aloud (decision `0052`). */
+        /** Well under the minute without a frame that is said aloud (decisions `0052` and `0071`). */
         const val FRAMES_TOLD_EVERY_NS = 10_000_000_000L
     }
 }
