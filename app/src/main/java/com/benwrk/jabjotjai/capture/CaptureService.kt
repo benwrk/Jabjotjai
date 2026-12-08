@@ -27,8 +27,6 @@ import com.benwrk.jabjotjai.monitor.MonitorModel
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.RunningSegmentReader
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
-import com.benwrk.jabjotjai.monitor.beepAtBeats
-import com.benwrk.jabjotjai.monitor.beepGain
 import com.benwrk.jabjotjai.monitor.earlierDropouts
 import com.benwrk.jabjotjai.monitor.malformedLineLogger
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
@@ -57,9 +55,6 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -94,9 +89,10 @@ class CaptureService : Service() {
     private val intakeDispatcher = intakeExecutor.asCoroutineDispatcher()
 
     /**
-     * Everything that follows the recording rather than making it: the reader behind
-     * [Capture.live], the notification and the beat beep, on the main thread unless they move off
-     * it. Separate from [scope] because a failure here must not end the recording: it is logged,
+     * Everything that follows the recording rather than making it: the reader behind [Capture.live]
+     * and the notification, on the main thread unless they move off it. The beat beep is the app's,
+     * not the service's, and follows [Capture.live] ([com.benwrk.jabjotjai.monitor.BeatBeep], decision
+     * `0096`). Separate from [scope] because a failure here must not end the recording: it is logged,
      * and the rest carries on. [finish] cancels it before taking the notification down, so a late
      * update cannot put it back.
      */
@@ -297,7 +293,6 @@ class CaptureService : Service() {
             liveScope.launch { recordingStartWallMs = startOfRecording(file, header) }
             liveScope.launch { keepNotificationCurrent() }
             liveScope.launch { sayWhenNothingIsReceived() }
-            liveScope.launch { beepWhileWanted() }
             this@CaptureService.file = file
             segment = newSegment
             link = PolarH10Link(api, sensorId, sensorAddress, newSegment, clock, scope, intakeDispatcher).also { it.connect() }
@@ -453,12 +448,14 @@ class CaptureService : Service() {
         stopSelf()
     }
 
-    /** Takes down what follows the recording once it has ended: the readers, the beep and the wake lock. */
+    /**
+     * Takes down what follows the recording once it has ended: the readers and the wake lock. The beep
+     * stops following the recording as it is no longer published as running.
+     */
     private fun letGo() {
         liveScope.coroutineContext.cancelChildren()
         StoppedNotification.cancelNothingReceived(this)
         Capture.publishLive(LiveReading.EMPTY)
-        Capture.publishBeepError(null)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         recordingStartWallMs = null
@@ -729,35 +726,6 @@ class CaptureService : Service() {
                 null -> Unit
             }
             delay(NOTHING_RECEIVED_CHECK_MS.milliseconds)
-        }
-    }
-
-    /**
-     * Sounds the beat beep while the user wants it: with the beep on, while the monitor is on
-     * screen, and also when it is not if they chose to keep it going. It lives here rather than in
-     * the screen so that it can go on with the app in the background. Its calls block, so it runs
-     * off the main thread; any failure stops the beep, is shown on the monitor, and leaves the
-     * recording alone.
-     */
-    private suspend fun beepWhileWanted() {
-        combine(DisplaySettingsStore.settings, Capture.monitorVisible) { settings, visible ->
-            settings.beep && (visible || settings.beepInBackground)
-        }.distinctUntilChanged().collectLatest { wanted ->
-            Capture.publishBeepError(null)
-            if (!wanted) return@collectLatest
-            try {
-                withContext(Dispatchers.IO) {
-                    beepAtBeats(
-                        beats = { Capture.replayBeats.value ?: Capture.live.value.snapshot.beats },
-                        gain = { DisplaySettingsStore.settings.value.beepGain },
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "the beat beep stopped", e)
-                Capture.publishBeepError(e.message ?: e.toString())
-            }
         }
     }
 

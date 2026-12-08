@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * Keeps [DisplaySettings] between runs. They describe only how the screen draws and sounds, never
  * what is recorded, so they live in shared preferences rather than in the raw file.
  *
- * One copy is shared by the whole process, because the capture service needs them as well as the
- * screen: it is the one that beeps. Call [init] before reading [settings].
+ * One copy is shared by the whole process, because the beep ([BeatBeep]) and the capture service need
+ * them as well as the screen. Call [init] before reading [settings].
  */
 object DisplaySettingsStore {
 

@@ -104,7 +104,7 @@ class MonitorPlaybackTest {
     @Test
     fun nothingIsReadForTheMonitorWhileItIsNotOnScreen() = onTheMonitor {
         val monitor = viewModel()
-        // Without the beep set to go on in the background, which would keep the past played behind Main.
+        // Without the beep set to go on in the background, which until decision 0096 kept the past played behind Main.
         onMain { monitor.updateDisplaySettings { it.copy(beepInBackground = false) } }
         fun assertNothingRead(where: String) {
             SystemClock.sleep(SETTLE_MS)

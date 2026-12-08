@@ -99,9 +99,9 @@ import kotlin.math.roundToInt
  * speaker mutes or unmutes the beat beep, and the slider beside it sets its volume; dragging that
  * to nothing mutes it. The cog opens the display settings.
  *
- * A [finished] recording's line runs from its start to its end. It has no LIVE, and no speaker or
- * volume, since the beep does not follow it; its time counts from its start; and at its end, play
- * and the forward jump are off, since there is nothing after it.
+ * A [finished] recording's line runs from its start to its end. It has no LIVE; its time counts from
+ * its start; and at its end, play and the forward jump are off, since there is nothing after it. Its
+ * speaker and volume are the same beep's, which follows it (decision `0096`).
  *
  * Where nothing was recorded the line is a thin dim grey stretch (decision `0077`), so that where a
  * recording has its gaps shows at a glance while the line still runs from its start to its end: each
@@ -262,7 +262,7 @@ fun PlaybackBar(
                 }
             },
             live = if (finished) null else ({ LiveButton(live, onLive) }),
-            sound = if (finished) null else ({ sliderWidth -> BeepVolume(settings, onSettings, sliderWidth) }),
+            sound = { sliderWidth -> BeepVolume(settings, onSettings, sliderWidth) },
             end = {
                 SpeedButton(playback, onSpeed)
                 SmallIconButton(R.drawable.ic_settings, stringResource(R.string.display_open), onOpenSettings)
@@ -279,14 +279,14 @@ fun PlaybackBar(
  * stands in whatever the row with [sound] has left.
  *
  * @param live LIVE, or null for a finished recording
- * @param sound the beep's speaker and its volume slider, given the slider's width, or null for a
- *   finished recording; on a screen too narrow for both, the slider gives way
+ * @param sound the beep's speaker and its volume slider, given the slider's width; on a screen too
+ *   narrow for both, the slider gives way
  */
 @Composable
 private fun PlaybackControls(
     transport: @Composable () -> Unit,
     live: (@Composable () -> Unit)?,
-    sound: (@Composable (sliderWidth: Dp?) -> Unit)?,
+    sound: @Composable (sliderWidth: Dp?) -> Unit,
     end: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -298,7 +298,7 @@ private fun PlaybackControls(
             Row(verticalAlignment = Alignment.CenterVertically) { end() }
             BoxWithConstraints {
                 val sliderWidth = volumeSliderWidth(maxWidth)
-                if (sound != null) Row(verticalAlignment = Alignment.CenterVertically) { sound(sliderWidth) }
+                Row(verticalAlignment = Alignment.CenterVertically) { sound(sliderWidth) }
             }
             Credit()
         },
@@ -309,7 +309,7 @@ private fun PlaybackControls(
             width = width,
             transport = transportPart.naturalWidth(),
             live = livePart.naturalWidth(),
-            sound = if (sound == null) 0 else (TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH).roundToPx(),
+            sound = (TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH).roundToPx(),
             end = endPart.naturalWidth(),
         )
         fun Measurable.within(room: Int) = measure(Constraints(maxWidth = room.coerceAtLeast(0)))

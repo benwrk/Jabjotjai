@@ -51,8 +51,9 @@ fun BeatHeart(beats: () -> List<Long>, nowMonoNs: State<Long>, modifier: Modifie
 }
 
 /**
- * Tells the capture service, which sounds the beat beep, whether the monitor is on screen: from
- * when the screen is started until it is stopped, so leaving the app counts as not on screen.
+ * Tells the beat beep ([com.benwrk.jabjotjai.monitor.BeatBeep]) whether the running recording's
+ * monitor is on screen, which its live beep follows: from when the screen is started until it is
+ * stopped, so leaving the app counts as not on screen.
  * Switching the screen off counts too on the test phone: with a recording's monitor showing, the
  * sleep key sent over adb took the activity from resumed to stopped within 4 s (`dumpsys activity
  * activities`; Galaxy S25, One UI 9.0, 2026-12-01). Android's documentation says only that the

@@ -74,11 +74,12 @@ private const val MAX_MALFORMED_LOGGED = 20
  *
  * Another, made by [VIEWER_FACTORY], plays back a finished recording given to [view]
  * (`docs/spec.md` 0.8 item 11): it reads every segment first, then shows it from its start, paused,
- * and is never live. It does not touch the capture or the beep, so the running recording, if there
- * is one, carries on as before.
+ * and is never live. It does not touch the capture, so the running recording, if there is one, carries
+ * on as before.
  *
  * In the past, everything comes from a [RecordingPlayer], which each gives a description of its
- * recording's segments.
+ * recording's segments. Either one's past, while it is on screen, is what the beat beep sounds, and the
+ * running recording's beep waits for it (decision `0096`).
  *
  * Both instances are kept for as long as the activity is, behind Main and all night in the background,
  * so they read only while the monitor is on screen ([onScreen]).
@@ -154,11 +155,6 @@ class MonitorViewModel private constructor(application: Application, private val
         onPassedOver = { file, e -> Log.w(TAG, "passing over ${file.name}, which cannot be read", e) },
     )
 
-    /** Whether the beep follows the running recording's past off screen, which is then read there too. */
-    private val heardInBackground: Flow<Boolean> = combine(displaySettings, player.playback) { settings, playback ->
-        !viewer && pastHeardOffScreen(settings, playback)
-    }
-
     /** See [RecordingPlayer.playback] and [RecordingPlayer.shown]. */
     val playback: StateFlow<Playback> = player.playback
     val shown: StateFlow<Shown> = player.shown
@@ -184,18 +180,17 @@ class MonitorViewModel private constructor(application: Application, private val
             }
         }
         viewModelScope.launch {
-            combine(onScreen, heardInBackground) { onScreen, heard -> onScreen || heard }.distinctUntilChanged().collectLatest { if (it) player.run() }
+            onScreen.collectLatest { if (it) player.run() }
         }
-        // The beep follows the running recording only, never a finished one being viewed.
-        if (!viewer) {
-            viewModelScope.launch {
-                player.shown.collect { shown -> Capture.setReplayBeats(replayBeatsOnRealClock(shown.past?.beats.orEmpty(), shown.playback)) }
-            }
+        // The past shown is heard while it is on screen, and the running recording's beep waits for it
+        // to go, live or not on screen (decision `0096`).
+        viewModelScope.launch {
+            combine(onScreen, player.shown, ::pastInFront).collect { beats -> BeatBeep.showPast(this@MonitorViewModel, beats) }
         }
     }
 
     override fun onCleared() {
-        if (!viewer) Capture.setReplayBeats(null)
+        BeatBeep.showPast(this, null)
     }
 
     /**

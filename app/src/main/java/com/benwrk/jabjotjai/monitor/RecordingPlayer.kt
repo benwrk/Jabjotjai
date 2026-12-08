@@ -403,8 +403,9 @@ class RecordingPlayer(
 /**
  * The beats the beep should sound while the monitor shows the past, moved from the recording's
  * clock onto the real one at the playing speed: null at live, when the beep follows the live
- * reading, and none while paused or faster than [MAX_BEEP_SPEED]. Faster than that, beats come
- * close enough together that 80 ms beeps would run into one tone.
+ * reading, and none while paused or faster than [MAX_BEEP_SPEED], when it is silent (see
+ * [pastInFront]). Faster than that, beats come close enough together that 80 ms beeps would run into
+ * one tone.
  */
 fun replayBeatsOnRealClock(beats: List<Long>, playback: Playback): List<Long>? = when (playback) {
     Playback.Live -> null
@@ -418,10 +419,3 @@ fun replayBeatsOnRealClock(beats: List<Long>, playback: Playback): List<Long>? =
 
 /** The fastest playback the beep sounds at. */
 const val MAX_BEEP_SPEED = 2f
-
-/**
- * Whether the beep follows the past at [playback] with the monitor off screen: playing at a speed it
- * sounds at, with [settings] set to beep in the background too. Only then is the past read off screen.
- */
-fun pastHeardOffScreen(settings: DisplaySettings, playback: Playback): Boolean =
-    settings.beep && settings.beepInBackground && playback is Playback.Past && !playback.paused && playback.speed <= MAX_BEEP_SPEED

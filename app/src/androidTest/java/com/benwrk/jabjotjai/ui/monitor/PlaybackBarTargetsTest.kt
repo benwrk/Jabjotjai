@@ -93,8 +93,9 @@ class PlaybackBarTargetsTest {
                 rule.assertEveryControlTakesAFinger(BAR, case, count = 10)
                 rule.assertTextIsWhole(BAR, case)
                 finished = true
-                // A finished recording has no LIVE, speaker or volume, and its time does not switch.
-                rule.assertEveryControlTakesAFinger(BAR, "$case, finished", count = 6)
+                // A finished recording has no LIVE, and its time does not switch. It has the speaker and the
+                // volume since the beep follows it too (decision 0096), where it had neither.
+                rule.assertEveryControlTakesAFinger(BAR, "$case, finished", count = 8)
                 rule.assertTextIsWhole(BAR, "$case, finished")
             }
         }

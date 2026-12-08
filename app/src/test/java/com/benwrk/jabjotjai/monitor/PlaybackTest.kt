@@ -191,20 +191,6 @@ class PlaybackTest {
         assertNull(replayBeatsOnRealClock(beats, Playback.Live))
     }
 
-    /** The past is read with the monitor off screen only while the beep follows it there. */
-    @Test
-    fun thePastIsHeardOffScreenOnlyPlayingAtASpeedTheBeepSoundsAtWithTheBeepSetToGoOnThere() {
-        val heard = DisplaySettings(beep = true, beepInBackground = true)
-        val past = Playback.Past(anchorNs = 200 * s, anchorNowNs = 300 * s, speed = 2f, paused = false)
-        assertEquals(true, pastHeardOffScreen(heard, past))
-        assertEquals(true, pastHeardOffScreen(heard, past.copy(speed = 0.5f)))
-        assertEquals("too fast for the beep", false, pastHeardOffScreen(heard, past.copy(speed = 4f)))
-        assertEquals(false, pastHeardOffScreen(heard, past.copy(paused = true)))
-        assertEquals("live is the capture service's to beep", false, pastHeardOffScreen(heard, Playback.Live))
-        assertEquals(false, pastHeardOffScreen(heard.copy(beepInBackground = false), past))
-        assertEquals(false, pastHeardOffScreen(heard.copy(beep = false), past))
-    }
-
     private val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
 
     /**

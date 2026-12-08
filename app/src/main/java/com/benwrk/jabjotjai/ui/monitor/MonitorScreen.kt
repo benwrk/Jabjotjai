@@ -75,11 +75,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.monitor.AutoScale
 import com.benwrk.jabjotjai.monitor.BandScale
+import com.benwrk.jabjotjai.monitor.BeatBeep
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.EarlierTrends
@@ -153,8 +153,9 @@ fun MonitorScreen(
 /**
  * The monitor playing back the finished [recording] from [viewModel], the viewer's (`docs/spec.md`
  * 0.8 item 11): as the running recording's past is played, from its start to its end, under a bar
- * that names it. It has no LIVE and no Stop, and the beat beep does not follow it. Until its
- * segments have been read, it shows how far that has got.
+ * that names it. It has no LIVE and no Stop. The beat beep follows it as it does the running
+ * recording's past, while it is on screen, and the running recording's beep waits meanwhile (decision
+ * `0096`). Until its segments have been read, it shows how far that has got.
  */
 @Composable
 fun ViewerScreen(
@@ -204,7 +205,7 @@ private fun Monitor(
     val shown = viewModel.shown.collectAsStateWithLifecycle()
     val playback = viewModel.playback.collectAsStateWithLifecycle()
     val readError by viewModel.readError.collectAsStateWithLifecycle()
-    val beepError by Capture.beepError.collectAsStateWithLifecycle()
+    val beepError by BeatBeep.error.collectAsStateWithLifecycle()
     val settings = viewModel.displaySettings.collectAsStateWithLifecycle()
     val frameClock = rememberFrameClock()
     val secondsClock = rememberSecondsClock()
@@ -336,7 +337,7 @@ private fun Monitor(
                             playheadNs = playheadAtSecond,
                             shownWallMs = shownWallMs,
                             interrupted = interruptions.value.any { playheadAtSecond in it },
-                            beepError = if (finished) null else beepError,
+                            beepError = beepError,
                             onStop = onStop,
                             locked = locked,
                             onLock = { locked = true },
@@ -408,15 +409,15 @@ private fun Monitor(
 
 /**
  * What the monitor asks of its window and of the device while it is the page shown: its status bar
- * hidden, the screen kept on if set to, and, for the running recording alone, the beep and the volume
- * keys that set it; and while [locked], what locking asks.
+ * hidden, the screen kept on if set to, the volume keys that set the beep's volume, and, for the
+ * running recording alone, its live beep; and while [locked], what locking asks.
  */
 @Composable
 private fun MonitorWindow(settings: DisplaySettings, locked: Boolean, finished: Boolean) {
     HideStatusBar()
     if (!finished) ReportMonitorVisible()
     KeepScreenOnWhile(settings.keepScreenOn)
-    MediaVolumeKeys(enabled = settings.beep && !finished)
+    MediaVolumeKeys(enabled = settings.beep)
     DimWhile(locked && settings.dimWhenLocked)
     HoldOrientationWhile(locked && settings.holdOrientationWhenLocked)
     HideNavigationWhile(locked)

@@ -96,22 +96,11 @@ object Capture {
 
     private val mutableMonitorVisible = MutableStateFlow(false)
 
-    /** Whether the monitor is on screen, which the beat beep follows unless it is set to keep going. */
-    val monitorVisible: StateFlow<Boolean> = mutableMonitorVisible.asStateFlow()
-
-    private val mutableReplayBeats = MutableStateFlow<List<Long>?>(null)
-
     /**
-     * While the monitor shows the past, the beats it is playing, already moved onto the real clock
-     * at the playing speed, for the beep to sound; empty while that should be silent; null at live,
-     * when the beep follows [live].
+     * Whether the running recording's monitor is on screen, which its beat beep follows unless it is set
+     * to keep going (see [com.benwrk.jabjotjai.monitor.BeatBeep]).
      */
-    val replayBeats: StateFlow<List<Long>?> = mutableReplayBeats.asStateFlow()
-
-    private val mutableBeepError = MutableStateFlow<String?>(null)
-
-    /** Why the beat beep cannot sound, or null if nothing is stopping it. */
-    val beepError: StateFlow<String?> = mutableBeepError.asStateFlow()
+    val monitorVisible: StateFlow<Boolean> = mutableMonitorVisible.asStateFlow()
 
     internal fun publish(state: CaptureState) {
         mutableState.value = state
@@ -142,10 +131,6 @@ object Capture {
         mutableFreeSpace.value = bytes
     }
 
-    internal fun publishBeepError(message: String?) {
-        mutableBeepError.value = message
-    }
-
     private val mutableNothingRecorded = MutableStateFlow<String?>(null)
 
     /**
@@ -160,10 +145,6 @@ object Capture {
 
     fun clearNothingRecorded() {
         mutableNothingRecorded.value = null
-    }
-
-    fun setReplayBeats(beats: List<Long>?) {
-        mutableReplayBeats.value = beats
     }
 
     fun setMonitorVisible(visible: Boolean) {
