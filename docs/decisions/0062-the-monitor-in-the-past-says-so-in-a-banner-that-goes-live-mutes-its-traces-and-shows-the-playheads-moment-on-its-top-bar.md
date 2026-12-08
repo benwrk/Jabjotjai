@@ -1,13 +1,16 @@
 ---
 number: 0062
 title: "The monitor in the past says so in a banner that goes live, mutes its traces, and shows the playhead's moment on its top bar"
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-05
 ---
 
 # 0062 — The monitor in the past says so in a banner that goes live, mutes its traces, and shows the playhead's moment on its top bar
+
+Amended by: `0076`
+Resolved by: `0076`
 
 ## Context
 
@@ -32,8 +35,7 @@ settlement.
 
 ## Decision
 
-Taken by an agent while the owner was away, so proposed, not accepted. Built and tested on the JVM
-and an emulator; not yet tried on the test phone.
+Built and tested on the JVM and an emulator; not yet tried on the test phone.
 
 - **While the running recording's monitor shows the past, a banner across the top of the chart says
   so**: "REPLAY", the playhead's time of day as the device writes it, and how far behind live it is,

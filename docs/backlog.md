@@ -386,32 +386,6 @@ Decision `0063` is Proposed. Built on it, seen on an emulator only (`docs/spec.m
 
 Done when the owner has chosen, and `0063` says Accepted or a new entry replaces it.
 
-## Make it plain what on the monitor is live and what is past
-
-Built (`docs/spec.md` 0.13 item 46) on decision `0062`, Proposed, after the owner found it
-confusing, while scrubbed back, which part of the screen showed the past and which showed now
-(2026-11-28): a banner that goes live, muted traces, and a top bar that gives the moment shown with
-what is about now apart. Not yet tried on the test phone.
-
-Left to the owner in `0062`:
-
-- **Whether the connection stays the playhead's in the past.** It now is, as the proposal implied, so
-  while the past is shown nothing on the monitor shows a disconnection happening now; only the
-  notification, pulled down, does, since the monitor hides the status bar. The alternative is to
-  keep the connection as it is now and move it beside Stop.
-- **Whether the top bar's heart rate and other numbers take the muted colours too.** The proposal
-  asked it of the traces only, so they keep their colours.
-- **Whether the banner is worth its height**: about a twelfth of the chart held upright and a fifth
-  held sideways, with the rows resizing on leaving live and coming back, as during a drag of the
-  timeline that starts at live.
-
-Options to weigh once it has been used: the live heart rate shown small beside a replayed one; the
-waveforms scrolling with a playhead line at the right while in the past, which overrides each row's
-own choice; and the timeline shaded from the knob to live. The interruption's own wording stays with
-"Decide how the monitor shows an interruption between segments in the past". Done when the owner
-has accepted or changed `0062` and weighed those, a glance tells past from live on the test phone,
-and `docs/spec.md` says what each part of the monitor shows in the past.
-
 ## Find why the ECG's gain changes within a gap at live but not when it is replayed
 
 Seen on the test phone with the 0.13 build: at live, about 7 s into a gap, the ECG row's automatic
