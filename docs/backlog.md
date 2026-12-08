@@ -34,13 +34,6 @@ linted with a key made for that run, keeps no APK, and fails if an APK carries t
 (decisions `0059` and `0073`). Not yet run on GitHub. Done when a pull request, such as one of
 Dependabot's, has been built so there, its APKs checked and none kept.
 
-## Decide whether to rewrite history to take out the test sensor's real identifiers
-
-The tree now names the test sensor only by placeholders (`AGENTS.md`), but git history, the tags
-and any clone keep its real id and Bluetooth addresses, and the id gives the address away. The
-options: accept that, or rewrite the history, which means force-pushing and every clone being made
-again. Done when the owner has chosen.
-
 ## See R8's mapping attached to a release on GitHub
 
 The release build's R8 mapping, compressed, is attached to the draft release at the next version
