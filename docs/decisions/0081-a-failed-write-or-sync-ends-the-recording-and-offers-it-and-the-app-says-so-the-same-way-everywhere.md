@@ -9,6 +9,8 @@ date: 2026-12-08
 
 # 0081 — A failed write or sync ends the recording and offers it, and the app says so the same way everywhere
 
+Amended by: `0099`
+
 ## Context
 
 A write or a sync of the raw file that fails ends the recording with the `end` reason `error`. It stays

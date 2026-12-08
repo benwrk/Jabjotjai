@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -22,6 +27,11 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 /**
  * Main's warning that the device is running out of space for recordings, before one starts
@@ -44,18 +54,65 @@ class SpaceWarning(val freeBytes: Long, val binBytes: Long) {
 }
 
 /**
+ * The space left where recordings are kept, as Main says it while nothing records (`docs/spec.md` 0.12
+ * item 6): what [look] found the last time it looked, off the main thread; null before the first look
+ * answers, while a recording runs, and where the operating system could not tell.
+ *
+ * @param look the bytes left, as [DiskSpace.allocatableBytes] gives them
+ */
+internal class SpaceLeft(private val look: () -> Long?) {
+    private val mutableFreeBytes = MutableStateFlow<Long?>(null)
+    val freeBytes: StateFlow<Long?> = mutableFreeBytes.asStateFlow()
+
+    /** Looks again, off the main thread, and gives what it found. */
+    suspend fun lookAgain(): Long? = withContext(Dispatchers.IO) { look() }.also { mutableFreeBytes.value = it }
+
+    /** Forgets the last look, while a recording runs and the capture service looks instead. */
+    fun forget() {
+        mutableFreeBytes.value = null
+    }
+
+    /**
+     * Resumes by [resume] once the space has been looked at again, unless the device is then too full to
+     * resume in, when [tooFull] says so instead (decisions `0081` and `0099`), as the notice's Resume
+     * does. The offer shows Resume unavailable by the last look, which a tap can come before: until the
+     * first look answers there is none, and Resume shows as available whatever the space.
+     */
+    suspend fun resumeIfRoom(resume: () -> Unit, tooFull: suspend () -> Unit) {
+        if (DiskSpace.tooFullToResume(lookAgain())) tooFull() else resume()
+    }
+}
+
+/**
+ * [SpaceLeft] for Main, looked at whenever nothing is recording, as [listed], the list, is read again,
+ * and each time the screen comes back to the front, as from freeing space in another app or on the
+ * operating system's screen for it (decision `0099`). Nothing looked again then, and Resume stayed
+ * unavailable as too full after space was freed elsewhere.
+ */
+@Composable
+internal fun rememberSpaceLeft(nothingRecording: Boolean, listed: Any?, look: () -> Long?): SpaceLeft {
+    val space = remember { SpaceLeft(look) }
+    var looks by remember { mutableIntStateOf(0) }
+    OnComingBack { looks++ }
+    LaunchedEffect(nothingRecording, listed, looks) { if (nothingRecording) space.lookAgain() else space.forget() }
+    return space
+}
+
+/**
  * The warning in a panel titled in amber, as a warning: the space left, about how many hours of
  * recording it holds, or that it holds less than an hour, what emptying the bin would free when the
  * bin holds anything, and the operating system's screen for freeing space, tonal, since New recording
- * stays the screen's main action. [onReturned] is called on coming back from that screen, whatever it
- * freed, to look again.
+ * stays the screen's main action. Coming back from that screen is coming back to the front, when Main
+ * looks again (see [rememberSpaceLeft]).
  */
 @Composable
-internal fun SpaceWarningPanel(warning: SpaceWarning, onReturned: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SpaceWarningPanel(warning: SpaceWarning, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val spacing = MaterialTheme.spacing
-    val freeUp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { onReturned() }
+    // Started for a result, so that the user sees which app asks (see [DiskSpace.freeUpSpace]); the result
+    // itself says nothing Main needs.
+    val freeUp = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val size = RecordingText.size(context, warning.freeBytes)
     val holdsMs = warning.holdsMs
 

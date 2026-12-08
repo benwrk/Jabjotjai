@@ -1161,6 +1161,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     - Where the device is too full even to note how the recording ended, Main's card that the last
       recording could not be checked says to free up space, and Main looks again on coming back from
       freeing it.
+    - Main looks at the space again each time it comes back to the front, so space freed in another
+      app lets Resume be used, where it stayed unavailable as too full, and the card that the last
+      recording could not be checked looks for it again then too. A tap on Resume looks at the space
+      again before it resumes, so one shown available before Main's first look answers waits for space
+      too (decision `0099`). Seen in tests on the JVM and on an API 37 emulator.
 
     Tested with the fake sensor, whose test makes every write of the raw file fail, and on the JVM; a
     write was never made to fail during a real recording.

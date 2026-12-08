@@ -41,11 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -104,10 +103,8 @@ import com.benwrk.jabjotjai.ui.picker.ResumeOffer
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.milliseconds
@@ -194,12 +191,14 @@ fun MainScreen(
     val batterySuggestion =
         if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs) else null
     // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
-    // with nothing recording, as the list is read again, and on coming back from freeing space.
-    // During a recording the card says it, from what the capture service looks at.
-    var spaceLooks by remember { mutableIntStateOf(0) }
-    val freeBytes by produceState<Long?>(null, running == null, list, spaceLooks) {
-        value = if (running == null) withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(context) } else null
-    }
+    // with nothing recording, as the list is read again, and on coming back to the front, as from
+    // freeing space. During a recording the card says it, from what the capture service looks at.
+    val space = rememberSpaceLeft(nothingRecording = running == null, listed = list) { DiskSpace.allocatableBytes(context) }
+    val freeBytes by space.freeBytes.collectAsState()
+    // Where the last recording could not be checked, as on a device too full even to note how it ended,
+    // it is looked for again on coming back to the front too, so that space freed anywhere brings the
+    // offer to resume it (decisions `0081` and `0099`).
+    OnComingBack { if (viewModel.recovery.value is Recovery.Failed) viewModel.refresh() }
     // Notifications off (`docs/spec.md` 0.12 item 10): said for as long as they are, recording or not.
     val notificationsOff = rememberNotificationsOff()
     val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, inBin.sumOf { binned -> binned.contents.recordings.sumOf { it.bytes } }) else null
@@ -271,17 +270,7 @@ fun MainScreen(
             Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                 failure?.let { Text(stringResource(R.string.picker_failed, it), color = MaterialTheme.clinicalColors.warning) }
                 if (backgroundRestricted) BackgroundRestrictedPanel()
-                spaceWarning?.let {
-                    SpaceWarningPanel(
-                        it,
-                        onReturned = {
-                            spaceLooks++
-                            // Freed space may let the note of how the last recording ended be written,
-                            // and so bring the offer to resume it (decision `0081`).
-                            viewModel.refresh()
-                        },
-                    )
-                }
+                spaceWarning?.let { SpaceWarningPanel(it) }
                 notificationsOff?.let { NotificationsOffPanel(it) }
                 batterySuggestion?.let { BatterySuggestionPanel(it, today, onAnswer = viewModel::answerBatterySuggestion) }
                 if (running != null) {
@@ -300,8 +289,9 @@ fun MainScreen(
                     // full to resume in says so in it, and Resume waits for space (decision `0081`).
                     val offer = recovery
                     val tooFull = DiskSpace.tooFullToResume(freeBytes)
+                    val noSpaceReason = stringResource(R.string.resume_no_space)
                     val noSpace = if (tooFull) {
-                        unavailableBecause(stringResource(R.string.resume_no_space)) { reason -> noticeScope.launch { snackbar.showSnackbar(reason) } }
+                        unavailableBecause(noSpaceReason) { reason -> noticeScope.launch { snackbar.showSnackbar(reason) } }
                     } else {
                         null
                     }
@@ -312,8 +302,20 @@ fun MainScreen(
                             offer.unclean,
                             today,
                             onResume = {
-                                if (batteryInOffer) viewModel.answerBatterySuggestion()
-                                onResume(offer.unclean.running)
+                                // The space is looked at again first, since the last look may come
+                                // before the tap, or be none yet (decision `0099`).
+                                noticeScope.launch {
+                                    space.resumeIfRoom(
+                                        resume = {
+                                            // Unless the offer went while the space was looked at, as by Dismiss.
+                                            if (viewModel.recovery.value == offer) {
+                                                if (batteryInOffer) viewModel.answerBatterySuggestion()
+                                                onResume(offer.unclean.running)
+                                            }
+                                        },
+                                        tooFull = { snackbar.showSnackbar(noSpaceReason) },
+                                    )
+                                }
                             },
                             onDismiss = {
                                 if (batteryInOffer) viewModel.answerBatterySuggestion()
@@ -460,6 +462,21 @@ internal fun rememberToday(now: () -> Long = System::currentTimeMillis): LocalDa
         }
     }
     return today
+}
+
+/**
+ * Calls [action] each time the screen comes back to the front after leaving it, as from another app or
+ * a screen of the operating system's; not as it is first shown, when what it shows is looked at anyway.
+ */
+@Composable
+internal fun OnComingBack(action: () -> Unit) {
+    val latest by rememberUpdatedState(action)
+    // Read only in the effect, so setting it composes nothing again.
+    var left by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        if (left) latest()
+        onPauseOrDispose { left = true }
+    }
 }
 
 /**
