@@ -38,6 +38,12 @@ a duration never breaks across two lines. Give a screen reader its spoken form
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.
 
+**Build to accessibility standards as a matter of course.** Every control is named, every target is
+at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:1 for large text and
+icons), and what a screen reader would misread gets a spoken form. Trying a screen with TalkBack is
+not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud (the
+owner, 2026-12-08).
+
 **Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
 while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as
 asking something of the window, showing a notice or opening a page by itself, checks
