@@ -92,14 +92,16 @@ class RawWriter private constructor(
         ): RawWriter = createWithSync(file, monoNs, syncIntervalNs) { it.fd.sync() }
 
         /**
-         * [create] with the sync, and the writing of each line's bytes, replaced, so tests can
-         * observe when a sync happens and make a write fail part-way.
+         * [create] with the sync, the writing of each line's bytes and the opening of the file made
+         * replaced, so tests can observe when a sync happens, and make a write fail part-way or the
+         * opening fail.
          */
         internal fun createWithSync(
             file: File,
             monoNs: () -> Long,
             syncIntervalNs: Long,
             writeBytes: (FileOutputStream, ByteArray) -> Unit = { out, bytes -> out.write(bytes) },
+            open: (File) -> FileOutputStream = { FileOutputStream(it, true) },
             sync: (FileOutputStream) -> Unit,
         ): RawWriter {
             val directory = file.absoluteFile.parentFile
@@ -109,7 +111,16 @@ class RawWriter private constructor(
             if (!file.createNewFile()) {
                 throw IOException("refusing to reopen an existing raw file: $file")
             }
-            return RawWriter(FileOutputStream(file, true), syncIntervalNs, monoNs, sync, writeBytes)
+            val out = try {
+                open(file)
+            } catch (e: IOException) {
+                // Made but not opened, as when the process has no file descriptor left. Left empty, it
+                // would be taken for a segment with nothing in it. This call has just made it, so it is
+                // not a raw file already written.
+                if (!file.delete()) e.addSuppressed(IOException("cannot delete $file, made but not opened"))
+                throw e
+            }
+            return RawWriter(out, syncIntervalNs, monoNs, sync, writeBytes)
         }
     }
 }

@@ -1,11 +1,13 @@
 package com.benwrk.jabjotjai.raw
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -81,6 +83,21 @@ class RawWriterTest {
         }
         assertThrows(IOException::class.java) { RawWriter.create(file, monoNs = { 0L }) }
         assertEquals("written earlier\n", file.readText())
+    }
+
+    /**
+     * As when the process has no file descriptor left. Left behind empty, the file would be taken for a
+     * segment that holds nothing, and a recording resumed from it would continue a segment that cannot
+     * be read.
+     */
+    @Test
+    fun aFileMadeButNotOpenedIsNotLeftBehind() {
+        val file = newFile()
+        val failure = assertThrows(IOException::class.java) {
+            RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = 0, open = { throw FileNotFoundException("$it: Too many open files") }) {}
+        }
+        assertEquals("$file: Too many open files", failure.message)
+        assertFalse(file.exists())
     }
 
     @Test

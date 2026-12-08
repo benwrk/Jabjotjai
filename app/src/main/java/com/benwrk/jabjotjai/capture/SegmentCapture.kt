@@ -169,5 +169,18 @@ class SegmentCapture(private val writer: RawWriter) {
                 throw e
             }
         }
+
+        /**
+         * Whether [file] is a segment, as a start that failed can leave it: one holding its header. Not
+         * one that was never made, or holds no complete first line, as when it could not be opened or
+         * deleted again. One that cannot be read is taken for a segment, so that it is kept and offered
+         * rather than passed over.
+         */
+        fun isSegment(file: File): Boolean = file.isFile &&
+            try {
+                RawReader(file).header() != null
+            } catch (_: IOException) {
+                true
+            }
     }
 }

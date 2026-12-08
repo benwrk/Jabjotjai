@@ -267,9 +267,11 @@ class CaptureService : Service() {
             val newSegment = try {
                 SegmentCapture.startIn(file, header) { RawWriter.create(it, clock::monoNs) }
             } catch (e: IOException) {
-                // With no file there is no segment, so what was remembered before it, such as the
-                // stopped segment this one was to continue, is remembered again, and offered.
-                if (remembered != null && !file.exists()) RunningCaptureStore.save(this@CaptureService, remembered)
+                // With no header in its file there is no segment, so what was remembered before it, such
+                // as the stopped segment this one was to continue, is remembered again, and offered. A
+                // file left empty because it could not be deleted is no segment either. One whose header
+                // was written is a segment (see SegmentCapture.startIn), and stays remembered.
+                if (remembered != null && !SegmentCapture.isSegment(file)) RunningCaptureStore.save(this@CaptureService, remembered)
                 throw e
             }
             // The file exists from here on, which a tail needs.

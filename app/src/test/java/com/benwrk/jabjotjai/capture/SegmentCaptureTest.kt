@@ -99,6 +99,25 @@ class SegmentCaptureTest {
         assertEquals(listOf<RawRecord>(header), written())
     }
 
+    /**
+     * What a failed start leaves is a segment only once its header is in it: the capture service then
+     * keeps it remembered, and otherwise remembers again the segment it was to continue, which is
+     * offered. A file left empty, as when it could not be opened and then not deleted, was kept
+     * remembered, and offered as a recording that cannot be read.
+     */
+    @Test
+    fun aFileIsASegmentOnlyOnceItsHeaderIsInIt() {
+        assertFalse("never made", SegmentCapture.isSegment(file))
+        file.writeText("")
+        assertFalse("empty", SegmentCapture.isSegment(file))
+        file.writeText(RawCodec.encode(header).take(40))
+        assertFalse("part of its header", SegmentCapture.isSegment(file))
+        file.writeText(RawCodec.encode(header) + "\n")
+        assertTrue("its header", SegmentCapture.isSegment(file))
+        file.writeText("not a header\n")
+        assertTrue("a first line that cannot be read, which is kept", SegmentCapture.isSegment(file))
+    }
+
     /** A raw file is never reopened, so one already there is not the failed start's to delete. */
     @Test
     fun aFileAlreadyThereIsRefusedAndKept() {
