@@ -374,7 +374,7 @@ class ReadmeScreenshots {
 
     /** Runs [command] in the device's shell and waits for it to finish. */
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+        val _ = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
     }
 
     /** Taps the timeline at [fraction] of the way along, which plays from there. */

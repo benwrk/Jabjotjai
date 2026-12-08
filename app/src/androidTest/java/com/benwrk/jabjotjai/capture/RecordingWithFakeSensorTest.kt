@@ -460,7 +460,7 @@ class RecordingWithFakeSensorTest {
 
     /** Runs [command] as the shell, until it has finished. */
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        val _ = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
     /** The title of the notification on [channel], the running recording's by default, as it was posted, or null if none is. */

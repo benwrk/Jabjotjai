@@ -66,7 +66,7 @@ internal fun ComposeContentTestRule.assertTextIsWhole(bar: String, case: String,
     assertTrue("$case: no text in the bar", texts.isNotEmpty())
     for (node in texts) {
         val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        assertTrue("$case: no layout for ${node.config}", node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
         val layout = layouts.single()
         val text = layout.layoutInput.text.text
         // From its lines, since hasVisualOverflow is true of any plain text with room to spare: its result is

@@ -38,7 +38,7 @@ class BluetoothOnGateTest {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
 
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        val _ = ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
     }
 
     private fun switchBluetooth(on: Boolean) {

@@ -205,7 +205,8 @@ class NewRecordingSoonAfterStopTest {
             try {
                 awaitCancellation()
             } finally {
-                if (sessionOpen) sdkScope.launch { runCatching { client.stopMeasurement(type) } }
+                // A failure is dropped: the SDK only logs it (BDBleApiImpl.stopPmdStreaming, SDK 9.0.0's bytecode, read 2026-12-08).
+                if (sessionOpen) sdkScope.launch { val _ = runCatching { client.stopMeasurement(type) } }
             }
         }
 

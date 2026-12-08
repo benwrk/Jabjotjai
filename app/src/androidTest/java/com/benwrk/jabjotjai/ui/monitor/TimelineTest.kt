@@ -237,7 +237,9 @@ class TimelineTest {
         show()
         pressAndSlide(upDp = 200f)
         lift()
-        rule.onNodeWithContentDescription("Recording timeline").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        rule.onNodeWithContentDescription("Recording timeline").performSemanticsAction(SemanticsActions.SetProgress) {
+            assertTrue("the knob did not move", it(0.25f))
+        }
         rule.waitForIdle()
         assertEquals("knob at a quarter", LENGTH_NS / 4.0, scrubs.last().toDouble(), 1e6)
     }
