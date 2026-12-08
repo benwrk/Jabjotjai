@@ -105,7 +105,10 @@ removing the app from recent apps with Clear all when a swipe does not. This is 
   for both is not documented.
 - **The job then reads the JUnit results** and fails unless instrumented tests ran with only
   `ReadmeScreenshots` and `StrapStallTest` skipped, and `InterruptedRecordingFilesTest` ran and was
-  not skipped.
+  not skipped. On an emulator before Android 16 QPR2 (API 36.1), as CI's API 36.0 one is,
+  `RecordingWithFakeSensorTest.theNotificationCanBeALiveUpdate` may skip as well, since an app can
+  ask for a Live Update only from 36.1 (the test says why). So CI never checks that the recording's
+  notification can be promoted to a Live Update; the local managed device, at API 37, does.
 - **A failed run keeps** the reports, the test results, the script's files, the emulator's log,
   a logcat dump, a screenshot, what UI Automator reads on screen and the recent tasks.
 - **It runs beside the build job, needing nothing from it**, on every push and pull request the
