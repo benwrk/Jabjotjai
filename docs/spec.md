@@ -801,13 +801,15 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
    against the SDK's own connection handling; not yet seen on a phone that gives an attempt 30 s.
 5. **ECG and motion that the SDK finds unavailable are recorded as failed, and the sensor is
    connected again to get them back** (decision `0057`), in place of a recording that went on with
-   heart rate alone and no word of it. Not yet seen to happen.
+   heart rate alone and no word of it. Not yet seen to happen. (The pauses before connecting again
+   follow item 63's rule since that item.)
 6. **A recording started right after another gets its ECG and motion at once**, in place of up to
    about 25 s late.
 7. **Stop ends a recording at once**, even while the sensor has not answered a stream's setup, in
    place of taking up to 30 s.
 8. **A stream that falls silent while the others deliver is started again after 20 s** (decision
-   `0057`), in place of 0.9 item 8's note in the file alone. Not yet seen on the test phone.
+   `0057`), in place of 0.9 item 8's note in the file alone. Not yet seen on the test phone. (Replaced
+   by item 63: the sensor is connected again for it, as for any stream that goes missing.)
 9. **A restart of only Android's system process resumes a recording, as a restart of the device
    does** (decision `0058`). Such a restart ends every app and cancels every alarm while the device
    runs on. The app tells start-ups apart by Android's count of them rather than by the device's
@@ -1127,6 +1129,16 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     time, on the waveform rows, which gave only the time, and on the heart-rate and RR rows, which said
     "gap". Between two segments of which the later does not continue the earlier, as either side of one
     that could not be read, is shown as before.
+63. **A stream that goes missing while the sensor is connected is got back by connecting the sensor
+    again** (decision `0080`), in place of item 8's starting it again on the same connection, and of
+    starting again on the same connection a stream that fails. A stream that fails or ends, or stays
+    silent for 20 s while another delivers, is written as failed, and after a pause the sensor is
+    disconnected, before any stream is ended, and connected again, which starts every stream; a stream
+    is never started twice on one connection. The pause is 5 s, then twice the last each time, up to 10
+    minutes, and 5 s again for a stream that goes missing a minute or more into a connection, as for ECG
+    and motion found unavailable (item 5). A silent stream that delivers again during the pause keeps
+    the connection. The missing stream and the disconnection that follows are one dropout. Tested
+    against the SDK's own connection handling and with the fake sensor; not yet seen on a phone.
 
 ## Later
 

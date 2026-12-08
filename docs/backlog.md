@@ -168,9 +168,9 @@ Done when each is fixed or shown not to matter.
 
 ## See the sensor link's recoveries on a phone
 
-Since decision `0057` the app keeps the sensor connected itself, and restarts streams that fail or
-fall silent (`docs/spec.md` 0.13 items 4 to 8), all tested against the SDK's own connection
-handling or the fake sensor. Seen on the test phone on 2026-12-08
+Since decision `0057` the app keeps the sensor connected itself, and since decision `0080` connects it
+again for a stream that fails or falls silent (`docs/spec.md` 0.13 items 4 to 8 and 63), all tested
+against the SDK's own connection handling or the fake sensor. Seen on the test phone on 2026-12-08
 (`docs/observations/the-0.13-build-on-the-test-phone.md`): a sensor asleep for over 2 minutes of a
 recording connected once put on, and New recording 4 s after Stop had ECG 6 s after its start, as
 any start does. Still open:
@@ -178,16 +178,18 @@ any start does. Still open:
 - **A long wait on the test phone**, where the app now makes a 10 s direct attempt each minute, and
   what those attempts cost in battery overnight, which decision `0057` left unmeasured when it
   rejected longer pauses.
-- **A silent stream started again**, if one ever falls silent again.
+- **A missing stream got back by connecting again**, if one ever fails or falls silent alone, and
+  whether the next connection's ECG and motion then wait for a stop command the SDK sent as the failed
+  stream ended.
 - **Streaming the SDK finds unavailable**, which has never been seen to happen.
 
 Read from the SDK, not run: if a dropout cuts off a settings or start command, the SDK still holds
 its lock for up to 30 s, and ECG and motion wait for it after the reconnection, which the app cannot
 shorten. The link lets out no failure of a request to connect again, so none is recorded; in
-practice the SDK has nothing to throw there. After disconnecting the sensor itself for streaming
-found unavailable, it relies on the SDK reporting the disconnection before it asks to connect
-again; the SDK's state flow holds 65 reports before it can drop one. Done when each case has been
-seen on a phone, or shown not to happen.
+practice the SDK has nothing to throw there. After disconnecting the sensor itself for a missing
+stream, it relies on the SDK reporting the disconnection before it asks to connect again; the SDK's
+state flow holds 65 reports before it can drop one. Done when each case has been seen on a phone, or
+shown not to happen.
 
 ## Say plainly while a recording waits for its sensor
 

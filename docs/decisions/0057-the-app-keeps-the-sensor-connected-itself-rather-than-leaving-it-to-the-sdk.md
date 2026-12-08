@@ -10,6 +10,7 @@ date: 2026-12-05
 # 0057 — The app keeps the sensor connected itself, rather than leaving it to the SDK
 
 Amends: `0028`
+Amended by: `0080`
 
 ## Context
 
