@@ -667,7 +667,14 @@ owner has settled these and a decision records them.
 
 ## Choose the time base for derived output before the first detector
 
-The mapping from a record to a time (`timeMonoNs`, and `receivedAt` in `RawReader.kt`), the shift
+Decision `0108`, proposed and not yet accepted, sets out the options: the sensor's clock per stretch
+of it staying on, the device's monotonic clock per segment, the wall clock, or one timeline for the
+recording, each across every kind of break and at its cost to the beep and the monitor, and what one
+writer per segment needs. It recommends the segment's monotonic clock, with the sample's `t_ns` kept
+beside it, and what is left to choose is under its Open.
+
+The mapping from a record to a time (`timeMonoNs` in `CaptureTimeline.kt`, a copy of it in
+`Dropouts.kt`, and `receivedAt` in `RawReader.kt`), the shift
 between segments (`clockShiftNs`) and the mapping from the sensor's clock to the device's
 (`ArrivalDelay` in `MonitorModel`) are each written where the monitor needed them. A detector
 works on the sensor's clock, while the beep and the heart's flash run on the device's
