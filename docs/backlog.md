@@ -326,18 +326,6 @@ Each read from the code on 2026-12-05, not seen; none loses or misreports a reco
 
 Done when each is fixed or shown not to matter.
 
-## Work out where a segment's dropouts are in one place
-
-Two pieces of code follow the writer's gap records by the same rules. `DropoutTracker`
-(`recordings/Dropouts.kt`) counts the dropouts and the time they lost, for the monitor's count, the
-notification, Main and a recording's page (decision `0064`); `SegmentIndex.noteDropouts`, with
-`CaptureTimeline`'s open and closed dropouts, marks where they are, for the timeline's breaks
-(decision `0063`). They were built apart and put together on 2026-12-05. Both open a dropout from
-each stream's last frame at a `disconnected` or `stream_error` and close it at the stream's `gap`
-record or its next frame, but nothing checks that they agree, so a change to one could leave the
-count and the breaks saying different things. Done when one implementation gives both, with a test
-on the reference recordings that the breaks, the count and the time lost agree.
-
 ## Decide how the monitor shows an interruption between segments in the past
 
 Playing a finished recording, or the running one's past, through the time between two of its
