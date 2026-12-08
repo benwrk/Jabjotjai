@@ -1,12 +1,12 @@
 # Proposes updates as pull requests, weekly: for the actions CI uses, which ci.yml pins to commit
 # hashes, and for the Gradle dependencies, grouped into one pull request because some move
 # together (kotlinx-serialization needs the Kotlin it was built with). Each commit subject takes the
-# type and scope below, the form `.githooks/commit-msg` and CI accept (AGENTS.md, decision 0012).
+# type and scope below, the form the release notes are generated from (AGENTS.md, decision 0012).
 #
-# Merge one with "Squash and merge" and the description deleted: Dependabot's commits have a body,
-# which CI rejects once on master. An update to a library the app ships also needs
-# THIRD_PARTY_NOTICES.md regenerated, and fails at that check, after the build and its tests, until
-# it is.
+# Dependabot's commits have a body, which nothing rejects (decision 0070). "Squash and merge" with
+# the description deleted keeps master's messages one line, as AGENTS.md asks. An update to a
+# library the app ships also needs THIRD_PARTY_NOTICES.md regenerated, and fails at that check,
+# after the build and its tests, until it is.
 version: 2
 updates:
   - package-ecosystem: github-actions

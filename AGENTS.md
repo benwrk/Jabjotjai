@@ -118,7 +118,7 @@ months later.
 
 **Commit messages are one line, `type(scope): description`.** Subject only: no body, no
 trailers. One logical change per commit. Release notes are generated from these subjects, and
-`.githooks/commit-msg` and CI reject any other form (decision `0012`).
+`.githooks/commit-msg` rejects any other form (decisions `0012`, `0070`).
 
 **The type says who the change is for.** `feat` (something new the app does) and `fix` (the app
 did something wrong) are listed in the release notes, so use them only for the app. `build`,

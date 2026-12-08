@@ -31,17 +31,15 @@ decision records it.
 
 Decision `0059`, Proposed, amends `0010` and `0011`: a pull request without the signing secrets, as
 Dependabot's are, is built with a key made for that run, and its APK is not kept, so Dependabot's
-pull requests can pass CI; Dependabot's commits are checked again once on master. Not yet run on
-GitHub. The options:
+pull requests can pass CI. Not yet run on GitHub. The options:
 
 - **Accept it.**
 - **Store the signing key as Dependabot secrets too**, which hands it to updates no one has
   reviewed.
 - **Leave Dependabot's pull requests red.**
 
-Whichever is chosen, a Dependabot pull request is merged with Squash and merge and its description
-deleted, and an update to a library the app ships still fails until `THIRD_PARTY_NOTICES.md` is
-regenerated. Done when the owner has chosen, and `0059` says Accepted or a new entry replaces it.
+Whichever is chosen, an update to a library the app ships still fails until
+`THIRD_PARTY_NOTICES.md` is regenerated. Done when the owner has chosen, and `0059` says Accepted or a new entry replaces it.
 
 ## Decide whether to rewrite history to take out the test sensor's real identifiers
 

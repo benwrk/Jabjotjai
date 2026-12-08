@@ -3,7 +3,8 @@
 #
 #   sh scripts/commits.sh check-subject SUBJECT  fail, saying why, unless SUBJECT is in the form
 #   sh scripts/commits.sh check RANGE            check that every non-merge commit in a revision
-#                                                range has a subject in the form and nothing more
+#                                                range has a subject in the form and nothing more,
+#                                                such as origin/master..master before pushing
 #   sh scripts/commits.sh notes TAG              Markdown release notes for TAG, covering the
 #                                                commits since the previous v* tag
 #

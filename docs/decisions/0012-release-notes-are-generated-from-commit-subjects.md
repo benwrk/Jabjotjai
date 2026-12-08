@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0012 — Release notes are generated from commit subjects, whose type says who the change is for
 
+Amended by: `0070`
+
 ## Context
 
 The owner asked for a changelog generated with every release. Each version tag already drafts a
