@@ -68,7 +68,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    status-bar icon is a heart with the heart rate in it. Its channel makes no sound (decision
    `0066`), so on a device that lets the user hide silent notifications' icons, hiding them can hide
    this one too. It asks to be shown as a Live Update, with the heart rate as the status-bar chip
-   where the device draws one.
+   where the device draws one. (The time since the start was left out by 0.3 item 9's lines, and is
+   written in the second line again since 0.13 item 61.)
 5. **The layout adapts to orientation.** Landscape is the monitor layout, with waveforms on the
    left and numerics on the right; portrait stacks the numerics above the waveforms. 0.3 replaces
    this layout (0.3, item 8).
@@ -147,9 +148,12 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    and the last RR interval are a dash while the sensor reports no skin contact since 0.13 item 55.)
 9. **The notification** (also in 0.3): its first line is the heart rate, the last RR interval
    and the connection, its second the gap count, the sensor's battery and its skin contact. Its
-   Stop opens the app and asks first, as the monitor's stop does. (The gap count is the recording's
-   dropouts since 0.13 item 49; while the sensor reports no skin contact the heart rate is a dash
-   and the RR interval is left out since 0.13 item 55.)
+   Stop opens the app and asks first, as the monitor's stop does. While the device's screen is off,
+   the heart rate and the RR interval are left out, since following them would mean posting the
+   notification at every beat for nobody. (The gap count is the recording's dropouts since 0.13 item
+   49; while the sensor reports no skin contact the heart rate is a dash and the RR interval is left
+   out since 0.13 item 55; and how long the recording has run comes before the gap count in the second
+   line since 0.13 item 61.)
 
 ## 0.4: chart rows
 
@@ -203,7 +207,8 @@ recording.
 2. **Earlier segments are placed on the current segment's clock.** If the device restarted between
    two segments, its monotonic clock started again, so an earlier segment's times are moved by the
    difference between the wall-clock and monotonic times both headers record; otherwise they are
-   used as they are.
+   used as they are. A restart is taken to have come between them where that difference is more than
+   60 s (decision `0089`).
 3. **The earlier segments are read in the background**, while the capture service's own reading,
    the monitor and the notification carry on. Each heart-rate and RR row shows how far that reading
    has got, as a bar and a percentage, and afterwards how many earlier segments could not be read,
@@ -213,7 +218,10 @@ recording.
    and the time under it counts from there. Seeking, jumping or playing into an earlier segment
    reads that segment, and playing on carries across into the next; the time between segments
    shows as a gap, never joined. Until the earlier segments have been read, the timeline starts at
-   the current segment.
+   the current segment. While the recording runs, the timeline and the heart-rate and RR rows (item 1)
+   reach back only as far as the first earlier segment that started more than 6 hours before the
+   running one, or 200 segments, since each resume reads them again; a recording viewed once it has
+   finished is read whole (decision `0089`).
 
 ## 0.7: the chart under the camera, steadier heart-rate and RR rows, and a value under the finger
 
@@ -339,7 +347,8 @@ it on an emulator (Android 37) too, except:
      says "gap", with the time, if the recording is broken there, and otherwise shows only the
      time. A heart-rate or RR row is broken from a dropout, a disconnection or the end of an
      earlier segment until its next value. A waveform's gap is recorded when its stream resumes,
-     so while one is still under way only the time shows.
+     so while one is still under way only the time shows. (Over an interruption every row says
+     "interruption" since 0.13 item 62.)
 10. **The monitor can be locked against stray touches**, for exercise or any recording in which the
     device is handled. Lock, beside Stop on the top bar, locks with a tap. Locked, the whole monitor
     takes no touch, Stop and the back gesture included, and a screen reader cannot reach its
@@ -472,7 +481,8 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     recording's length and the time an interruption lost, on Main, its page and the bin, the heart-rate
     and RR rows' spans on the monitor, and the cog menu's choices for them. For example, "1d 02h",
     "14h 04m", "1m 05s", "39s", "1h", "0.4s", and "interrupted 31 times, 2m 46s not recorded" in
-    place of "2 min 46 s". (The space between the two units dropped by 0.10 item 6.)
+    place of "2 min 46 s". (The space between the two units dropped by 0.10 item 6, and three units in
+    place of two since 0.13 item 60.)
     - A screen reader hears each in words: "14 hours 4 minutes".
     - The playback bar's position stays a timecode, "0:00:14", as a point on a timeline.
     - An RR interval stays in ms, its clinical unit.
@@ -533,7 +543,7 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
    reader hears "Bin, 2 recordings".
 6. **A duration's two units are written together**, "1m05s", "14h04m" and "1d02h", in place of
    0.9 item 11's "1m 05s", everywhere a duration is shown, so one never breaks across two lines. A
-   screen reader still hears it in words.
+   screen reader still hears it in words. (Three units, written together, since 0.13 item 60.)
 7. **Every icon button says what it does when held**, in Material's tooltip, as the monitor's
    icons did, and icons are Material's filled ones throughout, the monitor's included. On a row,
    the tooltip names only the action, since the finger is already on the row; a screen reader
@@ -778,7 +788,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
-   shows everything again once unlocked. Off, it shows all of it there, as 0.1 item 4 has it.
+   shows everything again once unlocked. Off, it shows all of it there, as 0.1 item 4 has it. (How
+   long, to the second while the screen is on and in whole minutes while it is off, since item 61.)
 3. **A restart of the device is not blamed on battery optimisation**: the suggestion to run
    unrestricted (0.11 item 5) no longer follows a stop that left no record of the process's exit
    when the device has started up since. A stop of unknown cause is worded "cause unknown" in the
@@ -835,7 +846,10 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     installed again with the same key, which Android then counts as an update. On Android 13 and 14
     it is not offered: installing again there counts as a new install, and Android clears a new
     install's data before restoring its cloud backup (AOSP, android13-release and
-    android14-release). Seen on an API 37 emulator with a backup to restore; One UI not yet tried.
+    android14-release), and it stays so (decision `0088`). Seen on an API 37 emulator with a backup to
+    restore. On the test phone on 2026-12-08, uninstalling the copy of the app in Dual Messenger
+    showed One UI's own dialog, "Delete this app clone?", with "Keep app data" unticked; it was
+    cancelled, so the data kept coming back has been seen on the emulator only.
 18. **Scrubbing holds up when it is interrupted.** A drag on the timeline that is cut short by the
     monitor leaving the screen, as turning the device does, ends where the finger was. Playback then
     goes on from the moment shown, as letting go does. A moment dragged, jumped or let go to shows
@@ -968,7 +982,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     shown. (This replaces in part 0.2 item 3, which left the connection and the clock at now; 0.3
     item 8, which put the device's battery beside its clock; and item 23's shared target of the
     device's clock and battery, which now have a target each. The banner reads only REPLAY and Go to
-    live since item 57.)
+    live since item 57, and over an interruption the connection is "Interrupted", in grey, since item
+    62.)
 47. **The timeline breaks at every gap** (decision `0063`): between segments, across a part that
     could not be read, and across every dropout, one still under way included, each break at least
     3 dp wide so that a dropout of seconds in a night still shows. The second a finished recording
@@ -1086,6 +1101,31 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
       dropouts are counted again once, by these rules.
 
     The monitor in the past and the viewer show a missing stream by the count and the timeline only.
+60. **Every duration is written in its three largest units**, in place of 0.9 item 11's two:
+    "2h15m08s", "1d02h15m", "1m05s", "39s", and below a second "0.4s" as before. Units at the end are
+    left out when zero, as "2h15m" and "1h", and a zero between two units is kept, as "1h00m08s". The
+    running recording's length on Main's card, and what a dropout under way has lost there, which count
+    up as they are watched, keep the zeros at their end too, "2h15m00s", so they do not shorten for a
+    second at each whole minute. A screen reader hears each unit that is not zero: "2 hours 15 minutes
+    8 seconds".
+61. **The recording's notification says how long the recording has run** (decision `0085`), in its
+    second line, after the space running out and a stream missing and before the dropouts: "2h15m08s ·
+    Dropouts 2 · Battery 90% · Contact OK". It counts from the start of the recording's first segment,
+    as Main's card does. While the device's screen is on it is to the second, its zeros kept as on Main's
+    card; while the screen is off it is in whole minutes, "2h15m", and absent in the first minute, so the
+    notification is posted at most once a minute then. The words a lock screen that hides the heart rate
+    shows (item 2) follow the same rule: "Recording for 2h15m08s" with the screen on, "Recording for
+    2h15m" with it off. It is not said while the notification says that the recording waits for its
+    sensor or that Bluetooth is off. Written by the app, not the platform's chronometer, which One UI drew
+    against the title. Seen in tests on an API 37 emulator.
+62. **Over an interruption the monitor says so** (decision `0086`). While the moment shown, in the
+    running recording's past or in the viewer, lies between one segment's last line and the start of the
+    segment that continues it, the top bar's connection is "Interrupted", in its tip and to a screen
+    reader, its icon the struck-through Bluetooth of Disconnected in grey rather than red, where it showed
+    the earlier segment's last state; and the reading under a held finger says "interruption" with the
+    time, on the waveform rows, which gave only the time, and on the heart-rate and RR rows, which said
+    "gap". Between two segments of which the later does not continue the earlier, as either side of one
+    that could not be read, is shown as before.
 
 ## Later
 
@@ -1094,7 +1134,8 @@ Not scheduled. Each becomes a version when it is specified:
 - sharing a recording with another user of the app;
 - exporting a recording in standard formats;
 - who a recording is of, and other notes about it (`docs/backlog.md`);
-- detectors, as derived overlays. The monitor's beat beep and heart flash then follow the R-peak
+- detectors, as derived overlays, each kept beside the segment it was worked out from (decision
+  `0087`). The monitor's beat beep and heart flash then follow the R-peak
   detector instead of the sensor's reported beats (decision `0009`). Among them, marking the beats
   the sensor did not report: an interval two or more times its neighbours with beats in the ECG
   between, as after movement or in noise, checked against the recordings in `docs/observations/`;
