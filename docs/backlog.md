@@ -213,8 +213,24 @@ Decision `0065`, which keeps the notification on Android's template with no icon
 Live Update, is accepted; what promotion does on devices other than the test phone is still not
 known.
 
-Done when the owner has accepted `0066` or chosen otherwise, and it says Accepted or a new entry
-replaces it.
+Tried and not committed: a new channel at `IMPORTANCE_DEFAULT` with no sound or vibration, each post
+silenced as AndroidX's `NotificationCompat.Builder.setSilent(true)` silences it (the group `silent`,
+alerting only through a summary). On emulators started for it on 2026-12-08, an API 37 image
+(`CE2A.260420.051.A3`) and an API 36 image (`BE2A.250530.026.D1`), the notification logged
+`notification_alert` with buzz, beep and blink 0, peeked on neither ("PEEK suppressed: importance <
+HIGH"), showed on the lock screen with silent notifications hidden, kept its icon with silent icons
+hidden, and stayed promoted on API 37; neither image can pulse. But on the API 36 image the notice
+that nothing is received, posted while it showed, was made silent: it gained the flag `SILENT`, which
+the app does not set, logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`
+(`NotificationAttentionHelper`, android16-release, read 2026-12-08), and was grouped with the
+recording's notification under `g:Aggregate_AlertingSection`. With the channel lowered to Silent in the
+settings, the same notice beeped, beep 1 and mute reason 0, and was not grouped; with the notification
+in a group of its own, `recording`, it was still silenced. On the API 37 image the notice beeped though
+grouped. Mechanism unconfirmed: Android 16 groups an app's notifications by section (`GroupHelper`), and
+where the notice's flag is set was not found in the source read.
+
+Done when the owner has accepted `0066` or chosen a way to keep the icon that leaves the notices
+heard on Android 16, and it says Accepted or a new entry replaces it.
 
 ## Walk the user through exempting the app from battery management
 
