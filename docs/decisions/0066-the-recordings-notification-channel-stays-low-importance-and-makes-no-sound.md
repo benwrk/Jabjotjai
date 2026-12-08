@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0066 — The recording's notification channel stays at low importance and makes no sound
 
+Superseded by: `0105`, once accepted
+
 ## Context
 
 The running recording's notification is posted on its own channel, `capture`, at `IMPORTANCE_LOW`.
