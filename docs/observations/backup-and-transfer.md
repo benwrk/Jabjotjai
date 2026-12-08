@@ -2,7 +2,7 @@
 
 What Android's backup and device-to-device transfer did with the app's data, tried on emulators
 against decision `0019`: what a backup takes, what a transfer carries, and what to avoid when
-testing either on a device that holds recordings. Moved here from the backlog on 2026-12-01; what
+testing either on a device that holds recordings. Moved here from the backlog; what
 is written below was seen on the dates it gives.
 
 Decision `0019` backs up the display settings, lets a device-to-device transfer take the

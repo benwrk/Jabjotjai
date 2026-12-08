@@ -15,7 +15,7 @@ back afterwards.
   wraps, the clock wraps date over time, the heart-rate axis reads upright (190 over 150, 100 over
   60), and at 2.0 in portrait the bottom bar keeps the volume slider, 1× and the cog, all of which
   failed on 2026-12-01 (`the-monitor-at-larger-text-sizes.md`). The traces still cross their labels
-  where they are tall; the owner keeps it (`docs/wont-fix.md`).
+  where they are tall; that is left as it is (`docs/wont-fix.md`).
 - **The picker**: Bluetooth denied at the operating system's request and then allowed in Settings,
   the picker read "Scanning…" on return, with the H10 at −42 dBm; turned to portrait with the H10
   listed, it kept scanning and the list, the signal updating.

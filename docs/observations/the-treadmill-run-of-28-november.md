@@ -2,7 +2,7 @@
 
 A reference for the R-peak detector and the running dynamics in `docs/spec.md`'s later list: a long
 run whose missed beats the ECG shows, with a watch's record of the same run to compare against.
-Moved here from the backlog on 2026-12-01, where it was kept as work; what is written below was
+Moved here from the backlog, where it was kept as work; what is written below was
 seen on the dates it gives.
 
 Recording `20261128T151143Z-88c6` holds a 21.1 km treadmill run at 1% incline, from 15:12:56 to
@@ -64,8 +64,8 @@ cost about 30 m, a reading of about 0.97 km, if the distance followed the belt. 
 distance after exactly 60 s from a standstill at 15 km/h would tell: 0.25 km if it counts the set
 speed, about 0.22 km if it follows the belt. Each start costs about 0.15% of a run this long, so
 what matters is whether the belt's steady speed equals the set speed; whether this one was
-calibrated lately is not known, and a sensor on the drive does not see a belt slipping. The owner
-still takes its distance as the most reliable available, ahead of the watch's estimate from
+calibrated lately is not known, and a sensor on the drive does not see a belt slipping. Its
+distance is still taken as the most reliable available, ahead of the watch's estimate from
 strides. The
 per-second records keep the watch's own estimate: their running distance ends at 22,481 m, and
 their speed integrated over time gives 22,477 m, 6.5% more than the treadmill's. So the FIT's

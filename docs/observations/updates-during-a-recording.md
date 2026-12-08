@@ -2,7 +2,7 @@
 
 What happened to a running recording when the app was updated on the test phone, and what the
 operating system logged. The reference for the backlog's "Find why an update sometimes leaves a
-recording stopped with the app not in front", from which it moved on 2026-12-01.
+recording stopped with the app not in front", from which it moved.
 
 An update is meant to resume the recording by itself: the operating system sends the updated app
 `ACTION_MY_PACKAGE_REPLACED`, and `UpdateReceiver` resumes it (decision `0013`). Read from

@@ -1,8 +1,7 @@
 # The monitor at larger text sizes
 
 How the monitor and the viewer lay out at the default and the largest text size. The reference for
-the backlog's "Fit the monitor at the default text size and larger", from which it moved on
-2026-12-01.
+the backlog's "Fit the monitor at the default text size and larger", from which it moved.
 
 The test phone (Galaxy S25, Android 17, One UI 9) runs at a font scale of 0.8 and a display density
 of 420, so 411 dp across in portrait (`adb shell settings get system font_scale` and `wm density`,
