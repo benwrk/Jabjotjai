@@ -155,3 +155,11 @@ on the test phone, which `0021` set out to change, and a check that cannot fail 
   Added: the instrumented tests download what the build job never does, the test
   platform's JUnit artifacts among them, and fetched afresh on its second master run they met Maven
   Central's 429 (run 46675593194).
+- Added: the job keeps the emulator and its system image between runs too, in an entry named after
+  their revisions on disk. The newest entry is restored, sdkmanager installs only what is missing
+  or updated since, and a master run that succeeds with other revisions than it restored saves
+  them anew, so a newer emulator is still taken as before. The step installing them took 10 min
+  15 s of a 25 min job on run 48088329223 (2026-12-08), where installing them took about a minute
+  on 2026-12-01; why it grew is unconfirmed. A key bumped by hand was not chosen: it would keep an emulator Google has
+  updated since until someone bumped it, and once its entry had expired, save the newest under a
+  name that no longer said what it held.
