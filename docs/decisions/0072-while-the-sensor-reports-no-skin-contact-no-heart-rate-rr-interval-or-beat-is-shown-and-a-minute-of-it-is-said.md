@@ -39,14 +39,14 @@ them dimmed when set to show them (`docs/spec.md` 0.7 item 5).
 
 ## Decision
 
-The owner's choice, 2026-12-08:
-
 - **While the sensor reports no skin contact, no heart rate and no RR interval are shown**: a dash in
   their place, with the no-contact indication, on the monitor, Main's card and the recording's
   notification. This replaces `docs/spec.md` 0.13 item 45's dimming for those readouts. The heart-rate
   and RR rows keep leaving such values out by default.
 - **The beat beep and the heart's flash stop while there is no contact**, and come back with the first
   beat after contact returns.
+- **The ECG trace is drawn as received**, its noise included, neither dimmed nor hidden, with or
+  without contact.
 - **A minute without skin contact is said as a minute with nothing received is** (decisions `0052` and
   `0071`): heard, on the same channel, after the same minute, with the cause and since when, as "No
   skin contact since 18:17". It is taken back once contact returns, or, as before, once something is
@@ -99,6 +99,24 @@ and heart-rate frames kept arriving; and the reported heart rate climbed from 81
 minutes, with irregular RR intervals. Why the sensor reports those values is not documented where we
 looked: mechanism unconfirmed.
 
+With this decision built, on the same phone the same day, the H10 unclipped at about 18:55:01 and
+clipped back on at about 18:59:22 (segment `20261208T115402Z-9553`, whose raw file is kept outside the
+repository; `docs/observations/the-0.13-build-on-the-test-phone.md`):
+
+- **The screens went by the contact reported.** From 18:55:17 the monitor read "No skin contact" and
+  "No heart rate", and the notification "— bpm"; "No skin contact since 18:55" came at 18:56:17 and
+  went when contact returned, at 18:59:29.
+- **The H10 reported the loss of contact about 10 s late.** From 18:55:01 to 18:55:10 every ECG sample
+  was 19,597 µV, its ceiling, while its `hr` records still said contact and repeated the last heart
+  rate, 79 bpm. From 18:55:11 they said no contact, and the ECG fell off its ceiling into noise of 8 to
+  15 mV peak to peak.
+- **It took time to recover.** Contact was reported again at 18:59:23. The ECG swung between both ends
+  of its range for about 3 s and was clean from 18:59:26, but the heart rate the H10 reported stayed at
+  148 bpm, its RR intervals giving about 80, until 18:59:36, and was 87 by 18:59:41, so the monitor
+  showed 148 for 13 s. Its first RR intervals, until 18:59:32, were 270, 2144, 1541 and 4739 ms.
+- **Once, at 18:57:03, the monitor's accessibility tree read "Skin contact" and "Heart rate 79"**, while
+  the file had no contact and 133 bpm at that second.
+
 ## Rejected
 
 **Keeping them dimmed** (`docs/spec.md` 0.13 item 45). A dimmed 167 still reads as a heart rate, and the
@@ -106,12 +124,37 @@ notification, its icon and its chip cannot be dimmed.
 
 **Telling a strap that is off by frames alone**, as `0052` did. The sensor sends frames throughout.
 
-**A delay of its own for no contact.** The owner chose the minute of `0071`, which already chose one
-delay for every case.
+**A delay of its own for no contact.** Decision `0071` chose one delay, a minute, for every case.
 
 **Leaving values without contact out of the raw file**, or marking them there. The raw file keeps what
 was delivered, as delivered (`AGENTS.md`, "The raw data"), and its `contact` field already says which
 they are.
+
+**Dimming or hiding the ECG trace while there is no contact.** It is drawn as the sensor sent it, as
+everything on the monitor's traces is, and the contact shown beside it already says what it is.
+
+## Open
+
+Each is to be settled when the signals get processing of their own, with a filter for noise and
+artifacts, rather than in what the readouts show now.
+
+- **What to show while the H10 recovers after contact returns.** The heart rate it reported stayed far
+  from the heart's for 13 s after it reported contact again, and its RR intervals for 9 s, while the
+  ECG was clean after 3 (Evidence). The options:
+  - keep the heart rate and the RR interval at a dash, and the beep and the heart's flash silent, until
+    the heart rate the H10 reports agrees with the rate from its RR intervals, within 10%;
+  - the same for a fixed time after contact returns;
+  - show them from the first record with contact, as now.
+- **The ECG pinned at its ceiling before the H10 reports no contact.** For about 10 s after the strap
+  came off, the H10 still reported contact and repeated its last heart rate while every ECG sample was
+  19,597 µV (Evidence). The options:
+  - count an ECG pinned at its ceiling as no contact, whatever the `hr` records say;
+  - leave it to analysis alone;
+  - go by the contact the H10 reports alone, as now.
+- **The reading at 18:57:03 that showed contact and a heart rate** while the file had no contact
+  (Evidence): one reading of the accessibility tree, not explained. The 79 bpm it read was the last
+  heart rate reported with contact, at 18:55:10, about two minutes before; mechanism unconfirmed.
+  Next time, take a screenshot with the tree, and note whether the monitor showed live or the past.
 
 ## Consequences
 
