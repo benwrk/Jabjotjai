@@ -35,11 +35,10 @@ Others keep the zone beside UTC times, whichever zone they show:
 
 The owner's, 2026-12-08.
 
-- **Each segment's header will store the zone the device was in when the segment started**: the
-  zone's id, such as `Asia/Bangkok`, and its offset from UTC at that moment. The offset says what
-  the local time was without a time zone database; the id says which zone it was, which an offset
-  alone does not. It is an optional field, so a minor schema change, made as
-  `docs/rules/raw-format.md` says.
+- **Each segment's header will store the zone the device was in when the segment started**, as the
+  zone's id only, such as `Asia/Bangkok`. With a time zone database the id gives the offset from
+  UTC at any instant of the segment, across a switch to or from summer time too. It is an optional
+  field, so a minor schema change, made as `docs/rules/raw-format.md` says.
 - **All times in the file stay UTC**, as now.
 - **The app keeps showing times in the device's current zone.** The stored zone changes nothing on
   screen.
@@ -55,10 +54,20 @@ to recordings already made.
 zone, as the app shows today. Storing the zone leaves this, or noting the zone beside a time, open
 for later.
 
-**An offset alone, as Health Connect stores.** It cannot tell two zones with the same offset
-apart, or say which zone's rules applied.
+**The offset at the start beside the id**, as Strava stores both. The owner, 2026-12-08: two
+values that can disagree are two sources of truth, and the id already gives the offset. They
+would disagree only if the device's time zone database and the reader's held different rules
+for that moment.
+
+**An offset alone, as Health Connect stores.** It is right only at the moment it was taken, so a
+segment running across a switch to or from summer time would show its later times an hour out, and
+it cannot tell two zones with the same offset apart.
 
 ## Consequences
+
+The local time a reader works out follows the reader's time zone database. If the device lacked an
+update for a change in a zone's rules, its clock showed a local time that differs from the one a
+reader with the update works out; the file keeps no record of what the device's clock showed.
 
 Every recording made before it is built stays without its zone. A segment that runs across a change
 of zone records only the zone at its start, unless the open question below adds a record for the

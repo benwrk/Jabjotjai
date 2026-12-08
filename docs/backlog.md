@@ -161,7 +161,7 @@ is built.
 ## Store the time zone in a segment's header
 
 Decision `0069`: each segment's header will store the zone the device was in when the segment
-started, its id and its offset from UTC then, while every time in the file stays UTC and the app
+started, as the zone's id only, while every time in the file stays UTC and the app
 keeps showing times in the device's current zone. Not built yet, by the owner's choice of when;
 every recording made until then stays without its zone.
 
