@@ -6,6 +6,7 @@ paths:
   - 'app/src/main/java/com/benwrk/jabjotjai/capture/PolarH10Link.kt'
   - 'app/src/main/java/com/benwrk/jabjotjai/capture/SegmentCapture.kt'
   - 'app/src/main/java/com/benwrk/jabjotjai/capture/CaptureResume.kt'
+  - 'app/src/main/java/com/benwrk/jabjotjai/capture/CaptureService.kt'
   - 'docs/raw-format.md'
 ---
 
