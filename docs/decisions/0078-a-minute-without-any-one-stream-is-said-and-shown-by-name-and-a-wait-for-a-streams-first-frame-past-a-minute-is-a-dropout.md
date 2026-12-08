@@ -59,16 +59,20 @@ and in the slowest tenth at 16 to 25 s, with heart rate at about 5 s; after a re
   counted nor drawn on the timeline. A minute of it is still said, since the notice goes by frames.
 - **The wait for a stream's first frame in a segment counts in full once it passes a minute**, after
   Start as after a resume: from the segment's start to the stream's first frame, or to the segment's
-  end if none comes. A shorter wait does not count. It is a dropout of that stream, counted as `0064`
-  counts any: streams out together are one dropout, so a sensor asleep for two minutes after Start is
-  one dropout of two minutes, and ECG that never comes while heart rate does is one dropout of ECG,
-  from the segment's start. It is counted once the minute has passed, which is when it is known.
+  end if none comes. A shorter wait does not count. A stream that never delivers while another does is
+  a dropout of that stream, counted as `0064` counts any, so ECG that never comes while heart rate does
+  is one dropout of ECG, from the segment's start. It is counted once the minute has passed, which is
+  when it is known.
 - **An interruption ends at the resumed segment's start again**, in place of `0064`'s "until the
   resumed segment's first frame", so a resume's wait counts as a start's does: in full as a dropout
   once past a minute, not at all under it.
 
 What follows from it, chosen in building it:
 
+- **A wait for every stream at once is a dropout too**, as a wait for one stream is, so a sensor asleep
+  at Start for two minutes reads "dropped out 1 time, 2m not recorded". The app is capturing while it
+  waits, and an interruption is the app stopped, so the dropouts are the one place a recording says
+  such time was not recorded.
 - **The count, the time lost and the timeline's gaps come from one implementation**, `DropoutTracker`.
   The timeline followed the gap records by its own copy of the same rules (`SegmentIndex.noteDropouts`),
   which this rule would have had to be added to as well; the timeline now draws the dropouts the
