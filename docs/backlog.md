@@ -46,6 +46,8 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
 - **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
   held upright (`docs/spec.md` 0.13 item 23), the device's battery stands at the top bar's end
   beside Stop even at live (0.13 item 46), and the timeline draws its gaps in dim grey (0.13 item 58).
+  The viewer's playback bar has the beep's speaker and volume, and its beep is not in the README's
+  features (0.13 item 67).
 - **The README says "gaps" for the count on the monitor and in the notification**, which is the
   recording's dropouts and says "Dropouts" since 0.13 item 49, and does not say that the notification
   shows how long the recording has run, which it does since 0.13 item 61.
@@ -521,10 +523,10 @@ small sizes and in a themed launcher, and the template's bitmaps are gone.
 ## Split CaptureService and narrow Capture
 
 `CaptureService` holds the service's life and wake lock, the header, the live reader and the
-earlier-file reader, the notification and the beep, and loads display settings before
-`startForeground`. `Capture` carries monitor types (`MonitorSnapshot`, a mutable
-`CaptureTimeline`), and the screen writes into it for the service to read (monitor visibility,
-replay beats), so `capture` and `monitor` depend on each other. The service reaches the sensor
+earlier-file reader and the notification, and loads display settings before `startForeground`; the
+beep left it for `BeatBeep` (decision `0096`). `Capture` carries monitor types (`MonitorSnapshot`, a
+mutable `CaptureTimeline`), and the screen writes into it for the beep to read (monitor visibility),
+so `capture` and `monitor` depend on each other. The service reaches the sensor
 through `SensorApi`, which the `Application` supplies, so tests give it a fake sensor (decision
 `0021`). The segment-to-file-name mapping is written in four places.
 `UpdateReceiver` and `onStartCommand` read files and the operating system's exit records on the
@@ -534,7 +536,7 @@ from the capture thread, and `AlarmManager` waits on Android's system process, w
 minute before it is restarted, as one did on an emulator on 2026-12-05; the minute's note that the
 segment is still captured is written first, but the alarm call belongs off the capture thread.
 Nothing tests that a second Stop leaves the first to finish (`CaptureService.stopping`). Done when
-the service composes a live reader, a notifier and a beep loop, each plain Kotlin and tested;
+the service composes a live reader and a notifier, each plain Kotlin and tested;
 `Capture` holds only the capture's state and live reading, with no dependency back from `capture`
 to `monitor`; one class names the raw directory's files; the SDK is supplied from outside the
 service (a decision says how, under `AGENTS.md`'s rule against switches in shipped builds); and

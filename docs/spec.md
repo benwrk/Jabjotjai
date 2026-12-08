@@ -369,7 +369,7 @@ it on an emulator (Android 37) too, except:
     recording ("Viewing 28 Nov 2026, 04:51"), so it is never taken for live. Until its segments have
     been read, which takes a few seconds for a night, the monitor shows how far that has got. Back
     returns to the recording's page. A recording can be viewed while another is being recorded;
-    the beat beep does not follow a viewed recording.
+    the beat beep does not follow a viewed recording. (It does since 0.13 item 67.)
 
 ## 0.9: the chart as a list of traces, a row for every recording, and one design around the monitor
 
@@ -876,7 +876,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 22. **Nothing is read for the monitor while it is not on screen**, behind Main or with the app in
     the background: not the recording, and not the device's battery and clock for its top bar. The
     one exception is the running recording's past played at 2× or slower with the beep set to sound
-    in the background, which the beep follows.
+    in the background, which the beep follows. (There is none since item 67: the past is heard only
+    while it is on screen.)
 23. **Every control on the monitor's bars takes at least 48 by 48 dp of its own**, on a phone held
     either way and at any text size. The playback bar takes two rows where its controls do not all
     fit on one, as on a phone held upright. Its timeline takes touches over 48 dp, 24 of them over
@@ -1177,6 +1178,21 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     resumes a stop the watchdog has said, "Recording resumed" is said, as the watchdog's own resumes
     are, where the notice that it stopped went without a word. Seen in tests on the JVM and on an API
     37 emulator.
+67. **The viewer beeps, and the running recording's beep waits while a past is in front** (decision
+    `0096`), in place of 0.8 item 11's viewer without a beep and item 22's past heard in the background.
+    - The viewer of a finished recording beeps as the running recording's past does: at the beats it
+      plays, up to 2×, silent while paused or faster, by the same setting and volume, whose speaker and
+      slider its playback bar now has, as the volume keys set it while it shows. Never in the
+      background.
+    - While the viewer, or the running recording's monitor in REPLAY, is in front, playing or paused,
+      at any speed, the running recording's beep is silent. It comes back on going live or on leaving
+      that screen, by its own rules: on its monitor, or anywhere with the beep set to go on in the
+      background.
+    - The running recording's past is no longer played behind Main or in the background for the beep,
+      so nothing is read for the monitor while it is not on screen.
+    - The beep's warning that it cannot play shows on the viewer too.
+
+    Seen in tests on the JVM and on an API 37 emulator; not yet heard on a device.
 
 ## Later
 
