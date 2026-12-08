@@ -106,8 +106,8 @@ sealed interface BootAction {
 }
 
 /**
- * Resumes a recording the device's restart stopped, as a restart is rarely meant to end one (the
- * owner's choice, 2026-12-01), and says so; without Bluetooth, says it stopped. The broadcast
+ * Resumes a recording the device's restart stopped, as a restart is rarely meant to end one, and says
+ * so; without Bluetooth, says it stopped. The broadcast
  * comes once "the user is unlocked and both device-protected and credential-protected storage can
  * accessed safely", where recordings are kept; since Android 15 also "when it is removed from the
  * Stopped state", "such as the first launch after force-stopping the app"

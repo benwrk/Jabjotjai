@@ -137,11 +137,10 @@ class BeatBeeper : AutoCloseable {
 
         val MIN_BUFFER_BYTES = AudioTrack.getMinBufferSize(SAMPLE_RATE_HZ, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
 
-        // The owner's chosen recipe for a monitor beep (2026-11-27): a sine at 880 Hz, held at full
-        // level, with a short attack so it does not click and a slightly longer release so its
-        // tail stays clean. By ear on the test phone, the same pitch as a 60 ms tone with 5 ms
-        // fades sounded like a "bloop", and 1 kHz and 1.5 kHz with an added third harmonic too
-        // high.
+        // The recipe for a monitor beep: a sine at 880 Hz, held at full level, with a short attack so
+        // it does not click and a slightly longer release so its tail stays clean. By ear on the test
+        // phone (2026-11-27), the same pitch as a 60 ms tone with 5 ms fades sounded like a "bloop",
+        // and 1 kHz and 1.5 kHz with an added third harmonic too high.
         const val TONE_HZ = 880.0
         const val TONE_MS = 80
         const val ATTACK_MS = 5
