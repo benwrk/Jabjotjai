@@ -523,28 +523,16 @@ beep, which a quiet beep would show most; a signal far below hearing in place of
 dither or a faint tone, would keep the path running. Done when the cause is known and the beep is
 even at every level, or the slider changes what it lowers.
 
-## See the offer to keep the app's data on uninstalling, on the test phone
+## See the data kept through uninstalling come back on the test phone
 
-From Android 15 uninstalling offers Keep app data (`docs/spec.md` 0.13 item 17), seen on an API 37
-emulator with a backup to restore. Not seen: One UI's uninstall dialog, Android 13 or 14 on a device
-(read in AOSP only), and reinstalling after uninstalling during a recording, which by the code
-offers that recording rather than resuming it. Try it with a copy of the app that holds no real
-recordings: the box starts unticked, `adb uninstall` does not ask, Clear data still deletes
-everything, and data kept needs a reinstall signed with the same key and not an older version.
-Done when seen on the test phone.
-
-## Decide whether Android 13 and 14 get the offer to keep data
-
-There, installing the app again counts as a new install, and Android clears a new install's data
-before restoring its cloud backup, which holds only the display settings, so every recording kept
-would go; so the offer is made only from Android 15. Two ways to make it there too, each changing
-how backup works:
-
-- **Give the app its own backup agent**, so a restore does not clear its data first.
-- **Stop the cloud backup of the display settings** (decision `0019`), so a reinstall has nothing
-  to restore.
-
-Done when the owner has chosen, or left it as it is.
+One UI's uninstall dialog offers Keep app data, unticked, as seen on the test phone (decision `0088`),
+and on an API 37 emulator the data kept was there once the app was installed again (`docs/spec.md`
+0.13 item 17). Not seen on the test phone: the data kept coming back once the app is installed again,
+and an uninstall during a recording, kept and installed again, which by the code offers that recording
+rather than resuming it. Try both in the Dual Messenger copy, apart from the recordings
+(`docs/memories/a-dual-messenger-copy-cannot-ask-for-permissions.md`): data kept needs a reinstall
+signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
+deletes everything. Done when both have been seen there.
 
 ## Replace the placeholder launcher icon with a designed one
 

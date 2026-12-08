@@ -34,6 +34,26 @@ class DisplaySettingsTest {
         assertEquals(DisplaySettings(), DisplaySettingsForm.read(emptyMap<String, Any>()))
     }
 
+    /**
+     * Settings restored from a backup that another version of the app made may hold a setting as a type
+     * this one does not put it as, or a value it no longer offers. Each falls back to its default rather
+     * than failing to read, which would keep the app from starting (decision `0088`).
+     */
+    @Test
+    fun aSettingOfAnotherTypeOrAValueNoLongerOfferedReadsAsItsDefault() {
+        val kept = mapOf(
+            "chart_traces" to 7,
+            "beep" to "yes",
+            "beep_volume" to 2,
+            "rr_ceiling_ms" to 1_234,
+            "keep_screen_on" to 1,
+            "hide_heart_rate_on_lock_screen" to "true",
+        )
+        assertEquals(DisplaySettings(), DisplaySettingsForm.read(kept))
+        // Traces of a signal this version does not know.
+        assertEquals(DEFAULT_CHART_TRACES, DisplaySettingsForm.read(mapOf("chart_traces" to """[{"signal":"PPG"}]""")).traces)
+    }
+
     @Test
     fun settingsAreKeptAndReadBack() {
         val settings = DisplaySettings(
