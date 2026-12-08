@@ -158,33 +158,18 @@ while the device is still full, the notice's Resume only dismisses it, because r
 tell. A write was never made to fail during a real recording. Done when the owner has chosen and it
 is built.
 
-## Decide whether a segment's header stores the time zone it was made in
+## Store the time zone in a segment's header
 
-Every wall-clock time a raw file holds is UTC (`wall_ms` and the segment's name), and the app shows
-times in the device's current zone, which the owner wants kept (2026-12-08). What no file holds is
-the zone a recording was made in, and that cannot be added afterwards. The UTC instants stay exact,
-but once the device has changed zone, or the files are read elsewhere, a recording's local time of
-day can be worked out only from knowing where its wearer was (review of 2026-12-05).
+Decision `0069`: each segment's header will store the zone the device was in when the segment
+started, its id and its offset from UTC then, while every time in the file stays UTC and the app
+keeps showing times in the device's current zone. Not built yet, by the owner's choice of when;
+every recording made until then stays without its zone.
 
-Others keep the zone beside UTC times, whichever zone they show. Health Connect gives each record a
-`startZoneOffset` and `endZoneOffset`, and its guide works them out from `ZoneId.systemDefault()`
-at the record's time rather than defaulting to UTC
-(developer.android.com/health-and-fitness/health-connect/write-data, read 2026-12-08). Strava's
-activities carry a `timezone` and a `utc_offset` beside the UTC `start_date`, in the API
-reference's sample responses (developers.strava.com/docs/reference, read 2026-12-08).
-
-The options:
-
-- **Store the zone's id and its UTC offset at the start** as an optional header field, with a
-  record when the device's zone changes during a segment. This is schema 2.2, a section in
-  `docs/raw-format.md`, `RawCodecTest` and a reference recording (`docs/rules/raw-format.md`).
-  Nothing on screen changes; showing a recording's own zone, or noting it beside a time, becomes
-  possible later.
-- **As now**: nothing stored.
-
-Every recording made before it is chosen stays without it. It can share the schema change with
-"Decide whether a segment's header names the commit of the build that wrote it". Done when the
-owner has chosen, and it is built if chosen.
+It is an optional field, so schema 2.2, with a section in `docs/raw-format.md`, `RawCodecTest` and
+a reference recording (`docs/rules/raw-format.md`). Still open in `0069`: whether a change of zone
+during a segment gets a record of its own. It can share the schema change with "Decide whether a
+segment's header names the commit of the build that wrote it". Done when it is built and the open
+question is answered.
 
 ## Decide whether a segment's header names the commit of the build that wrote it
 
