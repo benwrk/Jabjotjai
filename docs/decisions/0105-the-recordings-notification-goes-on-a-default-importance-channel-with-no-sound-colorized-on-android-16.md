@@ -1,7 +1,7 @@
 ---
 number: 0105
 title: "The recording's notification goes on a channel of default importance with no sound, colorized on Android 16 before QPR2"
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-09
@@ -9,7 +9,7 @@ date: 2026-12-09
 
 # 0105 — The recording's notification goes on a channel of default importance with no sound, colorized on Android 16 before QPR2
 
-Supersedes: `0066`, once accepted
+Supersedes: `0066`
 
 ## Context
 

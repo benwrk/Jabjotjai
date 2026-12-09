@@ -1370,7 +1370,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     behind the playhead, which the sweep, drawn a second behind its newest sample, does not show. Not
     yet on the test phone.
 95. **The recording's notification keeps its status-bar icon and its place on the lock screen where
-    silent notifications are hidden** (decision `0105`, proposed). It is posted on a new channel,
+    silent notifications are hidden** (decision `0105`). It is posted on a new channel,
     still named "Recording", of default importance but with no sound and no vibration, in place of
     item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
     still never sounds, vibrates or pops up, and the app's notices, such as that nothing is received,
@@ -1378,7 +1378,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     with a color, which keeps Android 16 from grouping the notices with it and silencing them. On
     Android 14 and 15 the status bar shows the app's plain icon in place of the heart while a notice
     shows. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09.
-96. **The app's notices pop up, with a sound of their own** (decision `0123`, proposed). Every notice
+96. **The app's notices pop up, with a sound of their own** (decision `0123`). Every notice
     but the recording's own notification (that a recording stopped, could not be resumed or was
     resumed, that nothing is received, that the sensor reports no skin contact, or that streams are
     missing) goes on a new channel of high importance, still named "Recording stopped", with a short

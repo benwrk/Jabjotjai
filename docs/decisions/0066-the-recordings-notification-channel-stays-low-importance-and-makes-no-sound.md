@@ -1,7 +1,7 @@
 ---
 number: 0066
 title: "The recording's notification channel stays at low importance and makes no sound"
-status: Proposed
+status: Superseded
 component: app
 area: capture
 date: 2026-12-05
@@ -9,7 +9,7 @@ date: 2026-12-05
 
 # 0066 — The recording's notification channel stays at low importance and makes no sound
 
-Superseded by: `0105`, once accepted
+Superseded by: `0105`
 
 ## Context
 

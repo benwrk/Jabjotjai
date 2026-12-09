@@ -1,7 +1,7 @@
 ---
 number: 0123
 title: "The app's notices pop up, on a new channel of high importance with a sound of the app's own"
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-09
