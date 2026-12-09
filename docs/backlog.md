@@ -10,16 +10,6 @@ design for known work still taking shape stays here, where it can change in plac
 decided. Something the app might do that has not been chosen is an idea, in `docs/ideas.md`, until
 the owner chooses it.
 
-## Back up the signing keystore somewhere that survives losing the machine
-
-Every build is signed with one stable key (decision `0010`), and the installed app accepts an
-update only from that key, so losing the keystore means the next build forces an uninstall,
-which erases every recording on the device. The keystore lives only on the development machine.
-Done when a copy is kept somewhere that survives losing that machine, and a copy restored from it
-shows certificate SHA-256 `325a1e6688323ec147ea2eeb2dcd2c44d900b1e4301d2c996735863fcb5b4799` in
-`keytool -list`. A copy was put off the machine on 2026-12-09; restoring one and checking it is what
-remains.
-
 ## Replace the adopted debug key with a dedicated signing key
 
 The stable key is, for now, the development machine's debug key, with Android's default debug
