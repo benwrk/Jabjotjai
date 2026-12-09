@@ -32,9 +32,23 @@ class UpdateReceiver : BroadcastReceiver() {
         // this process.
         when (val found = CaptureRecovery.find(context)) {
             is Recovery.Found -> {
-                val resumes = found.unclean.updatedLately(System.currentTimeMillis())
-                Log.i(TAG, "updated; recording to resume: ${found.unclean.running.segment}, by itself: $resumes")
-                if (resumes && !Capture.resume(context, found.unclean.running)) StoppedNotification.stopped(context, found.unclean)
+                val unclean = found.unclean
+                val resumes = unclean.updatedLately(System.currentTimeMillis())
+                Log.i(TAG, "updated; recording to resume: ${unclean.running.segment}, by itself: $resumes, stop said: ${unclean.running.stopSaid}")
+                if (!resumes) return
+                // A stop said already, as the watchdog says one it may not resume, is said to have
+                // resumed, as the watchdog's own resumes are (`docs/spec.md` 0.13 item 66). Without
+                // this notice, the capture service, starting, takes the one that it stopped away
+                // without a word.
+                val notice = if (unclean.running.stopSaid) StoppedNotification.resumedText(context, unclean) else null
+                if (!Capture.resume(context, unclean.running, resumedNotice = notice)) {
+                    StoppedNotification.stopped(context, unclean)
+                    // Marked said, as the watchdog marks its own, so that the watchdog does not say it
+                    // again: an update leaves the app's alarms set ("This package is being updated;
+                    // don't kill its alarms", AlarmManagerService, AOSP android16-release and
+                    // android17-release, read 2026-12-09).
+                    CaptureRecovery.stopSaid(context, unclean.running.segment)
+                }
             }
             // Shown again when the app is next opened, which looks once more.
             is Recovery.Failed -> Log.w(TAG, "updated; cannot tell how the last segment ended: ${found.message}")

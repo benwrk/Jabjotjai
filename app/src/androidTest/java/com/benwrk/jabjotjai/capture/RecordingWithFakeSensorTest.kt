@@ -994,6 +994,45 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * The same for a stop an update made, said already, which the app's being told of a later update
+     * resumes: the watchdog says such a stop where the app may not start the capture service from the
+     * background. The notice that the recording stopped used to go without a word.
+     *
+     * The watchdog's notice is not posted first here. The notice that it resumed would then replace one
+     * posted moments before, and the operating system rate-limits such an update, dropping it while the
+     * app posts faster than it allows, but not a new notice ("Rate limit updates",
+     * `NotificationManagerService`, AOSP android17-release, read 2026-12-09). Posted first in a run of
+     * this whole class, the notice that it stopped stayed and the one that it resumed never showed;
+     * nothing in the log said why, so the rate limit as the cause is unconfirmed.
+     */
+    @Test
+    fun theResumeAfterAnUpdateOfAStopAlreadySaidIsSaid() {
+        await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
+        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_PACKAGE_UPDATED)
+        RunningCaptureStore.save(context, checkNotNull(RunningCaptureStore.load(context)).copy(stopSaid = true))
+        try {
+            val unclean = (CaptureRecovery.find(context) as Recovery.Found).unclean
+            assertEquals(StopCause.UPDATED, unclean.cause)
+            // Any notice an earlier test left on the channel, which would pass for one this resume left.
+            StoppedNotification.cancel(context)
+            await("no notice on the channel") { Unit.takeIf { notificationTitle(StoppedNotification.CHANNEL_ID) == null } }
+            // On the main thread, as the operating system delivers it to the updated app.
+            instrumentation.runOnMainSync { UpdateReceiver().onReceive(context, Intent(Intent.ACTION_MY_PACKAGE_REPLACED)) }
+            val file = await("the recording to resume") { (Capture.state.value as? CaptureState.Running)?.file }
+            assertEquals(stopped, (records(file).first() as HeaderRecord).continues)
+            await("the notice that it resumed") {
+                notificationTitle(StoppedNotification.CHANNEL_ID)?.takeIf { it == context.getString(R.string.stopped_resumed_title) }
+            }
+            assertEquals(StoppedNotification.resumedText(context, unclean), notificationText(StoppedNotification.CHANNEL_ID))
+            // A recording that holds no frame goes to the bin when it stops, where stopAndWait does not look.
+            await("frames in the new segment") { records(file).takeIf { written -> written.count { it is EcgRecord } >= 2 } }
+        } finally {
+            if (RunningCaptureStore.load(context)?.segment == stopped) RunningCaptureStore.clear(context)
+            StoppedNotification.cancel(context)
+        }
+    }
+
+    /**
      * Remembers a segment of the fake sensor's as the one being captured, its file cut short and its
      * ending note saying the operating system ended its process for [exitReason], as recovery finds
      * a segment whose process was killed. Returns its id.
