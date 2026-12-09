@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.MAX_CHART_ROWS
@@ -98,7 +101,12 @@ fun TracesEditor(
                 ) {
                     Text(if (opened) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Swatch(trace.signal.colors())
-                    Text(stringResource(R.string.display_trace_title, index + 1, summary(trace)), style = MaterialTheme.typography.bodyMedium)
+                    val spoken = stringResource(R.string.display_trace_title, index + 1, summary(trace, Durations::spoken))
+                    Text(
+                        stringResource(R.string.display_trace_title, index + 1, summary(trace, Durations::short)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.semantics { contentDescription = spoken },
+                    )
                 }
                 if (opened) {
                     HorizontalDivider()
@@ -204,7 +212,13 @@ private fun TraceSettings(
     }
     if (trace.signal.trend) {
         Setting(stringResource(R.string.display_trace_span)) {
-            SegmentedChoices(TrendSpan.entries, trace.span, { Durations.short(LocalResources.current, it.ms) }, { onChange(trace.copy(span = it)) })
+            SegmentedChoices(
+                TrendSpan.entries,
+                trace.span,
+                label = { Durations.short(LocalResources.current, it.ms) },
+                onSelect = { onChange(trace.copy(span = it)) },
+                spoken = { Durations.spoken(LocalResources.current, it.ms) },
+            )
         }
     } else {
         Setting(stringResource(R.string.display_trace_speed)) {
@@ -294,15 +308,16 @@ private fun RangeSettings(trace: ChartTrace, steps: RangeSteps, rangeInUse: () -
 
 /**
  * What a trace's line in the list says of it: its signal, its rows, its height unless 1, its speed
- * or span, and scrolling if it scrolls, so a line fits across a phone held upright.
+ * or span, and scrolling if it scrolls, so a line fits across a phone held upright. The span is written
+ * by [duration]: [Durations.short] as shown, [Durations.spoken] for a screen reader.
  */
 @Composable
-private fun summary(trace: ChartTrace): String = listOfNotNull(
+private fun summary(trace: ChartTrace, duration: (Resources, Long) -> String): String = listOfNotNull(
     stringResource(trace.signal.label),
     pluralStringResource(R.plurals.display_trace_rows_count, trace.rows, trace.rows),
     if (trace.height > 1) stringResource(R.string.display_trace_height_value, trace.height) else null,
     if (trace.signal.trend) {
-        Durations.short(LocalResources.current, trace.span.ms)
+        duration(LocalResources.current, trace.span.ms)
     } else {
         stringResource(R.string.display_trace_mm_per_second, plainNumber(trace.speed.mmPerSecond))
     },

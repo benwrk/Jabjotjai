@@ -58,6 +58,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -557,10 +559,6 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                     when (trace.signal) {
                         TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
                         TraceSignal.HR -> TrendBand(
-                            stringResource(
-                                R.string.monitor_hr_trend,
-                                Durations.short(LocalResources.current, trace.span.ms),
-                            ),
                             stringResource(R.string.monitor_bpm), bands.trendFilter(trace.signal),
                             {
                                 bands.trendSeries(trace.signal)
@@ -570,10 +568,6 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                         )
 
                         TraceSignal.RR -> TrendBand(
-                            stringResource(
-                                R.string.monitor_rr_trend,
-                                Durations.short(LocalResources.current, trace.span.ms),
-                            ),
                             stringResource(R.string.monitor_ms), bands.trendFilter(trace.signal),
                             {
                                 bands.trendSeries(trace.signal)
@@ -728,6 +722,21 @@ private fun rowDescription(trace: ChartTrace, row: Int): String {
     return if (trace.rows == 1) chart else stringResource(R.string.spoken_chart_row, chart, row + 1, trace.rows)
 }
 
+/**
+ * A heart-rate or RR trace's row label, "HR · bpm · 5m", its span said in words to a screen reader,
+ * which can read "5m" as metres (`docs/rules/ui.md`).
+ */
+@Composable
+internal fun TrendRowLabel(trace: ChartTrace, color: Color) {
+    val resources = LocalResources.current
+    val label = if (trace.signal == TraceSignal.RR) R.string.monitor_rr_trend else R.string.monitor_hr_trend
+    RowLabel(
+        AnnotatedString(resources.getString(label, Durations.short(resources, trace.span.ms))),
+        color,
+        spoken = resources.getString(label, Durations.spoken(resources, trace.span.ms)),
+    )
+}
+
 /** The axes an accelerometer trace of [signal] draws: all three, or the one it shows. */
 private fun accAxes(signal: TraceSignal): List<AccAxis> = if (signal == TraceSignal.ACC) ACC_AXES else ACC_AXES.filter { it.signal == signal }
 
@@ -791,11 +800,11 @@ internal val TEXT_OUTLINE = 2.dp
  * A row's label: [text], in [color] or its own spans' colours, over the same letters stroked in
  * the monitor's black [TEXT_OUTLINE] wide, so a busy trace under it stops just short of each
  * letter rather than running through it. The outline is not read out, so a screen reader reads the
- * label once. It keeps to one line, with smaller letters where the row is too narrow for it at the
- * device's text size: on a second line it would lie on the trace.
+ * label once, as [spoken] where given. It keeps to one line, with smaller letters where the row is too
+ * narrow for it at the device's text size: on a second line it would lie on the trace.
  */
 @Composable
-private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified) {
+private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified, spoken: String? = null) {
     val style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonitorMono)
     val outline = Stroke(width = with(LocalDensity.current) { TEXT_OUTLINE.toPx() }, join = StrokeJoin.Round)
     // Both are given the same room, so they come out the same size.
@@ -811,7 +820,15 @@ private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified) {
             maxLines = 1,
             modifier = Modifier.clearAndSetSemantics { },
         )
-        Text(text, color = color, style = style, autoSize = size, softWrap = false, maxLines = 1)
+        Text(
+            text,
+            color = color,
+            style = style,
+            autoSize = size,
+            softWrap = false,
+            maxLines = 1,
+            modifier = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
+        )
     }
 }
 
@@ -971,7 +988,6 @@ private fun rememberPxPerMm(): Float {
  */
 @Composable
 private fun TrendBand(
-    label: String,
     unit: String,
     filter: TrendFilter,
     trends: () -> List<TrendSnapshot>,
@@ -984,7 +1000,7 @@ private fun TrendBand(
     modifier: Modifier,
 ) {
     Band(
-        label = { if (row == 0) RowLabel(AnnotatedString(label), color) },
+        label = { if (row == 0) TrendRowLabel(trace, color) },
         modifier,
         overlay = {
             TrendReadout(

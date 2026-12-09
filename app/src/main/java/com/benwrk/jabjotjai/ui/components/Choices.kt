@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
@@ -43,7 +44,8 @@ fun Setting(title: String, modifier: Modifier = Modifier, control: @Composable (
  * more are a [MenuChoice]. The chosen one is filled in the controls' steel blue and ticked, so
  * colour is not the only sign of it. Its ends have the theme's small corners, where Material draws
  * a pill, and each segment has less padding than Material's, so five short labels fit across a
- * phone held upright. An option that is [unavailable] is greyed and explains itself when tapped.
+ * phone held upright. An option that is [unavailable] is greyed and explains itself when tapped. A
+ * label a screen reader would misread, as "5m" for metres, is said as [spoken] gives it.
  */
 @Composable
 fun <T> SegmentedChoices(
@@ -53,6 +55,7 @@ fun <T> SegmentedChoices(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     unavailable: @Composable (T) -> Unavailable? = { null },
+    spoken: (@Composable (T) -> String)? = null,
 ) {
     require(options.size in 2..5) { "${options.size} choices: two to five are a segmented row, more are a menu" }
     val colors = SegmentedButtonDefaults.colors(
@@ -70,7 +73,10 @@ fun <T> SegmentedChoices(
                 modifier = Modifier.heardAs(greyed),
                 colors = if (greyed == null) colors else colors.greyed(),
                 contentPadding = padding,
-            ) { Text(label(option)) }
+            ) {
+                val said = spoken?.invoke(option)
+                Text(label(option), modifier = if (said != null) Modifier.semantics { contentDescription = said } else Modifier)
+            }
         }
     }
 }
