@@ -1,21 +1,33 @@
 package com.benwrk.jabjotjai.monitor
 
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * What the beep's track plays next, one chunk at a time: the keep-alive ([KEEP_ALIVE]), or once a beep
- * is asked for, the tone from its start at the gain asked for, cutting off a tone still sounding.
+ * What the beep's track plays next, one chunk at a time: the hum ([hum]), and over it, once a beep is
+ * asked for, the tone from its start at the gain asked for, cutting off a tone still sounding.
  * [BeatBeeper] writes each chunk to a track that keeps playing, so a beep only changes what is
  * written, and nothing starts or stops.
  *
- * The gain scales the tone's samples here, as they are written, and not the track: a gain on the track
- * would scale the keep-alive with the beep (decision `0106`).
+ * The hum starts at zero with the stream and runs on from each sample to the next, across chunks and
+ * under and between beeps, so it never jumps: a jump would click. The gain scales the tone's samples
+ * here, as they are written, and not the track: a gain on the track would scale the hum with the beep
+ * (decision `0106`).
  *
  * [beep] may be called from any thread; [next] only from the one thread that writes the track.
+ *
+ * @param sampleRateHz the rate the track plays at, which sets how many samples the hum's period takes
  */
-class ToneStream(private val tone: ShortArray, val chunkSize: Int) {
+class ToneStream(private val tone: ShortArray, val chunkSize: Int, sampleRateHz: Int) {
+
+    /** One period of the hum, played over and over. */
+    private val hum = hum(sampleRateHz)
+
+    /** Where in [hum] the next chunk starts. Read and written by [next] only. */
+    private var humPosition = 0
 
     /** The gain of the beep asked for and not yet started, or null. */
     private val requested = AtomicReference<Float?>(null)
@@ -37,19 +49,26 @@ class ToneStream(private val tone: ShortArray, val chunkSize: Int) {
     }
 
     /**
-     * The next [chunkSize] samples: the tone's next stretch at its gain, followed by the keep-alive after
-     * its end, or the keep-alive alone. The tone's own samples are written as they are, its zeros too.
-     * The same array is returned each time, refilled; the caller writes it before calling again.
+     * The next [chunkSize] samples: the hum, from where the last chunk left it, with the tone's next
+     * stretch at its gain added from the chunk's start while a beep sounds. A sum past 16-bit full scale
+     * is held at full scale rather than wrapped round. The same array is returned each time, refilled;
+     * the caller writes it before calling again.
      */
     fun next(): ShortArray {
         requested.getAndSet(null)?.let {
             position = 0
             gain = it
         }
-        chunk.fill(KEEP_ALIVE)
+        for (i in 0 until chunkSize) {
+            chunk[i] = hum[humPosition]
+            humPosition = (humPosition + 1) % hum.size
+        }
         if (position >= 0) {
             val count = min(chunkSize, tone.size - position)
-            for (i in 0 until count) chunk[i] = (tone[position + i] * gain).roundToInt().toShort()
+            for (i in 0 until count) {
+                val sum = chunk[i] + (tone[position + i] * gain).roundToInt()
+                chunk[i] = sum.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
             position += count
             if (position >= tone.size) position = -1
         }
@@ -57,20 +76,32 @@ class ToneStream(private val tone: ShortArray, val chunkSize: Int) {
     }
 
     companion object {
+        /** The hum's frequency. */
+        const val HUM_HZ = 50
+
+        /** The hum's peak, as a share of full scale: -60 dBFS, 33 steps of 16-bit full scale once rounded. */
+        const val HUM_PEAK = 0.001
+
         /**
-         * What plays between beeps in place of digital silence: a constant two steps of 16-bit full
-         * scale, -84 dBFS, so that an output path that would take exact zeros for nothing playing, and
-         * turn its gain or power down and up around each beep, keeps running (decision `0106`).
+         * One period of the hum at [sampleRateHz]: a sine at [HUM_HZ] peaking at [HUM_PEAK], rounded to
+         * 16-bit steps, starting at zero and rising. Played over and over, it is what the beep's track
+         * plays under and between beeps in place of digital silence (decision `0106`). On the test
+         * phone a beep lowered by 20 or 30 dB was heard even over it, and uneven over digital silence,
+         * over a constant of two steps and over this hum 10 dB lower; alone, at full media volume, it
+         * was not heard through the one output tried. Why it evens the beep is unconfirmed.
          *
-         * It is inaudible because it is constant: a level that does not change moves no air. All there
-         * is to hear is where it meets a beep, a step of two steps to or from the tone's zero at each
-         * end, next to the beep itself, and estimated 10 dB or more below the threshold of hearing even
-         * if full volume gave a full-scale tone 110 dB SPL in the ear. A faint tone or dither, in 16-bit
-         * samples, would come near that threshold or above it there.
+         * It is never scaled by the beep's gain: lowered with the beep, it would fall below the level
+         * that kept the beep even.
          *
-         * It is never scaled by the beep's gain: two steps at a gain under a quarter would be under half
-         * a step, which any 16-bit stage after the gain rounds to zero.
+         * @throws IllegalArgumentException unless a period takes a whole number of samples at
+         *   [sampleRateHz]: a period cut short or run over, played over and over, would jump at each turn
          */
-        const val KEEP_ALIVE: Short = 2
+        fun hum(sampleRateHz: Int): ShortArray {
+            require(sampleRateHz > 0 && sampleRateHz % HUM_HZ == 0) {
+                "a period of $HUM_HZ Hz is not a whole number of samples at $sampleRateHz a second"
+            }
+            val period = sampleRateHz / HUM_HZ
+            return ShortArray(period) { (sin(2 * PI * it / period) * HUM_PEAK * Short.MAX_VALUE).roundToInt().toShort() }
+        }
     }
 }

@@ -485,22 +485,23 @@ from WAV files played by Files by Google as from the app, and on 2026-12-08 thro
 speaker and through Shokz OpenRun Pro 2 headphones too; at full level it was even each time. So it is
 not the C8 or Bluetooth alone, which is why it left `docs/wont-fix.md`. The slider lowers the tone's
 own level by the slider's value squared, as the track's gain until decision `0106` and in the tone's
-samples since. Mechanism unconfirmed. To tell where it lies: record the phone's output at a lowered
-level, through the speaker into a microphone or through a wired output, and look at the beeps'
-peaks; and try lowering the media volume instead of the tone.
+samples since. Mechanism unconfirmed.
 
-A lead is being tried (decision `0106`, proposed): an output path may take the digital
-silence between beeps for nothing playing and turn its gain or power down and up around each beep,
-which a quiet beep would show most. Built: between beeps the track plays a constant two steps of
-16-bit full scale, -84 dBFS, inaudible since a constant moves no air, in place of zeros; and the
-slider lowers the tone's samples rather than the track's gain, which would have lowered the constant
-to zero too. The beep itself is as loud as before, at the same moment. The owner is to listen on the
-test phone at full media volume with the beep lowered by the slider alone, as low as it was uneven,
-through the speaker and both headphones. The trial is done when it is heard even, or it is still
-uneven and the change is reverted; a constant does not pass a high-pass filter, so uneven leaves the
-lead weakened rather than ruled out, with a faint 50 Hz tone the next to try, at the cost decision
-`0106` gives. Done when the cause is known and the beep is even at every level, or the slider changes
-what it lowers.
+Files played on the test phone on 2026-12-09 narrowed it (decision `0106`, Evidence). A beep 20 or
+30 dB down was uneven over digital silence and over a constant of two steps, -84 dBFS, which the app
+had played between beeps and was still uneven with; it was even over a 50 Hz hum at -60 dBFS, or over
+white noise at -80 dBFS RMS or more, and even when lowered by the media volume instead. The hum 10 dB
+lower was uneven again. So something in the phone's output path acts on a quiet signal that falls to
+near-silence between beeps; what, unconfirmed. To tell: record the phone's output at a lowered level,
+through the speaker into a microphone or through a wired output, and look at the beeps' peaks.
+
+Built since (decision `0106`, proposed): the app plays that hum under and between beeps, at the same
+level at every setting of the slider, which lowers only the tone's samples. What remains is for the
+owner to listen in the app on the test phone at full media volume, with the slider as low as the beep
+was uneven, through the speaker, the Sudio C8 and the Shokz OpenRun Pro 2: for whether the beep is
+even, and for any hum, or a click when the beep is turned off. Even and unheard through all three,
+`0106` is accepted. Done then, or when the cause is known and the beep is even at every level, or the
+slider changes what it lowers.
 
 ## See the data kept through uninstalling come back on the test phone
 

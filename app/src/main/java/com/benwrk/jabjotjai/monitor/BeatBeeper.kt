@@ -27,14 +27,13 @@ import kotlin.math.sin
  *   2026-11-27).
  *
  * One streaming track plays for as long as the beeper is open, and a beep changes only what is
- * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`). Between beeps it
- * plays a constant level far below hearing rather than digital silence, and the beep's gain scales
- * the tone's samples rather than the track, whose gain would scale that level too, so that between
- * beeps the output receives no digital silence while the beep is on, at any gain (decision `0106`).
- * The tone is written as it is, its zeros too: every 300th sample, where its sine crosses zero on a
- * sample, and its last, where it has faded out. Below a gain of about 3e-5, half a step divided by its
- * peak of 16,383, the slider below about 0.0055, every one of its samples rounds to zero, and a beep is
- * 80 ms of digital silence within the constant.
+ * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`). Under and between
+ * beeps it plays a faint hum, a 50 Hz sine at -60 dBFS, rather than digital silence: in files played on
+ * the test phone, a beep lowered as the slider lowers it was even over the hum and uneven over silence.
+ * The beep's gain scales the tone's samples rather than the track, whose gain would scale the hum too,
+ * so that the hum is at the same level at every gain (decision `0106`). Below a gain of about 3e-5,
+ * half a step divided by the tone's peak of 16,383, the slider below about 0.0055, every one of the
+ * tone's samples rounds to zero, and a beep is 80 ms of the hum alone.
  *
  * A static track stopped, rewound and started again at each beat made each beep a little louder or
  * quieter than the last and crackle at its end on Bluetooth headphones (a Sudio C8, SBC at 44.1 kHz)
@@ -76,7 +75,7 @@ class BeatBeeper : AutoCloseable {
             Log.i(TAG, "the beep's track writes $frames frames ahead, of ${track.bufferCapacityInFrames}")
         }
 
-    private val stream = ToneStream(TONE, CHUNK_SAMPLES)
+    private val stream = ToneStream(TONE, CHUNK_SAMPLES, SAMPLE_RATE_HZ)
 
     @Volatile private var open = true
 
@@ -91,7 +90,7 @@ class BeatBeeper : AutoCloseable {
      * The gain is linear, 1 leaves the tone unchanged and 0 silences it. It scales the tone's samples
      * as they are written, not the track: the track's own gain, `AudioTrack.setVolume`, "Sets the
      * specified output gain value on all channels of this track" (SDK 37 source, read 2026-12-09), so
-     * it would scale what plays between beeps too, and is left at its default, 1.
+     * it would scale the hum under and between beeps too, and is left at its default, 1.
      *
      * @throws IllegalStateException if writing the track has failed, so no beep can sound
      */

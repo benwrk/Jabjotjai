@@ -1248,13 +1248,15 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     in place of the `gap` record and the `end` record's `open_gaps`, whose fields it keeps. Recordings
     made before keep their files as they are and are read as before. Seen in tests on the JVM, against
     the reference recordings of every schema, and on an API 37 emulator with the fake sensor.
-76. **Between beeps the beat beep plays a constant far below hearing rather than digital silence, and
-    the slider lowers the tone itself** (decision `0106`), to try whether an output path taking the
-    silence for nothing playing is what makes a beep lowered by the slider uneven (0.12 item 12). The
-    constant is two steps of 16-bit full scale, -84 dBFS, and moves no air. The slider lowers the
-    tone's samples by its value squared, in place of the track's gain, which would have lowered the
-    constant to zero too. The beep itself is as loud as before, at the same moment. Seen in tests on the
-    JVM; not yet heard on a device.
+76. **Under and between beeps the beat beep plays a faint 50 Hz hum rather than digital silence, and
+    the slider lowers the tone itself** (decision `0106`), so that a beep lowered by the slider sounds
+    even (0.12 item 12). The hum is a sine at -60 dBFS, a peak of 33 steps of 16-bit full scale, at the
+    same level at every setting of the slider, and runs on unbroken across beeps. Over it, files of the
+    beep lowered by 20 and 30 dB were heard even on the test phone, where over silence, or over a
+    constant of two steps, they were uneven; alone, at full media volume, it was not heard. The slider
+    lowers the tone's samples by its value squared, in place of the track's gain, which would have
+    lowered the hum too. The beep itself is as loud as before, at the same moment. Seen in tests on the
+    JVM; not yet heard in the app.
 77. **A waveform's automatic gain follows from the samples received by the moment shown alone**
     (decision `0107`), in place of 0.1 item 2's last few seconds as the screen watched them: it steps
     down at once, and up only once a larger step has fitted the last 8 s as they stood at each of the
