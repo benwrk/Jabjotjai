@@ -450,10 +450,15 @@ permission (decisions `0017` and `0040`). Play's policy and Android's documentat
   professional, and the sensor the app needs.
 - **The request submitted as it is, and replaced only if Play refuses it.** If Play's review refuses
   the request, it is replaced by the list and the permission dropped, in a decision amending `0017`.
-  So that the fallback is ready, see beforehand on the test phone what the list shows on One UI 9 and
-  whether exempting the app there lifts Sleeping and Deep sleeping apps as the request did. Also
-  check beforehand what a refusal costs a developer account on Play, which the policy read did not
-  say.
+  On the test phone (One UI 9, Android 17, 2026-12-09) `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`
+  opens "Manage battery usage" (`Settings$AppBatteryUsageActivity`): every app, alphabetical, with
+  Personal and Secure Folder tabs, a search and a filter (All, Unrestricted, Optimised, Restricted)
+  that opens at Optimised, where a newly installed app is. An app's entry opens its Battery page
+  (Unrestricted, Optimised, Restricted), the same page as Settings > Apps > the app > Battery, whose
+  Unrestricted and Optimised each took the app out of Deep sleeping apps on this phone (decision
+  `0047`, "The ways out"); taking it out by this route was not tried again. So the fallback is a
+  search or a scroll and two taps where the request is one. Also check beforehand what a refusal
+  costs a developer account on Play, which the policy read did not say.
 - **The manifest's and `BatteryOptimisation.kt`'s notes that the app is not on Google Play**, which
   would no longer be true.
 
