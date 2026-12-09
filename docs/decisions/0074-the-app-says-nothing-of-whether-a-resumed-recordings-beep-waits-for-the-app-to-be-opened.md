@@ -11,6 +11,12 @@ date: 2026-12-08
 
 Supersedes: `0067`
 
+Corrected: what the levels mean is documented, full for a foreground service without the while-in-use
+capabilities and partial for none at all, and Android's source exempts an app holding
+`BLUETOOTH_CONNECT` from the full level, which accounts for the test phone
+(developer.android.com/about/versions/17/changes/bg-audio and android17-release source, read
+2026-12-09; `docs/observations/the-beep-in-the-background-on-android-17.md`).
+
 ## Context
 
 Decision `0067` had the app say, on Android 17 and later, that the beat beep of a recording that
