@@ -1337,3 +1337,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
     reads 9 s at least, where it read 17. Seen in tests on the JVM, and after a jump back and going
     back to live on an API 37 emulator with the fake sensor; not yet on the test phone.
+97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
+    in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
+    from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red
+    live mark, the pen at now. A themed launcher draws it in the theme's colours from a layer of its
+    own, the same trace and mark in one colour, where the placeholder's themed layer was its
+    foreground. The template's bitmap icons, packaged but never drawn, are gone. Seen on an API 37
+    emulator's Pixel Launcher in colour and themed, light and dark, cut as a circle, a square and a
+    4-sided cookie; not yet on the test phone.
