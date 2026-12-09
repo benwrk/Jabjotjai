@@ -669,61 +669,34 @@ needs the same answer. Done when one is chosen and, unless it is to leave it, th
 monitor too, with `assertTheMonitorDrawsTheNewRunAlone`, which the test where the times go back
 passes.
 
-## Decide whether capture marks a jump in the sensor's ECG timestamps as a dropout
+## Decide whether capture keeps writing dropout records
 
-While the sensor stays connected, its ECG and accelerometer streams sometimes lose whole frames, and
-nothing in the file marks it. In the owner's recordings, 202 segments from 27 November to 8 December,
-47 ECG frames in three segments each followed 1 to 9 lost frames: 115 frames, 8,395 samples, 64.6 s,
-with 1,055 accelerometer frames lost in the same seconds. Across all of them, the heart-rate stream's
-RR intervals match the samples' stamps and fall short of their count by the frames lost, so samples
-were lost and the sensor's clock did not step. Where they were dropped is not known
-(`docs/observations/the-h10s-ecg-loses-whole-frames-while-connected.md`).
-
-What a reader meets:
-
-- **The frame after a hole is stamped across it.** SDK 9.0.0 spreads its samples evenly back to the
-  last frame it parsed, so they read as steps of 2 to 10 periods and its first sample is stamped
-  0.55 s early for each frame lost; they are in fact contiguous and end at its own timestamp.
-- **The file tells each hole exactly, from that frame alone**: its own timestamp, its last stamp, is
-  2 or more frames' time after the frame before it. Of 572,108 ECG frames stamped from the one before,
-  none fell between 1.05 and 1.95 frames' time.
-- **Nothing else marks it.** The format leaves such a jump to analysis (`docs/raw-format.md`, schema
-  1.0, `gap`); decision `0064` leaves "samples lost while a stream stayed connected" out of the
-  dropout count; and the monitor marks gaps only from `dropout` records (`SensorGaps` in
-  `MonitorModel.kt`), so it shows none there, and anything reading `t_ns` as it is joins across the
-  hole, which `AGENTS.md` forbids.
+Whole frames the sensor loses while connected are found by readers, from the frame after each hole,
+and counted as dropouts with no record in the file (decision `0126`). A `dropout` record's own fields,
+its stream, its reason, and the last frame before and first frame after it on both clocks, look as
+derivable from the file's events and frames. Worked out from them alone, by the rule capture writes
+the records by, over all 203 segments kept outside the repository (schemas 1.0 to 2.1) and the
+reference recordings (3.0 among them, `DerivedDropoutsTest`): every one of the 45 records, written by
+apps 0.7.0 to 0.12.0, matched in every field, each written just before the frame that closed it, with
+none derived that was not recorded; the open ones of all 84 `end` records matched; and of the 119
+segments with no `end`, one ended inside a dropout that only the derivation finds. No stream was
+started again without an event. Nothing in a record was found that the file does not also say;
+derivation does rest on the events being readable, in the order capture handled them, and on capture's
+rule, which no kept file of apps 0.1.0 to 0.6.0 or 0.10.0 tests, as none holds a dropout. Decision
+`0126`, Open, has the details; the scripts and results are with the recordings
+(`analysis/dropout-derivation/`).
 
 The options:
 
-- **Capture writes a dropout record** for the stream, just before the frame after the hole, from the
-  last sample of the frame before to that frame's first, placed back from its own timestamp at the
-  stream's rate, with a new reason such as `frames_missing`; the samples keep the stamps the SDK
-  delivered. Capture can tell at the frame's arrival, with no wait. By `docs/rules/raw-format.md`
-  this takes schema 4.0, not 3.1: schema 1.0's `gap` says such a jump "is not recorded as a gap",
-  and a reader of 3.0 counts every `dropout` as a stream lost, one with no `disconnected` or
-  `stream_error` before it too, adding its receive-time span as the time lost (`unannounced` in
-  `recordings/Dropouts.kt`), which for these holes was 0.001 to 4.3 s where 0.56 to 5.1 s were
-  lost. A record of a new type with the same fields would be additive, 3.1,
-  skipped by a reader that does not know it. Files already written get nothing either way.
-- **Readers treat any such jump as a break, and capture is unchanged.** One function in `raw` finds
-  each hole and places the frame after it, and every reader that stops at a dropout stops there too,
-  as decision `0108` proposes derived output stops at every break. It works on every file already
-  written and keeps schema 1.0's "finding those is analysis of the raw file". Every reader has to use
-  it, and the hole is never a record of its own, which `AGENTS.md` asks of a dropout.
-- **Both**: capture writes the record from now on, and the same function finds the holes in files
-  written before it.
+- **Keep writing them**, as now, each reader reading them, the holes alone found by readers.
+- **Stop writing them, in schema 4.0**, since a reader of 3.0 would miss every dropout of a file
+  without them, readers deriving every dropout by one function beside `FrameHoles`; files already
+  written keep theirs, read or derived alike.
+- **Keep writing them, as a check**: readers derive every dropout, and say where a record differs
+  from what the events and frames say.
 
-And whether such holes count as dropouts on screen, which decision `0064` says they do not. In these
-recordings `20261128T121407Z-ea1f`'s and `20261201T084344Z-5946`'s came with no dropout near them,
-0.56 s and 4.5 s lost; `20261129T191645Z-e9b0`'s, 59.5 s over 8 minutes, came among five dropouts
-that were counted. The choices: each run of holes
-counted as a dropout, its time in "not recorded"; its time in "not recorded" but not in the count; or
-neither, as now.
-
-Done when the owner has chosen, a decision records it, reopening `0064`'s "Not counted" if holes are
-to count, and what it chooses is built and tested on a reference part of `20261128T121407Z-ea1f`
-around 19:36:45, where one ECG frame and 11 accelerometer frames were lost; the part kept in
-`app/src/test/resources/raw-reference/` does not reach it.
+Done when the owner has chosen and a decision records it, resolving `0126`'s Open, and what it
+chooses is built.
 
 ## Choose the time base for derived output before the first detector
 
