@@ -348,12 +348,14 @@ jobs:
   # The build job runs for every change: a unit test reads the notices, and the check of the notices
   # reads docs/licenses. A push is compared with the commit master was at before it ("The SHA of the
   # most recent commit on ref before the push"), and a pull request's merge commit, which is what it
-  # tests ("GITHUB_SHA is the SHA of the merge commit on the merge branch"), with the commit it is to
-  # be merged into (docs.github.com/en/webhooks/webhook-events-and-payloads, push, and
-  # docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
-  # pull_request, each read 2026-12-10). A commit that is not named, or not in the checkout, as
-  # master's before a force push is not once no branch or tag reaches it, runs it, as do a change of
-  # no file and any event but those two. One still reached is compared with as any other.
+  # tests ("GITHUB_SHA is the SHA of the merge commit on the merge branch"), with the pull request's
+  # base commit as the event names it (docs.github.com/en/webhooks/webhook-events-and-payloads, push,
+  # and docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
+  # pull_request, each read 2026-12-10). That base stays where master was when the pull request was
+  # opened or last pushed to, so commits master gained since count as changed too: a pull request
+  # can run the emulator job for nothing, but never skips it for a change of its own. The emulator job
+  # runs when that commit is not named or not in the checkout (master's commit before a force push,
+  # once no branch or tag reaches it), when no file changed, and for any other event.
   # Renames are listed as a deletion and an addition, so a file moved out of app/ into docs/ still
   # counts as a change to app/.
   changes:
@@ -487,7 +489,7 @@ jobs:
           JOB_INDEX: ${{ strategy.job-index }}
           JOB_TOTAL: ${{ strategy.job-total }}
         run: |
-          if [[ "$PART" =~ ^tests-([0-9]+)-of-([0-9]+)$ ]]; then
+          if [[ "$PART" =~ ^tests-([1-9][0-9]*)-of-([1-9][0-9]*)$ ]]; then
             shard=${BASH_REMATCH[1]}
             shards=${BASH_REMATCH[2]}
             if (( shard < 1 || shard > shards || JOB_TOTAL != shards + 1 || JOB_INDEX != shard - 1 )); then
