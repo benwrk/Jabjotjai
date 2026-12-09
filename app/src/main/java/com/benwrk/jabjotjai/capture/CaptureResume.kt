@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
@@ -389,7 +390,9 @@ internal class RecoveryGuard {
 object CaptureRecovery {
     private const val TAG = "CaptureRecovery"
 
-    private val guard = RecoveryGuard()
+    /** Visible to tests, which hold its lock to keep a look under way for as long as they need. */
+    @VisibleForTesting
+    internal val guard = RecoveryGuard()
 
     fun ending(file: File): File = RawFiles.endingNote(file)
 

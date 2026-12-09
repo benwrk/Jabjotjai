@@ -724,7 +724,8 @@ device:
    is offered when the app is next opened. A restart of the device cancels every alarm; a
    recording it stopped, whose stop left no record of the process's exit, is resumed once the
    device is unlocked, and any other stop found then is said once. The notice has a channel of its
-   own, heard, though Do Not Disturb holds it back. (Extended by 0.13 items 9 and 12 to 15.)
+   own, heard, though Do Not Disturb holds it back. (Extended by 0.13 items 9 and 12 to 15. Until
+   0.13 item 82, the notice's Resume could leave the recording stopped.)
 8. **A stop is named as Android names it**: Force stop and removing the app from recent apps are
    one stop, "force-stopped or removed from recent apps", and the reason taken since 0.3 for the
    task manager is a device user being stopped, on a device with several (`ApplicationExitInfo`,
@@ -1275,3 +1276,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 
     On a device too full to save the app's preferences, a stop from before a restart can still be said
     again each time the app is opened after a force-stop (`docs/wont-fix.md`).
+82. **Resume in the notice that a recording stopped resumes it** (0.12 item 7). From 0.12 the app
+    let go of the tap before looking for the recording again, and the screen's update that letting go
+    caused cancelled the look under way: on an API 37 emulator, Resume opened Main with the offer still
+    there and nothing recording. The tap is let go once it has been acted on, so an activity recreated
+    meanwhile, as when the device is turned, acts on it instead. Seen in tests on an API 37 emulator
+    with the fake sensor; not yet on the test phone.

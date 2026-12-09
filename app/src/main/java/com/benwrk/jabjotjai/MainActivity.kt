@@ -168,7 +168,9 @@ class MainActivity : ComponentActivity() {
 /**
  * The segment whose recording Resume in the stopped recording's notification asked to resume, until
  * the app has read its recordings and acted on it, whether that recording could still be resumed or
- * not.
+ * not. Kept in the process rather than by an activity, so a request not yet acted on outlives the
+ * activity being recreated, as on a rotation, and the new one acts on it; it does not outlive the
+ * process, which leaves the notice and Main's offer as they were before the tap.
  */
 internal object ResumeRequest {
     private val mutableAsked = MutableStateFlow<String?>(null)
@@ -178,8 +180,9 @@ internal object ResumeRequest {
         mutableAsked.value = segment
     }
 
-    fun done() {
-        mutableAsked.value = null
+    /** The request for [segment] has been acted on; one made since for another segment stays. */
+    fun done(segment: String) {
+        mutableAsked.compareAndSet(segment, null)
     }
 }
 
@@ -277,17 +280,20 @@ private fun App(
     LaunchedEffect(resumeAsked, loaded) {
         val asked = resumeAsked ?: return@LaunchedEffect
         if (!loaded) return@LaunchedEffect
-        ResumeRequest.done()
         val now = if (running == null) withContext(Dispatchers.IO) { CaptureRecovery.find(context) } else Recovery.None
-        if (now.running?.segment != asked) {
-            StoppedNotification.cancel(context)
-            return@LaunchedEffect
-        }
-        val tooFull = withContext(Dispatchers.IO) { DiskSpace.tooFullToResume(DiskSpace.allocatableBytes(context)) }
-        if (now is Recovery.Found && !tooFull) {
-            startQuestions.ask(StartRequest.Resume.of(now.unclean.running), turnOnBluetooth = true, askNotifications = false)
-        } else {
-            recordingsViewModel.refresh()
+        val stillStopped = now.running?.segment == asked
+        val tooFull = stillStopped && withContext(Dispatchers.IO) { DiskSpace.tooFullToResume(DiskSpace.allocatableBytes(context)) }
+        // The request goes only now, once nothing is left to wait for. Letting it go changes this
+        // effect's key, and the recomposition that follows cancels the effect wherever it waits: let go
+        // before the looks above, it was cancelled during the first, and nothing was resumed. Cancelled
+        // before here, as when the activity is recreated, the request stays for the next one to act on.
+        ResumeRequest.done(asked)
+        when {
+            !stillStopped -> StoppedNotification.cancel(context)
+            now is Recovery.Found && !tooFull ->
+                startQuestions.ask(StartRequest.Resume.of(now.unclean.running), turnOnBluetooth = true, askNotifications = false)
+
+            else -> recordingsViewModel.refresh()
         }
     }
 
