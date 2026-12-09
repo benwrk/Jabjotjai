@@ -10,6 +10,7 @@ date: 2026-12-09
 # 0126 — Readers find the frames the sensor lost while connected, and each run of them is a dropout whose time is not recorded
 
 Amends: `0064`
+Resolved by: `0127`
 
 Settled as a backlog question, "Decide whether capture marks a jump in the sensor's ECG timestamps as
 a dropout", with its options written out.

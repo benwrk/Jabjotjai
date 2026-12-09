@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0004 — Raw data is JSON Lines with a major.minor schema, written through and tailed by the monitor
 
+Amended by: `0127`
+
 Corrected: "a sync to storage follows within a second" was not what was built. The
 writer syncs at most once a second, checking as each record is written and on the capture loop's
 tick every second, so a record written just after a sync, before a quiet stretch, is synced up to
