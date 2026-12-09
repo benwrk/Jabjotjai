@@ -17,12 +17,14 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.BuildConfig
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.AppBuild
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -58,6 +60,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.ZoneId
 
 /**
  * A recording fed by the fake sensor, checked by reading back the raw file the app wrote: what is
@@ -222,6 +225,50 @@ class RecordingWithFakeSensorTest {
             "the ECG dropout spans ${dropoutNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
             dropoutNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
         )
+    }
+
+    /**
+     * A segment's header names the device's time zone and the build that wrote it, and the device's
+     * Bluetooth switched off writes a `dropout` record for each stream once it is back on, and lists
+     * each stream still out in the `end` when it is off at Stop (decisions `0079` and `0103`), by the
+     * names of schema 3.0. The reference recording of schema 3.0 was left by this test
+     * (`raw-reference/README.md`).
+     */
+    @Test
+    fun theHeaderNamesTheZoneAndTheBuildAndBluetoothOffIsWrittenAsDropouts() {
+        val file = startRecording()
+        await("frames of every stream") {
+            records(file).takeIf { written -> written.any { it is EcgRecord } && written.any { it is AccRecord } && written.any { it is HrRecord } }
+        }
+        sensor.bluetoothOff()
+        Thread.sleep(DROPOUT_MS)
+        sensor.bluetoothOn()
+        await("a dropout record in every stream") {
+            records(file).filterIsInstance<DropoutRecord>().map { it.stream }.toSet().takeIf { it == STREAMS }
+        }
+        Thread.sleep(DROPOUT_MS)
+        fun disconnections() = records(file).count { it is EventRecord && it.event == RawEvents.DISCONNECTED }
+        val disconnectionsBefore = disconnections()
+        sensor.bluetoothOff()
+        await("the second disconnection written") { disconnections().takeIf { it > disconnectionsBefore } }
+        stopAndWait(file)
+
+        val written = records(file)
+        val header = written.first() as HeaderRecord
+        assertEquals(RAW_SCHEMA, header.schema)
+        assertEquals(ZoneId.systemDefault().id, header.timeZone)
+        assertEquals(AppBuild.of(BuildConfig.COMMIT, BuildConfig.UNCOMMITTED_CHANGES), header.build)
+        val dropouts = written.filterIsInstance<DropoutRecord>()
+        assertEquals("one dropout record per stream", STREAMS, dropouts.map { it.stream }.toSet())
+        assertEquals(STREAMS.size, dropouts.size)
+        val end = written.last() as EndRecord
+        assertEquals(STREAMS, end.openDropouts.map { it.stream }.toSet())
+        assertTrue("${end.openDropouts}", end.openDropouts.all { it.reason == RawEvents.DISCONNECTED && it.toMonoNs == null })
+        // As the file holds them, by the names of schema 3.0.
+        val lines = file.readLines()
+        assertTrue(lines.first(), lines.first().contains(""""time_zone":"${ZoneId.systemDefault().id}""""))
+        assertEquals(STREAMS.size, lines.count { it.startsWith("""{"type":"dropout",""") })
+        assertTrue(lines.last(), lines.last().contains(""""open_dropouts":[{"""))
     }
 
     /**
