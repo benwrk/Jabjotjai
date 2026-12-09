@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher icon candidate 2's themed layer: the foreground's trace and live mark in one colour. A
+  themed launcher keeps only this layer's shape and paints it in the theme's colour.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M-4,58 H21 C23,58 24,53 26,53 C28,53 29,58 31,58 H36 L38.5,62.5 L44.5,27.5 L50.5,76 L53.5,58 H57 C59.5,58 61,49.5 64,49.5 C67,49.5 68.5,58 71,58 H79"
+        android:strokeWidth="7"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M79,58m-6.5,0a6.5,6.5 0,1 1,13 0a6.5,6.5 0,1 1,-13 0" />
+</vector>
