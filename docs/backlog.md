@@ -137,8 +137,6 @@ app and README say when it does not.
 
 Each read from the code or reasoned out when resuming was reworked on 2026-12-05, not seen:
 
-- **A process killed between remembering a new segment and writing its first line** still loses
-  the earlier recording's offer, or offers an empty file.
 - **A segment remembered by 0.12**, which has no start-up count, can be announced once more by the
   broadcast that comes when the app is reopened after a force-stop, while the offer shows too.
 - **A device too full to save the app's preferences** cannot keep the mark that a recording that

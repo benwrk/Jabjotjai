@@ -266,8 +266,11 @@ class CaptureService : Service() {
         val segmentId = SegmentNames.newId(start.wallMs)
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
-        val remembered = RunningCaptureStore.load(this)
-        RunningCaptureStore.save(
+        // Remembered before its file is made, with the segment remembered until now kept beside it, so
+        // that whether its process is killed or its file cannot be made before the header is written,
+        // recovery remembers that one again, such as the stopped segment this one was to continue, and
+        // offers it (decision `0111`).
+        RunningCaptureStore.starting(
             this,
             RunningCapture(
                 segmentId,
@@ -286,16 +289,9 @@ class CaptureService : Service() {
 
         scope.launch {
             this@CaptureService.continues = continues
-            val newSegment = try {
-                SegmentCapture.startIn(file, header) { RawWriter.create(it, clock::monoNs) }
-            } catch (e: IOException) {
-                // With no header in its file there is no segment, so what was remembered before it, such
-                // as the stopped segment this one was to continue, is remembered again, and offered. A
-                // file left empty because it could not be deleted is no segment either. One whose header
-                // was written is a segment (see SegmentCapture.startIn), and stays remembered.
-                if (remembered != null && !SegmentCapture.isSegment(file)) RunningCaptureStore.save(this@CaptureService, remembered)
-                throw e
-            }
+            // A file that cannot be made, or whose header cannot be written, fails the start (see [fail]),
+            // and the look its ending makes, to say how it ended, remembers again what was remembered before.
+            val newSegment = SegmentCapture.startIn(file, header) { RawWriter.create(it, clock::monoNs) }
             // The file exists from here on, which a tail needs.
             liveScope.launch { readLive(file) }
             liveScope.launch { recordingStartWallMs = startOfRecording(file, header) }

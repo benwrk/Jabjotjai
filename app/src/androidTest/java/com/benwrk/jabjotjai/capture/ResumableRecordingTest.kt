@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.capture
 
 import android.Manifest
+import android.app.ApplicationExitInfo
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
@@ -94,6 +95,43 @@ class ResumableRecordingTest {
 
         assertEquals(files, rawDirectory.list().orEmpty().toSet())
         assertEquals(first.nameWithoutExtension, CaptureRecovery.find(context).running?.segment)
+    }
+
+    /**
+     * A process killed once the capture service has remembered the segment it starts, and before that
+     * segment's file holds its first line, leaves the segment remembered before it remembered and offered,
+     * as a start whose file cannot be made does, and no file behind (decision `0111`). It used to leave
+     * nothing offered, the new segment forgotten as one never made, or, with its file made and still empty,
+     * to offer that empty file. Both are tried before either is checked, so each is seen.
+     */
+    @Test
+    fun aRecordingStaysOfferedWhenTheProcessResumingItIsKilledBeforeItsFileHoldsItsFirstLine() {
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
+        val found = listOf(false, true).associateWith { made ->
+            val startWallMs = System.currentTimeMillis()
+            val segment = SegmentNames.newId(startWallMs)
+            val file = SegmentNames.rawFile(rawDirectory, segment)
+            // Remembered as the capture service remembers the segment it starts, before its capture thread
+            // makes the file.
+            RunningCaptureStore.starting(
+                context,
+                RunningCapture(
+                    segment,
+                    file,
+                    sensor.deviceId,
+                    sensor.name,
+                    sensor.address,
+                    pid = Process.myPid(),
+                    capturingWallMs = startWallMs,
+                    startUp = StartUp.count(context),
+                ),
+            )
+            // Made and still empty, as RawWriter.create leaves it until the header is written.
+            if (made) assertTrue("the file made", file.createNewFile())
+            // The process is killed here, and recovery looks.
+            CaptureRecovery.find(context).running?.segment to file.exists()
+        }
+        assertEquals(mapOf(false to (stopped to false), true to (stopped to false)), found)
     }
 
     /**

@@ -35,25 +35,19 @@ import com.benwrk.jabjotjai.monitor.timelineGaps
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.AppBuild
-import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
-import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
-import com.benwrk.jabjotjai.raw.ProcessExit
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
-import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.SILENCE_NS
-import com.benwrk.jabjotjai.raw.Sensor
-import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
@@ -955,7 +949,7 @@ class RecordingWithFakeSensorTest {
     @Test
     fun theStartForTheAppComingOnScreenResumesARecordingTheOperatingSystemStopped() {
         await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
-        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_LOW_MEMORY)
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_LOW_MEMORY)
         try {
             Capture.appOnScreen(context)
             val file = await("the recording to resume") { (Capture.state.value as? CaptureState.Running)?.file }
@@ -975,7 +969,7 @@ class RecordingWithFakeSensorTest {
     @Test
     fun theResumeOfAStopTheWatchdogSaidIsSaid() {
         await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
-        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_LOW_MEMORY)
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_LOW_MEMORY)
         RunningCaptureStore.save(context, checkNotNull(RunningCaptureStore.load(context)).copy(stopSaid = true))
         try {
             // With no action, as the operating system re-creating the service sends it.
@@ -1008,7 +1002,7 @@ class RecordingWithFakeSensorTest {
     @Test
     fun theResumeAfterAnUpdateOfAStopAlreadySaidIsSaid() {
         await("no capture service running") { true.takeIf { lastStartOfTheService() == null && Capture.state.value !is CaptureState.Running } }
-        val stopped = rememberStoppedSegment(ApplicationExitInfo.REASON_PACKAGE_UPDATED)
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_PACKAGE_UPDATED)
         RunningCaptureStore.save(context, checkNotNull(RunningCaptureStore.load(context)).copy(stopSaid = true))
         try {
             val unclean = (CaptureRecovery.find(context) as Recovery.Found).unclean
@@ -1030,34 +1024,6 @@ class RecordingWithFakeSensorTest {
             if (RunningCaptureStore.load(context)?.segment == stopped) RunningCaptureStore.clear(context)
             StoppedNotification.cancel(context)
         }
-    }
-
-    /**
-     * Remembers a segment of the fake sensor's as the one being captured, its file cut short and its
-     * ending note saying the operating system ended its process for [exitReason], as recovery finds
-     * a segment whose process was killed. Returns its id.
-     */
-    private fun rememberStoppedSegment(exitReason: Int): String {
-        val startWallMs = System.currentTimeMillis() - STOPPED_AGO_MS
-        val segment = SegmentNames.newId(startWallMs)
-        val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(context).apply { mkdirs() }, segment)
-        val start = Stamp(wallMs = startWallMs, monoNs = SystemClock.elapsedRealtimeNanos() - STOPPED_AGO_MS * 1_000_000)
-        val header = HeaderRecord(
-            schema = RAW_SCHEMA,
-            segment = segment,
-            app = "test",
-            sdk = "test",
-            device = Device(make = "test", model = "test", android = "17", api = 37),
-            start = start,
-            sensor = Sensor(id = sensor.deviceId, name = sensor.name, address = sensor.address),
-            sensorEpoch = "2000-01-01",
-        )
-        file.writeText(RawCodec.encode(header) + "\n")
-        val exit = ProcessExit(ExitReasons.name(exitReason), exitReason, wallMs = startWallMs + 1_000)
-        val note = EndingNote(segment = segment, notedWallMs = System.currentTimeMillis(), lastLine = start, exit = exit)
-        CaptureRecovery.ending(file).writeText(RawCodec.encode(note) + "\n")
-        RunningCaptureStore.save(context, RunningCapture(segment, file, sensor.deviceId, sensor.name, sensor.address, pid = null))
-        return segment
     }
 
     /**
@@ -1133,9 +1099,6 @@ class RecordingWithFakeSensorTest {
 
         /** How long after its clock starts again the fake sensor first sends: a second, as [FakeSensor.restartClock] asks. */
         const val FIRST_FRAME_AFTER_RESTART_MS = 1_000L
-
-        /** How long before the test the segment it remembers as stopped began. */
-        const val STOPPED_AGO_MS = 60_000L
 
         /** How long after the 10 s a silence may be written: the check runs about once a second. */
         const val CHECK_SLACK_NS = 2_000_000_000L

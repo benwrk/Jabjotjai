@@ -1259,3 +1259,6 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     API 37 emulator:
     - **A recording in which nothing was recorded is not offered on its way to the bin**: it was let go
       for the offer to resume just before it was moved there, so a look at that moment could offer it.
+    - **A process killed while a recording starts or resumes, before its file holds its first line,
+      leaves the recording before it offered** (decision `0111`), as a start that cannot make its file
+      does. Nothing was offered, or, with the file made and still empty, that empty file was.

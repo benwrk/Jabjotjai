@@ -35,6 +35,9 @@ import java.io.IOException
  *   tell; null until it does
  * @param stopSaid whether its stop has been said, by the watchdog or by the capture service the operating
  *   system re-created, whichever came first, so that the other does not say it again
+ * @param previous the segment remembered before this one, kept beside it from its start until its first
+ *   minute or its end, so that a process killed before its file holds its first line leaves that one
+ *   remembered, and offered, as a start that cannot make its file does (decision `0111`)
  */
 data class RunningCapture(
     val segment: String,
@@ -48,6 +51,7 @@ data class RunningCapture(
     val startUp: Int? = null,
     val noticedStartUp: Int? = null,
     val stopSaid: Boolean = false,
+    val previous: RunningCapture? = null,
 )
 
 /** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
@@ -60,6 +64,11 @@ object RunningCaptureStore {
      */
     private const val SEGMENT = "session"
 
+    private const val FILE = "file"
+    private const val SENSOR_ID = "sensor_id"
+    private const val SENSOR_NAME = "sensor_name"
+    private const val SENSOR_ADDRESS = "sensor_address"
+
     /** The capturing process's id; absent from what an earlier version remembered. */
     private const val PID = "pid"
 
@@ -69,6 +78,11 @@ object RunningCaptureStore {
     private const val NOTICED_START_UP = "noticed_start_up"
     private const val STOP_SAID = "stop_said"
 
+    /** Before each key of the segment kept as [RunningCapture.previous]. */
+    private const val PREVIOUS = "previous_"
+
+    private val KEYS = listOf(SEGMENT, FILE, SENSOR_ID, SENSOR_NAME, SENSOR_ADDRESS, PID, END_REASON, CAPTURING_WALL_MS, START_UP, NOTICED_START_UP, STOP_SAID)
+
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
         // the point.
@@ -76,45 +90,66 @@ object RunningCaptureStore {
             // So that nothing of an earlier segment is left among this one's: "the clear is done first"
             // (SharedPreferences.Editor.clear, SDK 37 source, read 2026-12-05).
             clear()
-            putString(SEGMENT, running.segment)
-            putString("file", running.file.path)
-            putString("sensor_id", running.sensorId)
-            putString("sensor_name", running.sensorName)
-            putString("sensor_address", running.sensorAddress)
-            running.pid?.let { putInt(PID, it) }
-            running.endReason?.let { putString(END_REASON, it) }
-            running.capturingWallMs?.let { putLong(CAPTURING_WALL_MS, it) }
-            running.startUp?.let { putInt(START_UP, it) }
-            running.noticedStartUp?.let { putInt(NOTICED_START_UP, it) }
-            if (running.stopSaid) putBoolean(STOP_SAID, true)
+            put(running, prefix = "")
+            // One level only: what was kept beside the previous one is not kept again.
+            running.previous?.let { put(it, prefix = PREVIOUS) }
         }
+    }
+
+    private fun SharedPreferences.Editor.put(running: RunningCapture, prefix: String) {
+        putString(prefix + SEGMENT, running.segment)
+        putString(prefix + FILE, running.file.path)
+        putString(prefix + SENSOR_ID, running.sensorId)
+        putString(prefix + SENSOR_NAME, running.sensorName)
+        putString(prefix + SENSOR_ADDRESS, running.sensorAddress)
+        running.pid?.let { putInt(prefix + PID, it) }
+        running.endReason?.let { putString(prefix + END_REASON, it) }
+        running.capturingWallMs?.let { putLong(prefix + CAPTURING_WALL_MS, it) }
+        running.startUp?.let { putInt(prefix + START_UP, it) }
+        running.noticedStartUp?.let { putInt(prefix + NOTICED_START_UP, it) }
+        if (running.stopSaid) putBoolean(prefix + STOP_SAID, true)
+    }
+
+    /**
+     * Remembers [running], a segment starting, with the segment remembered until now kept beside it as its
+     * [RunningCapture.previous], in the one commit, so that no moment has the one remembered without the
+     * other.
+     */
+    fun starting(context: Context, running: RunningCapture) {
+        save(context, running.copy(previous = load(context)?.copy(previous = null)))
     }
 
     /**
      * The remembered segment is still being captured, at [wallMs]. Written in the background (apply),
      * so a slow write does not hold up the capture thread, which calls it every minute; one lost leaves
-     * the minute before.
+     * the minute before. The segment kept beside it from its start goes with the first: by then its file
+     * has long held its header, synced within about two seconds of being written (`RawWriter`).
      */
     fun stillCapturing(context: Context, wallMs: Long) {
-        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit { putLong(CAPTURING_WALL_MS, wallMs) }
+        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit {
+            putLong(CAPTURING_WALL_MS, wallMs)
+            for (key in KEYS) remove(PREVIOUS + key)
+        }
     }
 
     fun load(context: Context): RunningCapture? {
         val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
-        return RunningCapture(
-            segment = preferences.getString(SEGMENT, null) ?: return null,
-            file = File(preferences.getString("file", null) ?: return null),
-            sensorId = preferences.getString("sensor_id", null) ?: return null,
-            sensorName = preferences.getString("sensor_name", null) ?: return null,
-            sensorAddress = preferences.getString("sensor_address", null) ?: return null,
-            pid = preferences.intOrNull(PID),
-            endReason = preferences.getString(END_REASON, null),
-            capturingWallMs = if (preferences.contains(CAPTURING_WALL_MS)) preferences.getLong(CAPTURING_WALL_MS, 0) else null,
-            startUp = preferences.intOrNull(START_UP),
-            noticedStartUp = preferences.intOrNull(NOTICED_START_UP),
-            stopSaid = preferences.getBoolean(STOP_SAID, false),
-        )
+        return preferences.running(prefix = "")?.copy(previous = preferences.running(prefix = PREVIOUS))
     }
+
+    private fun SharedPreferences.running(prefix: String): RunningCapture? = RunningCapture(
+        segment = getString(prefix + SEGMENT, null) ?: return null,
+        file = File(getString(prefix + FILE, null) ?: return null),
+        sensorId = getString(prefix + SENSOR_ID, null) ?: return null,
+        sensorName = getString(prefix + SENSOR_NAME, null) ?: return null,
+        sensorAddress = getString(prefix + SENSOR_ADDRESS, null) ?: return null,
+        pid = intOrNull(prefix + PID),
+        endReason = getString(prefix + END_REASON, null),
+        capturingWallMs = if (contains(prefix + CAPTURING_WALL_MS)) getLong(prefix + CAPTURING_WALL_MS, 0) else null,
+        startUp = intOrNull(prefix + START_UP),
+        noticedStartUp = intOrNull(prefix + NOTICED_START_UP),
+        stopSaid = getBoolean(prefix + STOP_SAID, false),
+    )
 
     private fun SharedPreferences.intOrNull(key: String): Int? = if (contains(key)) getInt(key, 0) else null
 
@@ -369,10 +404,11 @@ object CaptureRecovery {
 
     /**
      * The segment this process captured ended for [reason], other than Stop: it stays remembered, for
-     * [find] to offer. The reason is kept with it, since a full disk can keep it out of the file.
+     * [find] to offer. The reason is kept with it, since a full disk can keep it out of the file. It was
+     * captured, so the segment kept beside it from its start goes.
      */
     fun ended(context: Context, reason: String) = guard.release {
-        RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(endReason = reason)) }
+        RunningCaptureStore.load(context)?.let { RunningCaptureStore.save(context, it.copy(endReason = reason, previous = null)) }
     }
 
     /**
@@ -412,16 +448,12 @@ object CaptureRecovery {
         // Nothing is being captured, so a notice that a recording receives nothing (decision `0052`) was
         // left by a process killed while it showed, and would pass that recording off as still running.
         StoppedNotification.cancelNothingReceived(context)
-        val remembered = RunningCaptureStore.load(context) ?: return Recovery.None
-        if (!remembered.file.isFile) {
-            // Remembered, but stopped before its file was made: nothing was recorded.
-            RunningCaptureStore.clear(context)
-            return Recovery.None
-        }
+        val remembered = segmentRemembered(context) ?: return Recovery.None
         val running = if (remembered.noticedStartUp != null) {
             remembered
         } else {
-            remembered.copy(noticedStartUp = StartUp.count(context)).also { RunningCaptureStore.save(context, it) }
+            // Found for the first time. It holds its first line, so nothing need be kept beside it any longer.
+            remembered.copy(noticedStartUp = StartUp.count(context), previous = null).also { RunningCaptureStore.save(context, it) }
         }
         return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
             is Inspection.Ended -> {
@@ -441,6 +473,29 @@ object CaptureRecovery {
                 Recovery.Failed(inspected.message, running)
             }
         }
+    }
+
+    /**
+     * The remembered segment, if its file holds one. One whose file is missing or holds no complete first
+     * line holds nothing recorded: it stopped before its header was written, its process killed or its
+     * start failed, or its file has gone since. A file left with no complete first line is deleted, as a
+     * start that cannot write its header deletes it (`SegmentCapture.startIn`), and the segment kept beside
+     * it ([RunningCapture.previous]) is remembered again and looked at in its place; with none kept,
+     * nothing is remembered (decision `0111`).
+     */
+    private fun segmentRemembered(context: Context): RunningCapture? {
+        val remembered = RunningCaptureStore.load(context) ?: return null
+        if (SegmentCapture.isSegment(remembered.file)) return remembered
+        if (remembered.file.isFile && !remembered.file.delete()) Log.w(TAG, "cannot delete ${remembered.file.name}, which holds no first line")
+        val previous = remembered.previous
+        if (previous == null) {
+            RunningCaptureStore.clear(context)
+            return null
+        }
+        Log.i(TAG, "${remembered.segment} stopped before its first line; ${previous.segment} is remembered again")
+        RunningCaptureStore.save(context, previous)
+        // Kept with nothing beside it, so this looks once more at most.
+        return segmentRemembered(context)
     }
 
     /** What [inspect] found in a remembered segment's file. */

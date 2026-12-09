@@ -30,6 +30,47 @@ class RememberedSegmentTest {
         assertEquals(remember("captured"), RunningCaptureStore.load(context))
     }
 
+    /**
+     * The segment remembered before a starting one is kept beside it, all of it, so that a process killed
+     * before the new one's file holds its first line leaves that one to offer (decision `0111`); and only
+     * that one, not what was kept beside it in turn.
+     */
+    @Test
+    fun theSegmentRememberedBeforeAStartingOneIsKeptBesideIt() {
+        val stopped = remember("stopped").copy(endReason = "error", capturingWallMs = 1, startUp = 2, noticedStartUp = 3, stopSaid = true)
+        RunningCaptureStore.save(context, stopped)
+        val resumed = starting("resumed")
+        assertEquals(resumed.copy(previous = stopped), RunningCaptureStore.load(context))
+        // Saved again, as when a stop is said, it is still kept.
+        CaptureRecovery.stopSaid(context, "resumed")
+        assertEquals(resumed.copy(stopSaid = true, previous = stopped), RunningCaptureStore.load(context))
+
+        val next = starting("next")
+        assertEquals(next.copy(previous = resumed.copy(stopSaid = true)), RunningCaptureStore.load(context))
+    }
+
+    /** Until its first minute, by when its header is long written, or its end if that comes first. */
+    @Test
+    fun theSegmentKeptBesideAStartingOneGoesAtItsFirstMinuteOrItsEnd() {
+        remember("stopped")
+        val captured = starting("captured")
+        RunningCaptureStore.stillCapturing(context, 61_000)
+        assertEquals(captured.copy(capturingWallMs = 61_000), RunningCaptureStore.load(context))
+
+        remember("stopped")
+        val ended = starting("ended")
+        CaptureRecovery.hold()
+        CaptureRecovery.ended(context, "service_destroyed")
+        assertEquals(ended.copy(endReason = "service_destroyed"), RunningCaptureStore.load(context))
+    }
+
+    /** Remembers [segment] as the capture service remembers a segment it starts. */
+    private fun starting(segment: String): RunningCapture {
+        val running = RunningCapture(segment, File("$segment.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55", pid = 7, startUp = 12)
+        RunningCaptureStore.starting(context, running)
+        return running
+    }
+
     @Test
     fun whenItWasLastCapturedIsKeptUpWithTheRest() {
         val captured = remember("captured").copy(capturingWallMs = 1_000, startUp = 12).also { RunningCaptureStore.save(context, it) }
