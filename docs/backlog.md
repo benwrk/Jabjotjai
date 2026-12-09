@@ -101,6 +101,31 @@ what the stored times measure). The longest sync counts most: frames that arrive
 those queued behind it, were all stamped after it. Since 0.9.0 such a hold-up is also about how far
 lines of different streams can be out of `mono_ns` order.
 
+The app logs both, at debug level under the tag `CaptureWrites`, once a minute and when a segment
+ends: the write calls and the syncs since the line before, each counted, with their mean and the
+longest (`CaptureService.logWriteTimes`). Android keeps the line quiet until the tag is turned up.
+On an API 37 emulator, a `userdebug` image, on 2026-12-09, recording from the fake sensor, the line
+was not logged with the tag at its default level; turned up 20 s into a 150 s recording, it was
+logged at the first minute, the second and the end, and the writes it counted, 1,195, were the
+file's lines. Its figures are the emulator's, on a machine running other emulators, not the
+phone's: writes 0.11 to 0.19 ms on average and 8.4 ms at the longest, syncs 5.9 to 127 ms on
+average and 1,152 ms at the longest.
+
+On the test phone, with a build that has the line installed (`adb install -r`, which keeps the
+recordings):
+
+1. `adb shell setprop log.tag.CaptureWrites DEBUG`. `adb shell getprop log.tag.CaptureWrites` then
+   prints `DEBUG`; that a user build of One UI lets the shell set it is not yet tried. If the
+   phone restarts during the measurement, set it again.
+2. On the computer, `adb logcat -v threadtime -s CaptureWrites:D > capture-writes.txt`, left
+   running.
+3. Start a recording with the strap worn, unplug and lock the phone, and leave it for an hour or
+   more.
+4. Stop the recording, which logs its last line, and then logcat. If the wireless connection
+   dropped meanwhile, `adb logcat -d -v threadtime -s CaptureWrites:D > capture-writes-buffer.txt`
+   gets what the phone's log still holds.
+5. `adb shell setprop log.tag.CaptureWrites INFO` quiets the line again.
+
 Done when the longest write and the longest sync seen, with the mean of each, the phone's
 operating system and the date, are in that note in place of "not yet measured".
 

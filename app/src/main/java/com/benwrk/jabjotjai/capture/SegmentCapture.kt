@@ -14,6 +14,7 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.raw.WriteTimes
 import java.io.File
 import java.io.IOException
 
@@ -106,6 +107,9 @@ class SegmentCapture(private val writer: RawWriter) {
     fun syncIfDue() {
         if (!ended) writer.syncIfDue()
     }
+
+    /** How long the file's writes and syncs took since this was last called (see [RawWriter.takeTimes]). */
+    fun takeWriteTimes(): WriteTimes = writer.takeTimes()
 
     /**
      * Writes `stream_silent` for each watched stream that has delivered nothing for [SILENCE_NS] by

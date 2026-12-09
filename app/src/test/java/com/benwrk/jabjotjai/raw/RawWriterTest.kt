@@ -169,4 +169,44 @@ class RawWriterTest {
         writer.close()
         assertEquals(1, syncs)
     }
+
+    /**
+     * Each write call and each sync is timed on the writer's own clock, and taking the times starts
+     * them again, so each log line that reports them covers only the time since the one before.
+     */
+    @Test
+    fun eachWriteCallAndSyncIsTimedOnTheWritersClockUntilTheTimesAreTaken() {
+        var now = 0L
+        val writeTakesNs = listOf(30L, 70L, 50L).iterator()
+        val writer = RawWriter.createWithSync(
+            newFile(),
+            { now },
+            syncIntervalNs = 1_000,
+            writeBytes = { out, bytes ->
+                now += writeTakesNs.next()
+                out.write(bytes)
+            },
+        ) { now += 400 }
+
+        writer.write(Samples.header)
+        writer.write(Samples.ecg)
+        assertEquals(WriteTimes(writes = CallDurations(count = 2, totalNs = 100, longestNs = 70), syncs = CallDurations.NONE), writer.takeTimes())
+        assertEquals("taken, they start again", WriteTimes(CallDurations.NONE, CallDurations.NONE), writer.takeTimes())
+
+        // Due once written: 1,050 ns after the file was opened.
+        now = 1_000
+        writer.write(Samples.hr)
+        assertEquals(1_450, now)
+        assertEquals(
+            WriteTimes(writes = CallDurations(count = 1, totalNs = 50, longestNs = 50), syncs = CallDurations(count = 1, totalNs = 400, longestNs = 400)),
+            writer.takeTimes(),
+        )
+        writer.close()
+    }
+
+    @Test
+    fun timesAreDescribedInMillisecondsAndCallsNotTimedAsNone() {
+        val times = WriteTimes(writes = CallDurations(count = 3, totalNs = 123_456, longestNs = 98_765), syncs = CallDurations.NONE)
+        assertEquals("3 writes, mean 0.041 ms, longest 0.099 ms; 0 syncs", times.describe())
+    }
 }

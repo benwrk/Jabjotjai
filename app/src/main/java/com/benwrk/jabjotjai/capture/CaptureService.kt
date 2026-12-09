@@ -311,11 +311,17 @@ class CaptureService : Service() {
             if (resumedNotice != null) StoppedNotification.resumed(this@CaptureService, resumedNotice) else StoppedNotification.cancel(this@CaptureService)
             var sinceRenewalMs = 0L
             var sinceWatchdogMs = 0L
+            var sinceWriteTimesMs = 0L
             while (isActive && !newSegment.ended) {
                 delay(SYNC_TICK_MS.milliseconds)
                 newSegment.syncIfDue()
                 // On the capture thread, as every write to the segment is.
                 link?.checkSilence(clock.stamp())
+                sinceWriteTimesMs += SYNC_TICK_MS
+                if (sinceWriteTimesMs >= WRITE_TIMES_EVERY_MS) {
+                    logWriteTimes(newSegment, file)
+                    sinceWriteTimesMs = 0L
+                }
                 sinceRenewalMs += SYNC_TICK_MS
                 // Renewed only until the segment starts ending, so it cannot be taken again after
                 // the ending has released it.
@@ -396,6 +402,8 @@ class CaptureService : Service() {
             Log.e(TAG, "could not end the segment", e)
             problem = problem ?: e.message ?: e.toString()
         } finally {
+            // What the capture loop's last line did not cover, the closing sync among it.
+            if (currentSegment != null && currentFile != null) logWriteTimes(currentSegment, currentFile)
             if (holdingRecovery.getAndSet(false)) {
                 val written = currentSegment?.ended == true
                 try {
@@ -430,6 +438,20 @@ class CaptureService : Service() {
                 Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
         }
+    }
+
+    /**
+     * Logs how long [segment]'s write calls and syncs took since the last such line, for measuring on a
+     * device how long a frame can wait for the capture thread behind them; up to app 0.8.0 that wait
+     * also made its stamps late (`docs/raw-format.md`, "Notes for a reader"). The line is at debug level
+     * under [WRITE_TIMES_TAG], and quiet until the tag is turned up with `adb shell setprop
+     * log.tag.CaptureWrites DEBUG`: "The default level of any tag is set to INFO" (`Log.isLoggable`,
+     * developer.android.com/reference/android/util/Log, read 2026-12-09). The times are taken whether
+     * or not the line is logged, so each line covers only the time since the one before.
+     */
+    private fun logWriteTimes(segment: SegmentCapture, file: File) {
+        val times = segment.takeWriteTimes()
+        if (Log.isLoggable(WRITE_TIMES_TAG, Log.DEBUG)) Log.d(WRITE_TIMES_TAG, "${file.name}: ${times.describe()}")
     }
 
     /**
@@ -860,6 +882,10 @@ class CaptureService : Service() {
         const val CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 1
         private const val SYNC_TICK_MS = 1_000L
+
+        /** The tag of the line that says how long the writes and syncs took, and how often it is logged (see [logWriteTimes]). */
+        private const val WRITE_TIMES_TAG = "CaptureWrites"
+        private const val WRITE_TIMES_EVERY_MS = 60_000L
 
         /** How long the wake lock holds without being renewed, and how often capturing renews it. */
         private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60_000L

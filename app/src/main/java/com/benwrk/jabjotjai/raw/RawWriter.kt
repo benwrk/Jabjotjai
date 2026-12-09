@@ -4,6 +4,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 
 /**
  * Appends records to a new raw file, one line each. Each record is written through to the OS
@@ -11,6 +12,9 @@ import java.io.IOException
  * sync to storage follows once [syncIntervalNs] has passed since the last one, checked as each
  * record is written and whenever the owner calls [syncIfDue]: with the owner calling it every
  * interval, a record waits at most about twice the interval, which bounds what a power cut can lose.
+ *
+ * How long each write call and each sync took is kept, on [monoNs], until the owner takes it
+ * ([takeTimes]).
  *
  * Not thread-safe: the owner serialises calls.
  */
@@ -31,6 +35,9 @@ class RawWriter private constructor(
     /** Whether the last write failed, which may have left part of its line in the file. */
     private var failed = false
 
+    private var writeDurations = CallDurations.NONE
+    private var syncDurations = CallDurations.NONE
+
     /**
      * Appends [record] as one line. If the write before it failed after storing part of its line,
      * a newline ends that fragment first, so it reads as one malformed line and this record still
@@ -41,12 +48,14 @@ class RawWriter private constructor(
     fun write(record: RawRecord) {
         val line = (RawCodec.encode(record) + "\n").encodeToByteArray()
         val bytes = if (failed && out.channel.size() > written) byteArrayOf(NEWLINE) + line else line
+        val startNs = monoNs()
         try {
             writeBytes(out, bytes)
         } catch (e: Exception) {
             failed = true
             throw e
         }
+        writeDurations += monoNs() - startNs
         written = if (failed) out.channel.size() else written + bytes.size
         failed = false
         unsynced = true
@@ -61,6 +70,18 @@ class RawWriter private constructor(
         if (unsynced && monoNs() - lastSyncNs >= syncIntervalNs) syncNow()
     }
 
+    /**
+     * How long the write calls and the syncs that succeeded took since this was last called, or
+     * since the file was opened, on [monoNs]. A write's time is that of handing its line to the
+     * operating system, not of encoding it.
+     */
+    fun takeTimes(): WriteTimes {
+        val times = WriteTimes(writes = writeDurations, syncs = syncDurations)
+        writeDurations = CallDurations.NONE
+        syncDurations = CallDurations.NONE
+        return times
+    }
+
     override fun close() {
         out.use {
             if (unsynced) syncNow()
@@ -68,8 +89,10 @@ class RawWriter private constructor(
     }
 
     private fun syncNow() {
+        val startNs = monoNs()
         sync(out)
         lastSyncNs = monoNs()
+        syncDurations += lastSyncNs - startNs
         unsynced = false
     }
 
@@ -123,4 +146,26 @@ class RawWriter private constructor(
             return RawWriter(out, syncIntervalNs, monoNs, sync, writeBytes)
         }
     }
+}
+
+/** How many calls were timed, how long they took together and the longest of them, in nanoseconds. */
+data class CallDurations(val count: Int, val totalNs: Long, val longestNs: Long) {
+    operator fun plus(ns: Long) = CallDurations(count + 1, totalNs + ns, maxOf(longestNs, ns))
+
+    /** As `"60 syncs, mean 3.204 ms, longest 9.875 ms"`, or `"0 syncs"` when none was timed. */
+    fun describe(calls: String): String = if (count == 0) {
+        "0 $calls"
+    } else {
+        String.format(Locale.ROOT, "%d %s, mean %.3f ms, longest %.3f ms", count, calls, totalNs / 1e6 / count, longestNs / 1e6)
+    }
+
+    companion object {
+        val NONE = CallDurations(count = 0, totalNs = 0, longestNs = 0)
+    }
+}
+
+/** How long a [RawWriter]'s write calls and syncs took (see [RawWriter.takeTimes]). */
+data class WriteTimes(val writes: CallDurations, val syncs: CallDurations) {
+    /** As `"431 writes, mean 0.041 ms, longest 0.388 ms; 60 syncs, mean 3.204 ms, longest 9.875 ms"`. */
+    fun describe(): String = "${writes.describe("writes")}; ${syncs.describe("syncs")}"
 }
