@@ -287,8 +287,10 @@ Exporting a recording in standard formats.
 "may still be worth generating as an export" ("How recordings are stored and described, reach the
 user's own cloud, and stream live", above).
 
-**Related**: decisions `0068` and `0075`, on the debug APK as the way to copy recordings off a phone
-before and after the app can export; decision `0042`, which leaves keeping recordings past a change
+**Related**: `docs/observations/standard-formats-a-recording-could-be-exported-in.md`, what EDF+,
+WFDB, CSV, FIT and the clinical formats each keep of a recording and who reads them; decisions `0068`
+and `0075`, on the debug APK as the way to copy recordings off a phone before and after the app can
+export; decision `0042`, which leaves keeping recordings past a change
 of phone to export or sync; `docs/spec.md` 0.8 item 6, whose recording page leaves exporting for
 later.
 
