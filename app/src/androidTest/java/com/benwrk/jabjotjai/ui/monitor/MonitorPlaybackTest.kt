@@ -107,22 +107,22 @@ class MonitorPlaybackTest {
     @Test
     fun aDragCutShortByTurningTheDeviceEndsWhereTheFingerWas() = onTheMonitor {
         val timeline = await("the timeline") { timelineBounds() }
-        val downAt = SystemClock.uptimeMillis()
         val y = timeline.exactCenterY()
-        touch(MotionEvent.ACTION_DOWN, timeline.right - EDGE_CLEAR_PX, y, downAt)
-        for (step in 1..DRAG_STEPS) touch(MotionEvent.ACTION_MOVE, timeline.right - EDGE_CLEAR_PX - step * timeline.width() / 2f / DRAG_STEPS, y, downAt)
-        await("the past, held under the finger") { (playback() as? Playback.Past)?.takeIf { it.paused } }
-        // Each moment dragged to shows once it has been read, the last of them once nothing new shows.
-        val dragged = await("the moment under the finger") {
-            val before = playback()
-            SystemClock.sleep(SETTLE_MS)
-            before.takeIf { it == playback() } as? Playback.Past
-        }
+        val dragged = withFingerDown(timeline.right - EDGE_CLEAR_PX, y) { downAt ->
+            for (step in 1..DRAG_STEPS) touch(MotionEvent.ACTION_MOVE, timeline.right - EDGE_CLEAR_PX - step * timeline.width() / 2f / DRAG_STEPS, y, downAt)
+            await("the past, held under the finger") { (playback() as? Playback.Past)?.takeIf { it.paused } }
+            // Each moment dragged to shows once it has been read, the last of them once nothing new shows.
+            val underTheFinger = await("the moment under the finger") {
+                val before = playback()
+                SystemClock.sleep(SETTLE_MS)
+                before.takeIf { it == playback() } as? Playback.Past
+            }
 
-        val before = activity()
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
-        await("the activity recreated") { resumedActivity()?.takeIf { it !== before } }
-        touch(MotionEvent.ACTION_UP, 10f, 10f, downAt)
+            val before = activity()
+            automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            await("the activity recreated") { resumedActivity()?.takeIf { it !== before } }
+            underTheFinger
+        }
 
         // Live before the drag, so playing on from the moment it ended at, as when the finger lifts: the
         // one shown, though the line has grown under the finger since.
@@ -258,11 +258,39 @@ class MonitorPlaybackTest {
         return checkNotNull(result).getOrThrow()
     }
 
-    private fun touch(action: Int, x: Float, y: Float, downAt: Long) {
+    /**
+     * Puts a finger down at ([x], [y]), runs [whileDown] with the time it went down, and lifts the finger
+     * there whatever [whileDown] does. The system checks that the touches injected into a display make
+     * sense in sequence, and refuses a finger going down while one it was given has not come up
+     * (`InputDispatcher::shouldRejectInjectedMotionLocked` and `input_verifier.rs` in the platform's
+     * sources, tag android-16.0.0_r1 and main, read 2026-12-09). After the drag test failed with its
+     * finger down on an API 36 emulator, the drag test in the next run on that boot failed with every
+     * touch it injected refused ("Invalid DOWN event - pointers already down", in logcat).
+     *
+     * The lift is not checked. Where the window the finger went down in has gone, as after the device
+     * has turned, it reaches no window and the injection reports a failure, but the system has counted
+     * the finger lifted by then, since it checks an event before sending it on (those sources): on that
+     * emulator, the next run's drag went down after such a lift.
+     */
+    private fun <T> withFingerDown(x: Float, y: Float, whileDown: (downAt: Long) -> T): T {
+        val downAt = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, x, y, downAt)
+        try {
+            return whileDown(downAt)
+        } finally {
+            val _ = inject(MotionEvent.ACTION_UP, x, y, downAt)
+        }
+    }
+
+    /** Injects a touch of the finger that went down at [downAt], failing if the system refuses it. */
+    private fun touch(action: Int, x: Float, y: Float, downAt: Long) =
+        check(inject(action, x, y, downAt)) { "${MotionEvent.actionToString(action)} at ($x, $y) not injected" }
+
+    /** Injects a touch of the finger that went down at [downAt], giving whether the system took it. */
+    private fun inject(action: Int, x: Float, y: Float, downAt: Long): Boolean {
         val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x, y, 0)
         event.source = InputDevice.SOURCE_TOUCHSCREEN
-        automation.injectInputEvent(event, true)
-        event.recycle()
+        return automation.injectInputEvent(event, true).also { event.recycle() }
     }
 
     /** The timeline: the widest slider, wider than the volume's. */
