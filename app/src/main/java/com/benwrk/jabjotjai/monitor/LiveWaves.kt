@@ -38,8 +38,8 @@ fun liveWaves(
 ): Flow<MonitorSnapshot> {
     if (shownBytes >= keptBytes) return waves(file, header, keepNs, keptBytes, dispatcher)
     return channelFlow {
-        // Its reading started before the whole one's, so that where the two cannot run at once, as on a
-        // device of one core, the shorter is read first rather than after.
+        // Its reading started before the whole one's, so that where the two cannot run at once, as on
+        // the monitor's one reading thread or a device of one core, the shorter is read first.
         val shown = launch(start = CoroutineStart.UNDISPATCHED) { waves(file, header, keepNs, shownBytes, dispatcher).collect { send(it) } }
         waves(file, header, keepNs, keptBytes, dispatcher).collect { kept ->
             // Stops the shorter read before the whole one is first sent, so nothing of it comes after;

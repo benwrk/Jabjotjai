@@ -345,14 +345,29 @@ phone without the gain changing within it.
 
 ## Measure the monitor's work and take it off the main thread
 
-Found by reading, not measured:
+The monitor's readers now take their lines in and copy what the screen shows on a thread of their
+own, at the main thread's priority, and the past played back is copied at most once a frame
+(decision `0122`, `docs/spec.md` 0.13 item 93). Before, each line reached the main thread as a
+message of its own between frames, and each snapshot copied all the waveform kept, about 700 KB at
+the default traces. Measured on API 37 emulators with the fake sensor and the debug build, the host
+busy with other work, so runs of one build differ (decision `0122`, Evidence, has the method and
+every figure):
 
-- The monitor's readers fold every line and copy the whole kept waveform window on the main
-  thread, about 350 KB a line for one 40 s sweep by arithmetic; replay at 8× and a cascade of
-  several rows multiply that. Only reading and decoding run elsewhere (`flowOn(Dispatchers.IO)`).
-  The service's own reader folds on the main thread too.
-- Opening the monitor runs two reads of the file's end, of what the traces show and of all that is
-  kept, both folded on the main thread.
+| | before | after |
+| --- | --- | --- |
+| 1 core, about 2 GB: opening, the whole sweep shown | 47.0 s, 48.7 s | 8.8 s, 8.6 s |
+| 1 core: 8×, moments of the past shown a second | 0, 0 | 14.6, 11.4 |
+| 1 core: 8×, main thread's CPU, ms a second | 412, 488 | 338, 415 |
+| 4 cores: 8×, main thread's CPU outside frames, ms a second | 88 | 27, 44 |
+| 4 cores: 8×, allocated, MB a second | 47.8 | 41.8, 41.8 |
+
+Reading on `Dispatchers.IO` instead, at nice 0 against the main thread's -10, freed the main thread
+on 4 cores but on 1 core was no better than before. Whether the reading thread should take -4,
+`THREAD_PRIORITY_DISPLAY`, is open in decision `0122`. The capture service's own reader still takes
+its lines in on the main thread (the entry below).
+
+Still found by reading, not measured:
+
 - Each frame, each trace allocates two `Path`s and a list of runs. Each heart-rate or RR trace works
   its automatic scale out once for all its rows, and only when a value arrives, leaves or enters,
   no longer per row per frame (`TrendScaleHold`), but drawing each row still walks every point of
@@ -370,12 +385,15 @@ Found by reading, not measured:
   line cut short and an object closed early, but misses the start of one frame spliced to the end
   of another and a string left open. Time both on the test phone before choosing.
 
+On the 1-core emulator a frame of the monitor took 50 to 100 ms before and after, most of it in the
+draw phase, and its main thread ran 340 to 540 ms a second in either build: drawing, not reading, is
+now what holds a slow phone's screen back. Opening the monitor has one frame of 190 to 480 ms on 4 cores in either build, with the
+main thread busy inside the frame rather than between frames; most likely the page composed for the
+first time, not traced.
+
 Nothing is read for the monitor while it is not on screen any more (`docs/spec.md` 0.13 item 22).
-One version of that work folded on `Dispatchers.IO` with `conflate`, and the traces filled 352 to
-498 ms after opening on an emulator, against 160 to 810 ms with folding left on the main thread
-(measured while it was built, 2026-12-05, and not since). Done when an allocation and CPU trace of the
-monitor on the test phone, live and replaying, has been recorded before and after, and folding and
-copying happen off the main thread, at most once per frame.
+Done when a CPU and allocation trace of the monitor on the test phone, live and replaying at 8×, has
+been recorded and compared with these figures, and says whether the drawing above is worth the work.
 
 ## Prove a recording holds up on a constrained emulator, and keep a frozen screen from ending it
 

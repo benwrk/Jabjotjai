@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
 import android.app.Application
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -16,6 +17,7 @@ import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -161,11 +164,22 @@ class MonitorViewModel private constructor(application: Application, private val
 
     private val history = DisplaySettingsStore.settings.map { ChartHistory.of(it.traces) }.distinctUntilChanged()
 
+    /**
+     * The one thread the monitor reads its files on, takes their lines in and copies what it shows, set
+     * to the main thread's priority whenever the monitor comes on screen ([readAtMainPriority]). Taken in
+     * on the main thread, each line waited for a frame to end; on `Dispatchers.IO` they ran at nice 0
+     * against the main thread's -10 while the app is in front, and RenderThread's -4 or -10 (`ps -T` on
+     * an API 37 emulator, 2026-12-10), so where those two kept a single core busy the readings were no
+     * sooner. At the main thread's priority they get the share they had there, and wait for no frame
+     * (decision `0122`).
+     */
+    private val reading = Executors.newSingleThreadExecutor { work -> Thread(work, "monitor-reading") }.asCoroutineDispatcher()
+
     private val player = RecordingPlayer(
         recording = { if (viewer) finishedRecording() else runningRecording() },
         history = history,
         nowNs = ::nowNs,
-        dispatcher = Dispatchers.IO,
+        dispatcher = reading,
         onReadError = ::showReadError,
         onPassedOver = { file, e -> Log.w(TAG, "passing over ${file.name}, which cannot be read", e) },
     )
@@ -178,6 +192,7 @@ class MonitorViewModel private constructor(application: Application, private val
 
     init {
         DisplaySettingsStore.init(application)
+        addCloseable(reading)
         viewModelScope.launch {
             source.collectLatest { source ->
                 mutableSnapshot.value = MonitorSnapshot.EMPTY
@@ -195,7 +210,12 @@ class MonitorViewModel private constructor(application: Application, private val
             }
         }
         viewModelScope.launch {
-            onScreen.collectLatest { if (it) player.run() }
+            onScreen.collectLatest { onScreen ->
+                if (onScreen) {
+                    readAtMainPriority()
+                    player.run()
+                }
+            }
         }
         // The past shown is heard while its page is in front, and the running recording's beep waits for
         // it to go, live, not on screen or not in front (decision `0096`).
@@ -298,11 +318,29 @@ class MonitorViewModel private constructor(application: Application, private val
 
     fun goLive() = player.goLive()
 
+    /**
+     * Sets [reading]'s thread to the priority the main thread, which this is called on, has now: raised
+     * while the app is in front. A priority the operating system refuses leaves it as it was, which only
+     * slows the readings, so it is logged rather than shown.
+     */
+    private suspend fun readAtMainPriority() {
+        val priority = Process.getThreadPriority(Process.myTid())
+        withContext(reading) {
+            try {
+                Process.setThreadPriority(priority)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "the monitor reads at its thread's own priority, not the main thread's $priority", e)
+            }
+        }
+    }
+
     private suspend fun follow(file: File, history: ChartHistory) {
         // An error from when the monitor was last on screen; reading starts again.
         mutableReadError.value = null
         try {
-            liveWaves(file, awaitHeader(file), history.keepNs, history.shownBytes, history.keepBytes).collect { mutableSnapshot.value = it }
+            liveWaves(file, awaitHeader(file), history.keepNs, history.shownBytes, history.keepBytes, dispatcher = reading).collect {
+                mutableSnapshot.value = it
+            }
         } catch (e: IOException) {
             showReadError(e)
         }

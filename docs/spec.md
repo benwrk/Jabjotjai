@@ -1354,6 +1354,17 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 91. **A stop noticed before a later restart of the device is still followed by the suggestion to run
     unrestricted** (decision `0120`), where the device's uptime took it for that restart's and nothing
     was suggested. Seen in tests on the JVM; not yet on a device.
+93. **The monitor reads on a thread of its own, so on a slow device it opens and plays back sooner**
+    (decision `0122`). Each line read was taken in on the thread that draws the screen, between its
+    frames, and a copy of all the waveform kept made for it; where a frame takes long, as on a device
+    of one slow core, that paced the reading to the frames. Now the monitor reads, takes its lines in
+    and copies what it shows on a thread of its own, at the drawing thread's priority, and the past
+    played back is copied at most once a frame, where at 8× it was copied at every line. On an API 37
+    emulator of one core and about 2 GB, with the fake sensor, opening the monitor nearly 2 minutes
+    into a recording showed the whole sweep after 9 s, where it took 47 to 49 s, and played back at 8×
+    the past moved on screen 11 to 15 times a second, where it stood still. What is shown is
+    unchanged, but that the past played back can be a sixtieth of a second behind the playhead, which
+    the sweep, drawn a second behind its newest sample, does not show. Not yet on the test phone.
 97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
     in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
     from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red
