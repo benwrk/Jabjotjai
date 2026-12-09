@@ -253,6 +253,7 @@ class CaptureService : Service() {
         DisplaySettingsStore.init(this)
         val clock = SystemDeviceClock
         val start = clock.stamp()
+        retireOldChannel()
         try {
             startForeground(
                 NOTIFICATION_ID,
@@ -822,15 +823,44 @@ class CaptureService : Service() {
         }
     }
 
+    /**
+     * Deletes the low-importance channel the notification was posted on until decision `0105`, which would
+     * otherwise stay in the app's notification settings beside the one that took its place, with nothing
+     * posted on it. Whatever the user set on it is not carried over.
+     *
+     * Android keeps a deleted channel, with its settings, for 30 days, and "If you create a new channel with
+     * this same id, the deleted channel will be un-deleted with all of the same settings it had"
+     * (`NotificationManager.deleteNotificationChannel`, SDK 37 source; `PreferencesHelper`
+     * `NOTIFICATION_CHANNEL_DELETION_RETENTION_DAYS`, AOSP android16-release, read 2026-12-09), so its id is
+     * never used again. Deleting one that does not exist does nothing, and deleting one a foreground
+     * service's notification is posted on throws a `SecurityException`
+     * (`NotificationManagerService.deleteNotificationChannel`, same branch). Nothing posts on it now, so that
+     * should not happen; should it, it is logged rather than let stop the recording.
+     */
+    private fun retireOldChannel() {
+        try {
+            getSystemService(NotificationManager::class.java).deleteNotificationChannel(RETIRED_CHANNEL_ID)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "could not delete the retired channel $RETIRED_CHANNEL_ID", e)
+        }
+    }
+
     /** The recording's notification, saying [words], with Mute beep while the [beep] is on and Unmute beep while it is off. */
     private fun notification(words: NotificationWords, beep: Boolean): Notification {
         val manager = getSystemService(NotificationManager::class.java)
-        // Low: no sound, since what has to be heard goes on StoppedNotification's channel (decision
-        // 0066). An existing channel's importance is changed only to a lower one, and only while the
-        // user has not changed the channel (NotificationManager.createNotificationChannel, SDK 37
-        // source, read 2026-12-05), so a higher one needs a new channel id.
+        // Default, so that the notification is not a silent one, whose status-bar icon and place on the
+        // lock screen the user can hide; with no sound and no vibration, since what has to be heard goes
+        // on StoppedNotification's channel (decision 0105). With neither, Android logs each post as "not
+        // audible" and plays nothing (`notification_alert` mute reason 32, MUTE_REASON_NOT_AUDIBLE in
+        // AOSP's NotificationAttentionHelper, android16-release; seen on API 36 and 37 emulators on
+        // 2026-12-09). Of an existing channel, only a lower importance is taken, and "All other fields
+        // are ignored" (NotificationManager.createNotificationChannel, SDK 37 source, read 2026-12-09),
+        // so any change to these needs a new channel id.
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_ID, getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+            },
         )
         val open = PendingIntent.getActivity(
             this,
@@ -877,7 +907,36 @@ class CaptureService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build())
             .addAction(Notification.Action.Builder(null, beepLabel, setBeep).build())
             .apply { requestLiveUpdate(this, words) }
+            .apply { keepOutOfAndroid16sGroups(this) }
             .build()
+    }
+
+    /**
+     * On Android 16 before QPR2 (API 36.0), asks for the notification to be colorized, which keeps it out
+     * of the groups Android 16 makes of an app's notifications, so that the app's notices are still heard
+     * while it shows (decision `0105`).
+     *
+     * Android 16 groups an app's ungrouped notifications of the same section, alerting or silent, once two
+     * show (`GroupHelper`, `config_autoGroupAtCount` 2), and its first release marks every notification it
+     * so groups silent (`NotificationManagerService.addAutogroupKeyLocked`: `flags |= FLAG_SILENT`, AOSP
+     * android16-release, read 2026-12-09). At default importance this notification is in the alerting
+     * section with the notices, so a notice posted while it showed was grouped with it, marked `SILENT` and
+     * not heard: mute reason 2048, `MUTE_REASON_FLAG_SILENT`, on the API 36 emulator image
+     * `BE2A.250530.026.D1` (seen 2026-12-09). QPR1 marks only notifications the app grouped (commit
+     * 831d5dc, "Set FLAG_SILENT only for autogrouping updates"), and on the API 37 image the notice was
+     * heard though grouped; but QPR1 cannot be told from the first release by its API level.
+     *
+     * A foreground service's colorized notification is never grouped so (`GroupHelper.isNotificationGroupable`,
+     * `isColorizedFGS`, android16-release), whatever its color: `isColorized` is "true for the purposes of
+     * ranking" even with the default color (`Notification.isColorized`, SDK 37 source). With it, the notice
+     * was heard, ungrouped, on the API 36 image. The notification is then drawn filled with a color, and
+     * SystemUI puts it in its foreground-service section, above the alerting one (`ColorizedFgsCoordinator`,
+     * android16-release). From 36.1 it is not colorized: a Live Update "Must NOT setColorized to TRUE"
+     * (developer.android.com/develop/ui/views/notifications/live-update, read 2026-12-09).
+     */
+    private fun keepOutOfAndroid16sGroups(builder: Notification.Builder) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) return
+        builder.setColorized(true)
     }
 
     /**
@@ -916,7 +975,10 @@ class CaptureService : Service() {
         private const val EXTRA_RESUMED_NOTICE = "resumed_notice"
 
         /** The running recording's notification channel, which Main says is off when it is. */
-        const val CHANNEL_ID = "capture"
+        const val CHANNEL_ID = "recording"
+
+        /** The channel the notification was posted on at low importance, until decision `0105`. */
+        const val RETIRED_CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 1
         private const val SYNC_TICK_MS = 1_000L
 

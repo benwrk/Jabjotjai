@@ -5,12 +5,14 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.app.KeyguardManager
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.service.notification.StatusBarNotification
 import android.system.Os
 import android.system.OsConstants
 import androidx.test.core.app.ActivityScenario
@@ -173,7 +175,6 @@ class RecordingWithFakeSensorTest {
      */
     @Test
     fun aRecordingThatCanNoLongerBeWrittenEndsAndSaysSoTheSameWayEverywhere() {
-        val notifications = context.getSystemService(NotificationManager::class.java)
         val file = startRecording()
         await("a frame before storage fails") { records(file).firstOrNull { it is EcgRecord } }
         try {
@@ -181,11 +182,11 @@ class RecordingWithFakeSensorTest {
             val failed = await("the recording to end as failed") { Capture.state.value as? CaptureState.Failed }
             assertTrue("why it ended: ${failed.message}", "EBADF" in failed.message)
             val notice = await("the notice that it stopped") {
-                notifications.activeNotifications.firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID }
+                appNotifications(StoppedNotification.CHANNEL_ID).firstOrNull()
             }
             assertEquals(context.getString(R.string.stopped_title), notice.notification.extras.getString(Notification.EXTRA_TITLE))
             await("the running recording's notification to go") {
-                notifications.activeNotifications.none { it.notification.channelId == CaptureService.CHANNEL_ID }.takeIf { it }
+                appNotifications(CaptureService.CHANNEL_ID).isEmpty().takeIf { it }
             }
 
             assertTrue("the end record was written", records(file).none { it is EndRecord })
@@ -696,8 +697,7 @@ class RecordingWithFakeSensorTest {
         await("the notice that nothing is received") { notice()?.takeIf { it.startsWith("Nothing recorded since ") } }
         StoppedNotification.noSkinContact(context, System.currentTimeMillis())
         await("the notice of no skin contact in its place") { notice()?.takeIf { it.startsWith("No skin contact since ") } }
-        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
-        assertEquals("one notice, not one beside the other", 1, notices.count { it.notification.channelId == StoppedNotification.CHANNEL_ID })
+        assertEquals("one notice, not one beside the other", 1, appNotifications(StoppedNotification.CHANNEL_ID).size)
         StoppedNotification.cancelNothingReceived(context)
         await("the notice to go") { Unit.takeIf { notice() == null } }
     }
@@ -717,8 +717,7 @@ class RecordingWithFakeSensorTest {
             "Still recording motion and heart rate. Check the sensor, or stop the recording.",
             notificationText(StoppedNotification.CHANNEL_ID),
         )
-        val notices = context.getSystemService(NotificationManager::class.java).activeNotifications
-        assertEquals("one notice, not one beside the other", 1, notices.count { it.notification.channelId == StoppedNotification.CHANNEL_ID })
+        assertEquals("one notice, not one beside the other", 1, appNotifications(StoppedNotification.CHANNEL_ID).size)
         StoppedNotification.streamsMissing(context, setOf(RawStreams.ECG, RawStreams.ACC), System.currentTimeMillis())
         await("two streams named") { notice()?.takeIf { it.startsWith("No ECG or motion since ") } }
         assertEquals("Still recording heart rate. Check the sensor, or stop the recording.", notificationText(StoppedNotification.CHANNEL_ID))
@@ -734,8 +733,7 @@ class RecordingWithFakeSensorTest {
      */
     @Test
     fun aNoticeSaidAgainForFewerStreamsIsSilentAndOnlyWhileItShows() {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        fun posted() = manager.activeNotifications.firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID }?.notification
+        fun posted() = appNotifications(StoppedNotification.CHANNEL_ID).firstOrNull()?.notification
         fun Notification.title() = extras.getString(Notification.EXTRA_TITLE).orEmpty()
         fun Notification.alertsOnlyOnce() = flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
         val sinceWallMs = System.currentTimeMillis()
@@ -807,17 +805,50 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
-     * The recording's notification is posted on a channel that makes no sound (decision `0066`), on every
-     * version: unlike the Live Update below, nothing here waits for Android 16 QPR2.
+     * The recording's notification is posted on a channel that is not a silent one, so that its status-bar
+     * icon stays where silent notifications' icons are hidden, but that has no sound and does not vibrate
+     * (decision `0105`); and the low-importance channel it was posted on before is gone. On every
+     * version: unlike the Live Update below, nothing here waits for Android 16 QPR2. It used to check for
+     * low importance (decision `0066`), which the new channel replaced.
      */
     @Test
     fun theNotificationIsPostedOnAChannelThatMakesNoSound() {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CaptureService.RETIRED_CHANNEL_ID, "Retired", NotificationManager.IMPORTANCE_LOW))
         val file = startRecording()
         await("the notification") { notificationTitle() }
-        val manager = context.getSystemService(NotificationManager::class.java)
-        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel(CaptureService.CHANNEL_ID).importance)
+        val channel = manager.getNotificationChannel(CaptureService.CHANNEL_ID)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+        assertNull("a sound", channel.sound)
+        assertEquals("vibrates", false, channel.shouldVibrate())
+        assertNull("the retired channel", manager.getNotificationChannel(CaptureService.RETIRED_CHANNEL_ID))
+        val posted = appNotifications(CaptureService.CHANNEL_ID).single().notification
+        assertTrue("alerts each time it is posted", posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         // A recording that holds no frame goes to the bin when it stops (docs/spec.md, 0.8 item 8), where
         // stopAndWait does not look.
+        await("a frame") { records(file).firstOrNull { it is EcgRecord } }
+        stopAndWait(file)
+    }
+
+    /**
+     * A notice posted while the recording's notification shows is not made silent (decision `0105`). On
+     * Android 16's first release, with the notification on a channel of default importance, the system
+     * grouped the notice with it and set the notice's flag `SILENT`, which the app never sets, and the notice
+     * was not heard; that flag is what is read here, as the posting app is given it back. Seen on the API 36
+     * emulator image `BE2A.250530.026.D1`, which CI's emulator job runs; on API 37 it passes either way.
+     */
+    @Test
+    fun aNoticePostedWhileTheNotificationShowsIsNotMadeSilent() {
+        val file = startRecording()
+        await("the notification") { notificationTitle() }
+        StoppedNotification.nothingReceived(context, System.currentTimeMillis(), connected = true)
+        await("the notice") { notificationTitle(StoppedNotification.CHANNEL_ID) }
+        // Past the 3 s after which Android 16 groups again what an app left in groups without a summary
+        // (`NotificationManagerService.DELAY_FORCE_REGROUP_TIME`, AOSP android16-release, read 2026-12-09).
+        Thread.sleep(NOTIFICATION_WAIT_MS + 1_000)
+        val notice = appNotifications(StoppedNotification.CHANNEL_ID).single().notification
+        assertEquals("made silent: $notice", 0, notice.flags and FLAG_SILENT)
+        StoppedNotification.cancelNothingReceived(context)
         await("a frame") { records(file).firstOrNull { it is EcgRecord } }
         stopAndWait(file)
     }
@@ -847,8 +878,7 @@ class RecordingWithFakeSensorTest {
         val file = startRecording()
         // Its readings, rather than the notification posted at the start, which says it waits.
         await("the notification with the heart rate") { notificationTitle()?.takeIf { Regex("""\d+ bpm · .*""").matches(it) } }
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val posted = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
+        val posted = appNotifications(CaptureService.CHANNEL_ID).single().notification
         assertTrue("not promotable: $posted", posted.hasPromotableCharacteristics())
         // Promoted, with both its actions (decision `0097`): the flag is the system's, which "the posting
         // app" can read (`Notification.FLAG_PROMOTED_ONGOING`, SDK 37 source, read 2026-12-08).
@@ -866,8 +896,7 @@ class RecordingWithFakeSensorTest {
     fun theNotificationsBeepActionSetsTheBeepAndItsLabelFollows() {
         DisplaySettingsStore.init(context)
         val before = DisplaySettingsStore.settings.value
-        val manager = context.getSystemService(NotificationManager::class.java)
-        fun posted() = manager.activeNotifications.single { it.notification.channelId == CaptureService.CHANNEL_ID }.notification
+        fun posted() = appNotifications(CaptureService.CHANNEL_ID).single().notification
         fun labels() = posted().actions.orEmpty().map { it.title.toString() }
         fun tap(label: String) = posted().actions.orEmpty().single { it.title.toString() == label }.actionIntent.send()
         val stop = context.getString(R.string.stop)
@@ -906,12 +935,21 @@ class RecordingWithFakeSensorTest {
 
     /** The title of the notification on [channel], the running recording's by default, as it was posted, or null if none is. */
     private fun notificationTitle(channel: String = CaptureService.CHANNEL_ID): String? =
-        context.getSystemService(NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getString(Notification.EXTRA_TITLE)
+        appNotifications(channel).firstOrNull()?.notification?.extras?.getString(Notification.EXTRA_TITLE)
 
     private fun notificationText(channel: String = CaptureService.CHANNEL_ID): String? =
+        appNotifications(channel).firstOrNull()?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+
+    /**
+     * The notifications the app has posted on [channel], leaving out the summaries the system posts for the
+     * groups it makes of them. From Android 16 the system groups the notices with the recording's
+     * notification, which shares their section since decision `0105`, under a summary on a notice's channel
+     * that stays until the recording's notification goes (seen on the API 37 emulator image, 2026-12-09).
+     * The app posts no summary of its own.
+     */
+    private fun appNotifications(channel: String): List<StatusBarNotification> =
         context.getSystemService(NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.notification.channelId == channel }?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            .filter { it.notification.channelId == channel && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
 
     /**
      * The app coming on screen starts the capture service again for the beep's sake (decision
@@ -1152,6 +1190,12 @@ class RecordingWithFakeSensorTest {
         const val POLL_MS = 100L
         const val DROPOUT_MS = 3_000L
         const val NOTIFICATION_WAIT_MS = 3_000L
+
+        /**
+         * `Notification.FLAG_SILENT`, hidden from apps: "set by the system if this notification is silent"
+         * (SDK 37 source, read 2026-12-09).
+         */
+        const val FLAG_SILENT = 1 shl 17
         const val ENDING_MS = 2_000L
 
         /** How far the two device clocks may disagree over a dropout: by nothing, unless the wall clock is set meanwhile. */

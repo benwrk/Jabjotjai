@@ -401,8 +401,12 @@ class ResumableRecordingTest {
         ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason
     }
 
+    /**
+     * The app's notices that a recording stopped. A summary the system posts on their channel, from Android
+     * 16, for a group it makes of them and the recording's notification, is not one (decision `0105`).
+     */
     private fun stoppedNotices(): List<Notification> = context.getSystemService(NotificationManager::class.java).activeNotifications
-        .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID }
+        .map { it.notification }.filter { it.channelId == StoppedNotification.CHANNEL_ID && it.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
 
     /**
      * What this process has logged under [tag] since [sinceWallMs], read from logcat's buffer, whose

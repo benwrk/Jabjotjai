@@ -45,13 +45,17 @@ class ResumedNoticeTest {
         }
     }
 
-    /** The text of the notice on the channel of the notices that a recording stopped, once it is one that [matches]. */
+    /**
+     * The text of the notice on the channel of the notices that a recording stopped, once it is one that
+     * [matches]. A summary the system posts on that channel, from Android 16, for a group it makes of the
+     * notice and the recording's notification, is not the notice (decision `0105`).
+     */
     private fun awaitNotice(matches: (String) -> Boolean): String {
         val deadline = SystemClock.elapsedRealtime() + WAIT_MS
         var text: String? = null
         while (SystemClock.elapsedRealtime() < deadline) {
             text = context.getSystemService(NotificationManager::class.java).activeNotifications
-                .firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID }
+                .firstOrNull { it.notification.channelId == StoppedNotification.CHANNEL_ID && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
                 ?.notification?.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
             if (text != null && matches(text)) return text
             SystemClock.sleep(POLL_MS)
