@@ -518,15 +518,24 @@ released only on GitHub.
 
 Android 17 silences what an app plays in the background unless its foreground service was started
 by the user or while the app was on screen (developer.android.com/about/versions/17/changes/bg-audio,
-read 2026-12-05), and the app starts the capture service again whenever it comes on screen during a
-recording (`docs/spec.md` 0.13 item 16, decision `0056`). On the test phone (Android 17, One UI 9) on
-2026-12-08 the beep was heard in the background after a start from the app, and after an update and
-a restart before the app was opened, while the audio service logged that it "would be muted"
-(`docs/observations/the-0.13-build-on-the-test-phone.md`): One UI did not enforce the rule there.
-Still open: Android's source notes that background audio may later be limited to certain foreground
-service types, and the capture service's type, `connectedDevice`, may then stop being enough. Done
-when the beep has been heard in the background on a device that enforces the rule, such as Google's
-own image, or the rule's later form has been read and the service's type checked against it.
+read 2026-12-09), and the app starts the capture service again whenever it comes on screen during a
+recording (`docs/spec.md` 0.13 item 16, decision `0056`). Seen on 2026-12-09
+(`docs/observations/the-beep-in-the-background-on-android-17.md`):
+
+- **Google's API 37.0 image enforces it**: the beep of a recording resumed after an update or a
+  restart was silenced until the app was opened, and after a restart even then, until its track was
+  opened again. Decision `0110` proposes opening it again when the app comes on screen, with the change
+  tried there.
+- **Its API 37.2 image and Android's released source exempt an app holding `BLUETOOTH_CONNECT`**, as
+  this one does while recording, logging "would be muted … level: full, reason: 2" and playing on. The
+  test phone's lines of 2026-12-08 are that pattern. The exemption is not in the documentation.
+- **The capture service's type is enough**: the source gives audio control to a foreground service of
+  any type started on screen, with a note to limit it "to specific FGS types" later, and under the
+  exemption a foreground service of any type but `SHORT_SERVICE` will do.
+
+Still open: whether to accept `0110`, and whether a later Android drops the exemption or limits the
+types. Done when `0110` is accepted or rejected and the beep has been tried after a restart on the
+first API 38 image, the reason in its `AudioHardening` line read.
 
 ## See the data kept through uninstalling come back on the test phone
 
