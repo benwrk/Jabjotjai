@@ -84,9 +84,11 @@ class RecordingBin(
 
     /**
      * Moves [deleted]'s files back where they were. Nothing is written over: if any of them is
-     * already in the raw directory, nothing is moved. Afterwards only its note is deleted, then the
-     * directory itself, which fails while anything is left in it: a file the listing missed stays
-     * in the bin rather than being deleted with the directory.
+     * already in the raw directory, nothing is moved. Afterwards the directory is listed again, and
+     * only if nothing but its note is left are the note and then the directory deleted. A file the
+     * listing missed stays in the bin rather than being deleted with the directory, and keeps the
+     * note, so its 30 days run on from when the recording went to the bin, not from the directory's
+     * own time, which stands in for a directory without its note (see [read]).
      *
      * @throws IOException if its directory cannot be listed, a file is already there or cannot be
      *   moved back, or anything is left in the bin
@@ -97,6 +99,9 @@ class RecordingBin(
         files.map { File(rawDirectory, it.name) }.firstOrNull { it.exists() }?.let { throw IOException("${it.name} is already among the recordings") }
         if (!rawDirectory.isDirectory && !rawDirectory.mkdirs()) throw IOException("cannot make $rawDirectory")
         for (file in files) move(file, File(rawDirectory, file.name))
+        filesIn(directory) { it.name != NOTE }.takeIf { it.isNotEmpty() }?.let { left ->
+            throw IOException("${left.joinToString { it.name }} still in $directory after the recording was restored, so it was kept")
+        }
         val note = File(directory, NOTE)
         if (note.exists() && !note.delete()) throw IOException("cannot delete $note")
         if (directory.exists() && !directory.delete()) throw IOException("$directory still holds files after the recording was restored, so it was kept")

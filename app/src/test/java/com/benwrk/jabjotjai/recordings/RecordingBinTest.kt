@@ -242,6 +242,28 @@ class RecordingBinTest {
     }
 
     /**
+     * What a restore leaves behind keeps the bin's note, and with it the time the recording went to
+     * the bin, so its 30 days run on. Without the note the directory's own time stands in, which is
+     * set here to that same time before the restore, so that a time read after it differs only if the
+     * restore changed it.
+     */
+    @Test
+    fun whatARestoreLeavesBehindKeepsTheTimeTheRecordingWentToTheBin() {
+        val deleted = bin.delete(recording(first))
+        assertTrue(deleted.directory.setLastModified(deleted.deletedWallMs))
+        try {
+            bin.restore(DeletedRecording(FlakyDirectory(deleted.directory, missing = "$second.jsonl"), deleted.deletedWallMs, deleted.contents))
+            fail("a restore that left a file behind reported success")
+        } catch (e: IOException) {
+            // Expected.
+        }
+        assertEquals(deleted.deletedWallMs, bin.list().single().deletedWallMs)
+        assertTrue(File(deleted.directory, RecordingBin.NOTE).isFile)
+        now = deleted.deletedWallMs + keepMs
+        assertEquals(1, bin.purge())
+    }
+
+    /**
      * [directory], whose first [failures] listings fail with null, as `File.listFiles` reports an I/O
      * error, and whose first listing after those leaves out the file named [missing].
      */
