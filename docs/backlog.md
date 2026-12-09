@@ -133,16 +133,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
-## Close the smaller gaps left in resuming
-
-Each read from the code or reasoned out when resuming was reworked on 2026-12-05, not seen:
-
-- **A device too full to save the app's preferences** cannot keep the mark that a recording that
-  may have stopped was said, so the notice can repeat each time the app is reopened after a
-  force-stop.
-
-Done when each is fixed or shown not to matter.
-
 ## See the sensor link's recoveries on a phone
 
 Since decision `0057` the app keeps the sensor connected itself, and since decision `0080` connects it

@@ -1255,8 +1255,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     24's ends shrink in a row too low for both, in place of standing one digit into the trace. It takes
     an automatic range of 10,000 ms or more, as when the values fitted were sent without skin contact;
     ends of four digits or fewer are as before, and the trace keeps its width. Seen in tests on the JVM.
-79. **Smaller gaps in resuming are closed**, each found by reading the code and seen first in a test on an
-    API 37 emulator:
+79. **Smaller gaps in resuming are closed**, each found by reading the code and seen first in a test on
+    an API 37 emulator:
     - **A recording in which nothing was recorded is not offered on its way to the bin**: it was let go
       for the offer to resume just before it was moved there, so a look at that moment could offer it.
     - **A process killed while a recording starts or resumes, before its file holds its first line,
@@ -1272,3 +1272,6 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     - **A stop remembered by 0.12 or earlier is not said again by the broadcast that comes as the app is
       opened after a force-stop**, once the app has found it: the offer says it then. It was taken for a
       stop new to the start-up, and said, heard, beside the offer.
+
+    On a device too full to save the app's preferences, a stop from before a restart can still be said
+    again each time the app is opened after a force-stop (`docs/wont-fix.md`).

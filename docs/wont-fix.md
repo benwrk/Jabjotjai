@@ -27,6 +27,24 @@ cannot tell, when the watchdog, the re-created capture service or a start-up fir
 the recording itself is untouched and listed, and what is lost is the one-tap resume. Would change
 if a torn note is ever found. Found by the same review, traced from the code, not seen.
 
+## On a device too full to save the app's preferences, a stop can be said again at each opening after a force-stop
+
+Recovery keeps, beside what the app remembers of a stopped segment, the start-up its stop was first
+found in, and the boot receiver the start-up it has acted on, so that the boot broadcast that comes as
+the app is opened after a force-stop is told from a start-up's (decision `0058`). Both are kept in the
+app's preferences. On a device too full to write them, neither is, so a stop from before a restart is
+taken for new at every such broadcast and said again, heard: "Recording stopped", or "Recording may have
+stopped" where its ending note could not be written either. Seen on an API 37 emulator on 2026-12-09,
+the preferences' directory made unwritable to stand in for a full device: the app was force-stopped and
+opened three times, each opening brought the broadcast, which said the stop again in a new notice, and
+the preferences on disk stayed as they were; each force-stop took the notice away. Left because any
+place to keep the mark is on the same full storage, a force-stop ends the process that held it in
+memory, what is said is true each time, and it is said as the app opens, where Main's offer, or its
+card that the last recording could not be checked, says the same and asks for space to be freed. Would
+change if the broadcast after a force-stop could be told apart without storing anything, as by
+`ApplicationStartInfo.wasForceStopped`, which `0058` rejected as the general way. Found when resuming
+was reworked, traced from the code, and reproduced as above.
+
 ## Two files with the same segment id are listed as one, silently
 
 `RecordingIndex.join` drops a second file whose header names the same segment id, without saying
