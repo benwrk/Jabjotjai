@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
 import com.benwrk.jabjotjai.raw.RawLine
+import com.benwrk.jabjotjai.recordings.DropoutCounts
 import com.benwrk.jabjotjai.recordings.RecordingBin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,7 @@ class InterruptedRecordingFilesTest {
         val expected = expectedFile.readLines().filter { it.isNotBlank() }.map { it.substringBefore(' ') to it.substringAfter(' ') }
         assertEquals("segments the script expected", 5, expected.size)
 
-        val bin = RecordingBin(File(directory, "raw"), File(directory, "bin")).list()
+        val bin = RecordingBin(File(directory, "raw"), File(directory, "bin"), DropoutCounts(File(directory, "dropouts"))).list()
         assertEquals("recordings in the bin", 1, bin.size)
         val deleted = bin.first()
         assertEquals("the recording in the bin", expected.first().first, deleted.id)

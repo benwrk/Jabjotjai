@@ -39,12 +39,14 @@ data class DeletedRecording(val directory: File, val deletedWallMs: Long, val co
 /**
  * Deleting recordings into a bin that keeps them for [keepMs] (decisions `0020`, `0022`). A
  * recording goes to `<bin>/<id>/` whole, every file of each of its segments moved there unchanged,
- * so its bytes and checksums stay as they were; restoring moves them back. [endedByApp] gives why the
- * app ended each segment whose `end` record it could not write (see [RecordingIndex.read]).
+ * so its bytes and checksums stay as they were; restoring moves them back. Deleting it permanently
+ * deletes what [dropoutCounts] keeps of its segments too. [endedByApp] gives why the app ended each
+ * segment whose `end` record it could not write (see [RecordingIndex.read]).
  */
 class RecordingBin(
     private val rawDirectory: File,
     private val binDirectory: File,
+    private val dropoutCounts: DropoutCounts,
     private val keepMs: Long = KEEP.inWholeMilliseconds,
     private val endedByApp: () -> Map<String, String> = { emptyMap() },
     private val nowWallMs: () -> Long = System::currentTimeMillis,
@@ -146,9 +148,14 @@ class RecordingBin(
         Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
     }
 
+    /**
+     * Deletes [directory] and every file in it, and each segment's kept count with its raw file, which
+     * would otherwise stay in the app's cache with nothing to count.
+     */
     private fun deleteDirectory(directory: File) {
         for (file in filesIn(directory)) {
             if (!file.delete()) throw IOException("cannot delete $file")
+            if (RawFiles.isRawFile(file)) dropoutCounts.forget(file)
         }
         if (directory.exists() && !directory.delete()) throw IOException("cannot delete $directory")
     }

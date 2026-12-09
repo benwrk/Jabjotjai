@@ -26,6 +26,8 @@ class RecordingBinTest {
 
     private lateinit var raw: File
     private lateinit var binDirectory: File
+    private lateinit var cache: File
+    private lateinit var counts: DropoutCounts
     private var now = 1_000_000L
     private val keepMs = 30L * 24 * 60 * 60 * 1000
     private lateinit var bin: RecordingBin
@@ -38,7 +40,9 @@ class RecordingBinTest {
     fun setUp() {
         raw = folder.newFolder("raw")
         binDirectory = File(folder.root, "bin")
-        bin = RecordingBin(raw, binDirectory, keepMs) { now }
+        cache = File(folder.root, "cache")
+        counts = DropoutCounts(cache)
+        bin = RecordingBin(raw, binDirectory, counts, keepMs) { now }
         write(first, Samples.header.copy(segment = first, start = Stamp(1000, 1)), Samples.ecg)
         File(raw, "$first.ending.json").writeText(RawCodec.encode(EndingNote(segment = first, notedWallMs = 1500)) + "\n")
         write(second, Samples.header.copy(segment = second, start = Stamp(2000, 2), continues = first), Samples.ecg, EndRecord(3000, 3, "user_stop"))
@@ -150,6 +154,30 @@ class RecordingBinTest {
         bin.deletePermanently(deleted)
         assertFalse(deleted.directory.exists())
         assertEquals(listOf(first), RecordingIndex.read(raw).recordings.map { it.id })
+    }
+
+    /**
+     * What each segment lost to dropouts, kept in the app's cache once counted, goes with a recording
+     * deleted permanently, whether by the user or at the end of its 30 days, rather than staying there
+     * with nothing to count. Each count stays while its recording is in the bin, whose rows say it.
+     */
+    @Test
+    fun aRecordingDeletedPermanentlyTakesTheCountsKeptOfItsSegmentsWithIt() {
+        for (segment in listOf(first, second, other)) counts.of(File(raw, "$segment.jsonl"))
+        val kept = { cache.list().orEmpty().sorted() }
+        assertEquals(listOf("$first.dropouts.json", "$second.dropouts.json", "$other.dropouts.json"), kept())
+
+        val firstDeleted = bin.delete(recording(first))
+        now += 10
+        bin.delete(recording(other))
+        assertEquals("kept while in the bin", 3, kept().size)
+
+        bin.deletePermanently(firstDeleted)
+        assertEquals(listOf("$other.dropouts.json"), kept())
+
+        now += keepMs
+        assertEquals(1, bin.purge())
+        assertEquals(emptyList<String>(), kept())
     }
 
     // The note's JSON in a raw string, followed by the newline a raw string cannot escape, reads

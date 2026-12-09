@@ -361,9 +361,10 @@ private fun RawRecord.latestNs(): Long? = when (this) {
  * each time. A kept count is used only while the file has the length it had when it was counted: a
  * raw file is only ever added to (`AGENTS.md`), so the same length is the same content, and a segment
  * still being written is counted again. [VERSION] moves whenever the way dropouts are counted does, so
- * a count kept by older rules is worked out again. Android "will automatically delete files in this
- * directory as disk space is needed elsewhere on the device" (`Context.getCacheDir`, SDK 37 source,
- * read 2026-12-05), which costs only reading the files again: nothing here is raw data.
+ * a count kept by older rules is worked out again. A segment's count goes when its recording is
+ * deleted permanently ([forget], [RecordingBin.deletePermanently]). Android "will automatically delete
+ * files in this directory as disk space is needed elsewhere on the device" (`Context.getCacheDir`, SDK
+ * 37 source, read 2026-12-05), which costs only reading the files again: nothing here is raw data.
  */
 class DropoutCounts(private val directory: File) {
 
@@ -375,13 +376,24 @@ class DropoutCounts(private val directory: File) {
      * @throws CancellationException if it has to be counted and [keepGoing] says no
      */
     fun of(file: File, keepGoing: () -> Boolean = { true }): Dropouts {
-        val kept = File(directory, file.name.removeSuffix(RawFiles.SUFFIX) + KEPT_SUFFIX)
+        val kept = keptFor(file)
         val bytes = file.length()
         read(kept)?.takeIf { it.version == VERSION && it.bytes == bytes }?.let { return Dropouts(it.count, it.lostNs) }
         val counted = dropoutsIn(file, keepGoing)
         keep(kept, KeptDropouts(version = VERSION, bytes = bytes, count = counted.count, lostNs = counted.lostNs))
         return counted
     }
+
+    /**
+     * Deletes what is kept of [file]'s count, as once its segment is deleted permanently. One that
+     * cannot be deleted stays, a few bytes in the cache.
+     */
+    fun forget(file: File) {
+        keptFor(file).delete()
+    }
+
+    /** Where [file]'s count is kept: `<segment>.dropouts.json`. */
+    private fun keptFor(file: File): File = File(directory, file.name.removeSuffix(RawFiles.SUFFIX) + KEPT_SUFFIX)
 
     private fun read(kept: File): KeptDropouts? = try {
         if (kept.isFile) json.decodeFromString(KeptDropouts.serializer(), kept.readText().trim()) else null
