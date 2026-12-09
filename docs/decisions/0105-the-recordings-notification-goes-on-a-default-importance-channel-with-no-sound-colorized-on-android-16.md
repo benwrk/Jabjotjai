@@ -10,6 +10,8 @@ date: 2026-12-09
 # 0105 — The recording's notification goes on a channel of default importance with no sound, colorized on Android 16 before QPR2
 
 Supersedes: `0066`
+Amended by: `0131`
+Resolved by: `0131`
 
 ## Context
 

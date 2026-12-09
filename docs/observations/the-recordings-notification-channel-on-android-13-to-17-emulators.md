@@ -179,8 +179,12 @@ android13-release and android14-release; `NotificationAttentionHelper`, android1
   summary took the small icon of one of the two: on API 33 the heart, the summary posted on
   `recording`; on API 34 and 35 the app's plain icon, the summary posted on `stopped`. On API 34 and
   35 the status bar then showed that plain icon in place of the heart, so the heart is not in the
-  status bar while a notice shows. Mechanism unconfirmed: that the status bar shows a group's summary
-  rather than its children was not read in SystemUI's source.
+  status bar while a notice shows. Why, read in AOSP's source on 2026-12-10: the status bar shows one
+  icon a group, its summary's, and the summary took the icon the notifications shared when the system
+  last looked at them, or the notice's, the app's plain icon being the notices' ECG trace,
+  `ic_stat_capture`; on API 33 the heart as it was when the group was made, which seen again on
+  2026-12-10 stayed at 74 for 2 minutes while the notification said 73
+  (`docs/observations/the-heart-in-the-status-bar-and-a-second-notice-on-android-13-to-17-emulators.md`).
 - **On the lock screen** the notification showed with silent notifications hidden there, in one group
   with the notice while one showed.
 - **A first run on API 34**, 5 minutes after the emulator started, with SystemUI answering slowly
