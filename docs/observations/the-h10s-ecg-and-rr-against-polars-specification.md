@@ -41,10 +41,11 @@ step of more than four sample periods, in stretches of 10 minutes or more:
   clock. Polar ties the ECG's tolerance to ambient temperature, which was not measured; mechanism
   unconfirmed.
 - **The other two lost samples without a record, as did a third.** In three segments the ECG's
-  timestamps step by 2 to 10 sample periods inside a frame, too little to count as a break:
+  timestamps step by 2 to 10 sample periods inside a frame, with no record:
   `20261201T084344Z-5946` at 15:51 (584 samples, which makes it read 129.26 Hz),
   `20261128T121407Z-ea1f` at 19:36 (73), and `20261129T191645Z-e9b0` around its reconnections between
-  09:27 and 09:35 (7,738). A reader looking for breaks at four periods misses them. Corrected: this
+  09:27 and 09:35 (7,738). A reader looking for breaks at four periods misses the steps of 2 to 4 periods, and counts each
+  frame that steps by 5 to 10 as 73 breaks, one per sample. Corrected: this
   note first counted 4,453 samples, only the frames stepping by 2 to 4 periods; they are 8,395, whole
   frames lost while connected, which the SDK's stamps spread over the hole, as
   [the H10's ECG loses whole frames while connected](the-h10s-ecg-loses-whole-frames-while-connected.md)
