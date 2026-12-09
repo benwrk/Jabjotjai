@@ -58,6 +58,23 @@ comparing this with `0066`'s channel and the steps between
   logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`. On API 37 the notices are still
   grouped with the notification, under a summary the system posts, but heard.
 
+Seen on the test phone on 2026-12-09, by the owner and in its log: a Samsung SM-S931B on Android 17
+(API 37.0), One UI 9 (`ro.build.version.oneui` 90000), build `CP2A.260605.016`, running commit
+`6741192`, master `37997ed` with this decision built:
+
+- **The notification never alerted.** On `recording` at importance 3, with the flags
+  `ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE|PROMOTED_ONGOING`, it showed in the status
+  bar with no pop-up, sound or vibration. Updated each second, it logged no `notification_alert` at all.
+- **Its heart showed** in the status bar and in the lock screen's row of icons.
+- **The notices were heard.** The notice that nothing is received (channel `stopped`, id 3) came at
+  19:01:10 and logged `notification_alert` with buzz 0 and beep 1; the owner heard Samsung's default
+  notification sound, and it did not pop up. One UI grouped it with the notification under
+  `g:Aggregate_NormalNotificationSection`, and it still sounded. On the lock screen it showed as a full
+  card. It went by itself at 19:03:01, 2 s after the sensor connected. The notice of no skin contact
+  came at 19:04:44, beep 1, and was heard, with no pop-up.
+- **Not explained**: when the notice was updated as the sensor connected, `notification_alert` logged
+  6 and 6 where buzz and beep go, and for One UI's summary of the group 7 and 7. Mechanism unconfirmed.
+
 Why, in AOSP's source (android.googlesource.com, `platform/frameworks/base`, read 2026-12-09): Android
 16 groups an app's ungrouped notifications of the same section once two show, and the sections are
 alerting, importance `>= IMPORTANCE_DEFAULT`, and silent (`GroupHelper`, `config_autoGroupAtCount` 2).
@@ -113,9 +130,9 @@ and not seen, and colorizing changes how the notification looks.
 
 ## Open
 
-- **One UI 9 on the test phone.** Whether a channel of default importance with no sound pops up, makes
-  any sound or vibrates there, how One UI groups the notices with it, and whether they are still heard.
-  To see before accepting.
+- **One UI 9 on the test phone**: answered under Evidence. The notification did not pop up, sound or
+  vibrate, and the notices grouped with it were heard. What One UI's `notification_alert` values 6 and
+  7 mean is still not known.
 - **Before Android 16** (API 33 to 35): nothing was run. By AOSP's SystemUI source on
   android14-release and android15-release, the status-bar icon and the lock screen go by section and
   importance as on 16; Android 13's was not read, nor whether anything before 16 silences grouped notices.
