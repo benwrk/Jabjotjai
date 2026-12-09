@@ -333,8 +333,21 @@ class MonitorPlaybackTest {
 
     private fun find(text: String): AccessibilityNodeInfo? = nodes().firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
 
+    /** How long each walk of the screen in the wait going on took ([nodes]), for its failure to say. */
+    private val walksMs = mutableListOf<Long>()
+
+    /** What the last walk of the screen found, and the windows on screen then, for a failed wait to say. */
+    private var lastWalk = ""
+
     /** Every node on screen, as the app has them now ([nodesOnScreen]). */
-    private fun nodes(): List<AccessibilityNodeInfo> = automation.nodesOnScreen(context.packageName)
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val startedMs = SystemClock.elapsedRealtime()
+        val found = automation.nodesOnScreen(context.packageName)
+        walksMs += SystemClock.elapsedRealtime() - startedMs
+        val windows = automation.windows.joinToString { window -> "'${window.title}'" + if (window.isActive) " (active)" else "" }
+        lastWalk = "the last found ${found.size} nodes, among the windows $windows"
+        return found
+    }
 
     /** Clicks [node], or the nearest of its parents that takes a click. */
     private fun click(node: AccessibilityNodeInfo) {
@@ -342,14 +355,27 @@ class MonitorPlaybackTest {
         check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) { "could not click $node" }
     }
 
-    /** Waits for [check] to give something, failing after [WAIT_MS] with what was awaited. */
+    /**
+     * Waits for [check] to give something, failing after [WAIT_MS] with what was awaited, how long the
+     * wait took in all, as a walk of the screen can run past [WAIT_MS], and, where it walked the screen,
+     * how long the walks took and what the last found. On CI's emulator (run 48242651549) no test found
+     * Main's card within [WAIT_MS], and nothing said whether a walk was slow, found nothing or found
+     * another window in front.
+     */
     private fun <T : Any> await(what: String, check: () -> T?): T {
-        val deadline = SystemClock.elapsedRealtime() + WAIT_MS
+        val startedMs = SystemClock.elapsedRealtime()
+        val deadline = startedMs + WAIT_MS
+        walksMs.clear()
         while (SystemClock.elapsedRealtime() < deadline) {
             check()?.let { return it }
             SystemClock.sleep(POLL_MS)
         }
-        throw AssertionError("waited $WAIT_MS ms for $what")
+        val walks = if (walksMs.isEmpty()) {
+            ""
+        } else {
+            "; ${walksMs.size} walks of the screen, the longest ${walksMs.max()} ms and the last ${walksMs.last()} ms, and $lastWalk"
+        }
+        throw AssertionError("waited $WAIT_MS ms for $what, ${SystemClock.elapsedRealtime() - startedMs} ms in all$walks")
     }
 
     private companion object {
