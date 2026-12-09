@@ -79,7 +79,7 @@ months later.
 - **Raw is append-only.** No filtering, cleaning or downsampling at write time, and a file
   already written is never reopened and changed.
 - **Write through as data arrives**, so a crash costs seconds, not the recording.
-- **A dropout is a gap record, never a missing stretch.** Never stitch across a gap: a stitched
+- **A dropout is a record of its own, never a missing stretch.** Never stitch across a gap: a stitched
   discontinuity can look like a real physiological event. Analysis refuses to work across a gap
   and excludes gap time from rates, and leaves out stretches the sensor reports without skin
   contact, which the raw file still keeps (decision `0072`).
@@ -208,7 +208,7 @@ written, the parsed field, the exact value), not on a status code, a type or a n
 Break the code once and watch the test fail.
 
 **A failure never becomes the value that means "nothing".** A failed write, read or connection
-is reported as a failure (for raw data, an error or gap record), never as an empty result that
+is reported as a failure (for raw data, an error or dropout record), never as an empty result that
 reads as a quiet stretch. Return a failure as a value only where the type forces callers to tell
 it apart from absence, such as a sealed type; a `degraded` flag beside the data does not.
 
