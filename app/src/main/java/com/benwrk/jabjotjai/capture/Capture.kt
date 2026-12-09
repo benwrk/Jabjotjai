@@ -102,6 +102,15 @@ object Capture {
      */
     val monitorVisible: StateFlow<Boolean> = mutableMonitorVisible.asStateFlow()
 
+    private val mutableAppVisible = MutableStateFlow(false)
+
+    /**
+     * Whether the app is on screen, its activity started. The beat beep opens its track again when the
+     * app comes on screen, if it opened it while the app was not (see
+     * [com.benwrk.jabjotjai.monitor.trackOpenings]).
+     */
+    val appVisible: StateFlow<Boolean> = mutableAppVisible.asStateFlow()
+
     internal fun publish(state: CaptureState) {
         mutableState.value = state
     }
@@ -149,6 +158,10 @@ object Capture {
 
     fun setMonitorVisible(visible: Boolean) {
         mutableMonitorVisible.value = visible
+    }
+
+    fun setAppVisible(visible: Boolean) {
+        mutableAppVisible.value = visible
     }
 
     /**

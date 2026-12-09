@@ -119,10 +119,16 @@ class MainActivity : ComponentActivity() {
         askToStopIf(intent)
         // Not when recreated: the intent it was started with comes back, already acted on.
         resumeIf(intent, recreated = savedInstanceState != null)
-        // Each time the app comes on screen during a recording, and when one starts while it is.
+        // Each time the app comes on screen during a recording, and when one starts while it is. The block
+        // is cancelled when the activity stops, which runs the finally.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                Capture.state.collect { if (it is CaptureState.Running) Capture.appOnScreen(this@MainActivity) }
+                Capture.setAppVisible(true)
+                try {
+                    Capture.state.collect { if (it is CaptureState.Running) Capture.appOnScreen(this@MainActivity) }
+                } finally {
+                    Capture.setAppVisible(false)
+                }
             }
         }
     }

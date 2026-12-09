@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0056 — The capture service is started again when the app comes on screen, so the beep sounds in the background
 
+Amended by: `0110`
+
 ## Context
 
 Android 17 silences what an app plays in the background, with no error to the app, unless the app

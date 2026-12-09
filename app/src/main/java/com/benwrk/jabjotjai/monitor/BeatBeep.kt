@@ -10,12 +10,15 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +48,44 @@ fun beepFollows(settings: DisplaySettings, recording: Boolean, monitorOnScreen: 
     recording && (monitorOnScreen || settings.beepInBackground) -> BeepFollows.LIVE
     else -> BeepFollows.NOTHING
 }
+
+/**
+ * One opening of the beep's track: [appOnScreen] says whether the app was on screen as it opened, and
+ * [reopened] counts the openings again since the beep became wanted, so each is distinct from the last.
+ */
+data class TrackOpening(val appOnScreen: Boolean, val reopened: Int = 0)
+
+/**
+ * When the beep's track is open, by whether the beep is [wanted] and whether the app is on screen
+ * ([appVisible]): opened as the beep becomes wanted, closed as it stops being wanted, and opened again,
+ * once, when the app comes on screen while the open track was opened with the app off screen; null
+ * while it is closed. Each value is a track to open in place of the one before (decision `0110`).
+ *
+ * Android 17 silences what an app targeting it plays in the background unless its foreground service
+ * has the while-in-use capabilities (developer.android.com/about/versions/17/changes/bg-audio, read
+ * 2026-12-09), and the app starts its capture service again on coming on screen so that it does
+ * (decision `0056`). The audio server decides as a track starts, and is told of a later change only if
+ * the app has started that app op since the device started (`AppOpsSession` and
+ * `AppOpsService.onUidStateChanged`, android17-release source, read 2026-12-09). So on Google's API 37.0
+ * emulator image, after a restart, the beep's track opened in the background stayed silenced with the
+ * app on screen and after it, while one opened again on screen played on once the app was left
+ * (`docs/observations/the-beep-in-the-background-on-android-17.md`). Android 17's released source and
+ * its API 37.2 image do not silence it at all, the app holding Bluetooth (same file); there, opening it
+ * again costs only a gap in the beep.
+ */
+fun trackOpenings(wanted: Flow<Boolean>, appVisible: Flow<Boolean>): Flow<TrackOpening?> =
+    combine(wanted, appVisible) { isWanted, onScreen -> isWanted to onScreen }
+        .scan(null as TrackOpening?) { open, (isWanted, onScreen) ->
+            when {
+                !isWanted -> null
+                open == null -> TrackOpening(appOnScreen = onScreen)
+                onScreen && !open.appOnScreen -> TrackOpening(appOnScreen = true, reopened = open.reopened + 1)
+                else -> open
+            }
+        }
+        // The seed is not a state anything asked for: the first combined value decides.
+        .drop(1)
+        .distinctUntilChanged()
 
 /**
  * The beats a screen in front sounds while it shows the past, moved onto the real clock at the playing
@@ -107,11 +148,13 @@ object BeatBeep {
     }
 
     private suspend fun beepWhileWanted() {
-        combine(DisplaySettingsStore.settings, Capture.state, Capture.monitorVisible, pasts) { settings, state, monitorOnScreen, pasts ->
+        val wanted = combine(DisplaySettingsStore.settings, Capture.state, Capture.monitorVisible, pasts) { settings, state, monitorOnScreen, pasts ->
             beepFollows(settings, recording = state is CaptureState.Running, monitorOnScreen, pastInFront = pasts.isNotEmpty()) != BeepFollows.NOTHING
-        }.distinctUntilChanged().collectLatest { wanted ->
+        }
+        trackOpenings(wanted, Capture.appVisible).collectLatest { opening ->
             mutableError.value = null
-            if (!wanted) return@collectLatest
+            if (opening == null) return@collectLatest
+            if (opening.reopened > 0) Log.i(TAG, "opening the beep's track again, now that the app is on screen")
             try {
                 withContext(Dispatchers.IO) {
                     beepAtBeats(
