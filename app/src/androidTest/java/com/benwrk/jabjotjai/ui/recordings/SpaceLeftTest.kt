@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import android.os.SystemClock
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -57,12 +58,16 @@ class SpaceLeftTest {
         awaitText("10000000")
         assertEquals("looked at once as it is first shown", 1, looks.get())
 
-        // Away, as in the app where the space is freed: nothing is looked at.
-        rule.runOnUiThread { screen.registry.currentState = Lifecycle.State.CREATED }
+        // Away, as in the app where the space is freed: nothing is looked at. The space is freed first,
+        // so a look made on going away would show it too. A look is made off the main thread, which
+        // the rule does not wait for, so the test waits as long as the first look was given.
         freeBytes.set(5_000_000_000)
+        rule.runOnUiThread { screen.registry.currentState = Lifecycle.State.CREATED }
         rule.waitForIdle()
+        val deadline = SystemClock.uptimeMillis() + WAIT_MS
+        while (looks.get() == 1 && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(LOOK_EVERY_MS)
+        assertEquals("looked at while away", 1, looks.get())
         rule.onNodeWithText("10000000").assertExists()
-        assertEquals(1, looks.get())
 
         rule.runOnUiThread { screen.registry.currentState = Lifecycle.State.RESUMED }
         awaitText("5000000000")
@@ -74,5 +79,6 @@ class SpaceLeftTest {
 
     private companion object {
         const val WAIT_MS = 5_000L
+        const val LOOK_EVERY_MS = 50L
     }
 }
