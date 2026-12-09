@@ -98,8 +98,10 @@ The options, which may differ by measure (cadence may already meet any of them):
 
 Done when the owner has chosen, per measure, before either is built.
 
-**Related**: `docs/observations/the-treadmill-run-of-28-november.md`, with a first, rough try at
-each measure; `docs/observations/three-runs-of-4-to-7-december-against-the-watch.md`, whose cadence
+**Related**: `docs/observations/running-form-from-the-h10-against-the-rd-pod.md`, each measure
+worked out from the H10's accelerometer on four runs against the pod, with the published methods and
+what each accuracy option would mean; `docs/observations/the-treadmill-run-of-28-november.md`, with a
+first, rough try at each measure; `docs/observations/three-runs-of-4-to-7-december-against-the-watch.md`, whose cadence
 from the H10 reads 0.3 to 0.8 steps a minute below the watch's and whose outdoor runs hold the
 watch's satellite positions; `docs/observations/the-gym-session-of-8-december-against-the-watch.md`,
 where cadence disagrees on a walk.
