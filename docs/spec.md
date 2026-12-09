@@ -1348,8 +1348,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
     still never sounds, vibrates or pops up, and the app's notices, such as that nothing is received,
     are still heard while it shows. On Android 16 before QPR2 it is drawn filled
-    with a color, which keeps Android 16 from grouping the notices with it and silencing them. Seen on
-    emulators (API 36 and 37) on 2026-12-09; not yet on the test phone.
+    with a color, which keeps Android 16 from grouping the notices with it and silencing them. On
+    Android 14 and 15 the status bar shows the app's plain icon in place of the heart while a notice
+    shows. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09.
 90. **A restart of only Android's system process is not blamed on battery optimisation** (decision
     `0120`), as a restart of the device is not (item 3). The suggestion to run unrestricted (0.11 item
     5) and the offer's line about battery optimisation tell a start-up by Android's count of them, as

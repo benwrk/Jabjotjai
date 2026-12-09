@@ -45,7 +45,7 @@ Taken by an agent while the owner was away, so proposed, not accepted.
 Seen on 2026-12-09 on emulators of AOSP's API 36 (`BE2A.250530.026.D1`) and API 37
 (`CE2A.260420.051.A3`) images, with silent notifications hidden from the status bar and the lock screen,
 comparing this with `0066`'s channel and the steps between
-(`docs/observations/the-recordings-notification-channel-on-android-16-and-17-emulators.md`):
+(`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`):
 
 - **The notification never alerted**: every post logged `notification_alert` with buzz, beep and blink
   0 and mute reason 32, "not audible", and SystemUI "PEEK suppressed: importance < HIGH".
@@ -74,6 +74,20 @@ Seen on the test phone on 2026-12-09, by the owner and in its log: a Samsung SM-
   came at 19:04:44, beep 1, and was heard, with no pop-up.
 - **Not explained**: when the notice was updated as the sensor connected, `notification_alert` logged
   6 and 6 where buzz and beep go, and for One UI's summary of the group 7 and 7. Mechanism unconfirmed.
+
+Seen on 2026-12-09 on emulators of Google's API 33 (`TE1A.240213.009`), API 34 (`UE1A.230829.050`) and
+API 35 (`AE3A.240806.043`) images, with silent notifications hidden from the status bar and the lock
+screen, the same way (`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`):
+
+- **The notification never alerted**: no `notification_alert` for it on any of the three, and SystemUI
+  logged that it would not peek, its importance being below high.
+- **Its heart showed** with silent icons hidden, and it showed on the lock screen with silent
+  notifications hidden there.
+- **The notices were heard**, beep 1, unlocked, on the lock screen and with the screen off, and none was
+  marked `SILENT`.
+- **But the system grouped each notice with the notification**, under a summary it posted, and on API
+  34 and 35 that summary took the app's plain icon, which the status bar then showed in place of the
+  heart for as long as a notice showed. On API 33 the summary took the heart. Mechanism unconfirmed.
 
 Why, in AOSP's source (android.googlesource.com, `platform/frameworks/base`, read 2026-12-09): Android
 16 groups an app's ungrouped notifications of the same section once two show, and the sections are
@@ -107,8 +121,8 @@ one (`ColorizedFgsCoordinator`, `NotifCoordinators`), and nothing about the chan
 notification is still left off the lock screen where silent ones are hidden, and from 36.1 its icon
 then depends on its being promoted. The smaller change, if the lock screen does not matter.
 
-**Colorizing on every version before 36.1.** Before Android 16 the grouping that silences was not read
-and not seen, and colorizing changes how the notification looks.
+**Colorizing on every version before 36.1.** Before Android 16 the notices were grouped with the
+notification but not silenced (seen on API 33 to 35), and colorizing changes how the notification looks.
 
 **`IMPORTANCE_HIGH`.** It would pop up as a heads-up notification.
 
@@ -127,15 +141,17 @@ and not seen, and colorizing changes how the notification looks.
   channel leave such summaries out.
 - On Android 16 before QPR2 the notification is drawn filled with a color and sits above the alerting
   notifications.
+- On Android 14 and 15, while a notice shows, the status bar shows the app's plain icon in place of the
+  heart (seen on emulators).
 
 ## Open
 
 - **One UI 9 on the test phone**: answered under Evidence. The notification did not pop up, sound or
   vibrate, and the notices grouped with it were heard. What One UI's `notification_alert` values 6 and
   7 mean is still not known.
-- **Before Android 16** (API 33 to 35): nothing was run. By AOSP's SystemUI source on
-  android14-release and android15-release, the status-bar icon and the lock screen go by section and
-  importance as on 16; Android 13's was not read, nor whether anything before 16 silences grouped notices.
+- **Before Android 16** (API 33 to 35): answered under Evidence, on emulators. The notices were heard
+  though grouped with the notification. Why the status bar shows the group's summary in place of the
+  heart on API 34 and 35 was not read in SystemUI's source.
 - **Which Android 16 devices run the first release's grouping**, and what device makers' builds do.
 
 ## To undo it

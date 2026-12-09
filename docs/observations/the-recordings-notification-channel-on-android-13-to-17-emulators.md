@@ -1,8 +1,9 @@
-# The recording's notification channel on Android 16 and 17 emulators
+# The recording's notification channel on Android 13 to 17 emulators
 
 What Android did with the running recording's notification, and with the app's other notices posted
-while it showed, for each of four ways of posting it. The evidence for decision `0105` and the
-backlog's "Decide between decisions 0066 and 0105 on the notification's channel".
+while it showed, for each of four ways of posting it on Android 16 and 17, and for the way decision
+`0105` chose on Android 13, 14 and 15 (below). The evidence for decision `0105` and the backlog's
+"Decide between decisions 0066 and 0105 on the notification's channel".
 
 Seen on 2026-12-09, on two emulators started for it from AOSP's "default" x86_64 images, fresh, never
 the test phone:
@@ -134,4 +135,54 @@ Read on 2026-12-09 from android.googlesource.com, `platform/frameworks/base`, th
 
 Not known: whether the API 36 image's flags are those of every Android 16 build, which Android 16
 devices run the first release's code and which QPR1's (both report API 36.0), what device makers'
-builds do, and anything before API 36, for which no image was run.
+builds do.
+
+## On Android 13, 14 and 15
+
+Seen on 2026-12-09 on three more emulators started for it, from Google's "Google APIs" x86_64
+images, fresh, never the test phone, with decision `0105` built, which on these versions is way B, as
+it colorizes only on API 36.0:
+
+- **API 33**: build `TE1A.240213.009`, Android 13.
+- **API 34**: build `UE1A.230829.050`, Android 14.
+- **API 35**: build `AE3A.240806.043`, Android 15.
+
+On each, "Hide silent notifications in status bar" was off from the start and was turned on in
+Settings > Notifications (`hideSilentStatusBar=true` after), silent notifications were hidden from
+the lock screen (`lock_screen_show_silent_notifications 0`), and a swipe lock screen was turned on. A
+probe, an instrumentation in the app's own process with the fake sensor, ran a recording for about 2
+minutes and, while it ran, posted the notice that nothing is received with the device unlocked, the
+notice of no skin contact on the lock screen with the screen on, and the notice that a recording may
+have stopped with the screen off; then, with the recording stopped, the notice that a recording may
+have stopped alone. It saved a screenshot and `dumpsys notification --noredact` at each step; SystemUI's
+log buffer `NotifInterruptLog` gave its decisions on heads-up notifications. Before Android 16,
+`notification_alert` has no mute reason, and is logged only when something buzzed, beeped or blinked,
+or on Android 15 when cooldown applies (`NotificationManagerService.buzzBeepBlinkLocked`,
+android13-release and android14-release; `NotificationAttentionHelper`, android15-release; read
+2026-12-09).
+
+| | API 33 | API 34 | API 35 |
+| --- | --- | --- | --- |
+| The notification beeps, buzzes or blinks | never | never | never |
+| Its icon, silent icons hidden | heart | heart, until a notice came | heart, until a notice came |
+| On the lock screen, silent ones hidden | yes | yes | yes |
+| The notices heard (beep 1) | yes | yes | yes |
+| The notices grouped with it | yes | yes | yes |
+
+- **The notification never alerted.** No `notification_alert` was logged for it on any of the three,
+  over about a hundred posts each, and SystemUI logged "No heads up: unimportant notification" (API 33
+  and 34) or "PEEK suppressed: importance < HIGH" (API 35) for its updates.
+- **The notices were heard**: each logged buzz 0, beep 1 and blink 0, unlocked, on the lock screen
+  and with the screen off, and none gained the flag `SILENT`.
+- **The system grouped each notice with the notification**, under a summary of its own,
+  `ranker_group`, as soon as a notice showed beside it; the notices were heard all the same. The
+  summary took the small icon of one of the two: on API 33 the heart, the summary posted on
+  `recording`; on API 34 and 35 the app's plain icon, the summary posted on `stopped`. On API 34 and
+  35 the status bar then showed that plain icon in place of the heart, so the heart is not in the
+  status bar while a notice shows. Mechanism unconfirmed: that the status bar shows a group's summary
+  rather than its children was not read in SystemUI's source.
+- **On the lock screen** the notification showed with silent notifications hidden there, in one group
+  with the notice while one showed.
+- **A first run on API 34**, 5 minutes after the emulator started, with SystemUI answering slowly
+  ("System UI isn't responding" once before it), showed no icon of the app in the status bar until
+  the notice came; a second run, 8 minutes later, showed the heart. Mechanism unconfirmed.

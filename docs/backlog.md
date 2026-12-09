@@ -243,7 +243,7 @@ Android's template so it can stay a Live Update, is accepted either way.
 
 Seen on 2026-12-09 on emulators of the API 36 image `BE2A.250530.026.D1` and the API 37 image
 `CE2A.260420.051.A3`, with silent notifications hidden from the status bar and the lock screen
-(`docs/observations/the-recordings-notification-channel-on-android-16-and-17-emulators.md`):
+(`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`):
 
 - **`0066`**: the notices are heard. On API 36 the notification's icon goes; on both images it is
   left off the lock screen, though on API 37 it is promoted and its chip shows.
@@ -262,7 +262,9 @@ Seen on 2026-12-09 on emulators of the API 36 image `BE2A.250530.026.D1` and the
 On the test phone (One UI 9, Android 17), with the branch's build on 2026-12-09, the notification
 showed its heart in the status bar and on the lock screen and never popped up, sounded or vibrated, and
 the notice that nothing is received and the notice of no skin contact were heard while it showed,
-grouped with it by One UI (decision `0105`, Evidence).
+grouped with it by One UI (decision `0105`, Evidence). On emulators of API 33 to 35 the same held,
+except that on API 34 and 35 the status bar showed the app's plain icon in place of the heart while a
+notice showed.
 
 Recommended: accept `0105`. If the colorized look on Android 16, or a channel that the settings show
 as alerting with no sound, is not wanted, accept `0066` as it is.
@@ -276,7 +278,7 @@ On the API 36 emulator image (`BE2A.250530.026.D1`, Android 16's first release),
 another of the app's notices still shows is grouped with it by the system and made silent: the notice
 that nothing is received, posted while the notice that a recording may have stopped showed, gained the
 flag `SILENT` and logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`, on 2026-12-09
-(`docs/observations/the-recordings-notification-channel-on-android-16-and-17-emulators.md`). It is the
+(`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`). It is the
 same grouping that decision `0105` keeps the recording's notification out of, and it happens on
 whichever channel the recording's notification is, as the notices share theirs. It can come in use: the
 notice that a recording resumed stays until it is tapped or swiped away, and the notice that nothing is
