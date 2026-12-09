@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
     private val scanViewModel: ScanViewModel by viewModels()
     private val monitorViewModel: MonitorViewModel by viewModels()
     private val recordingsViewModel: RecordingsViewModel by viewModels()
+    private val resumeRequestTaken: ResumeRequestTaken by viewModels()
 
     /**
      * The monitor that plays back a finished recording, beside the running recording's. An
@@ -154,7 +156,14 @@ class MainActivity : ComponentActivity() {
         val segment = intent?.getStringExtra(EXTRA_RESUME) ?: return
         intent.removeExtra(EXTRA_RESUME)
         if (recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        ResumeRequest.ask(segment)
+        resumeRequestTaken.request = ResumeRequest.ask(segment)
+    }
+
+    override fun onDestroy() {
+        // Finishing for good, not to be recreated: a request this activity took and has not acted on goes
+        // with it (see [ResumeRequestTaken]).
+        if (isFinishing) resumeRequestTaken.request?.let(ResumeRequest::done)
+        super.onDestroy()
     }
 
     companion object {
@@ -166,24 +175,43 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * The segment whose recording Resume in the stopped recording's notification asked to resume, until
- * the app has read its recordings and acted on it, whether that recording could still be resumed or
- * not. Kept in the process rather than by an activity, so a request not yet acted on outlives the
- * activity being recreated, as on a rotation, and the new one acts on it; it does not outlive the
- * process, which leaves the notice and Main's offer as they were before the tap.
+ * The request Resume in the stopped recording's notification made, until the app has read its
+ * recordings and acted on it, whether that recording could still be resumed or not. Kept in the process
+ * rather than by an activity, so a request not yet acted on outlives the activity being recreated, as
+ * on a rotation, and the new one acts on it. It does not outlive the process, which leaves the notice
+ * and Main's offer as they were before the tap, nor the activity that took it finishing for good (see
+ * [ResumeRequestTaken]).
  */
 internal object ResumeRequest {
-    private val mutableAsked = MutableStateFlow<String?>(null)
-    val asked: StateFlow<String?> = mutableAsked.asStateFlow()
+    /**
+     * One tap's request to resume the recording of [segment], told apart from a later tap's for the same
+     * segment by being another object: equal only to itself.
+     */
+    class Request(val segment: String)
 
-    fun ask(segment: String) {
-        mutableAsked.value = segment
-    }
+    private val mutableAsked = MutableStateFlow<Request?>(null)
+    val asked: StateFlow<Request?> = mutableAsked.asStateFlow()
 
-    /** The request for [segment] has been acted on; one made since for another segment stays. */
-    fun done(segment: String) {
-        mutableAsked.compareAndSet(segment, null)
+    fun ask(segment: String): Request = Request(segment).also { mutableAsked.value = it }
+
+    /** [request] has been acted on, or is let go; one made since stays. */
+    fun done(request: Request) {
+        mutableAsked.compareAndSet(request, null)
     }
+}
+
+/**
+ * The [ResumeRequest.Request] an activity took, held as a view model is, across the activity being
+ * recreated, so that it can be let go once the activity finishes for good without acting on it: then
+ * nothing would act on it until the app was next opened in the same process, which would resume the
+ * recording with no new tap. Back on Main finishes an activity the notice opened, its process living
+ * on (an API 37 emulator, 2026-12-09), where it moves one the launcher opened to the back. Let go only
+ * where the activity is finishing, not where the operating system destroys it to recreate it later,
+ * which also clears its view models: those are cleared on any destruction that is no configuration
+ * change (`ComponentActivity`, activity 1.13.0 source, read 2026-12-09).
+ */
+internal class ResumeRequestTaken : ViewModel() {
+    var request: ResumeRequest.Request? = null
 }
 
 /** Keeps where the app is across the activity being recreated, as one string. */
@@ -281,7 +309,7 @@ private fun App(
         val asked = resumeAsked ?: return@LaunchedEffect
         if (!loaded) return@LaunchedEffect
         val now = if (running == null) withContext(Dispatchers.IO) { CaptureRecovery.find(context) } else Recovery.None
-        val stillStopped = now.running?.segment == asked
+        val stillStopped = now.running?.segment == asked.segment
         val tooFull = stillStopped && withContext(Dispatchers.IO) { DiskSpace.tooFullToResume(DiskSpace.allocatableBytes(context)) }
         // The request goes only now, once nothing is left to wait for. Letting it go changes this
         // effect's key, and the recomposition that follows cancels the effect wherever it waits: let go

@@ -12,10 +12,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
+import com.benwrk.jabjotjai.ResumeRequest
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
@@ -115,6 +118,51 @@ class NoticeResumeTest {
             }
             assertEquals("resumed into a segment continuing the one stopped", stopped, resumedSegmentContinues())
         }
+    }
+
+    /**
+     * A tap the activity finishes before acting on goes with it: the app opened again from the launcher, in
+     * the same process, does not resume the recording with no new tap, and the recording stays offered.
+     * Back on Main finishes an activity the notice opened, its process living on (seen on an API 37 emulator
+     * on 2026-12-09). Here the activity is finished as Back finishes it, while the app's look for recordings
+     * is held, so that the tap waits to be acted on.
+     */
+    @Test
+    fun aTapTheActivityFinishesBeforeActingOnIsNotActedOnWhenTheAppIsOpenedAgain() {
+        val stopped = stoppedRecording()
+        val holding = CountDownLatch(1)
+        val letGo = CountDownLatch(1)
+        val holder = thread(name = "holding recovery") {
+            synchronized(CaptureRecovery.guard) {
+                holding.countDown()
+                letGo.await(HOLD_MS, TimeUnit.MILLISECONDS)
+            }
+        }
+        holding.await()
+        try {
+            val scenario = ActivityScenario.launch<MainActivity>(noticesResume(stopped))
+            assertNotNull("the tap taken", ResumeRequest.asked.value)
+            // Finishes it, as Back does: closing the scenario calls the activity's `finish`
+            // (`InstrumentationActivityInvoker.finishActivity`, androidx.test core 1.7.0 source, read 2026-12-09).
+            scenario.close()
+        } finally {
+            letGo.countDown()
+            holder.join()
+        }
+        val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(launchers).use { scenario ->
+            await("the recordings to be read") {
+                val loaded = AtomicBoolean()
+                scenario.onActivity { loaded.set(ViewModelProvider(it)[RecordingsViewModel::class.java].loaded.value) }
+                true.takeIf { loaded.get() }
+            }
+            val deadline = SystemClock.elapsedRealtime() + RESUME_WAIT_MS
+            while (SystemClock.elapsedRealtime() < deadline) {
+                assertFalse("resumed with no new tap", Capture.state.value is CaptureState.Running)
+                Thread.sleep(POLL_MS)
+            }
+        }
+        assertEquals("still offered", stopped, (CaptureRecovery.find(context) as? Recovery.Found)?.unclean?.running?.segment)
     }
 
     /**
