@@ -142,8 +142,8 @@ recording, chosen for each recording, or not at all, leaving pace to a watch's f
 owner has chosen.
 
 **Related**: "More sources than the H10", which counts the phone's own satellite position among live
-sources (below); the backlog's "Move the raw format to schema 3.0: the time zone and the build in the
-header, and gap renamed dropout", after which the format would come;
+sources (below); schema 3.0 (`docs/spec.md` 0.13 items 73 and 74, decision `0079`), which a stream for
+it would extend as a minor version;
 `docs/observations/three-runs-of-4-to-7-december-against-the-watch.md`, whose outdoor runs hold the
 watch's satellite positions.
 
@@ -166,8 +166,8 @@ shape is not known yet, and a new source can come as a new stream, an additive c
 major once it is. Done when the owner has chosen the first source beyond the H10 and how it is
 stored.
 
-**Related**: decision `0079` and the backlog's "Move the raw format to schema 3.0: the time zone and
-the build in the header, and gap renamed dropout"; "A watch's record of the same workout on the
+**Related**: decision `0079` and `docs/spec.md` 0.13 items 73 and 74, which brought in schema 3.0 with
+its single sensor in the header; "A watch's record of the same workout on the
 recording's timeline" and "Whether the app logs the phone's satellite position during a recording",
 above.
 
