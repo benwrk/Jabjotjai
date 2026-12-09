@@ -1,12 +1,12 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
+import com.benwrk.jabjotjai.raw.StreamDropout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,9 +59,9 @@ class CaptureStateTrackerTest {
     }
 
     /**
-     * Counted when the connection is lost, not when the streams come back with their `dropout` records,
-     * which each used to count one: a disconnection of three streams read as three, and only once it
-     * was over.
+     * Counted when the connection is lost, not when the streams come back, which, with a `dropout`
+     * record each, used to count one each: a disconnection of three streams read as three, and only
+     * once it was over.
      */
     @Test
     fun aDisconnectionCountsOnceAsItHappens() {
@@ -70,8 +70,8 @@ class CaptureStateTrackerTest {
         tracker.accept(Samples.ecg.copy(monoNs = 0))
         assertTrue(tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 1)))
         assertEquals(1, tracker.state.dropoutCount)
-        tracker.accept(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
-        tracker.accept(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
+        tracker.accept(Samples.ecg.copy(monoNs = 5))
+        tracker.accept(heartRate.copy(monoNs = 5))
         assertEquals(1, tracker.state.dropoutCount)
         assertEquals(emptySet<String>(), tracker.state.dropouts.out)
     }
@@ -122,17 +122,23 @@ class CaptureStateTrackerTest {
     @Test
     fun aReaderStartingPartWayGoesOnFromTheStateItIsGiven() {
         val tracker = CaptureStateTracker()
-        val partWay = DropoutState(count = 3, delivered = setOf(RawStreams.HR, RawStreams.ACC), out = setOf(RawStreams.ACC))
+        val partWay = DropoutState(count = 3, delivered = setOf(RawStreams.HR, RawStreams.ACC), out = setOf(RawStreams.HR))
         tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, dropouts = partWay, dropoutsBefore = 2, bluetoothOff = true))
         // The dropout going on ends, and the next is a fourth.
-        tracker.accept(DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2))
+        tracker.accept(heartRate.copy(monoNs = 2))
         assertEquals(5, tracker.state.dropoutCount)
         tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 3))
+        // Heart rate went out after its frame read here; motion's last frame was before where reading
+        // started, so its dropout is placed from the disconnection, with no sensor time.
+        val open = mapOf(
+            RawStreams.HR to StreamDropout(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 2),
+            RawStreams.ACC to StreamDropout(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 3),
+        )
         assertEquals(
             CaptureStateAt(
                 RawEvents.DISCONNECTED,
                 batteryPercentage = 50,
-                dropouts = partWay.copy(count = 4, out = partWay.delivered),
+                dropouts = partWay.copy(count = 4, out = partWay.delivered, open = open),
                 dropoutsBefore = 2,
                 bluetoothOff = true,
             ),

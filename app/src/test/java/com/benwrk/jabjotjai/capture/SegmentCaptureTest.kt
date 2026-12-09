@@ -2,7 +2,6 @@ package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -17,6 +16,9 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.raw.StreamDropout
+import com.benwrk.jabjotjai.raw.StreamDropouts
+import com.benwrk.jabjotjai.raw.streamDropoutsIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -126,8 +128,15 @@ class SegmentCaptureTest {
         assertEquals("kept", file.readText())
     }
 
+    /** The dropouts every reader finds in what the segment wrote (decision `0127`). */
+    private fun dropouts() = streamDropoutsIn(written().asSequence())
+
+    /**
+     * A dropout gets no record: the file holds the frames and the disconnection as they came, from which
+     * the dropout a 3.0 build wrote as a `dropout` record, with both ends, is found.
+     */
     @Test
-    fun aDisconnectBecomesADropoutWrittenWithBothEndsBeforeTheNextFrame() {
+    fun aDisconnectIsWrittenAsAnEventAndItsDropoutFoundWithBothEnds() {
         segment.start(header)
         segment.frame(ecg(1_000, 10, 20))
         segment.disconnected(disconnect(2_000))
@@ -135,20 +144,20 @@ class SegmentCaptureTest {
         segment.end(Stamp(10, 10_000), "user_stop")
 
         assertEquals(
-            listOf(
-                header,
-                ecg(1_000, 10, 20),
-                disconnect(2_000),
-                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 9_000, fromTNs = 20, toTNs = 900),
-                ecg(9_000, 900, 910),
-                EndRecord(10, 10_000, "user_stop", emptyList()),
-            ),
+            listOf(header, ecg(1_000, 10, 20), disconnect(2_000), ecg(9_000, 900, 910), EndRecord(10, 10_000, "user_stop")),
             written(),
+        )
+        assertEquals(
+            StreamDropouts(
+                ended = listOf(StreamDropout(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 9_000, fromTNs = 20, toTNs = 900)),
+                open = emptyList(),
+            ),
+            dropouts(),
         )
     }
 
     @Test
-    fun everyStreamThatWasDeliveringGetsItsOwnDropout() {
+    fun everyStreamThatWasDeliveringHasItsOwnDropout() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.frame(acc(1_100, 11))
@@ -159,41 +168,14 @@ class SegmentCaptureTest {
         segment.frame(ecg(8_200, 812))
         segment.end(Stamp(10, 10_000), "user_stop")
 
-        val dropouts = written().filterIsInstance<DropoutRecord>()
         assertEquals(
             listOf(
                 // Heart rate has no sensor time, so its dropout has none either.
-                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_200, toMonoNs = 8_000),
-                DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1_100, toMonoNs = 8_100, fromTNs = 11, toTNs = 811),
-                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 8_200, fromTNs = 10, toTNs = 812),
+                StreamDropout(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_200, toMonoNs = 8_000),
+                StreamDropout(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1_100, toMonoNs = 8_100, fromTNs = 11, toTNs = 811),
+                StreamDropout(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 8_200, fromTNs = 10, toTNs = 812),
             ),
-            dropouts,
-        )
-    }
-
-    @Test
-    fun aDropoutWhoseRecordCannotBeWrittenIsStillListedOpenAtTheEnd() {
-        var failDropout = true
-        val failing = SegmentCapture(
-            RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = 0, writeBytes = { out, bytes ->
-                if (failDropout && bytes.decodeToString().contains("\"type\":\"dropout\"")) {
-                    failDropout = false
-                    throw IOException("no space left")
-                }
-                out.write(bytes)
-            }) {},
-        )
-        failing.start(header)
-        failing.frame(ecg(1_000, 10))
-        failing.disconnected(disconnect(2_000))
-        assertThrows(IOException::class.java) { failing.frame(ecg(8_000, 800)) }
-        failing.end(Stamp(10, 10_000), "write_failed")
-
-        val records = written()
-        assertTrue(records.none { it is DropoutRecord })
-        assertEquals(
-            listOf(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)),
-            (records.last() as EndRecord).openDropouts,
+            dropouts().ended,
         )
     }
 
@@ -206,13 +188,11 @@ class SegmentCaptureTest {
         segment.frame(ecg(9_000, 900))
         segment.end(Stamp(10, 10_000), "user_stop")
 
-        val dropouts = written().filterIsInstance<DropoutRecord>()
-        assertEquals(1, dropouts.size)
-        assertEquals(RawEvents.DISCONNECTED, dropouts.single().reason)
+        assertEquals(listOf(RawEvents.DISCONNECTED), dropouts().ended.map { it.reason })
     }
 
     @Test
-    fun aStreamErrorWhileConnectedOpensADropoutForThatStreamOnly() {
+    fun aStreamErrorWhileConnectedIsADropoutOfThatStreamOnly() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.frame(acc(1_100, 11))
@@ -222,23 +202,25 @@ class SegmentCaptureTest {
         segment.end(Stamp(10, 10_000), "user_stop")
 
         assertEquals(
-            listOf(DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, fromMonoNs = 1_100, toMonoNs = 5_000, fromTNs = 11, toTNs = 500)),
-            written().filterIsInstance<DropoutRecord>(),
+            listOf(StreamDropout(RawStreams.ACC, RawEvents.STREAM_ERROR, fromMonoNs = 1_100, toMonoNs = 5_000, fromTNs = 11, toTNs = 500)),
+            dropouts().ended,
         )
     }
 
     @Test
-    fun aStreamThatNeverDeliveredGetsNoDropout() {
+    fun aStreamThatNeverDeliveredHasNoDropoutAndOneThatNeverCameBackEndsTheSegmentOut() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.disconnected(disconnect(2_000))
         segment.frame(acc(3_000, 30))
         segment.end(Stamp(10, 10_000), "user_stop")
 
-        val end = written().last() as EndRecord
-        assertTrue(written().none { it is DropoutRecord && it.stream == RawStreams.ACC })
-        // ECG never resumed, so its dropout is still open at the end, with no "to" side.
-        assertEquals(listOf(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)), end.openDropouts)
+        // The end lists nothing; ECG never came back, so the segment ended inside its dropout, which has no "to" side.
+        assertEquals(EndRecord(10, 10_000, "user_stop"), written().last())
+        assertEquals(
+            StreamDropouts(ended = emptyList(), open = listOf(StreamDropout(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10))),
+            dropouts(),
+        )
     }
 
     @Test
@@ -291,7 +273,7 @@ class SegmentCaptureTest {
                 header,
                 started(1 * second, RawStreams.HR),
                 silentSince(11 * second, RawStreams.HR, sinceMonoNs = 1 * second),
-                EndRecord(13_000, 13 * second, "user_stop", emptyList()),
+                EndRecord(13_000, 13 * second, "user_stop"),
             ),
             written(),
         )
@@ -315,7 +297,7 @@ class SegmentCaptureTest {
                 silentSince(11 * second, RawStreams.HR, sinceMonoNs = 1 * second),
                 heard(20 * second, RawStreams.HR),
                 hr(20 * second),
-                EndRecord(30_000, 30 * second, "user_stop", emptyList()),
+                EndRecord(30_000, 30 * second, "user_stop"),
             ),
             written(),
         )
@@ -333,7 +315,7 @@ class SegmentCaptureTest {
         end(16 * second)
 
         assertEquals(
-            listOf(header, started(0, RawStreams.HR), hr(1 * second), hr(6_600_000_000L), EndRecord(16_000, 16 * second, "user_stop", emptyList())),
+            listOf(header, started(0, RawStreams.HR), hr(1 * second), hr(6_600_000_000L), EndRecord(16_000, 16 * second, "user_stop")),
             written(),
         )
     }
@@ -357,7 +339,7 @@ class SegmentCaptureTest {
                 disconnect(2 * second),
                 started(31 * second, RawStreams.HR),
                 silentSince(41 * second, RawStreams.HR, sinceMonoNs = 31 * second),
-                EndRecord(42_000, 42 * second, "user_stop", listOf(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1 * second))),
+                EndRecord(42_000, 42 * second, "user_stop"),
             ),
             written(),
         )

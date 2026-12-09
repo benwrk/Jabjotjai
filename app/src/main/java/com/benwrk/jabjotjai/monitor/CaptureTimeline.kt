@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.DropoutTracker
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -13,15 +12,15 @@ import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.MISSING_AFTER_NS
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.StreamDropout
 
-/** When a record happened on the device's monotonic clock: its receive time, or a dropout's end, else its start. */
+/** When a record happened on the device's monotonic clock: its receive time, or a header's start. */
 fun RawRecord.timeMonoNs(): Long = when (this) {
     is HeaderRecord -> start.monoNs
     is EventRecord -> monoNs
     is EcgRecord -> monoNs
     is AccRecord -> monoNs
     is HrRecord -> monoNs
-    is DropoutRecord -> toMonoNs ?: fromMonoNs
     is EndRecord -> monoNs
 }
 
@@ -50,11 +49,15 @@ data class CaptureStateAt(
  * The recording's connection, sensor battery and dropouts, and whether the device's Bluetooth is
  * off, as its records change them. The one place these rules are kept, so the running segment's
  * model and the reader of earlier segments agree on the state at every moment; the dropouts
- * themselves are counted by [DropoutTracker], which tells [onDropoutEnded] where each ran.
+ * themselves are found and counted by [DropoutTracker], which tells [onDropoutEnded] where each ran,
+ * and [onStreamBack] each stream's dropout as the stream comes back.
  */
-class CaptureStateTracker(onDropoutEnded: (fromNs: Long, toNs: Long) -> Unit = { _, _ -> }) {
+class CaptureStateTracker(
+    onDropoutEnded: (fromNs: Long, toNs: Long) -> Unit = { _, _ -> },
+    onStreamBack: (StreamDropout) -> Unit = {},
+) {
 
-    private val dropouts = DropoutTracker(onDropoutEnded)
+    private val dropouts = DropoutTracker(onDropoutEnded, onStreamBack)
 
     var state: CaptureStateAt = CaptureStateAt.INITIAL
         private set

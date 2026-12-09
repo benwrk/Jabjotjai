@@ -179,9 +179,10 @@ class DropoutCounts(private val directory: File) {
         /**
          * The way dropouts are counted; moved whenever [DropoutTracker] counts differently. 2 counts a
          * wait for a stream's first frame of [MISSING_AFTER_NS] or more (decision `0078`); 3 the runs
-         * of holes in the waveform streams' frames (decision `0126`).
+         * of holes in the waveform streams' frames (decision `0126`); 4 every dropout from the events
+         * and frames alone, an older schema's `dropout` records passed over (decision `0127`).
          */
-        const val VERSION = 3
+        const val VERSION = 4
 
         private const val KEPT_SUFFIX = ".dropouts.json"
 

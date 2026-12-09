@@ -18,9 +18,9 @@ class RawCodecTest {
     fun headerIsWrittenWithTypeFirstAndTheDocumentedFieldNames() {
         // Schema 2.0 renamed 1.x's `session` to `segment` and `phone` to `device` (decision 0022,
         // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`. Schema 3.0 added
-        // `build` after `app` and `time_zone` after `start` (decisions 0079 and 0103).
+        // `build` after `app` and `time_zone` after `start` (decisions 0079 and 0103); 4.0 left it as it was.
         assertEquals(
-            """{"type":"header","schema":"3.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
+            """{"type":"header","schema":"4.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
                 """"build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":false},""" +
                 """"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
                 """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},"time_zone":"Asia/Bangkok",""" +
@@ -81,7 +81,7 @@ class RawCodecTest {
         )
         val text = RawCodec.encode(note)
         assertEquals(
-            """{"type":"ending","schema":"3.0","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
+            """{"type":"ending","schema":"4.0","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
                 """"last_line":{"wall_ms":1795769000000,"mono_ns":81300000000000},""" +
                 """"exit":{"reason":"LOW_MEMORY","reason_code":3,"wall_ms":1795769000500}}""",
             text,
@@ -120,11 +120,34 @@ class RawCodecTest {
     }
 
     /**
-     * Schema 3.0 renamed the `gap` record to `dropout` and the `end` record's `open_gaps` to
-     * `open_dropouts` (decision `0079`); a 2.x file keeps its names, and is read as 3.0 has them.
+     * Schema 4.0 has no `dropout` record and no `end.open_dropouts` (decision `0127`): every reader
+     * finds the dropouts from the events and frames, so a 3.0 file's are read as [RawLine.Retired], told
+     * apart from a type the build does not know and from a damaged line, and its `end` without them.
      */
     @Test
-    fun aSchema2GapAndAnEndsOpenGapsReadAsDropouts() {
+    fun aSchema3DropoutIsRetiredAndAnEndsOpenDropoutsPassedOver() {
+        val decode = requireNotNull(RawDecoders.forSchema(RawSchema(3, 0)))
+        // Lines from the reference recording of schema 3.0, word for word: ECG's dropout, and the end that
+        // Bluetooth off left open.
+        val dropout = """{"type":"dropout","stream":"ecg","reason":"disconnected","from_mono_ns":13753073528800,"to_mono_ns":13756450941900,""" +
+            """"from_t_ns":599641518213842896,"to_t_ns":599641521028089600}"""
+        val end = """{"type":"end","wall_ms":1796779749958,"mono_ns":13760627115400,"reason":"user_stop","open_dropouts":[""" +
+            """{"stream":"hr","reason":"disconnected","from_mono_ns":13760156534100},""" +
+            """{"stream":"acc","reason":"disconnected","from_mono_ns":13760234793700,"from_t_ns":599641525408156202},""" +
+            """{"stream":"ecg","reason":"disconnected","from_mono_ns":13760359289000,"from_t_ns":599641525510910322}]}"""
+        assertEquals(RawLine.Retired("dropout"), decode(dropout))
+        assertEquals(RawLine.Record(EndRecord(wallMs = 1796779749958, monoNs = 13760627115400, reason = "user_stop")), decode(end))
+        // Read as 4.0, the same line is of a type it does not know.
+        assertEquals(RawLine.Unknown("dropout"), RawCodec.decode(dropout))
+    }
+
+    /**
+     * Schema 3.0 renamed the `gap` record to `dropout` and the `end` record's `open_gaps` to
+     * `open_dropouts` (decision `0079`), and 4.0 has neither (decision `0127`): a 2.x file keeps its
+     * names, its `gap` is retired by its own name, and its `end` read without its open ones.
+     */
+    @Test
+    fun aSchema2GapIsRetiredAndAnEndsOpenGapsPassedOver() {
         val decode = requireNotNull(RawDecoders.forSchema(RawSchema(2, 1)))
         // Lines from the reference recording of schema 2.1, word for word: heart rate's gap, which
         // has no sensor time, the accelerometer's, which has, and the end that Bluetooth off left open.
@@ -136,95 +159,48 @@ class RawCodecTest {
             """{"stream":"acc","reason":"disconnected","from_mono_ns":301397777519442,"from_t_ns":599618696230356880},""" +
             """{"stream":"ecg","reason":"disconnected","from_mono_ns":301397314265380,"from_t_ns":599618695839207684}]}"""
 
-        assertEquals(
-            RawLine.Record(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301367521339193, toMonoNs = 301379522912730)),
-            decode(hrGap),
-        )
-        assertEquals(
-            RawLine.Record(
-                DropoutRecord(
-                    RawStreams.ACC,
-                    RawEvents.STREAM_ERROR,
-                    fromMonoNs = 301367907046537,
-                    toMonoNs = 301380668103824,
-                    fromTNs = 599618666361901980,
-                    toTNs = 599618678997717504,
-                ),
-            ),
-            decode(accGap),
-        )
-        assertEquals(
-            RawLine.Record(
-                EndRecord(
-                    wallMs = 1796054632251,
-                    monoNs = 301408637736000,
-                    reason = "user_stop",
-                    openDropouts = listOf(
-                        DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301397520279807),
-                        DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 301397777519442, fromTNs = 599618696230356880),
-                        DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 301397314265380, fromTNs = 599618695839207684),
-                    ),
-                ),
-            ),
-            decode(end),
-        )
-        // Read as 3.0 without the rename, the gap would be a type it does not know and the open ones lost.
-        assertEquals(RawLine.Unknown("gap"), RawCodec.decode(hrGap))
-        assertEquals(emptyList<DropoutRecord>(), ((RawCodec.decode(end) as RawLine.Record).record as EndRecord).openDropouts)
+        assertEquals(RawLine.Retired("gap"), decode(hrGap))
+        assertEquals(RawLine.Retired("gap"), decode(accGap))
+        assertEquals(RawLine.Record(EndRecord(wallMs = 1796054632251, monoNs = 301408637736000, reason = "user_stop")), decode(end))
     }
 
     @Test
-    fun aSchema1GapReadsAsADropout() {
+    fun aSchema1GapIsRetiredAndAnEndsOpenGapsPassedOver() {
         val decode = requireNotNull(RawDecoders.forSchema(RawSchema(1, 2)))
         // A line of a schema-1.2 recording on the test phone, 20261128T121407Z-ea1f, word for word: ECG
         // failed as the device's Bluetooth was switched off.
         val ecgGap = """{"type":"gap","stream":"ecg","reason":"stream_error","from_mono_ns":115381971246734,"to_mono_ns":115394757789698,""" +
             """"from_t_ns":599622726585906960,"to_t_ns":599622738818950272}"""
-        assertEquals(
-            RawLine.Record(
-                DropoutRecord(
-                    RawStreams.ECG,
-                    RawEvents.STREAM_ERROR,
-                    fromMonoNs = 115381971246734,
-                    toMonoNs = 115394757789698,
-                    fromTNs = 599622726585906960,
-                    toTNs = 599622738818950272,
-                ),
-            ),
-            decode(ecgGap),
-        )
+        assertEquals(RawLine.Retired("gap"), decode(ecgGap))
         // No 1.x recording kept ends with a gap still open, so this end is made up, in 1.x's names.
         val end = """{"type":"end","wall_ms":1,"mono_ns":2,"reason":"user_stop","open_gaps":[{"stream":"hr","reason":"disconnected","from_mono_ns":1}]}"""
-        assertEquals(
-            listOf(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1)),
-            ((decode(end) as RawLine.Record).record as EndRecord).openDropouts,
-        )
+        assertEquals(RawLine.Record(EndRecord(wallMs = 1, monoNs = 2, reason = "user_stop")), decode(end))
     }
 
     /**
-     * A record type or a field is known by the line's own schema: a 2.x or 1.x line typed `dropout`,
-     * or an end with `open_dropouts`, holds what that schema did not have, and is skipped as any
-     * unknown type or field is, rather than read as the 3.0 record of that name. A 3.0 line typed
-     * `gap`, or an end with `open_gaps`, is no more read as one.
+     * A record type is known, and retired, by the line's own schema: a 2.x or 1.x line typed `dropout`
+     * holds what that schema did not have, and is skipped as any unknown type is, as a 3.0 or 4.0 line
+     * typed `gap` and a 4.0 line typed `dropout` are, rather than retired; only a type the line's own
+     * schema had is.
      */
     @Test
-    fun aTypeOrFieldIsKnownByTheNamesOfTheLinesOwnSchema() {
+    fun aTypeIsKnownAndRetiredByTheNamesOfTheLinesOwnSchema() {
         val dropout = """{"type":"dropout","stream":"hr","reason":"disconnected","from_mono_ns":1,"to_mono_ns":2}"""
         val gap = """{"type":"gap","stream":"hr","reason":"disconnected","from_mono_ns":1,"to_mono_ns":2}"""
         for (schema in listOf(RawSchema(1, 2), RawSchema(2, 1))) {
-            val decode = requireNotNull(RawDecoders.forSchema(schema))
-            assertEquals("$schema", RawLine.Unknown("dropout"), decode(dropout))
-            // The field of the later name comes after, where, renamed into, it would otherwise win.
-            val end = """{"type":"end","wall_ms":1,"mono_ns":2,"reason":"user_stop",""" +
-                """"open_gaps":[{"stream":"hr","reason":"disconnected","from_mono_ns":3}],""" +
-                """"open_dropouts":[{"stream":"ecg","reason":"disconnected","from_mono_ns":5}]}"""
-            assertEquals(
-                "$schema",
-                listOf(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 3)),
-                ((decode(end) as RawLine.Record).record as EndRecord).openDropouts,
-            )
+            assertEquals("$schema", RawLine.Unknown("dropout"), requireNotNull(RawDecoders.forSchema(schema))(dropout))
         }
-        assertEquals(RawLine.Unknown("gap"), requireNotNull(RawDecoders.forSchema(RawSchema(3, 0)))(gap))
+        for (schema in listOf(RawSchema(3, 0), RawSchema(4, 0))) {
+            assertEquals("$schema", RawLine.Unknown("gap"), requireNotNull(RawDecoders.forSchema(schema))(gap))
+        }
+        assertEquals(RawLine.Unknown("dropout"), requireNotNull(RawDecoders.forSchema(RawSchema(4, 0)))(dropout))
+        // An end with both lists' names, of either schema, is read without them.
+        val end = """{"type":"end","wall_ms":1,"mono_ns":2,"reason":"user_stop",""" +
+            """"open_gaps":[{"stream":"hr","reason":"disconnected","from_mono_ns":3}],""" +
+            """"open_dropouts":[{"stream":"ecg","reason":"disconnected","from_mono_ns":5}]}"""
+        for (schema in listOf(RawSchema(1, 2), RawSchema(2, 1), RawSchema(3, 0), RawSchema(4, 0))) {
+            assertEquals("$schema", RawLine.Record(EndRecord(wallMs = 1, monoNs = 2, reason = "user_stop")), requireNotNull(RawDecoders.forSchema(schema))(end))
+        }
     }
 
     @Test
@@ -312,37 +288,14 @@ class RawCodecTest {
         )
     }
 
-    /** Schema 3.0 named it `dropout`, which 1.x and 2.x call `gap` (decision `0079`). */
+    /**
+     * From schema 4.0 the end lists no dropouts still open, `open_dropouts` in 3.0 and `open_gaps`
+     * before: the segment's events and frames say which streams were out at its end (decision `0127`).
+     */
     @Test
-    fun aDropoutIsWrittenWithBothEndsOnBothClocks() {
+    fun endWritesItsTimeAndReasonAndNoDropouts() {
         assertEquals(
-            """{"type":"dropout","stream":"ecg","reason":"disconnected","from_mono_ns":100,"to_mono_ns":900,""" +
-                """"from_t_ns":849043934117459201,"to_t_ns":849043934917459201}""",
-            RawCodec.encode(Samples.dropout),
-        )
-    }
-
-    @Test
-    fun dropoutWithoutSensorTimeLeavesItOut() {
-        assertEquals(
-            """{"type":"dropout","stream":"hr","reason":"disconnected","from_mono_ns":100,"to_mono_ns":900}""",
-            RawCodec.encode(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 100, toMonoNs = 900)),
-        )
-    }
-
-    @Test
-    fun endWritesAnEmptyDropoutListRatherThanLeavingItOut() {
-        assertEquals(
-            """{"type":"end","wall_ms":1,"mono_ns":2,"reason":"user_stop","open_dropouts":[]}""",
-            RawCodec.encode(EndRecord(wallMs = 1, monoNs = 2, reason = "user_stop")),
-        )
-    }
-
-    /** `open_gaps` in 1.x and 2.x; each still open is written without its `to` fields, and without a `type`. */
-    @Test
-    fun endListsTheDropoutsStillOpen() {
-        assertEquals(
-            """{"type":"end","wall_ms":3,"mono_ns":4,"reason":"user_stop","open_dropouts":[{"stream":"hr","reason":"disconnected","from_mono_ns":100}]}""",
+            """{"type":"end","wall_ms":3,"mono_ns":4,"reason":"user_stop"}""",
             RawCodec.encode(Samples.end),
         )
     }
@@ -359,7 +312,7 @@ class RawCodecTest {
         val subtypes = RawRecord.serializer().descriptor.getElementDescriptor(1)
         val names = (0 until subtypes.elementsCount).map(subtypes::getElementName).toSet()
         assertEquals(names, RawCodec.knownTypes)
-        assertEquals(setOf("header", "event", "ecg", "acc", "hr", "dropout", "end"), names)
+        assertEquals(setOf("header", "event", "ecg", "acc", "hr", "end"), names)
         assertEquals(names, Samples.oneOfEach.map { typeOf(RawCodec.encode(it)) }.toSet())
     }
 
@@ -454,19 +407,6 @@ internal object Samples {
         available = linkedMapOf("rate_hz" to listOf(25, 50, 100, 200), "range_g" to listOf(2, 4, 8)),
         selected = linkedMapOf("rate_hz" to 200, "range_g" to 8),
     )
-    val dropout = DropoutRecord(
-        stream = RawStreams.ECG,
-        reason = RawEvents.DISCONNECTED,
-        fromMonoNs = 100,
-        toMonoNs = 900,
-        fromTNs = 849043934117459201,
-        toTNs = 849043934917459201,
-    )
-    val end = EndRecord(
-        wallMs = 3,
-        monoNs = 4,
-        reason = "user_stop",
-        openDropouts = listOf(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 100)),
-    )
-    val oneOfEach: List<RawRecord> = listOf(header, disconnected, ecg, acc, hr, dropout, end)
+    val end = EndRecord(wallMs = 3, monoNs = 4, reason = "user_stop")
+    val oneOfEach: List<RawRecord> = listOf(header, disconnected, ecg, acc, hr, end)
 }

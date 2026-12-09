@@ -39,19 +39,32 @@ class RecordTypeTest {
         assertTold(silent, RecordType.EVENT, 7_000)
     }
 
+    /**
+     * An older schema's `dropout`, `gap` before 3.0, which no reader reads (decision `0127`), is told as
+     * no type, and has no time of its own; lines of the 3.0 and 2.1 reference recordings, word for word.
+     */
     @Test
-    fun aDropoutIsToldButHasNoMonoField() = assertTold(Samples.dropout, RecordType.DROPOUT, null)
-
-    /** Schemas 1.x and 2.x call it `gap` (decision `0079`); a line of the 2.1 reference recording, word for word. */
-    @Test
-    fun anOlderSchemasGapIsToldAsADropout() {
-        val line = """{"type":"gap","stream":"hr","reason":"disconnected","from_mono_ns":301367521339193,"to_mono_ns":301379522912730}"""
-        assertEquals(RecordType.DROPOUT, RecordType.of(line))
-        assertNull(monoNsOf(line))
+    fun anOlderSchemasDropoutOrGapIsToldAsNoneAndHasNoTime() {
+        for (line in listOf(
+            """{"type":"dropout","stream":"hr","reason":"disconnected","from_mono_ns":13753160036700,"to_mono_ns":13757190578100}""",
+            """{"type":"gap","stream":"hr","reason":"disconnected","from_mono_ns":301367521339193,"to_mono_ns":301379522912730}""",
+        )) {
+            assertNull(line, RecordType.of(line))
+            assertNull(line, monoNsOf(line))
+        }
     }
 
     @Test
-    fun anEndIsToldWithItsReceiveTimeNotItsOpenDropouts() = assertTold(Samples.end, RecordType.END, Samples.end.monoNs)
+    fun anEndIsToldWithItsReceiveTime() = assertTold(Samples.end, RecordType.END, Samples.end.monoNs)
+
+    /** An end of schema 3.0, word for word, is told by its own time, not those of the dropouts it lists. */
+    @Test
+    fun anOlderEndIsToldWithItsTimeNotItsOpenDropouts() {
+        val line = """{"type":"end","wall_ms":1796779749958,"mono_ns":13760627115400,"reason":"user_stop","open_dropouts":[""" +
+            """{"stream":"hr","reason":"disconnected","from_mono_ns":13760156534100}]}"""
+        assertEquals(RecordType.END, RecordType.of(line))
+        assertEquals(13760627115400, monoNsOf(line))
+    }
 
     /** An ending note is a file of its own, never a raw line, but its type starts as an end's does. */
     @Test
@@ -86,7 +99,7 @@ class RecordTypeTest {
     @Test
     fun everyLineTheCodecWritesIsOneWholeObject() {
         val noted = EventRecord(wallMs = 5, monoNs = 6, event = RawEvents.DISCONNECTED, reason = "said \"lost\" \\ {here}, [then] gone")
-        for (record in listOf(Samples.header, Samples.ecg, Samples.acc, Samples.hr, Samples.disconnected, Samples.dropout, Samples.end, noted)) {
+        for (record in listOf(Samples.header, Samples.ecg, Samples.acc, Samples.hr, Samples.disconnected, Samples.end, noted)) {
             val line = RawCodec.encode(record)
             assertTrue(line, isWholeObject(line))
         }

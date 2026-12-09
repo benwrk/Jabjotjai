@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
@@ -17,6 +16,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.StreamDropout
 import com.benwrk.jabjotjai.raw.frameStampsOf
 import com.benwrk.jabjotjai.raw.monoNsOf
 import com.benwrk.jabjotjai.recordings.Dropouts
@@ -191,7 +191,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      * without skin contact, after which an interval from before would not be the last one.
      */
     private var lastRr: LastRr? = null
-    private val captureState = CaptureStateTracker()
+    private val captureState = CaptureStateTracker(onStreamBack = { streamBack(it) })
     private var malformedLines = 0
     private var ended = false
 
@@ -219,7 +219,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
     fun accept(line: RawLine) {
         when (line) {
-            is RawLine.Unknown -> Unit
+            is RawLine.Unknown, is RawLine.Retired -> Unit
             is RawLine.Malformed -> {
                 malformedLines++
                 // A waveform frame that does not decode still counts as its stream's, by what its
@@ -298,20 +298,27 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 else -> Unit
             }
 
-            is DropoutRecord -> {
-                when (record.stream) {
-                    RawStreams.HR -> {
-                        beats.restart()
-                        lastRr = null
-                    }
-
-                    RawStreams.ECG -> ecgGaps.add(record)
-                    RawStreams.ACC -> accGaps.add(record)
-                }
-            }
-
             is EndRecord -> ended = true
         }
+    }
+
+    /**
+     * A stream back from [dropout], as the frame that brings it back is read and before that frame is
+     * taken in: a heart-rate dropout restarts the beats and forgets the last RR interval, as a
+     * disconnection does, and breaks the history; an ECG or accelerometer dropout is a gap in its
+     * waveform.
+     */
+    private fun streamBack(dropout: StreamDropout) {
+        when (dropout.stream) {
+            RawStreams.HR -> {
+                beats.restart()
+                lastRr = null
+            }
+
+            RawStreams.ECG -> ecgGaps.add(dropout)
+            RawStreams.ACC -> accGaps.add(dropout)
+        }
+        breakTrendsAt(dropout, shiftNs = 0)
     }
 
     /**
@@ -358,24 +365,36 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     /**
      * Takes [line] from a segment this one continues into the heart-rate and RR history only, its
      * times moved by [shiftNs] onto this segment's clock (see [clockShiftNs]): nothing else of an
-     * earlier segment is shown. Its gaps and disconnections break the history, as this segment's do.
+     * earlier segment is shown. Its disconnections break the history, as this segment's do, and so do
+     * its heart-rate dropouts, which its reader finds ([acceptEarlierDropout]).
      */
     fun acceptEarlier(line: RawLine, shiftNs: Long) {
         (line as? RawLine.Record)?.record?.let { acceptTrends(it, shiftNs) }
     }
 
     /**
+     * A stream of a segment this one continues back from [dropout], as that segment's [SegmentIndex] finds
+     * it, before the frame that brought it back is taken in ([acceptEarlier]), its times moved by
+     * [shiftNs]: a heart-rate dropout breaks the history, as this segment's do.
+     */
+    fun acceptEarlierDropout(dropout: StreamDropout, shiftNs: Long) = breakTrendsAt(dropout, shiftNs)
+
+    /**
      * Takes [record]'s effect on the heart-rate and RR history, its times moved by [shiftNs]: a heart
-     * rate adds to it, and a heart-rate gap or a disconnection breaks it. The one place these rules
-     * are kept, for this segment's lines and for those of the segments it continues.
+     * rate adds to it, and a disconnection breaks it, as a heart-rate dropout does ([breakTrendsAt]). The
+     * one place these rules are kept, for this segment's lines and for those of the segments it continues.
      */
     private fun acceptTrends(record: RawRecord, shiftNs: Long) {
         when (record) {
             is HrRecord -> appendTrends(record, shiftNs)
-            is DropoutRecord -> if (record.stream == RawStreams.HR) breakTrends(record.fromMonoNs + shiftNs)
             is EventRecord -> if (record.event == RawEvents.DISCONNECTED) breakTrends(record.monoNs + shiftNs)
             else -> Unit
         }
+    }
+
+    /** Breaks the heart-rate and RR history where heart rate went out in [dropout], its times moved by [shiftNs]. */
+    private fun breakTrendsAt(dropout: StreamDropout, shiftNs: Long) {
+        if (dropout.stream == RawStreams.HR) breakTrends(dropout.fromMonoNs + shiftNs)
     }
 
     /** Ends an earlier segment at [atNs]: the interruption until the next one is a break, never joined. */
@@ -545,22 +564,23 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
 }
 
 /**
- * The gaps of one waveform stream that reach into the samples kept: each from a `dropout` record, or a
- * hole where the stream lost whole frames while connected, found from the frame after it (decision
- * `0126`). A `dropout` record is written when its stream resumes, just before the first frame after
- * it, so one still under way is not here.
+ * The gaps of one waveform stream that reach into the samples kept: each the stream's dropout, or a
+ * hole where it lost whole frames while connected, found from the frame after it (decision `0126`). A
+ * dropout is placed once its stream is back, as the first frame after it is read, so one still under way
+ * is not here.
  */
 internal class SensorGaps {
     private val gaps = ArrayList<SensorGap>()
 
     /**
-     * Keeps [record]'s span. A sensor whose clock went back, having shut down during a dropout
+     * Keeps [dropout]'s span, if both its ends have a sensor time: not one begun before reading started,
+     * after its last frame. A sensor whose clock went back, having shut down during a dropout
      * (`docs/raw-format.md`, "Three clocks"), gives a gap that ends before it starts, on two different
      * runs of its clock, which places nothing, so it is not kept.
      */
-    fun add(record: DropoutRecord) {
-        val from = record.fromTNs ?: return
-        val to = record.toTNs ?: return
+    fun add(dropout: StreamDropout) {
+        val from = dropout.fromTNs ?: return
+        val to = dropout.toTNs ?: return
         add(SensorGap(from, to))
     }
 

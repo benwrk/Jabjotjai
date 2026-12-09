@@ -203,7 +203,7 @@ class RawReaderTest {
 
     @Test
     fun refusesAFileWhoseSchemaMajorItCannotRead() = runBlocking {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "4.0")) + line(Samples.end)) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "5.0")) + line(Samples.end)) }
         val failure = failureOf(file)
         assertTrue("expected UnreadableRawFileException, got $failure", failure is UnreadableRawFileException)
     }
@@ -286,7 +286,7 @@ class RawReaderTest {
 
     @Test
     fun theHeaderOfAnUnknownMajorIsRefused() {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "4.0"))) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "5.0"))) }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).header() }
     }
 
@@ -353,7 +353,7 @@ class RawReaderTest {
 
     @Test
     fun aFileOfASchemaItCannotReadIsRefusedBeforeAnyLine() {
-        val file = file(line(Samples.header.copy(schema = "4.0")) + line(Samples.hr))
+        val file = file(line(Samples.header.copy(schema = "5.0")) + line(Samples.hr))
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lines() }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lines(from = 50) }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lastLines() }

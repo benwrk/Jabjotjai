@@ -6,28 +6,24 @@ package com.benwrk.jabjotjai.raw
  * reading them. Every line [RawCodec.encode] writes opens with its `type` (`RawCodecTest` pins the
  * exact text), and `RecordTypeTest` checks each type against what it writes, so a change to how
  * records are written cannot leave this telling them wrongly. A line written any other way, or of
- * a type this build does not know, is told as none: only decoding it says what it is.
- *
- * A type an older schema named otherwise is told by that name too, its `formerTag`, so a reader tells the
- * lines of every schema it reads alike: 1.x's and 2.x's `gap` is a [DROPOUT]. No schema since has a
- * type of that name, so a line of a later schema is never mistaken for one.
+ * a type this build does not know, is told as none: only decoding it says what it is. So is the
+ * `dropout` record of schema 3.0, `gap` before it, which no reader reads ([RawLine.Retired]).
  */
-enum class RecordType(val tag: String, formerTag: String? = null) {
+enum class RecordType(val tag: String) {
     HEADER("header"),
     EVENT("event"),
     ECG("ecg"),
     ACC("acc"),
     HR("hr"),
-    DROPOUT("dropout", formerTag = Schema2.GAP),
     END("end"),
     ;
 
     /** How a line of this type opens; the closing quote keeps `end` from matching an `ending` note. */
-    private val openings = listOfNotNull(tag, formerTag).map { "{\"type\":\"$it\"" }
+    private val opening = "{\"type\":\"$tag\""
 
     companion object {
         /** The type [line] opens with, or null if it opens any other way. */
-        fun of(line: String): RecordType? = entries.firstOrNull { type -> type.openings.any(line::startsWith) }
+        fun of(line: String): RecordType? = entries.firstOrNull { line.startsWith(it.opening) }
     }
 }
 
@@ -88,8 +84,9 @@ private const val VALUE_STARTS = "{[,:"
 
 /**
  * The time in a raw line's `"mono_ns":` field, found as text rather than by decoding the line: the
- * receive time of an event, a frame or an end, and a header's start. A dropout has none: its times are
- * `from_mono_ns` and `to_mono_ns`, which, like an event's `since_mono_ns`, are other fields. No
+ * receive time of an event, a frame or an end, and a header's start. An older schema's `dropout` or
+ * `gap` has none: its times are `from_mono_ns` and `to_mono_ns`, which, like an event's
+ * `since_mono_ns`, are other fields, and so are those in a 3.0 `end`'s `open_dropouts`. No
  * record [RawCodec.encode] writes holds more than one `mono_ns`. A value too large for a [Long], as
  * only a damaged line could hold, is no time at all rather than a wrapped, wrong one.
  */

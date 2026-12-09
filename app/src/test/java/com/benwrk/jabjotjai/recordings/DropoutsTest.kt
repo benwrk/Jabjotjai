@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.capture.SegmentCapture
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.DropoutTracker
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -9,6 +8,7 @@ import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HOLES_JOIN_WITHIN_NS
 import com.benwrk.jabjotjai.raw.HoleRun
+import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -83,26 +83,27 @@ class DropoutsTest {
         // The state after each line, the first line's at 0.
         val after = RawReader(bluetoothOffTwice).lines().use { lines ->
             lines.asSequence().map { line ->
-                (line.decoded as RawLine.Record).record.let(tracker::accept)
+                // The file's `gap` records are passed over (decision `0127`).
+                (line.decoded as? RawLine.Record)?.record?.let(tracker::accept)
                 tracker.state
             }.toList()
         }
-        // Line 258 is ECG's stream error and 260 the disconnection; the gap records are on lines 284,
-        // 287 and 291, the last ECG's; line 433 is the second disconnection.
+        // Line 258 is ECG's stream error and 260 the disconnection; heart rate, motion and ECG come back
+        // on lines 285, 288 and 292, each just after its `gap` record; line 433 is the second disconnection.
         assertEquals(0, after[256].count)
         assertEquals(1, after[257].count)
         assertEquals(setOf(RawStreams.ECG), after[257].out)
         assertEquals(setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR), after[259].out)
-        assertEquals(setOf(RawStreams.ECG), after[289].out)
+        assertEquals(setOf(RawStreams.ECG), after[290].out)
         // With the streams' periods as learned from their frames (decision `0126`), which this does not check.
         assertEquals(
             DropoutState(
                 count = 1,
                 delivered = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR),
                 startNs = after[0].startNs,
-                periodsNs = after[290].periodsNs,
+                periodsNs = after[291].periodsNs,
             ),
-            after[290],
+            after[291],
         )
         assertEquals(1, after[431].count)
         assertEquals(2, after[432].count)
@@ -217,7 +218,7 @@ class DropoutsTest {
         tracker.accept(ecgAt(2))
         assertTrue(tracker.accept(event(3, RawEvents.STREAM_ERROR, RawStreams.ECG)))
         tracker.accept(hrAt(4))
-        tracker.accept(DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2_000_000, toMonoNs = 9_000_000))
+        tracker.accept(ecgAt(9))
         // ECG's period, learned from its one frame, by which a hole before its next would be told (decision `0126`).
         assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.HR, RawStreams.ECG), periodsNs = mapOf(RawStreams.ECG to 7_692_307L)), tracker.state)
         assertEquals(7_000_000L, tracker.lostNs(untilNs = 100_000_000))
@@ -289,16 +290,15 @@ class DropoutsTest {
         assertEquals((9 * 73 - 72) * ecgPeriodNs.toDouble(), dropouts.lostNs.toDouble(), 1_000.0)
     }
 
-    /** A hole while a dropout recorded is going on, here heart rate's, is part of that dropout. */
+    /** A hole while a stream is out, here heart rate, is part of the dropout going on, which the heart rate at 9.5 s ends. */
     @Test
-    fun aHoleWhileADropoutRecordedIsGoingOnIsPartOfIt() {
+    fun aHoleWhileAStreamIsOutIsPartOfTheDropoutGoingOn() {
         val ecg = ecgFrames(5)
         val dropouts = counted(
             hrAt(500),
             *ecg.take(2).toTypedArray(),
             event(1_800, RawEvents.STREAM_ERROR, RawStreams.HR),
             *ecg.drop(2).toTypedArray(),
-            DropoutRecord(RawStreams.HR, RawEvents.STREAM_ERROR, fromMonoNs = 500_000_000, toMonoNs = 9_500_000_000),
             hrAt(9_500),
         )
         assertEquals(1, dropouts.count)
@@ -307,22 +307,14 @@ class DropoutsTest {
 
     /**
      * A stream that delivers again on the same connection after its `stream_error` (decision `0080`) can
-     * have its first frame spread back over the dropout by the SDK: that hole is the dropout recorded,
-     * not one of its own.
+     * have its first frame spread back over the dropout by the SDK: that hole is the dropout the frame
+     * ends, not one of its own.
      */
     @Test
-    fun theFrameThatEndsADropoutRecordedIsNoHoleOfItsOwn() {
+    fun theFrameThatBringsAStreamBackIsNoHoleOfItsOwn() {
         val ecg = ecgFrames(4, 5, 6, 7)
         val (before, after) = ecg.take(4) to ecg[4]
-        val dropout = DropoutRecord(
-            RawStreams.ECG,
-            RawEvents.STREAM_ERROR,
-            fromMonoNs = before.last().monoNs,
-            toMonoNs = after.monoNs,
-            fromTNs = before.last().tNs.last(),
-            toTNs = after.tNs.first(),
-        )
-        val dropouts = counted(*before.toTypedArray(), event(4_000, RawEvents.STREAM_ERROR, RawStreams.ECG), dropout, after)
+        val dropouts = counted(*before.toTypedArray(), event(4_000, RawEvents.STREAM_ERROR, RawStreams.ECG), after)
         assertEquals(Dropouts(count = 1, lostNs = after.monoNs - before.last().monoNs), dropouts)
     }
 
@@ -355,9 +347,9 @@ class DropoutsTest {
         assertEquals(0, tracker.state.count)
     }
 
-    /** A stream comes back with its `dropout` record; a frame without one, as after a `dropout` line that cannot be read, brings it back too. */
+    /** A stream's next frame brings it back. */
     @Test
-    fun aFrameBringsItsStreamBackEvenWithoutItsDropoutRecord() {
+    fun aFrameBringsItsStreamBack() {
         val tracker = DropoutTracker()
         tracker.accept(hrAt(0))
         tracker.accept(event(1_000, RawEvents.DISCONNECTED))
@@ -369,13 +361,27 @@ class DropoutsTest {
         assertEquals(null, tracker.outSinceNs)
     }
 
-    /** A `dropout` record whose opening event could not be read is still counted as a dropout. */
+    /**
+     * The `dropout` records of an older schema are passed over (decision `0127`): only the events and
+     * frames say where a dropout was. A record whose opening event was not there, as here, used to count
+     * one dropout of its own; nothing in the 203 segments kept outside the repository had one.
+     */
     @Test
-    fun aDropoutRecordWhoseOpeningWasNotSeenIsStillADropout() {
-        val tracker = DropoutTracker()
-        assertTrue(tracker.accept(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 4_000)))
-        assertEquals(1, tracker.state.count)
-        assertEquals(3_000L, tracker.lostNs(untilNs = 0))
+    fun anOlderSchemasDropoutRecordIsPassedOver() {
+        val file = File(folder.root, "20261127T230000Z-0001.jsonl")
+        file.writeText(
+            listOf(
+                RawCodec.encode(headerAt(0)).replace("\"schema\":\"$RAW_SCHEMA\"", "\"schema\":\"3.0\""),
+                RawCodec.encode(hrAt(1_000)),
+                RawCodec.encode(ecgAt(1_000)),
+                RawCodec.encode(accAt(1_000)),
+                """{"type":"dropout","stream":"hr","reason":"disconnected","from_mono_ns":1000000000,"to_mono_ns":4000000000}""",
+                RawCodec.encode(hrAt(4_000)),
+                """{"type":"end","wall_ms":5000,"mono_ns":5000000000,"reason":"user_stop","open_dropouts":[{"stream":"ecg","reason":"disconnected","from_mono_ns":1000000000}]}""",
+            ).joinToString("") { it + "\n" },
+        )
+        assertEquals("3.0", RawReader(file).header()?.schema)
+        assertEquals(Dropouts.NONE, dropoutsIn(file))
     }
 
     @Test
@@ -383,9 +389,10 @@ class DropoutsTest {
         val tracker = DropoutTracker()
         tracker.startFrom(DropoutState(count = 2, delivered = setOf(RawStreams.HR, RawStreams.ECG), out = setOf(RawStreams.HR, RawStreams.ECG)))
         assertFalse(tracker.accept(event(5, RawEvents.STREAM_ERROR, RawStreams.ECG)))
-        tracker.accept(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 10))
-        tracker.accept(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 2, toMonoNs = 11))
+        tracker.accept(hrAt(10))
+        tracker.accept(ecgAt(11))
         assertEquals(2, tracker.state.count)
+        assertEquals(emptySet<String>(), tracker.state.out)
         tracker.accept(event(20, RawEvents.DISCONNECTED))
         assertEquals(3, tracker.state.count)
     }

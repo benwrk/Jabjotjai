@@ -1,9 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.RawEvents
-import com.benwrk.jabjotjai.raw.RawStreams
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -71,12 +69,5 @@ class CaptureTimelineTest {
         assertEquals(CaptureTimeline.Mark(10 * s, 100), timeline.markAtOrBefore(10 * s))
         assertEquals(CaptureStateAt.INITIAL, timeline.stateAt(10 * s - 1))
         assertEquals(1, timeline.stateAt(10 * s).dropoutCount)
-    }
-
-    @Test
-    fun aDropoutIsPlacedAtItsEndOnceClosedAndAtItsStartWhileOpen() {
-        val open = DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 3 * s)
-        assertEquals(3 * s, open.timeMonoNs())
-        assertEquals(7 * s, open.copy(toMonoNs = 7 * s).timeMonoNs())
     }
 }

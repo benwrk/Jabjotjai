@@ -42,10 +42,10 @@ object RawDecoders {
      * The decoder for lines of a file written in [schema], yielding records in the current model,
      * or null if this build cannot read that major. Any minor of a known major is accepted, since
      * minor versions only add fields and record types, which a decoder skips or reports as
-     * [RawLine.Unknown].
+     * [RawLine.Unknown]. A record of a type the current schema no longer has is [RawLine.Retired].
      */
-    fun forSchema(schema: RawSchema): ((String) -> RawLine)? = decodingOf(schema.major)?.let { (types, upgrade) ->
-        { line: String -> RawCodec.decode(line, types, upgrade) }
+    fun forSchema(schema: RawSchema): ((String) -> RawLine)? = decodingOf(schema.major)?.let { decoding ->
+        { line: String -> RawCodec.decode(line, decoding.types, decoding.retired, decoding.upgrade) }
     }
 
     /**
@@ -53,16 +53,23 @@ object RawDecoders {
      * decoded, or null if this build cannot read that major: what [forSchema]'s decoder does to each
      * line, for a test that compares a stored line with the record read from it.
      */
-    internal fun upgradeFor(schema: RawSchema): ((JsonObject) -> JsonObject)? = decodingOf(schema.major)?.second
+    internal fun upgradeFor(schema: RawSchema): ((JsonObject) -> JsonObject)? = decodingOf(schema.major)?.upgrade
 
     /**
-     * Every major this build reads, each with its own record types and the upgrade of its records into
-     * the current model. A major's upgrade renames into the next major and then upgrades on from there.
+     * How one major is read: its own record types, those of them the current model has no place for, and
+     * the upgrade of the rest into the current model.
      */
-    private fun decodingOf(major: Int): Pair<Set<String>, (JsonObject) -> JsonObject>? = when (major) {
-        1 -> Schema1.TYPES to { record -> Schema2.upgrade(Schema1.upgrade(record)) }
-        2 -> Schema2.TYPES to Schema2::upgrade
-        3 -> RawCodec.knownTypes to { record -> record }
+    private class Decoding(val types: Set<String>, val retired: Set<String>, val upgrade: (JsonObject) -> JsonObject)
+
+    /**
+     * Every major this build reads. A major's upgrade renames into the next major and then upgrades on
+     * from there. A type is retired by the line's own name for it, before it is upgraded.
+     */
+    private fun decodingOf(major: Int): Decoding? = when (major) {
+        1 -> Decoding(Schema1.TYPES, setOf(Schema2.GAP)) { record -> Schema3.upgrade(Schema2.upgrade(Schema1.upgrade(record))) }
+        2 -> Decoding(Schema2.TYPES, setOf(Schema2.GAP)) { record -> Schema3.upgrade(Schema2.upgrade(record)) }
+        3 -> Decoding(Schema3.TYPES, setOf(Schema3.DROPOUT), Schema3::upgrade)
+        4 -> Decoding(RawCodec.knownTypes, emptySet()) { record -> record }
         else -> null
     }
 

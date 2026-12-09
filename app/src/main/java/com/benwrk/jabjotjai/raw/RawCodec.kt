@@ -12,6 +12,14 @@ sealed interface RawLine {
     /** Valid JSON whose `type` this build does not know, as a newer schema minor may write. */
     data class Unknown(val type: String) : RawLine
 
+    /**
+     * A record of a type the line's own schema had and the current one has not, whose meaning readers
+     * now find from the file's other lines, so that none reads it: the `dropout` record of schema 3.0,
+     * `gap` before it, whose dropouts [DropoutTracker] finds from the events and frames (decision
+     * `0127`). Passed over, as a type this build does not know is, and not a damaged line.
+     */
+    data class Retired(val type: String) : RawLine
+
     /** Not a valid record of any known type. */
     data class Malformed(val text: String, val error: String) : RawLine
 }
@@ -21,7 +29,7 @@ object RawCodec {
 
     private val json = Json {
         classDiscriminator = "type"
-        // An empty list such as `open_dropouts` is written as [] rather than left out.
+        // A field with a default, such as an ending note's `type` and `schema`, is written rather than left out.
         encodeDefaults = true
         // A field that does not apply is left out rather than written as null.
         explicitNulls = false
@@ -30,21 +38,22 @@ object RawCodec {
     }
 
     /** The `type` values of this schema, one per [RawRecord] subtype. */
-    val knownTypes: Set<String> = setOf("header", "event", "ecg", "acc", "hr", "dropout", "end")
+    val knownTypes: Set<String> = setOf("header", "event", "ecg", "acc", "hr", "end")
 
     /** One line of JSON, without the trailing newline. */
     fun encode(record: RawRecord): String = json.encodeToString(RawRecord.serializer(), record)
 
     /** Decodes one line of the current schema, without its trailing newline. */
-    fun decode(line: String): RawLine = decode(line, knownTypes) { it }
+    fun decode(line: String): RawLine = decode(line, knownTypes, retired = emptySet()) { it }
 
     /**
      * Decodes one line, without its trailing newline, of a schema whose record types are [types],
      * after [upgrade] has turned a record of an older schema into the current one (decision `0006`).
      * A type is known or not by the line's own schema, before it is upgraded: a type an older schema
-     * did not have is one it would have skipped, even if a later schema gave a type that name.
+     * did not have is one it would have skipped, even if a later schema gave a type that name. A line
+     * of one of [retired], types of that schema the current one has not, is [RawLine.Retired].
      */
-    internal fun decode(line: String, types: Set<String>, upgrade: (JsonObject) -> JsonObject): RawLine {
+    internal fun decode(line: String, types: Set<String>, retired: Set<String>, upgrade: (JsonObject) -> JsonObject): RawLine {
         val element = try {
             json.parseToJsonElement(line)
         } catch (e: SerializationException) {
@@ -55,6 +64,7 @@ object RawCodec {
             ?.content
             ?: return RawLine.Malformed(line, "not an object with a string \"type\" field")
         if (type !in types) return RawLine.Unknown(type)
+        if (type in retired) return RawLine.Retired(type)
         return try {
             RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), upgrade(element)))
         } catch (e: IllegalArgumentException) {
@@ -69,7 +79,7 @@ object RawCodec {
 
     /**
      * Reads an ending note's line, of whichever schema wrote it, or returns null if it is not one.
-     * Schema 3.0 changed nothing in the note, so only a 1.x note is renamed.
+     * Schemas 3.0 and 4.0 changed nothing in the note, so only a 1.x note is renamed.
      */
     fun decodeEnding(line: String): EndingNote? = try {
         val note = json.parseToJsonElement(line) as? JsonObject ?: throw SerializationException("not an object")

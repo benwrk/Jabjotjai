@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -12,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
+import com.benwrk.jabjotjai.raw.streamDropoutsIn
 import com.polar.sdk.api.PolarBleApi.PolarBleSdkFeature
 import com.polar.sdk.api.PolarBleApi.PolarDeviceDataType
 import com.polar.sdk.api.PolarBleApiCallback
@@ -357,22 +357,17 @@ class PolarH10LinkTest {
 
         val written = written(linked.file)
         val ofEcg = written.filter {
-            it is EcgRecord || it is DropoutRecord || (it as? EventRecord)?.stream == RawStreams.ECG ||
-                (it as? EventRecord)?.event == RawEvents.DISCONNECTED
+            it is EcgRecord || (it as? EventRecord)?.stream == RawStreams.ECG || (it as? EventRecord)?.event == RawEvents.DISCONNECTED
         }
         assertEquals(
-            listOf("settings", "stream_started", "ecg [1]", "stream_error", "disconnected", "settings", "stream_started", "dropout 1 to 7", "ecg [7]"),
-            ofEcg.map {
-                when (it) {
-                    is EcgRecord -> "ecg ${it.tNs}"
-                    is DropoutRecord -> "dropout ${it.fromTNs} to ${it.toTNs}"
-                    else -> (it as EventRecord).event
-                }
-            },
+            listOf("settings", "stream_started", "ecg [1]", "stream_error", "disconnected", "settings", "stream_started", "ecg [7]"),
+            ofEcg.map { if (it is EcgRecord) "ecg ${it.tNs}" else (it as EventRecord).event },
         )
         val message = ofEcg.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }.message.orEmpty()
         assertTrue("the file does not say why: $message", "Stop command from device" in message)
-        assertEquals(RawEvents.STREAM_ERROR, ofEcg.filterIsInstance<DropoutRecord>().single().reason)
+        // Its dropout, found from those lines, is the stream error's, from its last sample before to its first after.
+        val ecgDropout = streamDropoutsIn(written.asSequence()).ended.single { it.stream == RawStreams.ECG }
+        assertEquals(Triple(RawEvents.STREAM_ERROR, 1L, 7L), Triple(ecgDropout.reason, ecgDropout.fromTNs, ecgDropout.toTNs))
         assertEquals(
             "the heart rate, ended by the disconnection, is not recorded as failing",
             listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_STARTED),

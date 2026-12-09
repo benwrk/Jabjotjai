@@ -2,8 +2,8 @@ package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
@@ -498,10 +498,14 @@ class RecordingPlayerTest {
      */
     @Test
     fun theDropoutCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
-        fun gapEndingAt(second: Long): RawRecord =
-            DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
-        write(header("a", startS = 100), receivedOfEveryStream(101L..120) + gapEndingAt(120) + gapEndingAt(140) + receivedOfEveryStream(141L..160))
-        write(header("b", startS = 200, continues = "a"), receivedOfEveryStream(201L..210) + gapEndingAt(210) + receivedOfEveryStream(211L..260))
+        // ECG fails half a second after its frame of [second], and its next frame, a second after, brings it back.
+        fun ecgFailsAfter(second: Long): RawRecord =
+            EventRecord(0, second * s + s / 2, RawEvents.STREAM_ERROR, stream = RawStreams.ECG, message = "x")
+        write(
+            header("a", startS = 100),
+            receivedOfEveryStream(101L..119) + ecgFailsAfter(119) + receivedOfEveryStream(120L..139) + ecgFailsAfter(139) + receivedOfEveryStream(140L..160),
+        )
+        write(header("b", startS = 200, continues = "a"), receivedOfEveryStream(201L..209) + ecgFailsAfter(209) + receivedOfEveryStream(210L..260))
         val recording = finishedRecording()
         val player = player(nowS = 5_000) { recording }
 

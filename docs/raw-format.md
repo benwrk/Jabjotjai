@@ -99,6 +99,14 @@ version's meaning.
   number. The app's readers (`FrameHoles` in the `raw` package) learn the period from the stream's first
   frame in the segment, stamped at the rate it was started with, and count holes within 2 s of one
   another, in either stream, or whose frames after them came within 2 s of each other, as one dropout.
+- **Every dropout is found from the events and frames, in every schema; the app reads no `dropout`
+  record** (decision `0127`). The `dropout` records of schema 3.0, `gap` before it, and the `end`
+  record's `open_dropouts`, `open_gaps` before 3.0, say what the events and frames before them say, by
+  the rules in "Schema 4.0" below: in the 203 segments kept outside the repository on 2026-12-09
+  (schemas 1.0 to 2.1) and in the reference recordings, every record and every open one was found, in
+  every field and in the same order, and nothing was found that had no record. A reader of the records
+  finds the same dropouts in those files, but for one whose opening event is damaged, which only its
+  record would keep, and none in a 4.0 file.
 - **A frame's `wall_ms` and `mono_ns` are when the app was handed it, and up to app 0.8.0 may be
   later than that.** From app 0.9.0, `ecg`, `acc` and `hr` frames are stamped as the SDK hands each
   over, on a thread that does nothing else. Their time in the sensor, on the radio and in the SDK
@@ -126,11 +134,12 @@ version's meaning.
   `on`, 3 to 39 ms after the header (read 2026-12-05). Each later `ble_power` is a switch. The fake
   sensor of the instrumented tests stands in for the SDK and does not answer so: in the 3.0
   reference recording, which the app wrote with it on an emulator, the first `ble_power` is a switch.
-- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `dropout`
-  (`gap` before schema 3.0) is opened only for a stream that has delivered a frame in that segment,
-  so the wait while a segment connects to the sensor has no `dropout` record and no entry in
-  `open_dropouts` (`open_gaps` before 3.0), and neither has the whole of a segment whose sensor never
-  sent anything: the file holds only the connection's events there.
+- **Nothing marks the time from a segment's header to its first frame as not recorded.** A dropout of
+  the connection or of a stream is one only of a stream that has delivered a frame in that segment
+  ("Schema 4.0"), so the wait while a segment connects to the sensor is none, and up to 3.0 has no
+  `dropout` record and no entry in `open_dropouts` (`gap` and `open_gaps` before 3.0), and neither is
+  the whole of a segment whose sensor never sent anything: the file holds only the connection's events
+  there.
   In the reference recordings made with an H10 and kept from their start, the first frame, a heart
   rate each time, came 4.7 to 6.8 s after the header (read 2026-12-05). The app counts a stream's
   wait from the header to its first frame, or to the segment's end, as a dropout of that stream once
@@ -413,3 +422,68 @@ file, or an `open_dropouts` in its `end`, is one that schema did not have and is
 other unknown type or field, and so is a `gap` line, or an `open_gaps`, in a 3.0 file.
 
 The ending note is as in 2.0; a 3.0 app writes it with `schema` `"3.0"`.
+
+## Schema 4.0
+
+First written by app 0.13.0, by builds after those that wrote 3.0, so a 3.0 and a 4.0 file can name the
+same version; the header's `schema` tells them apart. Everything in 3.0, less the `dropout` record and
+the `end` record's `open_dropouts` (decision `0127`). Capture writes no record of a dropout: the
+`disconnected` and `stream_error` events and the frames, written exactly as before, say where every
+dropout was, and every reader finds the dropouts from them by the rules below, in a file of any schema.
+A 3.0 reader counts dropouts from the records, so it would read a 4.0 file as having none; hence a major
+version.
+
+An `end` record of 4.0 holds `wall_ms`, `mono_ns` and `reason` only:
+
+```
+{"type":"end","wall_ms":3,"mono_ns":4,"reason":"user_stop"}
+```
+
+### Finding the dropouts
+
+Read the segment's lines in order from its header. Of each stream, `ecg`, `acc` and `hr`:
+
+- **It has delivered** once a frame of it has been read since the header.
+- **A `disconnected` event takes out every stream that has delivered and is not out**, each in a
+  dropout of its own whose `reason` is `disconnected`. **A `stream_error` event takes out its own
+  `stream`** if that has delivered and is not out, `reason` `stream_error`. A stream that has not
+  delivered is not taken out, and one already out stays in the dropout it is in, with its reason.
+- **A dropout begins at the stream's last frame before it**: `from_mono_ns`, that frame's `mono_ns`,
+  and `from_t_ns`, its last `t_ns`, none for `hr`.
+- **The stream's next frame brings it back**: `to_mono_ns`, that frame's `mono_ns`, and `to_t_ns`, its
+  first `t_ns` as the SDK stamped it, none for `hr`.
+- **A stream out at the segment's last line leaves the segment inside its dropout**, which has no `to_`
+  side.
+
+These are the fields, and the order, of the records up to 3.0: a 3.0 build wrote each stream's
+`dropout` just before the frame that brought it back, so in the order the streams came back, and
+listed in `open_dropouts` those still out at its `end`, in the order they went out. A `stream_silent`
+starts no dropout (schema 2.1): only the `stream_error` that a silence taken for missing can end in
+does (decision `0080`).
+
+**Whole frames lost while connected** are a dropout too (decision `0126`), found from the frame after
+them as the notes for a reader above say, by `FrameHoles` in the app: a frame of `ecg` or `acc` whose
+step between samples is at least 1.5 times its stream's sample period follows a hole, the period learned
+from the stream's first frame in the segment and again from any frame whose step is under two thirds of
+it.
+
+How the app counts them (`DropoutTracker`, decisions `0064`, `0078` and `0126`), which is not part of
+the format:
+
+- streams out together are one dropout, from the first out to the last back;
+- a stream that has not delivered a minute after the header is out from the header until its first
+  frame, a dropout like any other;
+- a hole while a stream is out is part of the dropout going on, and so is the hole before the frame
+  that brings a stream back, which the SDK can spread back over the dropout;
+- holes in either waveform stream within 2 s of one another on the sensor's clock, or whose frames
+  after them came within 2 s of each other, are one dropout, placed on the device's clock from the
+  receive time of the frame before the first hole;
+- no dropout starts before the one before it ended.
+
+A 1.x, 2.x or 3.0 file keeps its schema and every line it holds. A 4.0 reader passes over its
+`dropout` lines (`gap` before 3.0) as retired, neither a type it does not know nor a damaged line, and
+over its `end`'s `open_dropouts` (`open_gaps`), and finds its dropouts by the rules above. A record type
+is known by the names of the file's own schema: a `dropout` or `gap` line in a 4.0 file is of a type 4.0
+does not know, and is skipped as any other.
+
+The ending note is as in 2.0; a 4.0 app writes it with `schema` `"4.0"`.

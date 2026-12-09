@@ -1,74 +1,66 @@
 package com.benwrk.jabjotjai.raw
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The dropouts a segment's events and frames say, closed in the order their streams resumed, and those open at its last line. */
-internal data class DerivedDropouts(val closed: List<DropoutRecord>, val open: List<DropoutRecord>)
-
 /**
- * The dropouts of a segment worked out from its events and frames alone, its `dropout` (`gap`) records
- * and its `end` record's open ones passed over: the rule capture writes them by (`SegmentCapture`), a
- * `disconnected` event opening one for every stream that has delivered a frame in the segment, in the
- * order they first did, and a `stream_error` one for its stream if that has, unless one is open; the
- * stream's next frame closing it, from the receive time and last sample of its frame before to the
- * receive time and first sample of that frame. Whether capture need go on writing the records is open
- * (decision `0126`); this is the evidence, not something the app uses.
+ * The dropouts the app finds from a segment's events and frames ([streamDropoutsIn], [DropoutTracker])
+ * are the ones capture wrote as `dropout` records, `gap` before schema 3.0, until 4.0 stopped writing
+ * them (decision `0127`), every field and in the same order, and those an `end` record listed as open.
  */
-internal fun derivedDropouts(records: Sequence<RawRecord>): DerivedDropouts {
-    val lastFrames = LinkedHashMap<String, Pair<Long, Long?>>()
-    val open = LinkedHashMap<String, DropoutRecord>()
-    val closed = mutableListOf<DropoutRecord>()
-    fun open(stream: String, reason: String) {
-        if (stream in open) return
-        val (monoNs, tNs) = lastFrames[stream] ?: return
-        open[stream] = DropoutRecord(stream = stream, reason = reason, fromMonoNs = monoNs, fromTNs = tNs)
-    }
-    fun frame(stream: String, monoNs: Long, firstTNs: Long?, lastTNs: Long?) {
-        open.remove(stream)?.let { closed += it.copy(toMonoNs = monoNs, toTNs = firstTNs) }
-        lastFrames[stream] = monoNs to lastTNs
-    }
-    for (record in records) {
-        when (record) {
-            is EventRecord -> when (record.event) {
-                RawEvents.DISCONNECTED -> lastFrames.keys.toList().forEach { open(it, RawEvents.DISCONNECTED) }
-                RawEvents.STREAM_ERROR -> record.stream?.let { open(it, RawEvents.STREAM_ERROR) }
-            }
-            is EcgRecord -> frame(RawStreams.ECG, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull())
-            is AccRecord -> frame(RawStreams.ACC, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull())
-            is HrRecord -> frame(RawStreams.HR, record.monoNs, null, null)
-            else -> Unit
-        }
-    }
-    return DerivedDropouts(closed, open.values.toList())
-}
-
 class DerivedDropoutsTest {
 
     private val root = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
 
+    /** A `dropout` or `gap` record's fields, or one of an `end`'s open ones, read from the line's own text, as no reader reads them. */
+    private fun JsonObject.asDropout() = StreamDropout(
+        stream = getValue("stream").jsonPrimitive.content,
+        reason = getValue("reason").jsonPrimitive.content,
+        fromMonoNs = getValue("from_mono_ns").jsonPrimitive.long,
+        toMonoNs = get("to_mono_ns")?.jsonPrimitive?.longOrNull,
+        fromTNs = get("from_t_ns")?.jsonPrimitive?.longOrNull,
+        toTNs = get("to_t_ns")?.jsonPrimitive?.longOrNull,
+    )
+
+    /** The dropouts [file] holds as records, and those its `end` lists as open; null for a file with no `end`. */
+    private fun written(file: File): Pair<List<StreamDropout>, List<StreamDropout>?> {
+        val objects = file.readLines().filter { it.isNotEmpty() }.map { Json.parseToJsonElement(it).jsonObject }
+        val records = objects.filter { it.getValue("type").jsonPrimitive.content in setOf("dropout", "gap") }.map { it.asDropout() }
+        val end = objects.last().takeIf { it.getValue("type").jsonPrimitive.content == "end" }
+        val open = end?.let { (it["open_dropouts"] ?: it["open_gaps"])?.jsonArray?.map { item -> item.jsonObject.asDropout() } ?: emptyList() }
+        return records to open
+    }
+
     /**
-     * In every reference recording, 3.0's written by app 0.13 on an emulator among them, the dropout
-     * records and an `end` record's open ones are what the events and frames say, every field and in
-     * the same order. Over the 203 segments kept outside the repository, schemas 1.0 to 2.1, the same
-     * held for all 45 records, written by apps 0.7.0 to 0.12.0, and the open ones of all 84 `end`
-     * records (decision `0126`, Open).
+     * In every reference recording, 3.0's written by app 0.13 on an emulator among them, the dropouts
+     * found are what its records and its `end` record's open ones say, every field and in the same
+     * order. Over the 203 segments kept outside the repository, schemas 1.0 to 2.1, the same held for all
+     * 45 records, written by apps 0.7.0 to 0.12.0, and the open ones of all 84 `end` records (decision
+     * `0126`, Open). A 4.0 file holds neither; the instrumented `RecordingWithFakeSensorTest` checks the
+     * dropouts found in one the app writes against what a 3.0 build wrote.
      */
     @Test
-    fun theDropoutRecordsOfEveryReferenceRecordingAreWhatItsEventsAndFramesSay() {
+    fun theDropoutsFoundInEveryReferenceRecordingAreTheRecordsItHolds() {
         var compared = 0
         var openCompared = 0
         for (file in root.walk().filter { it.name.endsWith(".jsonl") }.sortedBy { it.path }) {
-            val records = RawReader(file).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
-            val derived = derivedDropouts(records.asSequence())
-            val written = records.filterIsInstance<DropoutRecord>()
-            assertEquals(file.path, written, derived.closed)
-            compared += written.size
-            (records.last() as? EndRecord)?.let { end ->
-                assertEquals(file.path, end.openDropouts, derived.open)
-                openCompared += end.openDropouts.size
+            val records = RawReader(file).lines().use { lines -> lines.asSequence().mapNotNull { (it.decoded as? RawLine.Record)?.record }.toList() }
+            val found = streamDropoutsIn(records.asSequence())
+            val (writtenRecords, writtenOpen) = written(file)
+            assertEquals(file.path, writtenRecords, found.ended)
+            compared += writtenRecords.size
+            writtenOpen?.let {
+                assertEquals(file.path, it, found.open)
+                openCompared += it.size
             }
         }
         // Not vacuous: the three of 2.1, of 3.0 and of 1.2's part of 20261128T121407Z-ea1f, and the three
@@ -77,10 +69,10 @@ class DerivedDropoutsTest {
         assertEquals(6, openCompared)
     }
 
-    /** A rule that differed from capture's would not pass: a `stream_error` opening every stream's, as a disconnection does. */
+    /** A rule that differed from capture's would not pass: a `stream_error` taking out every stream, as a disconnection does. */
     @Test
-    fun aStreamErrorOpensOnlyItsOwnStreamsDropout() {
-        val derived = derivedDropouts(
+    fun aStreamErrorTakesOutOnlyItsOwnStream() {
+        val found = streamDropoutsIn(
             sequenceOf(
                 Samples.hr.copy(monoNs = 1),
                 Samples.ecg.copy(monoNs = 2),
@@ -91,9 +83,9 @@ class DerivedDropoutsTest {
         )
         val ecg = Samples.ecg.tNs
         assertEquals(
-            listOf(DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2, toMonoNs = 5, fromTNs = ecg.last(), toTNs = ecg.first())),
-            derived.closed,
+            listOf(StreamDropout(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2, toMonoNs = 5, fromTNs = ecg.last(), toTNs = ecg.first())),
+            found.ended,
         )
-        assertTrue(derived.open.isEmpty())
+        assertTrue(found.open.isEmpty())
     }
 }

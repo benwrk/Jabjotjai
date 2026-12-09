@@ -1,10 +1,12 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.StreamDropout
 import com.benwrk.jabjotjai.raw.frameStampsOf
 
 /**
@@ -15,7 +17,7 @@ import com.benwrk.jabjotjai.raw.frameStampsOf
  * [readEarlierTrends] and [readRecordingTrends] map every other, so rewinding into any segment finds
  * the same places and the same state, and the timeline marks the same dropouts.
  *
- * Where the dropouts are is what [com.benwrk.jabjotjai.raw.DropoutTracker] counts, so the
+ * Where the dropouts are is what [com.benwrk.jabjotjai.raw.DropoutTracker] finds and counts, so the
  * timeline draws the dropouts the count counts and the time they lost (decisions `0064` and `0078`):
  * each that has ended where the tracker places it, and the one going on, or a wait for a stream's
  * first frame long enough to be one, as far as the timeline is drawn. An `end` record ends the one
@@ -24,20 +26,28 @@ import com.benwrk.jabjotjai.raw.frameStampsOf
  * A line's time is its record's ([timeMonoNs]) if it was decoded, and otherwise the `mono_ns` its
  * text holds ([RawReader.Line.monoNs]). The two agree on every line [com.benwrk.jabjotjai.raw.RawCodec]
  * writes (`RecordTypeTest`), so a reader that passes over waveform frames undecoded maps a file as
- * one that decodes every line does. A dropout's line has no `mono_ns` and is placed at the dropout's
- * end, so it is a place to start reading from like any other, and a reader starting there reads it
- * again rather than missing it.
+ * one that decodes every line does. An older schema's `dropout` or `gap` line, which no reader reads
+ * ([RawLine.Retired]), holds no `mono_ns` and is not a place.
  *
  * @param shiftNs added to every time, placing an earlier segment on the clock it is read on (see
  *   [clockShiftNs])
  * @param stepNs how far apart places are kept (see [CaptureTimeline])
+ * @param onStreamBack told of each stream's dropout as the stream comes back, its times as the file has
+ *   them, not moved by [shiftNs]
  */
-class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimeline.STEP_NS) {
+class SegmentIndex(
+    private val shiftNs: Long = 0L,
+    stepNs: Long = CaptureTimeline.STEP_NS,
+    onStreamBack: (StreamDropout) -> Unit = {},
+) {
 
     /** The map, which a past reader may look things up in while lines are still being added. */
     val timeline = CaptureTimeline(stepNs)
 
-    private val captureState = CaptureStateTracker(onDropoutEnded = { fromNs, toNs -> timeline.addDropout(fromNs + shiftNs, toNs + shiftNs) })
+    private val captureState = CaptureStateTracker(
+        onDropoutEnded = { fromNs, toNs -> timeline.addDropout(fromNs + shiftNs, toNs + shiftNs) },
+        onStreamBack = onStreamBack,
+    )
 
     /** The state as of the last line noted: at the segment's end, its own dropouts among it. */
     val state: CaptureStateAt get() = captureState.state
@@ -77,15 +87,10 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     }
 
     /**
-     * This state with the segment's start moved by [ns], as a reader starting from it reads the
-     * segment's lines moved onto the clock it plays them on ([shiftedBy]), and waits for a first frame
-     * from there; and with the run of holes counted last placed on that clock too.
+     * This state with its dropouts' times moved by [ns], as a reader starting from it reads the segment's
+     * lines moved onto the clock it plays them on ([shiftedBy], [DropoutState.shiftedBy]).
      */
-    private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt {
-        if (ns == 0L) return this
-        val holes = dropouts.holes?.let { it.copy(offsetNs = it.offsetNs + ns, foundNs = it.foundNs + ns) }
-        return copy(dropouts = dropouts.copy(startNs = dropouts.startNs?.plus(ns), holes = holes))
-    }
+    private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt = if (ns == 0L) this else copy(dropouts = dropouts.shiftedBy(ns))
 
     private fun streamOf(type: RecordType?): String? = if (type == RecordType.HR) RawStreams.HR else waveformOf(type)
 }

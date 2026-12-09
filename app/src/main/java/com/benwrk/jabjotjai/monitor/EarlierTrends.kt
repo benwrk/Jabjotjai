@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -188,8 +187,9 @@ private fun readSegments(
     for ((file, header) in earlier) {
         if (!keepGoing()) return unfinished()
         val shift = clockShiftNs(header, clock)
-        // Mapped by the same indexer as the running segment, so rewinding finds the same places.
-        val index = SegmentIndex(shift)
+        // Mapped by the same indexer as the running segment, so rewinding finds the same places; its
+        // heart-rate dropouts, which it finds, break the history before the frame that ends each is read.
+        val index = SegmentIndex(shift, onStreamBack = { dropout -> model.acceptEarlierDropout(dropout, shift) })
         // Whether the file's header was read, so its lines could be decoded, and whether every line was.
         var headerRead = false
         var readWhole = true
@@ -287,7 +287,6 @@ internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
         is EcgRecord -> copy(monoNs = monoNs + ns)
         is AccRecord -> copy(monoNs = monoNs + ns)
         is HrRecord -> copy(monoNs = monoNs + ns)
-        is DropoutRecord -> copy(fromMonoNs = fromMonoNs + ns, toMonoNs = toMonoNs?.plus(ns))
         is EndRecord -> copy(monoNs = monoNs + ns)
     }
 }

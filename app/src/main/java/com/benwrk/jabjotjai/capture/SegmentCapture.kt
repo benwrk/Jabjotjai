@@ -1,7 +1,6 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -19,20 +18,15 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Turns what happens during one run into raw records, including the dropout bookkeeping: when the
- * connection drops or a stream fails, each stream that had been delivering gets an open dropout, and
- * the dropout record is written, with both ends, just before that stream's next frame. And a started
- * stream that delivers nothing for [SILENCE_NS] while connected is written as silent when that runs
- * out, and as heard again just before its next frame (decision `0028`).
+ * Turns what happens during one run into raw records. A started stream that delivers nothing for
+ * [SILENCE_NS] while connected is written as silent when that runs out, and as heard again just before
+ * its next frame (decision `0028`). A dropout gets no record of its own: the disconnection or the
+ * stream's failure is written as an event, and its next frame as a frame, from which every reader
+ * finds it ([com.benwrk.jabjotjai.raw.DropoutTracker], decision `0127`).
  *
  * Not thread-safe: the owner calls it from one thread.
  */
 class SegmentCapture(private val writer: RawWriter) {
-
-    private data class LastFrame(val monoNs: Long, val tNs: Long?)
-
-    private val lastFrames = LinkedHashMap<String, LastFrame>()
-    private val openDropouts = LinkedHashMap<String, DropoutRecord>()
 
     /**
      * The streams being watched for silence, each started since the last disconnection and its own
@@ -68,38 +62,34 @@ class SegmentCapture(private val writer: RawWriter) {
         }
     }
 
-    /** Records the disconnect and opens a dropout for every stream that has delivered a frame. */
+    /** Records the disconnect, which takes every stream that has delivered a frame out in a dropout. */
     fun disconnected(event: EventRecord) {
         write(event)
-        for (stream in lastFrames.keys) openDropout(stream, RawEvents.DISCONNECTED)
-        // Its dropouts say what happened; each stream is watched again from its next start.
+        // Its dropout says what happened; each stream is watched again from its next start.
         heardSince.clear()
         silent.clear()
         failed.clear()
     }
 
-    /** Records the error and opens a dropout for its stream, unless that stream is already in one. */
+    /** Records the error, which takes its stream out in a dropout if it has delivered a frame and is not out already. */
     fun streamError(event: EventRecord) {
         write(event)
         event.stream?.let { stream ->
-            openDropout(stream, RawEvents.STREAM_ERROR)
             heardSince -= stream
             silent -= stream
             failed += stream
         }
     }
 
-    fun frame(record: EcgRecord) =
-        frame(RawStreams.ECG, record.wallMs, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
+    fun frame(record: EcgRecord) = frame(RawStreams.ECG, record.wallMs, record.monoNs, record)
 
-    fun frame(record: AccRecord) =
-        frame(RawStreams.ACC, record.wallMs, record.monoNs, record.tNs.firstOrNull(), record.tNs.lastOrNull(), record)
+    fun frame(record: AccRecord) = frame(RawStreams.ACC, record.wallMs, record.monoNs, record)
 
-    fun frame(record: HrRecord) = frame(RawStreams.HR, record.wallMs, record.monoNs, null, null, record)
+    fun frame(record: HrRecord) = frame(RawStreams.HR, record.wallMs, record.monoNs, record)
 
-    /** Writes the `end` record, listing the dropouts that never closed, and closes the file. */
+    /** Writes the `end` record and closes the file. */
     fun end(stamp: Stamp, reason: String) {
-        write(EndRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, reason = reason, openDropouts = openDropouts.values.toList()))
+        write(EndRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, reason = reason))
         ended = true
         writer.close()
     }
@@ -131,27 +121,15 @@ class SegmentCapture(private val writer: RawWriter) {
         }
     }
 
-    private fun frame(stream: String, wallMs: Long, monoNs: Long, firstTNs: Long?, lastTNs: Long?, record: RawRecord) {
-        // Forgotten only once written: if the write fails, `end` still lists the dropout as open, and
-        // the stream is still silent, rather than the stretch going unrecorded.
-        openDropouts[stream]?.let { dropout ->
-            write(dropout.copy(toMonoNs = monoNs, toTNs = firstTNs))
-            openDropouts.remove(stream)
-        }
+    private fun frame(stream: String, wallMs: Long, monoNs: Long, record: RawRecord) {
+        // Forgotten only once written: if the write fails, the stream is still silent, rather than
+        // its silence going unrecorded.
         if (stream in silent) {
             write(EventRecord(wallMs = wallMs, monoNs = monoNs, event = RawEvents.STREAM_HEARD, stream = stream))
             silent -= stream
         }
         write(record)
-        lastFrames[stream] = LastFrame(monoNs, lastTNs)
         if (stream in heardSince || failed.remove(stream)) heardSince[stream] = monoNs
-    }
-
-    /** A stream that never delivered has nothing to resume, so it gets no dropout. */
-    private fun openDropout(stream: String, reason: String) {
-        if (stream in openDropouts) return
-        val last = lastFrames[stream] ?: return
-        openDropouts[stream] = DropoutRecord(stream = stream, reason = reason, fromMonoNs = last.monoNs, fromTNs = last.tNs)
     }
 
     private fun write(record: RawRecord) {

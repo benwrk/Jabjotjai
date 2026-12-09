@@ -1,6 +1,5 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -8,7 +7,6 @@ import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawRecord
-import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.DropoutCounts
@@ -61,7 +59,6 @@ class EarlierDropoutsTest {
         second,
         hrAt(101),
         disconnectedAt(102),
-        DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
         hrAt(105),
         disconnectedAt(106),
         endAt(110),

@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "3.0"
+const val RAW_SCHEMA: String = "4.0"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -163,7 +163,7 @@ object RawEvents {
     const val BLE_POWER_OFF = "off"
 }
 
-/** The values of [EventRecord.stream] and [DropoutRecord.stream]. */
+/** The values of [EventRecord.stream] and [StreamDropout.stream]. */
 object RawStreams {
     const val ECG = "ecg"
     const val ACC = "acc"
@@ -228,37 +228,17 @@ data class HrRecord(
 ) : RawRecord
 
 /**
- * A dropout: a stretch in which a stream delivered nothing because something went wrong. It is
- * written when the stream resumes, so both ends are known. In [EndRecord.openDropouts] the `to`
- * fields are absent because the stream never resumed. Schemas 1.x and 2.x call it `gap`, and a
- * reader renames it as it reads them (decision `0079`).
+ * The last line of a raw file that was closed deliberately. Up to schema 3.0 it also listed the
+ * dropouts still open, `open_dropouts` (`open_gaps` before 3.0), which a reader passes over: the
+ * dropouts a segment ends inside are found from its events and frames ([DropoutTracker], decision
+ * `0127`).
  */
-@Serializable
-@SerialName("dropout")
-data class DropoutRecord(
-    /** One of [RawStreams]. */
-    val stream: String,
-    /** Why the stream stopped: [RawEvents.DISCONNECTED] or [RawEvents.STREAM_ERROR]. */
-    val reason: String,
-    /** Receive time of the last frame before the dropout. */
-    @SerialName("from_mono_ns") val fromMonoNs: Long,
-    /** Receive time of the first frame after the dropout. */
-    @SerialName("to_mono_ns") val toMonoNs: Long? = null,
-    /** Sensor time of the last sample before the dropout. Absent for streams without sensor time. */
-    @SerialName("from_t_ns") val fromTNs: Long? = null,
-    /** Sensor time of the first sample after the dropout. */
-    @SerialName("to_t_ns") val toTNs: Long? = null,
-) : RawRecord
-
-/** The last line of a raw file that was closed deliberately. */
 @Serializable
 @SerialName("end")
 data class EndRecord(
     @SerialName("wall_ms") val wallMs: Long,
     @SerialName("mono_ns") val monoNs: Long,
     val reason: String,
-    /** Dropouts still open when the file was closed; `open_gaps` in schemas 1.x and 2.x. */
-    @SerialName("open_dropouts") val openDropouts: List<DropoutRecord> = emptyList(),
 ) : RawRecord
 
 /**
