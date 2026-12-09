@@ -13,12 +13,50 @@ the owner chooses it.
 ## Replace the adopted debug key with a dedicated signing key
 
 The stable key is, for now, the development machine's debug key, with Android's default debug
-keystore passwords (decision `0010`). The operating system accepts an update signed with a
-different key only if it carries "a valid proof-of-rotation"
-(developer.android.com/google/play/app-updates, read 2026-11-27). Done when a dedicated key signs
-every build, the test phone's installed build has updated to it without an uninstall (seen on the
-device, with the date), CI's secrets and expected certificate digest name the new key, and a
-decision records it.
+keystore passwords (decision `0010`), and Google Play does not publish an app signed with a debug
+certificate. The operating system accepts an update signed with a different key only if it carries
+"a valid proof-of-rotation" (developer.android.com/google/play/app-updates, read 2026-11-27). Tried
+with throwaway keys on Android 13, 14 and 17 emulators on 2026-12-09, the move kept every byte of the
+app's data: `docs/observations/moving-to-a-new-signing-key-on-emulators.md`. Decision `0125`, proposed,
+says how to make it for good; the switch waits on it being accepted, and on its Open question of where
+the second signing runs.
+
+The switch, once it is. Steps 1 and 2 are the owner's, with the real keys, on the development machine:
+
+1. **Make the new key**, outside the Android user home: `keytool -genkeypair -keystore <new>.p12
+   -storetype PKCS12 -alias <alias> -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=<name>"`,
+   with a strong password. Back up the keystore and its password as the entry above says, and note its
+   certificate's SHA-256 from `keytool -list -v`. Keep the old keystore and its backup too: it is
+   needed to make the lineage again.
+2. **Make the lineage from the old key**, the keystore the four signing properties name today:
+   `apksigner rotate --out jabjotjai.lineage --old-signer --ks <old keystore> --ks-key-alias <old alias>
+   --new-signer --ks <new>.p12 --ks-key-alias <alias>`. Without `--ks-pass`, `apksigner` asks for each
+   password, which keeps them out of the shell's history. Never add `--set-rollback true`.
+   `apksigner lineage --in jabjotjai.lineage --print-certs` must list
+   `325a1e6688323ec147ea2eeb2dcd2c44d900b1e4301d2c996735863fcb5b4799` first, its installed data
+   capability true and its rollback capability false, then the new key's digest.
+3. **The build**: commit the lineage; point the four properties at the new keystore, in the Gradle
+   user home's `gradle.properties` and in CI's secrets; and sign every APK again after Gradle packages
+   it, with `apksigner sign --ks <new>.p12 --ks-key-alias <alias> --lineage jabjotjai.lineage
+   --v1-signing-enabled false --v2-signing-enabled false --v4-signing-enabled false <apk>`, the form
+   tried. Gradle cannot do this itself: the Android Gradle plugin 9.5.3 has no setting for a lineage.
+   Whether that runs as a task in the build or as a step after it is decision `0125`'s Open question.
+4. **CI**: replace the four secrets with the new keystore (base64), its password, alias and key
+   password; set `SIGNING_CERT_SHA256` to the new digest; add a check that every APK master and a tag
+   keep carries the lineage (`apksigner lineage --in <apk> --print-certs` names the old digest, then
+   the new one), read against build-tools 37's wording; and change the release notes' line on the key.
+   A pull request's APKs, signed with a key made for the run, get no lineage: `apksigner` takes only
+   signers the lineage names.
+5. **Before the first release with it**: on an emulator, install its APK over the last release signed
+   by the old key, with a recording in it, and compare the recording's SHA-256 and `dumpsys package
+   com.benwrk.jabjotjai`'s `past signatures`, as the observation did.
+6. **The test phone**: `adb install -r` the first APK with the lineage over the installed build, then
+   check that `dumpsys package com.benwrk.jabjotjai` shows the new signer with the old one in
+   `past signatures`, and that every recording is still listed.
+
+Done when a dedicated key signs every build, carrying the lineage, the test phone's installed build has
+updated to it without an uninstall (seen on the device, with the date), CI's secrets and expected
+certificate digest name the new key and CI checks the lineage, and decision `0125` is accepted.
 
 ## See CI build a pull request with a key made for its run, on GitHub
 
