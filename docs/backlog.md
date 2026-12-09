@@ -291,7 +291,27 @@ own, with a summary of its own, which by the source read is not grouped again, t
 16 groups a group of one notice and its summary (`notification_force_group_singletons`, on in that
 image) was not read; or leave it to QPR1.
 
+Seen again on the high-importance channel of decision `0123` (its Evidence): the notice that a recording
+may have stopped, posted while the notice of no skin contact showed, logged beep 0 with mute reason
+2048.
+
 Done when one is chosen and a second notice is heard on the API 36 image.
+
+## Pick the notices' chime and see the notices pop up on the test phone
+
+Decision `0123`, proposed, moves the app's notices to a new channel, `notices`, of high importance with
+a chime of the app's own, so that they pop up while the screen is on and are told apart by ear
+(`docs/spec.md` 0.13 item 96). It is built on the branch `worktree-agent-a44b37591d4b5c850` and was
+seen on emulators of API 33 to 37: heard with the chime, popping up while the screen was on, not with
+it off, and held back by Do Not Disturb. Three chimes were synthesized for it; the first is in
+`app/src/main/res/raw/notice.ogg`, and another is put in by replacing that file under the same name.
+
+Still to see on the test phone: a notice popping up, unlocked and on the lock screen, and its chime,
+with the screen off and with Do Not Disturb on; and how One UI's own pop-up style and its grouping with
+the recording's notification treat it.
+
+Done when the chime is chosen, the notices have been seen and heard on the test phone, and `0123` says
+Accepted.
 
 ## Walk the user through exempting the app from battery management
 
