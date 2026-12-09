@@ -929,7 +929,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     which leaves the app. The locked monitor takes no back gesture, and while selecting, Back only
     ends the selection. A question a screen asked closes with it. Where the device is set to remove
     animations, screens change at once and still follow the finger. Main comes back where it was
-    scrolled to. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+    scrolled to. Seen on an emulator (API 37) on 2026-12-05; not on a device. (From Main, Back moves
+    the app to the back only where the home screen opened it, by its icon, and was the last to bring
+    it to the front, by the icon or Recents; otherwise, as when a notice opened it or brought it back,
+    Back closes the screen, which the next opening builds afresh, a recording running on. That is the
+    operating system's own Back from Android 14 on, kept so that the gesture still shows the home
+    screen (decision `0121`). Seen on emulators, API 36 and 37, on 2026-12-09; not on a device.)
 30. **The app shows the licences of the software it includes**: "Third-party licences", at the end
     of the display settings, opens the notices each release carries. They are packaged into the app
     from the same file, so the two cannot differ (decision `0015`). Seen on an emulator (API 37) on
@@ -1295,8 +1300,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     there and nothing recording. The tap is let go once it has been acted on, so an activity recreated
     meanwhile, as when the device is turned, acts on it instead. Seen in tests on an API 37 emulator
     with the fake sensor; not yet on the test phone. (A tap the app is closed on before acting, as by
-    Back on Main, which closes the app, goes with it, where the app opened again later resumed the
-    recording with no new tap.)
+    Back on Main, which closes the app the notice opened (decision `0121`), goes with it, where the app
+    opened again later resumed the recording with no new tap.)
 84. **A waveform's gain goes up in steps of about √2** (decision `0117`), in place of 0.1 item 2's
     steps, which doubled: ECG ×0.25, ×0.35, ×0.5, ×0.71, ×1, ×1.4, ×2, ×2.8 and ×4 of 10 mm/mV, and
     the accelerometer 1.25, 1.8, 2.5, 3.5, 5, 7.1, 10, 14, 20, 28 and 40 mm/g, for automatic gain and

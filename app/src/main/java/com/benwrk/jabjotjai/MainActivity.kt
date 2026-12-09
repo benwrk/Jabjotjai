@@ -204,13 +204,13 @@ internal object ResumeRequest {
  * The [ResumeRequest.Request] an activity took, held as a view model is, across the activity being
  * recreated, so that it can be let go once the activity finishes for good without acting on it: then
  * nothing would act on it until the app was next opened in the same process, which would resume the
- * recording with no new tap. Back on Main finishes the activity, its process living on, whether the notice
- * or the launcher opened it (an API 37 emulator, 2026-12-09), though Android documents that since Android
- * 12 Back moves a root launcher activity's task to the back instead (developer.android.com/about/versions/
- * 12/behavior-changes-all, read 2026-12-09); why it does not here is unconfirmed. Let go only
- * where the activity is finishing, not where the operating system destroys it to recreate it later,
- * which also clears its view models: those are cleared on any destruction that is no configuration
- * change (`ComponentActivity`, activity 1.13.0 source, read 2026-12-09).
+ * recording with no new tap. Back on Main finishes an activity the notice opened, its process living on:
+ * from Android 14 on, Back moves the task to the back instead only where the launcher's intent opened it
+ * and the home screen was the last to bring it to the front (`ActivityClientController.shouldMoveTaskToBack`,
+ * AOSP android14-release to android17-release, read 2026-12-09; seen on API 36 and 37 emulators; decision
+ * `0121`). Let go only where the activity is finishing, not where the operating system destroys it to
+ * recreate it later, which also clears its view models: those are cleared on any destruction that is no
+ * configuration change (`ComponentActivity`, activity 1.13.0 source, read 2026-12-09).
  */
 internal class ResumeRequestTaken : ViewModel() {
     var request: ResumeRequest.Request? = null

@@ -123,8 +123,9 @@ class NoticeResumeTest {
     /**
      * A tap the activity finishes before acting on goes with it: the app opened again from the launcher, in
      * the same process, does not resume the recording with no new tap, and the recording stays offered.
-     * Back on Main finishes the activity, however it was opened, its process living on (seen on an API 37
-     * emulator on 2026-12-09). Here the activity is finished as Back finishes it, while the app's look for
+     * Back on Main finishes an activity the notice opened, its process living on: the operating system moves
+     * the app to the back instead only where the home screen opened it and was the last to bring it to the
+     * front (decision `0121`). Here the activity is finished as Back finishes it, while the app's look for
      * recordings is held, so that the tap waits to be acted on.
      */
     @Test

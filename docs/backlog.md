@@ -149,18 +149,21 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
-## Find why Back on Main finishes the activity
+## See Back on Main on the test phone
 
-On an API 37 emulator on 2026-12-09, Back on Main finished `MainActivity` (`wm_finish_activity …
-app-request`), its process living on, whether the launcher or the notice had opened it, so every
-return after Back is a cold start of the screen. Android documents that since Android 12 Back moves
-a root launcher activity's task to the back instead
-(developer.android.com/about/versions/12/behavior-changes-all, read 2026-12-09); why it does not
-here is unconfirmed. Main itself handles no Back (`PageHost`'s handler is enabled only with a page
-under it). The notice's pending Resume no longer depends on it (`docs/spec.md` 0.13 item 82). Check
-on the test phone's One UI as well as the emulator, and whether a `PredictiveBackHandler` or
-`enableOnBackInvokedCallback` changes it. Done when the cause is known, and Back on Main either moves
-the task to the back, as Android describes, or the spec says why it does not.
+Back on Main is the operating system's own (decision `0121`): from Android 14 on, AOSP moves the app to
+the back only where the home screen opened it, by its icon, and was the last to bring it to the front,
+by the icon or Recents, and otherwise, as when a notice opened it or brought it back, closes the
+screen, the process living on. Seen on API 36 and 37 emulators on 2026-12-09. Opened from the shell
+or by a test, Back always closed it there, which may be how an earlier look found it closing the app
+however it was opened. One UI may differ: Android 17's sources add a device setting,
+`config_alwaysMoveTaskToBackOnBackPressed`, that moves the app to the back however it was opened.
+
+On the test phone, with `logcat -b events` running, open the app from its icon and press Back on Main,
+then open it from the recording's notification and press Back again. After each, `wm_finish_activity
+… app-request` for `MainActivity` means it was closed; `wm_stop_activity` with no finish, and
+`ActivityTaskManager: moveTaskToBack` in the main log, that it went to the back. Done when decision
+`0121`'s Evidence and `docs/spec.md` 0.13 item 29 say what the phone does.
 
 ## See the sensor link's recoveries on a phone
 
