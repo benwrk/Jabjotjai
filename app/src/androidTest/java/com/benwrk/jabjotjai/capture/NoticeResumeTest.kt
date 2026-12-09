@@ -131,6 +131,52 @@ class NoticeResumeTest {
     @Test
     fun aTapTheActivityFinishesBeforeActingOnIsNotActedOnWhenTheAppIsOpenedAgain() {
         val stopped = stoppedRecording()
+        whileTheAppsLookIsHeld {
+            val scenario = ActivityScenario.launch<MainActivity>(noticesResume(stopped))
+            assertNotNull("the tap taken", ResumeRequest.asked.value)
+            // Finishes it, as Back does: closing the scenario calls the activity's `finish`
+            // (`InstrumentationActivityInvoker.finishActivity`, androidx.test core 1.7.0 source, read 2026-12-09).
+            scenario.close()
+        }
+        assertNotResumedWhenOpenedFromTheLauncher(stopped)
+    }
+
+    /**
+     * The same for an activity the operating system destroyed without finishing it, its process living on,
+     * and then restored: the restored one takes the tap over, so that its finishing lets the tap go too. It
+     * used to take nothing, its intent's tap counted as taken already, and the tap outlived both. Here the
+     * activity's view models are cleared and it is then recreated, as the operating system's destroying it
+     * clears them and restoring it recreates it with what it saved (`ComponentActivity`, activity 1.13.0
+     * source, read 2026-12-09). "Don't keep activities", which would destroy it so, did not take effect set
+     * from a shell: an activity left with Home stayed stopped (an API 37 emulator, 2026-12-09).
+     *
+     * Recreated in place, an activity is handed the intent this process already took the tap's extra out
+     * of, so the extra is put back first. Restored, it is handed the system's copy, which still has it: the
+     * activity's record in `dumpsys activity activities` still said "has extras", the extra the only one,
+     * once the app had taken it out of its own (an API 37 emulator, 2026-12-09). That the system hands that
+     * copy to an activity it restores is not documented.
+     */
+    @Test
+    fun aTapAnActivityRestoredInItsPlaceFinishesBeforeActingOnIsNotActedOnWhenTheAppIsOpenedAgain() {
+        val stopped = stoppedRecording()
+        whileTheAppsLookIsHeld {
+            val scenario = ActivityScenario.launch<MainActivity>(noticesResume(stopped))
+            assertNotNull("the tap taken", ResumeRequest.asked.value)
+            scenario.onActivity {
+                it.viewModelStore.clear()
+                it.intent.putExtra(MainActivity.EXTRA_RESUME, stopped)
+            }
+            scenario.recreate()
+            scenario.close()
+        }
+        assertNotResumedWhenOpenedFromTheLauncher(stopped)
+    }
+
+    /**
+     * Runs [block] while the lock every look of the app's for a stopped recording takes is held, so that a
+     * tap waits to be acted on.
+     */
+    private fun whileTheAppsLookIsHeld(block: () -> Unit) {
         val holding = CountDownLatch(1)
         val letGo = CountDownLatch(1)
         val holder = thread(name = "holding recovery") {
@@ -141,15 +187,18 @@ class NoticeResumeTest {
         }
         holding.await()
         try {
-            val scenario = ActivityScenario.launch<MainActivity>(noticesResume(stopped))
-            assertNotNull("the tap taken", ResumeRequest.asked.value)
-            // Finishes it, as Back does: closing the scenario calls the activity's `finish`
-            // (`InstrumentationActivityInvoker.finishActivity`, androidx.test core 1.7.0 source, read 2026-12-09).
-            scenario.close()
+            block()
         } finally {
             letGo.countDown()
             holder.join()
         }
+    }
+
+    /**
+     * Opens the app from the launcher, in the same process, and checks that the recording of [stopped] is not
+     * resumed with no new tap, and stays offered.
+     */
+    private fun assertNotResumedWhenOpenedFromTheLauncher(stopped: String) {
         val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(launchers).use { scenario ->
             await("the recordings to be read") {

@@ -151,11 +151,19 @@ class MainActivity : ComponentActivity() {
      * it the intent its task was started with ("set for you by the system if this activity is being
      * launched from history", `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, SDK 37 source, read
      * 2026-12-01), so an old tap can never resume a later recording.
+     *
+     * Recreated, it takes over the tap still waiting for the segment its intent names, if any: where the
+     * operating system destroyed the activity that took it without finishing it, which also cleared that
+     * one's [ResumeRequestTaken], this one finishing lets the tap go, where it used to outlive both.
      */
     private fun resumeIf(intent: Intent?, recreated: Boolean) {
         val segment = intent?.getStringExtra(EXTRA_RESUME) ?: return
         intent.removeExtra(EXTRA_RESUME)
-        if (recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (recreated) {
+            ResumeRequest.asked.value?.takeIf { it.segment == segment }?.let { resumeRequestTaken.request = it }
+            return
+        }
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         resumeRequestTaken.request = ResumeRequest.ask(segment)
     }
 
