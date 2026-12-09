@@ -80,12 +80,18 @@ class ResumableRecordingTest {
         assertEquals(Recovery.None, CaptureRecovery.find(context))
     }
 
-    /** As on a full device: the segment it was to continue must not be forgotten for one that was never made. */
+    /**
+     * As on a full device: the segment it was to continue must not be forgotten for one that was never made,
+     * and the notice says that the recording could not be resumed, with Resume. It used to give the earlier
+     * stop's why and when again, as though no resume had been tried.
+     */
     @Test
     fun oneWhoseResumeCannotMakeItsFileIsStillOffered() {
         val first = startRecording()
         stopService()
         val stopped = (CaptureRecovery.find(context) as Recovery.Found).unclean.running
+        StoppedNotification.cancel(context)
+        await("the notice of the stop to go") { true.takeIf { stoppedNotices().isEmpty() } }
 
         val files = rawDirectory.list().orEmpty().toSet()
         assertTrue("the raw directory made read-only", rawDirectory.setWritable(false))
@@ -95,6 +101,9 @@ class ResumableRecordingTest {
 
         assertEquals(files, rawDirectory.list().orEmpty().toSet())
         assertEquals(first.nameWithoutExtension, CaptureRecovery.find(context).running?.segment)
+        val notice = await("the notice of the resume") { stoppedNotices().singleOrNull() }
+        assertEquals(context.getString(R.string.stopped_not_resumed_text), notice.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        assertEquals(listOf(context.getString(R.string.resume_resume)), notice.actions.orEmpty().map { it.title.toString() })
     }
 
     /**

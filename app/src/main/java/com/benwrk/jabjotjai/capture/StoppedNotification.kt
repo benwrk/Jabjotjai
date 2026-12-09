@@ -206,6 +206,7 @@ object StoppedNotification {
         when (notice) {
             is EndedNotice.Stopped -> stopped(context, notice.unclean)
             is EndedNotice.Ended -> ended(context, reason, notice.resume)
+            is EndedNotice.NotResumed -> couldNotResume(context, notice.resume)
         }
     }
 
@@ -229,19 +230,24 @@ sealed interface EndedNotice {
     /** That the recording ended, with Resume for the recording of [resume] if it is not null. */
     data class Ended(val resume: String?) : EndedNotice
 
+    /** That the recording of [resume] could not be resumed, with Resume, as a resume refused at its start is said. */
+    data class NotResumed(val resume: String) : EndedNotice
+
     companion object {
         /**
          * Going by what recovery [found] once the recording had ended: the stop it offers, with Resume;
          * otherwise that the recording ended, with Resume where there is a segment to resume.
          *
          * A start that never made its segment ([startFailed]) leaves remembered the segment remembered
-         * before it, which recovery then finds. That is the recording it was to continue, [continues],
-         * only for a resume, whose notice is that recording's. Any other, as when New recording could not
-         * make its file, is the recording before, which nothing ended now: the notice says only that the
-         * recording ended, with nothing to resume, where it gave the one before's why, when and Resume.
+         * before it, which recovery then finds. For a resume, that is the recording it was to continue,
+         * [continues], and the notice says it could not be resumed, where it gave that recording's earlier
+         * stop again, its why and when, as though no resume had been tried. Any other, as when New recording
+         * could not make its file, is the recording before, which nothing ended now: the notice says only
+         * that the recording ended, with nothing to resume, where it gave the one before's why, when and
+         * Resume.
          */
         fun of(found: Recovery, startFailed: Boolean, continues: String?): EndedNotice {
-            if (startFailed && continues != found.running?.segment) return Ended(resume = null)
+            if (startFailed) return if (continues != null && continues == found.running?.segment) NotResumed(continues) else Ended(resume = null)
             return when (found) {
                 is Recovery.Found -> Stopped(found.unclean)
                 is Recovery.Failed -> Ended(resume = found.running.segment)

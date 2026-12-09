@@ -1262,3 +1262,6 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     - **A process killed while a recording starts or resumes, before its file holds its first line,
       leaves the recording before it offered** (decision `0111`), as a start that cannot make its file
       does. Nothing was offered, or, with the file made and still empty, that empty file was.
+    - **A resume that cannot make its file is said as not resumed**: "It could not be resumed. Open the
+      app to resume it.", with Resume, as a resume refused at its start is said, where the notice gave
+      the earlier stop's why and when again.

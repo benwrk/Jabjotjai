@@ -142,9 +142,6 @@ Each read from the code or reasoned out when resuming was reworked on 2026-12-05
 - **A device too full to save the app's preferences** cannot keep the mark that a recording that
   may have stopped was said, so the notice can repeat each time the app is reopened after a
   force-stop.
-- **When a resume cannot make its file**, the notice repeats the earlier stop's why and when rather
-  than saying the resume failed; its Resume still works. New recording that cannot make its file is
-  said apart from it: as ended, with nothing to resume (`EndedNotice`).
 - **The start sent as the app comes on screen** (decision `0056`) can reach a service already
   destroyed in the same process just after a recording an error ended, and then says that stop
   again, as the operating system re-creating the service would.

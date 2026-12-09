@@ -21,11 +21,15 @@ class EndedNoticeTest {
         assertEquals(EndedNotice.Ended(resume = null), EndedNotice.of(Recovery.None, startFailed = false, continues = null))
     }
 
-    /** A resume that could not make its file: the recording it was to continue, which is offered again. */
+    /**
+     * A resume that could not make its file: that the recording it was to continue, which is offered again,
+     * could not be resumed, with Resume. It used to be said as that recording's earlier stop, its why and
+     * when, as though no resume had been tried; where recovery could not tell how it ended, as ended.
+     */
     @Test
-    fun aResumeThatNeverStartedIsSaidAsTheRecordingItWasToContinue() {
-        assertEquals(EndedNotice.Stopped(unclean), EndedNotice.of(found, startFailed = true, continues = earlier.segment))
-        assertEquals(EndedNotice.Ended(resume = earlier.segment), EndedNotice.of(failed, startFailed = true, continues = earlier.segment))
+    fun aResumeThatNeverStartedIsSaidAsNotResumed() {
+        assertEquals(EndedNotice.NotResumed(earlier.segment), EndedNotice.of(found, startFailed = true, continues = earlier.segment))
+        assertEquals(EndedNotice.NotResumed(earlier.segment), EndedNotice.of(failed, startFailed = true, continues = earlier.segment))
     }
 
     /**
