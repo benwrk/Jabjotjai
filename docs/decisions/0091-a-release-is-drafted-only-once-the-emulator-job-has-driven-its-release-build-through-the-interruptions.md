@@ -15,7 +15,10 @@ Corrected: this entry spoke of the release APK a draft carries and the one the e
 one. The draft's is the build job's, signed with the stable key; the emulator job drives its own build
 of the same commit, signed with a key made for its run. That the draft's APK has been through the
 interruptions therefore assumes the two builds give the same code, R8's output included, which nothing
-checks (`.github/workflows/ci.yml`, the release job).
+checks (`.github/workflows/ci.yml`, the release job). It would not have changed what was decided: the
+emulator job's APK, signed with a key made for its run, could not be the one released, and the draft
+still waits until a release build of its commit has passed the interruptions. Closing the gap is the
+backlog's "Decide how a release's APK is known to be the one the emulator job drove".
 
 ## Context
 

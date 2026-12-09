@@ -729,7 +729,8 @@ jobs:
   # The release APK it attaches is the build job's, signed with the stable key. The one the emulator
   # job drove is that job's own build of the same commit, signed with a key made for its run. That
   # the APK attached is the one tested therefore assumes the two builds give the same code, R8's
-  # output included, from the same sources and dependency versions. Nothing here compares them.
+  # output included, from the same sources and dependency versions. Nothing here compares them
+  # (docs/backlog.md, "Decide how a release's APK is known to be the one the emulator job drove").
   release:
     needs: [build, emulator]
     if: github.ref_type == 'tag'
