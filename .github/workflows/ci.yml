@@ -8,9 +8,12 @@
 # records the choices made here. Commit messages are checked by the commit-msg hook only, not here
 # (decision 0070).
 #
-# Beside the build, the emulator job runs the instrumented tests and scripts/interruptions.sh on an
-# Android emulator it starts itself (decisions 0021 and 0048), the script driving the release APK
-# the build job made, which every run hands on as an artifact kept for a day (decision 0115).
+# Beside the build, the emulator job runs the instrumented tests and scripts/interruptions.sh on
+# Android emulators it starts itself (decisions 0021 and 0048), in parts that run side by side, each
+# on an emulator of its own: a quarter of the instrumented tests in each of four, and the script in
+# a fifth, driving the release APK the build job made, which every run hands on as an artifact kept
+# for a day (decisions 0115 and 0129). The changes job skips it for a push or pull request that
+# changes only documentation, and never for a version tag (decision 0129).
 #
 # Signing needs four repository secrets, under Settings > Secrets and variables > Actions:
 #   SIGNING_KEYSTORE        the keystore file, base64-encoded
@@ -304,11 +307,12 @@ jobs:
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
 
-      # The release APK just checked, for the emulator job to drive through scripts/interruptions.sh,
-      # so that the APK driven is the one checked here and, on a tag, the one the release attaches
-      # (decision 0115). Every run hands it on, a pull request's signed with its run's key, and keeps
-      # it for a day, the least GitHub allows ("Minimum 1 day", actions/upload-artifact's README,
-      # read 2026-12-09), since nothing else reads it.
+      # The release APK just checked, for the emulator job's interruptions part to drive through
+      # scripts/interruptions.sh, so that the APK driven is the one checked here and, on a tag, the
+      # one the release attaches (decision 0115). Every run hands it on, a pull request's signed with
+      # its run's key, and one whose emulator job the changes job skips as well, and keeps it for a
+      # day, the least GitHub allows ("Minimum 1 day", actions/upload-artifact's README, read
+      # 2026-12-09), since nothing else reads it.
       - name: Hand the release APK to the emulator job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -337,13 +341,100 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Runs the instrumented tests, with the fake sensor, and then scripts/interruptions.sh, which
-  # drives a recording through the interruptions that end the app's process, on one emulator that
-  # this job starts itself rather than through Gradle Managed Devices, so the script drives the same
-  # emulator the tests ran on (decisions 0021 and 0048). It starts with the build job rather than
-  # after it, so the two run side by side, and takes that job's release APK only once the script
-  # needs it (decision 0115); the release job waits for both (decision 0091).
+  # Whether the emulator job has anything to check (decision 0129). A version tag always runs it, so
+  # no release is drafted without it. A push to master or a pull request skips it when every file it
+  # changes is documentation: one under docs/, or a Markdown file outside app/ but
+  # THIRD_PARTY_NOTICES.md, which the app shows. Nothing the emulator job builds or runs reads them.
+  # The build job runs for every change: a unit test reads the notices, and the check of the notices
+  # reads docs/licenses. A push is compared with the commit master was at before it ("The SHA of the
+  # most recent commit on ref before the push"), and a pull request's merge commit, which is what it
+  # tests ("GITHUB_SHA is the SHA of the merge commit on the merge branch"), with the commit it is to
+  # be merged into (docs.github.com/en/webhooks/webhook-events-and-payloads, push, and
+  # docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
+  # pull_request, each read 2026-12-10). A commit that is not named or cannot be found, such as
+  # master's before a force push, runs it, as do a change of no file and any event but those two.
+  # Renames are listed as a deletion and an addition, so a file moved out of app/ into docs/ still
+  # counts as a change to app/.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      emulator: ${{ steps.changes.outputs.emulator }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch, so that the commit compared with is there.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tell whether anything but documentation changed
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          documentation() {
+            case $1 in
+              app/* | THIRD_PARTY_NOTICES.md) return 1 ;;
+              docs/* | *.md) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "A version tag runs the emulator job whatever it changes."
+            echo "emulator=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case $GITHUB_EVENT_NAME in
+            push) since=$BEFORE ;;
+            pull_request) since=$BASE ;;
+            *) since= ;;
+          esac
+          if [[ -z "$since" ]] || ! git cat-file -e "$since^{commit}" 2> /dev/null; then
+            echo "No commit to compare with ('$since'), so the emulator job runs."
+            echo "emulator=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only --no-renames -z "$since" "$GITHUB_SHA" > "$RUNNER_TEMP/changed"
+          files=0
+          others=()
+          while IFS= read -r -d '' file; do
+            files=$((files + 1))
+            documentation "$file" || others+=("$file")
+          done < "$RUNNER_TEMP/changed"
+          if (( files == 0 )); then
+            echo "No file changed since $since, so the emulator job runs."
+            echo "emulator=true" >> "$GITHUB_OUTPUT"
+          elif (( ${#others[@]} == 0 )); then
+            echo "::notice::Only documentation changed since $since ($files files), so the emulator job is skipped."
+            echo "emulator=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$files files changed since $since, ${#others[@]} of them not documentation:"
+            printf '  %s\n' "${others[@]:0:20}"
+            echo "emulator=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Runs the instrumented tests, with the fake sensor, and scripts/interruptions.sh, which drives a
+  # recording through the interruptions that end the app's process, on emulators this job starts
+  # itself rather than through Gradle Managed Devices (decisions 0021 and 0048). It runs in parts,
+  # side by side, each on an emulator of its own set up alike (decision 0129): four that each run a
+  # shard of the instrumented tests, and one that runs the script on the release APK the build job
+  # made, taking it once the script needs it (decision 0115). It starts once the changes job has
+  # said it is needed, beside the build job rather than after it, and the release job waits for
+  # every part (decision 0091).
   emulator:
+    needs: changes
+    if: needs.changes.outputs.emulator == 'true'
+    strategy:
+      # Every part runs to its end when another fails, so each reports on its own. By default
+      # "GitHub will cancel all in-progress and queued jobs in the matrix if any job in the matrix
+      # fails" (docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read
+      # 2026-12-10).
+      fail-fast: false
+      matrix:
+        # tests-K-of-N runs shard K of the N the instrumented tests are split into, and the job has
+        # one part for each and the part that runs the script.
+        part: [tests-1-of-4, tests-2-of-4, tests-3-of-4, tests-4-of-4, interruptions]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     # Reading the run's artifacts and jobs, to take the build job's release APK, needs `actions:
@@ -369,7 +460,34 @@ jobs:
       # The emulator's console port, which makes its adb serial emulator-5554.
       EMULATOR_PORT: 5554
       SERIAL: emulator-5554
+      PART: ${{ matrix.part }}
+      # Whose entry of Gradle's downloads this part restores, below.
+      GRADLE_CACHE: ${{ matrix.part == 'interruptions' && 'gradle' || 'gradle-emulator' }}
     steps:
+      # Which shard of the instrumented tests this part runs, as the test runner counts them, from
+      # 0: "numShards is an integer greater than 0 and shardIndex is an integer between 0 (inclusive)
+      # and numShards (exclusive)" (developer.android.com/reference/androidx/test/runner/
+      # AndroidJUnitRunner, read 2026-12-10). The matrix must hold a part for every shard, so its
+      # size is checked against the number of shards each part's name gives.
+      - name: Tell which part of the job this is
+        env:
+          JOB_TOTAL: ${{ strategy.job-total }}
+        run: |
+          if [[ "$PART" =~ ^tests-([0-9]+)-of-([0-9]+)$ ]]; then
+            shard=${BASH_REMATCH[1]}
+            shards=${BASH_REMATCH[2]}
+            if (( shard < 1 || shard > shards || JOB_TOTAL != shards + 1 )); then
+              echo "::error::Part $PART of $JOB_TOTAL: the matrix must hold tests-1-of-$shards to tests-$shards-of-$shards and interruptions."
+              exit 1
+            fi
+            echo "Shard $shard of $shards of the instrumented tests: shardIndex $((shard - 1))."
+            echo "SHARDS=$shards" >> "$GITHUB_ENV"
+            echo "SHARD_INDEX=$((shard - 1))" >> "$GITHUB_ENV"
+          elif [[ "$PART" != interruptions ]]; then
+            echo "::error::No such part: $PART."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -383,10 +501,13 @@ jobs:
         with:
           cache-disabled: true
 
-      # This job's own entry, as the build job keeps one (decision 0030): running the instrumented
-      # tests downloads what the build job never does, such as the test platform's JUnit artifacts,
-      # and fetched afresh on every run they met Maven Central's 429 (run 46675593194, 2026-12-01).
-      # Without an entry of its own yet, the build job's nearest is restored.
+      # The parts that run the instrumented tests share an entry of their own, as the build job keeps
+      # one (decision 0030): running them downloads what the build job never does, such as the test
+      # platform's JUnit artifacts, and fetched afresh on every run they met Maven Central's 429 (run
+      # 46675593194, 2026-12-01). Without an entry of their own yet, the build job's nearest is
+      # restored. The part that runs the script restores the build job's entry and saves none: the
+      # script's Gradle runs only a unit test of the debug build, all of which the build job's own
+      # build downloads, and none of the instrumented tests' (decision 0129).
       - name: Restore Gradle's downloads
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -394,9 +515,9 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-emulator-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
+          key: ${{ env.GRADLE_CACHE }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}
           restore-keys: |
-            gradle-emulator-${{ runner.os }}-${{ runner.arch }}-
+            ${{ env.GRADLE_CACHE }}-${{ runner.os }}-${{ runner.arch }}-
             gradle-${{ runner.os }}-${{ runner.arch }}-
 
       # Lets the emulator use the processor's virtualisation. GitHub's standard Linux runners offer
@@ -542,9 +663,19 @@ jobs:
       # The emulator boots beside this step and was ready before it ended in every run, so this step
       # is what the instrumented tests wait for. Building the release APK here as well made it end
       # 55 to 102 s after the debug APKs, 74 s in the middle of 12 runs on master (2026-12-08 and
-      # 09), while the emulator took 74 to 98 s to boot (its own log, kept by 7 failed runs).
+      # 09), while the emulator took 74 to 98 s to boot (its own log, kept by 7 failed runs). Each
+      # part that runs the tests builds its own, rather than take the build job's: the instrumented
+      # tests run through Gradle, which builds what it installs, and this step ends about when the
+      # boot beside it does (decision 0129).
       - name: Build the app and its instrumented tests
+        if: startsWith(matrix.part, 'tests-')
         run: ./gradlew assembleDebug assembleDebugAndroidTest
+
+      # What the script's Gradle run of InterruptedRecordingFilesTest compiles, built while the
+      # emulator boots and the build job makes the release APK, rather than once the script ends.
+      - name: Build the unit tests the script runs
+        if: matrix.part == 'interruptions'
+        run: ./gradlew compileDebugUnitTestKotlin
 
       # Waits up to 10 minutes for the emulator to say it has booted, and stops at once if its
       # process ends first. Then keeps its screen on for the rest of the job, and enlarges logcat's
@@ -661,18 +792,60 @@ jobs:
       # The task's --serial option does not work there: it failed with a bare
       # UnsupportedOperationException (2026-12-01), and the task's getFilteredDevices removes each
       # serial it finds from the list ListProperty.get() returned.
+      #
+      # Only this part's shard runs. The test runner keeps a test when the hash of its JUnit
+      # description, modulo numShards, is shardIndex (TestRequestBuilder.ShardingFilter in
+      # androidx.test:runner 1.7.0's classes, read 2026-12-10), so a test stays in its shard until
+      # it or its class is renamed or the number of shards changes. AGP passes the runner every Gradle
+      # property named android.testInstrumentationRunnerArguments.<key> as the argument <key>
+      # (ProjectOptions.readTestRunnerArgs and AbstractTestDataImpl in AGP 9.5.3's sources, read
+      # 2026-12-10), which developer.android.com does not document; a run of shard 1 of 4 on a local
+      # emulator of this image ran exactly the 31 tests of 144 the runner listed for it (2026-12-10).
+      # The check below compares what ran with what the runner lists for the shard.
       - name: Run the instrumented tests
+        if: startsWith(matrix.part, 'tests-')
         env:
           ANDROID_SERIAL: ${{ env.SERIAL }}
-        run: ./gradlew connectedDebugAndroidTest
+        run: |
+          ./gradlew connectedDebugAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.numShards="$SHARDS" \
+            -Pandroid.testInstrumentationRunnerArguments.shardIndex="$SHARD_INDEX"
+
+      # What the test runner gives as the whole suite and as each shard of it, for the check below.
+      # In its log-only mode it "will load and iterate through all test classes and methods, but will
+      # bypass actual test execution" (the AndroidJUnitRunner page above), which took about 2 s a
+      # listing on a local emulator (2026-12-10). Run once the tests have, so they meet the app as
+      # before, and kept with a failed run's reports. Each adb command is given two minutes, as
+      # scripts/interruptions.sh gives its own, so an emulator the tests left unable to answer
+      # fails the step rather than holding the job.
+      - name: List the suite and each shard of it
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' && startsWith(matrix.part, 'tests-') }}
+        run: |
+          adb() { timeout 120 "$ANDROID_HOME/platform-tools/adb" -s "$SERIAL" "$@"; }
+          out=app/build/shards
+          rm -rf "$out"
+          mkdir -p "$out"
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk > /dev/null
+          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > /dev/null
+          # The test APK's instrumentation, as package/runner.
+          runner=$(adb shell pm list instrumentation com.benwrk.jabjotjai | tr -d '\r' |
+            sed -n 's/^instrumentation:\([^ ]*\) (target=com\.benwrk\.jabjotjai)$/\1/p')
+          if [[ -z "$runner" || "$runner" == *$'\n'* ]]; then
+            echo "::error::Expected one instrumentation for com.benwrk.jabjotjai, found '${runner//$'\n'/, }'."
+            exit 1
+          fi
+          adb shell am instrument -w -r -e log true "$runner" > "$out/suite.txt"
+          for (( index = 0; index < SHARDS; index++ )); do
+            adb shell am instrument -w -r -e log true -e numShards "$SHARDS" -e shardIndex "$index" "$runner" > "$out/shard-$index.txt"
+          done
 
       # The build job's release APK, handed on once that job has checked it (decision 0115). That job
-      # runs beside this one, and had checked it 4.8 to 8.4 minutes after this job started, where the
-      # script began 11.4 to 23 minutes in, about a minute sooner now (20 runs on master, 2026-12-08
-      # and 09). So this waits only when the build job started late, and stops as soon as that job
-      # has ended without handing it on. An artifact is "immediately available to download from the
-      # API after being uploaded" (github.blog/changelog/2024-02-12-github-actions-artifacts-v4-is-
-      # now-generally-available, read 2026-12-09).
+      # runs beside this one, and had checked it 4.8 to 8.4 minutes after the emulator job started
+      # (20 runs on master, 2026-12-08 and 09), where this part reaches this step about 4 minutes in,
+      # once its emulator has booted. So this usually waits, asking every 15 s, and stops as soon as
+      # that job has ended without handing it on. An artifact is "immediately available to download
+      # from the API after being uploaded" (github.blog/changelog/2024-02-12-github-actions-artifacts-
+      # v4-is-now-generally-available, read 2026-12-09).
       #
       # A run's artifacts are listed across its attempts, as attempt 2 of run 48206738651 listed
       # attempt 1's emulator-reports, and one past its retention stays listed, marked expired
@@ -685,7 +858,7 @@ jobs:
       # answer stops the step, so it is never read as "not yet".
       - name: Take the release APK from the build job
         id: release-apk
-        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' && matrix.part == 'interruptions' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -728,13 +901,14 @@ jobs:
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       # The script runs InterruptedRecordingFilesTest itself, through Gradle, once the files are off
-      # the emulator. It runs even when the instrumented tests failed, so each reports on its own.
-      # A failure that ended the system left the package service unreachable ("cmd: Can't find
-      # service: package", 2026-12-01), so the script first waits up to 5 minutes for it to answer.
-      # It drives the release build, the one users install, whose libraries R8 rewrites, as the build
-      # job made it; the instrumented tests have run the debug build (decisions 0060 and 0115).
+      # the emulator. It runs in a part of its own, so it reports on its own whatever the
+      # instrumented tests do, on an emulator they have not run on (decision 0129). A failure that
+      # ended the system left the package service unreachable ("cmd: Can't find service: package",
+      # 2026-12-01), so the script first waits up to 5 minutes for it to answer. It drives the release
+      # build, the one users install, whose libraries R8 rewrites, as the build job made it; the
+      # instrumented tests run the debug build (decisions 0060 and 0115).
       - name: Drive a recording through its interruptions
-        if: ${{ !cancelled() && steps.release-apk.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.release-apk.outcome == 'success' && matrix.part == 'interruptions' }}
         env:
           APK: ${{ steps.release-apk.outputs.apk }}
         run: |
@@ -749,15 +923,21 @@ jobs:
           sh scripts/interruptions.sh "$SERIAL" "$APK"
 
       # A test whose assumption fails is skipped and passes, so the tasks above can succeed without
-      # having checked anything. This reads their JUnit results: the instrumented tests must have run
-      # with only the two that need arguments skipped (ReadmeScreenshots, run by
-      # scripts/readme-screenshots.sh, and StrapStallTest, which needs a worn sensor), and
-      # InterruptedRecordingFilesTest, which skips itself when the script's files are missing, must
-      # have run and not been skipped. One more may skip, on an emulator before Android 16 QPR2 (API
-      # 36.1) only, as this job's API 36.0 one is: RecordingWithFakeSensorTest's check that the
-      # notification can be a Live Update, which an app can ask for only from 36.1
-      # (Notification.Builder.setRequestPromotedOngoing, in the android-37.2 platform's
-      # api-versions.xml). The test says why it cannot pass before then.
+      # having checked anything. This reads their JUnit results. In a part that runs the
+      # instrumented tests, they must have run with only the two that need arguments skipped
+      # (ReadmeScreenshots, run by scripts/readme-screenshots.sh, and StrapStallTest, which needs a
+      # worn sensor). One more may skip, on an emulator before Android 16 QPR2 (API 36.1) only, as
+      # this job's API 36.0 one is: RecordingWithFakeSensorTest's check that the notification can be
+      # a Live Update, which an app can ask for only from 36.1 (Notification.Builder.
+      # setRequestPromotedOngoing, in the android-37.2 platform's api-versions.xml). The test says why
+      # it cannot pass before then. In the part that runs the script, InterruptedRecordingFilesTest,
+      # which skips itself when the script's files are missing, must have run and not been skipped.
+      #
+      # A shard that ran nothing, or the wrong tests, would pass those checks, so a part that runs
+      # the tests also checks, from the runner's own lists, that its shards split the suite with no
+      # test in two and none left out, and that the tests this part ran are exactly its shard's.
+      # Every part does so, and the release job needs them all, so the shards that passed ran the
+      # whole suite between them, each test once (decision 0129).
       - name: Check that the tests ran rather than skipped
         if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
         run: |
@@ -767,6 +947,7 @@ jobs:
           import xml.etree.ElementTree as ET
 
           # Each a test class, every test of which may skip, or one test, ClassName.testName.
+          # Gives whether all is well, and each test reported, as (class, name).
           def check(name, pattern, may_skip):
               files = glob.glob(pattern, recursive=True)
               cases = [case for file in files for case in ET.parse(file).getroot().iter("testcase")]
@@ -787,36 +968,104 @@ jobs:
                   problems.append(f"{len(failed)} failed")
               for problem in problems:
                   print(f"::error::{name}: {problem}.")
+              return not problems, [(case.get("classname"), case.get("name")) for case in cases]
+
+          # The tests an `am instrument -r -e log true` run listed, as (class, name), each when the
+          # runner said it started, or None and why when the run did not end as a whole one does:
+          # with INSTRUMENTATION_CODE -1, having listed as many tests as it counted.
+          def listed(path):
+              try:
+                  with open(path, encoding="utf-8", errors="replace") as file:
+                      lines = file.read().splitlines()
+              except OSError as error:
+                  return None, f"{path} could not be read: {error}"
+              tests, status, counted, code = [], {}, None, None
+              for line in lines:
+                  if line.startswith("INSTRUMENTATION_STATUS: ") and "=" in line:
+                      key, value = line[len("INSTRUMENTATION_STATUS: "):].split("=", 1)
+                      status[key] = value
+                  elif line.startswith("INSTRUMENTATION_STATUS_CODE: "):
+                      if line == "INSTRUMENTATION_STATUS_CODE: 1":
+                          tests.append((status.get("class"), status.get("test")))
+                          counted = status.get("numtests")
+                      status = {}
+                  elif line.startswith("INSTRUMENTATION_CODE: "):
+                      code = line[len("INSTRUMENTATION_CODE: "):].strip()
+              if code is None:
+                  return None, f"{path}: the runner's run did not end, as it gave no INSTRUMENTATION_CODE"
+              if code != "-1":
+                  return None, f"{path}: the runner ended with INSTRUMENTATION_CODE {code}"
+              if counted is not None and int(counted) != len(tests):
+                  return None, f"{path}: the runner counted {counted} tests and listed {len(tests)}"
+              return tests, None
+
+          # The first ten of some tests, by name, for a message.
+          def names(tests):
+              if not tests:
+                  return "none"
+              return ", ".join(f"{test_class}.{name}" for test_class, name in sorted(tests)[:10]) + (", ..." if len(tests) > 10 else "")
+
+          # Whether this part ran its shard of the suite, and the shards split it exactly.
+          def check_shards(ran):
+              shards, index = int(os.environ["SHARDS"]), int(os.environ["SHARD_INDEX"])
+              problems = []
+              suite, problem = listed("app/build/shards/suite.txt")
+              if problem:
+                  problems.append(problem)
+              parts = []
+              for shard in range(shards):
+                  part, problem = listed(f"app/build/shards/shard-{shard}.txt")
+                  parts.append(part or [])
+                  if problem:
+                      problems.append(problem)
+              if not problems:
+                  every = [test for part in parts for test in part]
+                  print(f"Shard {index + 1} of {shards}: the runner lists {len(suite)} tests in the suite and "
+                        f"{', '.join(str(len(part)) for part in parts)} in its shards; this part ran {len(ran)}")
+                  if not suite:
+                      problems.append("the runner lists no tests in the suite")
+                  if len(set(suite)) != len(suite) or len(set(every)) != len(every):
+                      problems.append("the runner lists a test twice, in the suite or across the shards")
+                  if set(every) != set(suite) or len(every) != len(suite):
+                      problems.append(f"the shards do not split the suite: left out {names(set(suite) - set(every))}; "
+                                      f"not in the suite {names(set(every) - set(suite))}")
+                  mine = parts[index]
+                  if len(set(ran)) != len(ran) or set(ran) != set(mine):
+                      problems.append(f"this part did not run exactly its shard's {len(mine)} tests: did not run "
+                                      f"{names(set(mine) - set(ran))}; ran besides {names(set(ran) - set(mine))}")
+              for problem in problems:
+                  print(f"::error::Shard {index + 1} of {shards}: {problem}.")
               return not problems
 
-          instrumented_may_skip = {"com.benwrk.jabjotjai.ReadmeScreenshots", "com.benwrk.jabjotjai.capture.StrapStallTest"}
-          sdk_full = tuple(int(part) for part in os.environ["EMULATOR_SDK_FULL"].split("."))
-          if sdk_full < (36, 1):
-              instrumented_may_skip.add("com.benwrk.jabjotjai.capture.RecordingWithFakeSensorTest.theNotificationCanBeALiveUpdate")
-          instrumented = check(
-              "Instrumented tests",
-              "app/build/outputs/androidTest-results/connected/**/TEST-*.xml",
-              instrumented_may_skip,
-          )
-          interrupted = check(
-              "InterruptedRecordingFilesTest",
-              "app/build/test-results/testDebugUnitTest/TEST-com.benwrk.jabjotjai.capture.InterruptedRecordingFilesTest.xml",
-              set(),
-          )
-          raise SystemExit(0 if instrumented and interrupted else 1)
+          if os.environ["PART"] == "interruptions":
+              passed, _ = check(
+                  "InterruptedRecordingFilesTest",
+                  "app/build/test-results/testDebugUnitTest/TEST-com.benwrk.jabjotjai.capture.InterruptedRecordingFilesTest.xml",
+                  set(),
+              )
+          else:
+              may_skip = {"com.benwrk.jabjotjai.ReadmeScreenshots", "com.benwrk.jabjotjai.capture.StrapStallTest"}
+              sdk_full = tuple(int(part) for part in os.environ["EMULATOR_SDK_FULL"].split("."))
+              if sdk_full < (36, 1):
+                  may_skip.add("com.benwrk.jabjotjai.capture.RecordingWithFakeSensorTest.theNotificationCanBeALiveUpdate")
+              passed, ran = check("Instrumented tests", "app/build/outputs/androidTest-results/connected/**/TEST-*.xml", may_skip)
+              passed = check_shards(ran) and passed
+          raise SystemExit(0 if passed else 1)
           EOF
 
-      # What the emulator logged and showed when a step failed, kept with the reports below.
       # Saved as the build job saves its own: only by a master run whose steps have all succeeded,
       # and only for build files this job has no entry for yet, with Gradle stopped first. success()
       # is written out, not left implied, and no step before it may swallow a Gradle failure
       # (continue-on-error, || true): a run whose download failed must never save what it fetched.
+      # Only the first shard's part saves the entry the shards share, since they all download the
+      # same. The part that runs the script restores the build job's entry, which only the build job
+      # saves.
       - name: Stop Gradle before saving its downloads
-        if: success() && github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: success() && github.ref == 'refs/heads/master' && startsWith(matrix.part, 'tests-1-of-') && steps.gradle-cache.outputs.cache-hit != 'true'
         run: ./gradlew --stop
 
       - name: Save Gradle's downloads
-        if: success() && github.ref == 'refs/heads/master' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: success() && github.ref == 'refs/heads/master' && startsWith(matrix.part, 'tests-1-of-') && steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -825,9 +1074,10 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       # Saved as Gradle's downloads are, by a master run whose steps have all succeeded, and only
-      # when it installed other revisions than it restored, or restored none.
+      # when it installed other revisions than it restored, or restored none. Every part installs the
+      # same, so only the first shard's part saves.
       - name: Save the emulator and its system image
-        if: success() && github.ref == 'refs/heads/master' && steps.sdk-cache.outputs.cache-matched-key != steps.install.outputs.cache-key
+        if: success() && github.ref == 'refs/heads/master' && startsWith(matrix.part, 'tests-1-of-') && steps.sdk-cache.outputs.cache-matched-key != steps.install.outputs.cache-key
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -835,6 +1085,7 @@ jobs:
             ${{ steps.sdk.outputs.image }}
           key: ${{ steps.install.outputs.cache-key }}
 
+      # What the emulator logged and showed when a step failed, kept with the reports below.
       - name: Record the emulator's state
         if: failure()
         run: |
@@ -855,25 +1106,32 @@ jobs:
           timeout 30 "$adb" -s "$SERIAL" exec-out cat /sdcard/window.xml > "$out/window.xml" || true
           timeout 30 "$adb" -s "$SERIAL" shell dumpsys activity recents > "$out/recents.txt" || true
 
+      # Each part's under a name of its own, emulator-reports-tests-1-of-4 and so on.
       - name: Keep the reports of a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: emulator-reports
+          name: emulator-reports-${{ matrix.part }}
           path: |
             app/build/reports/
             app/build/outputs/androidTest-results/
             app/build/test-results/
+            app/build/shards/
             app/build/interruptions/
             app/build/emulator/
           if-no-files-found: ignore
 
   # Needs the emulator job as well as the build job: only that job runs the release build, the one
   # users install, and drives it through the interruptions (decision 0060), so no draft is made of
-  # a tag whose release build failed them (decision 0091). With no status check of its own
-  # in `if`, the job runs only when both succeeded ("A default status check of success() is applied
-  # unless you include one of these functions", docs.github.com/en/actions/reference/
-  # workflows-and-actions/expressions, read 2026-12-08).
+  # a tag whose release build failed them (decision 0091). Naming the emulator job is meant to need
+  # every one of its parts. GitHub's docs show a job with a matrix needing another (the shared
+  # matrix example, docs.github.com/actions/using-jobs/using-a-matrix-for-your-jobs, read
+  # 2026-12-10) but do not say in words that it waits for every part, which the first tag run will
+  # show (decision 0129). With no status check of its own in `if`, the job runs only when both
+  # succeeded ("A default status check of success() is applied unless you include one of these
+  # functions", docs.github.com/en/actions/reference/workflows-and-actions/expressions, read
+  # 2026-12-08), so not when the emulator job was skipped, which the changes job never lets happen
+  # on a tag.
   #
   # The release APK it attaches is the build job's, signed with the stable key, which the emulator
   # job took from the build job and drove (decision 0115).

@@ -10,7 +10,7 @@ date: 2026-12-08
 # 0091 — A release is drafted only once the emulator job has driven its release build through the interruptions
 
 Amends: `0011`, `0048`, `0060`
-Amended by: `0115`
+Amended by: `0115`, `0129`
 
 Corrected: this entry spoke of the release APK a draft carries and the one the emulator job drives as
 one. The draft's is the build job's, signed with the stable key; the emulator job drives its own build

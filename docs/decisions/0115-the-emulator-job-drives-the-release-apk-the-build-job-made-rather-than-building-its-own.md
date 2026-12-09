@@ -10,6 +10,7 @@ date: 2026-12-09
 # 0115 — The emulator job drives the release APK the build job made, rather than building its own
 
 Amends: `0048`, `0059`, `0060`, `0073`, `0091`
+Amended by: `0129`
 
 Corrected: as first built, the emulator job took any `release-apk` its run listed, and a run lists the
 artifacts of all its attempts, an expired one included. So a re-run of all jobs could drive an earlier
