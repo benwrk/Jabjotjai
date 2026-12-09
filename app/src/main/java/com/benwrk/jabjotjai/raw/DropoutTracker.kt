@@ -35,12 +35,18 @@ const val HOLES_JOIN_WITHIN_NS = 2_000_000_000L
  * the whole of it keeps the time it lost the same on either clock. The frames before a hole came late,
  * and those after it caught up (`docs/observations/the-h10s-ecg-loses-whole-frames-while-connected.md`),
  * so placed by the frame after it, a run reached back over frames received before it.
+ *
+ * A hole that joins the run later can lie before its first on the sensor's clock, as one stream's hole
+ * found after another's later one does, and so reach its start back: never past [notBeforeNs], when the
+ * dropout before the run ended, so the time the two share is lost once. Reaching back past it, a run
+ * counted 11.11 s not recorded where the timeline drew 10.07 s (decision `0127`).
  */
-data class HoleRun(val fromTNs: Long, val toTNs: Long, val offsetNs: Long, val foundNs: Long) {
-    val lengthNs: Long get() = toTNs - fromTNs
+data class HoleRun(val fromTNs: Long, val toTNs: Long, val offsetNs: Long, val foundNs: Long, val notBeforeNs: Long? = null) {
+    /** The time it lost, on the device's monotonic clock. */
+    val lengthNs: Long get() = (toNs - fromNs).coerceAtLeast(0L)
 
     /** Where it lies on the device's monotonic clock. */
-    val fromNs: Long get() = fromTNs + offsetNs
+    val fromNs: Long get() = maxOf(fromTNs + offsetNs, notBeforeNs ?: Long.MIN_VALUE)
     val toNs: Long get() = toTNs + offsetNs
 
     /** Whether [hole], before a frame received at [atNs], belongs to it, by [HOLES_JOIN_WITHIN_NS]. */
@@ -131,7 +137,7 @@ data class DropoutState(
     } else {
         copy(
             startNs = startNs?.plus(ns),
-            holes = holes?.let { it.copy(offsetNs = it.offsetNs + ns, foundNs = it.foundNs + ns) },
+            holes = holes?.let { it.copy(offsetNs = it.offsetNs + ns, foundNs = it.foundNs + ns, notBeforeNs = it.notBeforeNs?.plus(ns)) },
             open = open.mapValues { (_, dropout) -> dropout.copy(fromMonoNs = dropout.fromMonoNs + ns) },
         )
     }
@@ -303,7 +309,7 @@ class DropoutTracker(
         // The run it joins, if any; else it begins one, after the dropout that ended last.
         val joined = state.holes?.takeIf { it.takes(hole, monoNs) }
         val run = joined?.with(hole, monoNs)
-            ?: HoleRun(hole.fromTNs, hole.toTNs, offsetNs = notBeforeTheLast(placedNs) - hole.fromTNs, foundNs = monoNs)
+            ?: HoleRun(hole.fromTNs, hole.toTNs, offsetNs = notBeforeTheLast(placedNs) - hole.fromTNs, foundNs = monoNs, notBeforeNs = endedNs)
         if (run == joined) return false
         endedLostNs += run.lengthNs - (joined?.lengthNs ?: 0L)
         state = state.copy(count = state.count + if (joined == null) 1 else 0, holes = run)

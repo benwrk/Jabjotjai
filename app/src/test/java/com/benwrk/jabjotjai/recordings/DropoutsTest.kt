@@ -1,6 +1,9 @@
 package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.capture.SegmentCapture
+import com.benwrk.jabjotjai.monitor.TimelineGap
+import com.benwrk.jabjotjai.monitor.mergeGaps
+import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.DropoutTracker
 import com.benwrk.jabjotjai.raw.EcgRecord
@@ -20,6 +23,7 @@ import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.SdkStamps
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.raw.receivedAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -340,12 +344,45 @@ class DropoutsTest {
     }
 
     /**
+     * A hole that joins a run later can lie before the run's first on the sensor's clock, and reach the
+     * run's start back: never past the end of the dropout before it, so the time the two share is lost
+     * once, and the time not recorded is as long as the timeline draws. Heart rate is out from 0.5 s to
+     * 10 s; ECG's hole, its frame received at 10.54 s, begins a run placed after that; and the
+     * accelerometer's, whose late frames all arrive at 10.6 s, joins it from 7.38 s on the sensor's
+     * clock. It counted 11.11 s where the timeline drew 10.07 s (found in a review of decision `0126`'s
+     * counting; decision `0127`).
+     */
+    @Test
+    fun aRunReachingBackPastTheDropoutBeforeItLosesTheTimeTheyShareOnce() {
+        val ecg = SdkStamps.stream(sensorStart, ecgPeriodNs, count = 73, rateHz = 130, frames = 20, lost = setOf(16))
+            .map { tNs -> EcgRecord(wallMs = 0, monoNs = tNs.last() - sensorStart + 1_000_000_000, tNs = tNs, uV = List(tNs.size) { 0 }) }
+        val acc = SdkStamps.stream(sensorStart, 5_000_000L, count = 36, rateHz = 200, frames = 46, lost = setOf(42, 43, 44)).map { tNs ->
+            val late = tNs.last() > sensorStart + 8_000_000_000L
+            val monoNs = if (late) 10_600_000_000L else tNs.last() - sensorStart + 1_000_000_000
+            AccRecord(wallMs = 0, monoNs = monoNs, tNs = tNs, xMg = List(tNs.size) { 0 }, yMg = List(tNs.size) { 0 }, zMg = List(tNs.size) { 0 })
+        }
+        val heartRate = listOf(hrAt(500), event(1_800, RawEvents.STREAM_ERROR, RawStreams.HR), hrAt(10_000))
+        // In the order received.
+        val records = (ecg + acc + heartRate).sortedBy { checkNotNull(it.receivedAt()).monoNs }
+        val drawn = mutableListOf<TimelineGap>()
+        val tracker = DropoutTracker(onEnded = { fromNs, toNs -> drawn += TimelineGap(fromNs, toNs) })
+        tracker.accept(headerAt(0))
+        records.forEach { tracker.accept(it) }
+        val endNs = records.maxOf { checkNotNull(it.receivedAt()).monoNs }
+        assertEquals(2, tracker.state.count)
+        assertEquals(mergeGaps(drawn).sumOf { it.toNs - it.fromNs }, tracker.lostNs(endNs))
+        // Not vacuous: the run did reach back past heart rate's return, on the sensor's clock.
+        assertTrue("${tracker.state.holes}", checkNotNull(tracker.state.holes).let { it.fromTNs + it.offsetNs } < 10_000_000_000L)
+    }
+
+    /**
      * A reader starting part-way through a file, from the state noted just before where it starts, as
      * the monitor's past reader does, counts what one reading the whole file counts, at every line of
      * the reference part: the hole is told from its frame and the stream's period in the state, and a
      * hole joins the run counted before it, on the sensor's clock. Only where a run is placed on the
      * device's clock can differ: one starting between a hole and the frame before it has not read that
-     * frame, and places the run by the frame after the hole ([HoleRun]).
+     * frame, and places the run by the frame after the hole, and one starting after the dropout before
+     * the run does not know when that ended ([HoleRun]).
      */
     @Test
     fun aReaderStartingAtAnyLineCountsTheHolesAsOneReadingTheWholeFile() {
@@ -353,7 +390,7 @@ class DropoutsTest {
         val whole = DropoutTracker()
         val states = records.map { whole.accept(it).let { whole.state } }
         assertEquals(2, whole.state.count)
-        fun DropoutState.unplaced() = copy(holes = holes?.copy(offsetNs = 0))
+        fun DropoutState.unplaced() = copy(holes = holes?.copy(offsetNs = 0, notBeforeNs = null))
         for (start in 1 until records.size) {
             val partWay = DropoutTracker().apply { startFrom(states[start - 1]) }
             records.drop(start).forEach(partWay::accept)
