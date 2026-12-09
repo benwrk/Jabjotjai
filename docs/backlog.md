@@ -283,22 +283,6 @@ there:
 
 Done when each has been seen there, and the words for a missing stream judged (`0078`, "Open").
 
-## Close the smaller faults left in counting dropouts and in the bin
-
-Each read from the code on 2026-12-05, not seen; none loses or misreports a recording:
-
-- **Counting a file's dropouts cannot stop part-way through it** (`DropoutCounts`). A count that a
-  newer listing cancels finishes its file, so a file can be read twice at once, and the capture
-  service's count of a resumed recording's earlier segments goes on reading after the recording
-  ends. The first time Main opens with counting in place, every finished segment is read once in
-  the background, about 310 MB a night. It wastes time only.
-- **The count files of recordings deleted permanently stay in the app's cache.**
-- **A chain of more than 200 segments** still undercounts its dropouts without saying so.
-- **A restore that leaves a file behind in the bin deletes the bin's note first**, so the leftover's
-  30 days start again. Nothing is lost.
-
-Done when each is fixed or shown not to matter.
-
 ## Confirm the `SessionStart` hook in a fresh Claude Code session
 
 It can only fire at session start, so it has not been observed working. Run
