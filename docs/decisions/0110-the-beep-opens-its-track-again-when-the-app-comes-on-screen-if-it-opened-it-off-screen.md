@@ -1,7 +1,7 @@
 ---
 number: 0110
 title: 'The beep opens its track again when the app comes on screen, if it opened it off screen'
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-09
@@ -11,8 +11,6 @@ date: 2026-12-09
 
 Amends: `0056`
 
-Proposed, not accepted: written by an agent from the backlog's "Keep the beat beep heard in the
-background as Android tightens it", with the change on its branch.
 
 ## Context
 

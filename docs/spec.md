@@ -1313,7 +1313,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     opened again later resumed the recording with no new tap; so does one taken by a screen the
     operating system then took down and put back, once the screen put back is closed.)
 83. **The beat beep moves onto a new track when the app comes on screen, if its track was opened with the
-    app off screen** (decision `0110`, proposed), once, so that a recording resumed by itself after a
+    app off screen** (decision `0110`), once, so that a recording resumed by itself after a
     restart beeps in the background once the app has been opened, as item 16 has it after an update. On
     Google's API 37.0 emulator image the track opened in the background stayed silenced after a restart
     even with the app on screen. The app cannot tell whether it is silenced, so it moves either way: the
