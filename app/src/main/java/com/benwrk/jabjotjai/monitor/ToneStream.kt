@@ -49,6 +49,22 @@ class ToneStream(private val tone: ShortArray, val chunkSize: Int, sampleRateHz:
     }
 
     /**
+     * Whether no tone is part-way through, so that the next chunk starts on the hum alone or on a tone's
+     * first sample. A beep asked for and not yet started counts as between beeps: it starts whole in the
+     * next chunk. Only from the thread that calls [next].
+     */
+    fun betweenBeeps(): Boolean = position < 0
+
+    /** How many samples one period of the hum takes. */
+    val humPeriod: Int get() = hum.size
+
+    /** Where in the hum's period the next chunk starts. Only from the thread that calls [next]. */
+    val nextHumPhase: Int get() = humPosition
+
+    /** The hum alone at [phase], any whole number, taken round its period: what [next] plays there between beeps. */
+    fun humAt(phase: Int): Short = hum[Math.floorMod(phase, hum.size)]
+
+    /**
      * The next [chunkSize] samples: the hum, from where the last chunk left it, with the tone's next
      * stretch at its gain added from the chunk's start while a beep sounds. A sum past 16-bit full scale
      * is held at full scale rather than wrapped round. The same array is returned each time, refilled;

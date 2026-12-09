@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,7 +61,13 @@ data class TrackOpening(val appOnScreen: Boolean, val reopened: Int = 0)
  * When the beep's track is open, by whether the beep is [wanted] and whether the app is on screen
  * ([appVisible]): opened as the beep becomes wanted, closed as it stops being wanted, and opened again,
  * once, when the app comes on screen while the open track was opened with the app off screen; null
- * while it is closed. Each value is a track to open in place of the one before (decision `0110`).
+ * while it is closed. A value with a higher [TrackOpening.reopened] is a new track for the beep to move
+ * onto, which changes nothing heard ([BeatBeeper.renew]; decision `0110`).
+ *
+ * Opened again whether or not it was silenced: the app cannot tell. The muted state Android keeps for
+ * each track is read by system APIs (`AudioPlaybackConfiguration.isMuted` and `getMutedBy`,
+ * android17-release source), and the class's public methods do not include it
+ * (developer.android.com/reference/android/media/AudioPlaybackConfiguration, read 2026-12-09).
  *
  * Android 17 silences what an app targeting it plays in the background unless its foreground service
  * has the while-in-use capabilities (developer.android.com/about/versions/17/changes/bg-audio, read
@@ -70,8 +78,7 @@ data class TrackOpening(val appOnScreen: Boolean, val reopened: Int = 0)
  * emulator image, after a restart, the beep's track opened in the background stayed silenced with the
  * app on screen and after it, while one opened again on screen played on once the app was left
  * (`docs/observations/the-beep-in-the-background-on-android-17.md`). Android 17's released source and
- * its API 37.2 image do not silence it at all, the app holding Bluetooth (same file); there, opening it
- * again costs only a gap in the beep.
+ * its API 37.2 image do not silence it at all, the app holding Bluetooth (same file).
  */
 fun trackOpenings(wanted: Flow<Boolean>, appVisible: Flow<Boolean>): Flow<TrackOpening?> =
     combine(wanted, appVisible) { isWanted, onScreen -> isWanted to onScreen }
@@ -151,23 +158,29 @@ object BeatBeep {
         val wanted = combine(DisplaySettingsStore.settings, Capture.state, Capture.monitorVisible, pasts) { settings, state, monitorOnScreen, pasts ->
             beepFollows(settings, recording = state is CaptureState.Running, monitorOnScreen, pastInFront = pasts.isNotEmpty()) != BeepFollows.NOTHING
         }
-        trackOpenings(wanted, Capture.appVisible).collectLatest { opening ->
-            mutableError.value = null
-            if (opening == null) return@collectLatest
-            if (opening.reopened > 0) Log.i(TAG, "opening the beep's track again, now that the app is on screen")
-            try {
-                withContext(Dispatchers.IO) {
-                    beepAtBeats(
-                        // What is followed may change while the track stays open, from the past to live and back.
-                        beats = { pasts.value.values.lastOrNull() ?: Capture.live.value.snapshot.beats },
-                        gain = { DisplaySettingsStore.settings.value.beepGain },
-                    )
+        val opening = MutableStateFlow<TrackOpening?>(null)
+        coroutineScope {
+            launch { trackOpenings(wanted, Capture.appVisible).collect { opening.value = it } }
+            // Opened and closed as the beep is wanted; opened again by moving the open beeper onto a new
+            // track, which changes nothing heard, rather than closing it.
+            opening.map { it != null }.distinctUntilChanged().collectLatest { open ->
+                mutableError.value = null
+                if (!open) return@collectLatest
+                try {
+                    withContext(Dispatchers.IO) {
+                        beepAtBeats(
+                            // What is followed may change while the track stays open, from the past to live and back.
+                            beats = { pasts.value.values.lastOrNull() ?: Capture.live.value.snapshot.beats },
+                            gain = { DisplaySettingsStore.settings.value.beepGain },
+                            renewals = { opening.value?.reopened ?: 0 },
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "the beat beep stopped", e)
+                    mutableError.value = e.message ?: e.toString()
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "the beat beep stopped", e)
-                mutableError.value = e.message ?: e.toString()
             }
         }
     }

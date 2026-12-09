@@ -21,12 +21,20 @@ private const val MAX_SLEEP_MS = 200L
  *
  * @param beats the beats to sound, on the device's monotonic clock, oldest first; read on each pass
  * @param gain the beep's gain, read at each beep
+ * @param renewals how many times the track has been asked to be opened again, read on each pass; each
+ *   rise moves the beep onto a new track ([BeatBeeper.renew])
  * @throws UnsupportedOperationException if the device cannot open an audio track
  */
-suspend fun beepAtBeats(beats: () -> List<Long>, gain: () -> Float) {
+suspend fun beepAtBeats(beats: () -> List<Long>, gain: () -> Float, renewals: () -> Int = { 0 }) {
     BeatBeeper().use { beeper ->
         var signalled = SystemClock.elapsedRealtimeNanos()
+        var renewed = renewals()
         while (true) {
+            val asked = renewals()
+            if (asked > renewed) {
+                renewed = asked
+                beeper.renew()
+            }
             val now = SystemClock.elapsedRealtimeNanos()
             val current = beats()
             val due = current.lastOrNull { it in (signalled + 1)..now }

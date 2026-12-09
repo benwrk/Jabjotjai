@@ -27,7 +27,8 @@ import kotlin.math.sin
  *   2026-11-27).
  *
  * One streaming track plays for as long as the beeper is open, and a beep changes only what is
- * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`). Under and between
+ * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`); [renew] moves the
+ * stream onto a new track between two beeps (decision `0110`). Under and between
  * beeps it plays a faint hum, a 50 Hz sine at -60 dBFS, rather than digital silence: in files played on
  * the test phone, a beep lowered as the slider lowers it was even over the hum and uneven over silence.
  * The beep's gain scales the tone's samples rather than the track, whose gain would scale the hum too,
@@ -53,29 +54,12 @@ import kotlin.math.sin
  */
 class BeatBeeper : AutoCloseable {
 
-    private val track: AudioTrack = AudioTrack.Builder()
-        .setAudioAttributes(BEEP_ATTRIBUTES)
-        .setAudioFormat(
-            AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(SAMPLE_RATE_HZ)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build(),
-        )
-        .setTransferMode(AudioTrack.MODE_STREAM)
-        .setBufferSizeInBytes(max(MIN_BUFFER_BYTES, LEAD_CHUNKS * CHUNK_SAMPLES * Short.SIZE_BYTES))
-        .build()
-        .also { track ->
-            // The audio server may give the track a much larger buffer than asked for: 13,678
-            // frames, about 285 ms, on the test phone with Bluetooth headphones (2026-12-01). Kept
-            // full of silence, that put every beep about 285 ms late, so writes stop at a smaller
-            // limit ("a write to this AudioTrack will not fill the buffer beyond this limit",
-            // `setBufferSizeInFrames`, SDK 37 source, read 2026-12-01).
-            val frames = track.setBufferSizeInFrames(LEAD_CHUNKS * CHUNK_SAMPLES)
-            Log.i(TAG, "the beep's track writes $frames frames ahead, of ${track.bufferCapacityInFrames}")
-        }
-
     private val stream = ToneStream(TONE, CHUNK_SAMPLES, SAMPLE_RATE_HZ)
+
+    private val tracks = BeepWriter(stream, StreamTrack(openTrack()))
+
+    /** Guards [open] against a track opened again by [renew] arriving as the beeper closes. */
+    private val lock = Any()
 
     @Volatile private var open = true
 
@@ -99,20 +83,45 @@ class BeatBeeper : AutoCloseable {
         stream.beep(gain)
     }
 
+    /**
+     * Opens the track again and moves the beep onto it, with no beep missed or cut short, no gap and no
+     * step in the hum ([BeepWriter]): for a track Android 17 silenced when it was opened in the background,
+     * which the audio server does not unsilence once the app is allowed to play (decision `0110`). The new
+     * track is opened on a thread of its own, as opening waits on the audio server, while the old one plays
+     * on. If it cannot be opened, the beep stays on the old one.
+     */
+    fun renew() {
+        Log.i(TAG, "opening the beep's track again")
+        Thread({
+            val track = try {
+                openTrack()
+            } catch (e: UnsupportedOperationException) {
+                Log.w(TAG, "could not open the beep's track again", e)
+                return@Thread
+            }
+            synchronized(lock) {
+                if (open) tracks.replaceWith(StreamTrack(track)) else track.release()
+            }
+        }, "BeatBeeper-renew").start()
+    }
+
     override fun close() {
-        open = false
+        synchronized(lock) { open = false }
         // A blocking write returns once a chunk's room is free, about 10 ms on a playing track.
         writer.join(CLOSE_WAIT_MS)
-        track.stop()
-        track.release()
+        tracks.close()
     }
 
     private fun writeWhileOpen() {
         try {
-            track.play()
+            tracks.start()
+            var moves = 0
             while (open) {
-                val written = track.write(stream.next(), 0, CHUNK_SAMPLES)
-                if (written < 0) throw IllegalStateException("writing the beep's track failed with $written")
+                tracks.writeNext()
+                if (tracks.moves != moves) {
+                    moves = tracks.moves
+                    Log.i(TAG, "the beep moved onto its track opened again, its hum written on by ${tracks.ranOn} samples to meet the beep's")
+                }
             }
         } catch (e: IllegalStateException) {
             Log.w(TAG, "the beep's track stopped", e)
@@ -120,9 +129,51 @@ class BeatBeeper : AutoCloseable {
         }
     }
 
+    /** The beep's track in streaming mode, writing 16-bit samples, for [BeepWriter]. */
+    private class StreamTrack(private val track: AudioTrack) : ChunkTrack {
+        override val capacity: Int = track.bufferSizeInFrames
+
+        override fun write(samples: ShortArray): Int = track.write(samples, 0, samples.size)
+
+        override fun writeWithoutBlocking(samples: ShortArray): Int = track.write(samples, 0, samples.size, AudioTrack.WRITE_NON_BLOCKING)
+
+        override fun play() = track.play()
+
+        override fun stop() = track.stop()
+
+        override fun release() = track.release()
+    }
+
     private companion object {
         const val TAG = "BeatBeeper"
         const val SAMPLE_RATE_HZ = 48_000
+
+        /**
+         * A new track for the beep, not yet playing.
+         *
+         * @throws UnsupportedOperationException if the device cannot open it
+         */
+        fun openTrack(): AudioTrack = AudioTrack.Builder()
+            .setAudioAttributes(BEEP_ATTRIBUTES)
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE_HZ)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build(),
+            )
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .setBufferSizeInBytes(max(MIN_BUFFER_BYTES, LEAD_CHUNKS * CHUNK_SAMPLES * Short.SIZE_BYTES))
+            .build()
+            .also { track ->
+                // The audio server may give the track a much larger buffer than asked for: 13,678
+                // frames, about 285 ms, on the test phone with Bluetooth headphones (2026-12-01). Kept
+                // full of silence, that put every beep about 285 ms late, so writes stop at a smaller
+                // limit ("a write to this AudioTrack will not fill the buffer beyond this limit",
+                // `setBufferSizeInFrames`, SDK 37 source, read 2026-12-01).
+                val frames = track.setBufferSizeInFrames(LEAD_CHUNKS * CHUNK_SAMPLES)
+                Log.i(TAG, "the beep's track writes $frames frames ahead, of ${track.bufferCapacityInFrames}")
+            }
 
         /** 10 ms of samples, the unit a beep can start on. */
         const val CHUNK_SAMPLES = SAMPLE_RATE_HZ / 100

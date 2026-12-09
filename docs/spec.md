@@ -1312,6 +1312,16 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     Back on Main, which closes the app the notice opened (decision `0121`), goes with it, where the app
     opened again later resumed the recording with no new tap; so does one taken by a screen the
     operating system then took down and put back, once the screen put back is closed.)
+83. **The beat beep moves onto a new track when the app comes on screen, if its track was opened with the
+    app off screen** (decision `0110`, proposed), once, so that a recording resumed by itself after a
+    restart beeps in the background once the app has been opened, as item 16 has it after an update. On
+    Google's API 37.0 emulator image the track opened in the background stayed silenced after a restart
+    even with the app on screen. The app cannot tell whether it is silenced, so it moves either way: the
+    new track is already playing the hum, the beep moves at a moment between beeps, the hum runs on
+    unbroken on each track, and the old track plays out what it holds before it is released. The API 37.2
+    image and the test phone never silenced the beep, the app holding Bluetooth
+    (`docs/observations/the-beep-in-the-background-on-android-17.md`). Seen on an API 37.0 emulator, the
+    new track unsilenced with no underrun, and in tests on the JVM.
 84. **A waveform's gain goes up in steps of about √2** (decision `0117`), in place of 0.1 item 2's
     steps, which doubled: ECG ×0.25, ×0.35, ×0.5, ×0.71, ×1, ×1.4, ×2, ×2.8 and ×4 of 10 mm/mV, and
     the accelerometer 1.25, 1.8, 2.5, 3.5, 5, 7.1, 10, 14, 20, 28 and 40 mm/g, for automatic gain and
