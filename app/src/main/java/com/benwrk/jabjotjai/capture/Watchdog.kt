@@ -22,11 +22,20 @@ import android.util.Log
  * Where the app may schedule exact alarms, which it may when the user let it run unrestricted, the
  * alarm is exact: it goes off "at a nearly precise time in the future, even if battery-saving
  * measures are in effect" (developer.android.com/develop/background-work/services/alarms/schedule),
- * and alarms set so "will be allowed to start a foreground service even if the app is in the
- * background" (`AlarmManager.setExactAndAllowWhileIdle`, SDK 37 source); exact alarms need the
- * permission "unless the app is exempt from battery restrictions" (same). Otherwise it is inexact,
- * which needs no permission and goes off in Doze, but later: within the window the system gives it,
- * 3m45s on the test phone on 2026-12-01, and later still while idle. All read 2026-12-01.
+ * and exact alarms need the permission "unless the app is exempt from battery restrictions"
+ * (`AlarmManager.setExactAndAllowWhileIdle`, SDK 37 source), both read 2026-12-01. Otherwise it is
+ * inexact, which needs no permission and goes off in Doze, but later: within the window the system
+ * gives it, 3m45s on the test phone on 2026-12-01, and later still while idle.
+ *
+ * It is not the alarm that lets the app start the capture service from the background, though
+ * `setExactAndAllowWhileIdle` (same) says alarms set so "will be allowed to start a foreground
+ * service even if the app is in the background". The app holds neither exact-alarm permission, so
+ * its alarm is exact only through the power-save allowlist, and such an alarm is given no right to
+ * start one: "We grant temporary allow-list to allow-while-idle alarms but without FGS capability.
+ * ... Note that apps that are in either of the power-save allow-lists do not need it"
+ * (`AlarmManagerService`, the binder's `set`, AOSP android16-release and android17-release, read
+ * 2026-12-09). Being on the allowlist is what allows the start, which is why [mayStartCapture]
+ * requires it.
  */
 object Watchdog {
     /** How far ahead the alarm is kept: well past the time between moves, so a busy minute does not set it off. */
@@ -61,11 +70,12 @@ object Watchdog {
     }
 
     /**
-     * Whether the app may start the capture service from the background when the alarm goes off: as
-     * an app that may schedule exact alarms, whose alarm is then exact, or one the user let run
-     * unrestricted, which "The user turns off battery optimizations for your app" exempts
+     * Whether the app may start the capture service from the background when the alarm goes off: only
+     * on the power-save allowlist, which "The user turns off battery optimizations for your app" exempts
      * (developer.android.com/develop/background-work/services/fgs/restrictions-bg-start, read
-     * 2026-12-01); either way also holding Bluetooth, which the service needs.
+     * 2026-12-01), not through the alarm (see [Watchdog]); and holding Bluetooth, which the service
+     * needs. The allowlist is asked through [AlarmManager.canScheduleExactAlarms], which for an app
+     * holding neither exact-alarm permission, as this one, is true only on it (see [arm]).
      */
     fun mayStartCapture(context: Context): Boolean =
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() &&
