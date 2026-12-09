@@ -25,9 +25,11 @@ import com.polar.sdk.api.model.PolarDeviceInfo
 import com.polar.sdk.api.model.PolarEcgData
 import com.polar.sdk.api.model.PolarHrData
 import com.polar.sdk.api.model.PolarSensorSetting
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -71,7 +73,13 @@ class KeepsConnectingTest {
      * each task, and each `delay`, to the scheduler, which runs them as [pass] lets time pass.
      */
     private val time = TestCoroutineScheduler()
-    private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(time, "test-capture"))
+
+    /**
+     * What the link's own coroutines on [scope] failed with, checked after each test: with no handler, a
+     * failure would only be printed, and the test pass.
+     */
+    private val failures: MutableList<Throwable> = CopyOnWriteArrayList()
+    private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(time, "test-capture") + CoroutineExceptionHandler { _, e -> failures += e })
 
     /** Where the link takes the streams' frames: a thread of its own in the app, on the simulated time here. */
     private val intake = StandardTestDispatcher(time, "test-intake")
@@ -88,6 +96,7 @@ class KeepsConnectingTest {
     fun shutDown() {
         sensor?.shutDown()
         scope.cancel()
+        assertEquals("what the link's coroutines failed with", emptyList<Throwable>(), failures.toList())
     }
 
     /**
@@ -329,10 +338,14 @@ class KeepsConnectingTest {
         }
     }
 
-    /** Runs [block] on the capture thread, as the app does, and lets time pass until it has finished. */
+    /**
+     * Runs [block] on the capture thread, as the app does, lets time pass until it has finished, and
+     * throws what it threw, as calling it there would.
+     */
     private fun runOnCaptureThread(block: suspend () -> Unit) {
-        val running = scope.launch { block() }
+        val running = scope.async { block() }
         waitUntil("the capture thread to finish") { running.isCompleted }
+        running.getCompletionExceptionOrNull()?.let { throw it }
     }
 
     /** The SDK's connection handling over a simulated radio, both on [time]. */
