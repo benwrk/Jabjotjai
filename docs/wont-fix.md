@@ -102,7 +102,7 @@ whether Samsung's Smart Switch goes through Android's transfer at all are not se
 second phone to move to. Would change when one is at hand, and then means trying a real move with
 recordings over and under 2 GB and saying in the README what it carries.
 
-## A frame the sensor's SDK drops before the app takes it leaves no dropout record
+## A frame the sensor's SDK drops before the app takes it may not be counted as a dropout
 
 The SDK hands each stream's frames over through a buffer of 64, filled with `trySend` whose result
 it discards, so a frame that finds it full is dropped without a word (`BlePMDClient.safeParseAndEmit`,
@@ -112,7 +112,10 @@ thread kept from the CPU for about 11 s of accelerometer frames, 35 s of ECG or 
 with it, a write held for 15 s on the test phone lost nothing (2026-11-30, `StrapStallTest`). Left
 because the loss stays visible: each ECG and accelerometer sample carries the sensor's own time,
 so a hole shows as a jump in it, and finding one is analysis, not the writer's to decide (decisions
-`0004` and `0028`). Heart rate has no sensor time, but the silence check counts from each frame's
+`0004` and `0028`). The readers count frames lost while connected as a dropout only from a frame whose
+own step spans the hole, as the SDK spreads a frame back over frames the sensor lost (decision
+`0126`); whether a frame dropped here leaves such a frame after it is not known, so it may show only as
+the jump, uncounted. Heart rate has no sensor time, but the silence check counts from each frame's
 arrival on that same thread, so a stream it has not heard from for 10 s is written as
 `stream_silent` while the capture thread runs. Would change if frames are ever found lost this way.
 
