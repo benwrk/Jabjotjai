@@ -55,6 +55,10 @@ names; the file was copied off with `adb exec-out run-as` and checked by its SHA
 the fake sensor's replay of `1.2/20261127T131715Z-5794.jsonl`, Bluetooth switched off and on as the
 fake reports it to the app rather than by the emulator's radio, and its sensor is the fake's, id
 `0FA4E001` and address `02:00:00:00:00:01`, which name no real sensor, so nothing in it is replaced. It
-shows the format as the app writes it, not what a sensor sends.
+shows the format as the app writes it, not what a sensor sends, nor how a segment starts with one,
+which the notes for a reader in `docs/raw-format.md` give from the recordings made with an H10. The
+fake tells the app nothing of Bluetooth's state when the app registers for its callbacks, so the
+file's first `ble_power` is a switch, line 22's `off`. It connects 0.2 s after it is asked to, and
+the file's first frame came 1.3 s after the header.
 
 Add a recording here for every new schema version, from the first app version that writes it.
