@@ -95,6 +95,48 @@ class EarlierDropoutsTest {
         )
     }
 
+    /** A segment of one dropout of 9 s, starting at [startS] and continuing [continues]. */
+    private fun writeOneDropout(id: String, startS: Long, continues: String?): HeaderRecord = header(id, startS, continues).also {
+        write(it, hrAt(startS + 1), disconnectedAt(startS + 2), endAt(startS + 10))
+    }
+
+    /**
+     * Every earlier segment is counted, however many: here a chain of 250, of which only the 200
+     * newest used to be counted, with nothing to say the rest were left out. The trends and the
+     * timeline still reach back 200 segments at most (decision `0089`), and these 250 all started
+     * within their 6 hours.
+     */
+    @Test
+    fun aChainOfMoreThan200SegmentsIsCountedWhole() {
+        val ids = List(250) { "20261127T000000Z-" + it.toString().padStart(4, '0') }
+        ids.forEachIndexed { index, id -> writeOneDropout(id, startS = index * 60L, continues = ids.getOrNull(index - 1)) }
+        val running = header("20261127T050000Z-0250", startS = 250 * 60L, continues = ids.last())
+
+        assertEquals(EarlierDropouts.Counted(Dropouts(count = 250, lostNs = 250 * 9 * s)), earlierDropouts(folder.root, running, counts::of))
+        assertEquals(ids.takeLast(200), earlierSegments(folder.root, running).segments.map { it.second.segment })
+    }
+
+    /**
+     * Segments whose `continues` run in a loop, which the app never writes, are each found once rather
+     * than round and round until the chain is 200 long; so are those of a loop back through the
+     * running segment.
+     */
+    @Test
+    fun segmentsWhoseContinuesRunInALoopAreEachCountedOnce() {
+        val a = writeOneDropout("20261127T010000Z-000a", startS = 0, continues = "20261127T030000Z-000c")
+        val b = writeOneDropout("20261127T020000Z-000b", startS = 100, continues = a.segment)
+        val c = writeOneDropout("20261127T030000Z-000c", startS = 200, continues = b.segment)
+        val running = header("20261127T040000Z-000d", startS = 300, continues = c.segment)
+        val chain = listOf(a, b, c).map { it.segment }
+
+        assertEquals(EarlierDropouts.Counted(Dropouts(count = 3, lostNs = 27 * s)), earlierDropouts(folder.root, running, counts::of))
+        assertEquals(chain, earlierSegments(folder.root, running).segments.map { it.second.segment })
+
+        writeOneDropout(a.segment, startS = 0, continues = running.segment)
+        write(running)
+        assertEquals(chain, earlierSegments(folder.root, running, historyNs = null).segments.map { it.second.segment })
+    }
+
     /**
      * The capture service counts while its coroutine is active, so a recording that ends stops the
      * count. A stop ends the whole count at the segment being read, rather than being taken for a

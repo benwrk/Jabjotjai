@@ -51,14 +51,17 @@ data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val broken
 
 /**
  * The segments the one in [current] continues: each header's `continues` followed back through
- * [directory] until one started more than [historyNs] before [current], on its clock, or to the
- * recording's first segment where [historyNs] is null; at most [MAX_EARLIER_SEGMENTS], so a chain
- * that loops cannot run forever.
+ * [directory] until one started more than [historyNs] before [current], on its clock, or
+ * [MAX_EARLIER_SEGMENTS] back (decision `0089`); or, where [historyNs] is null, to the recording's
+ * first segment however many there are, as the recording's dropouts are counted. A segment named a
+ * second time, as `continues` running in a loop would name one, which the app never writes, ends the
+ * chain there, so each segment is found once.
  */
 fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long? = TREND_HISTORY_NS): EarlierChain {
     val found = mutableListOf<Pair<File, HeaderRecord>>()
+    val named = mutableSetOf(current.segment)
     var segment = current.continues
-    while (segment != null && found.size < MAX_EARLIER_SEGMENTS) {
+    while (segment != null && named.add(segment) && (historyNs == null || found.size < MAX_EARLIER_SEGMENTS)) {
         val file = File(directory, "$segment.jsonl")
         val header = file.takeIf { it.isFile }?.let { runCatching { RawReader(it).header() }.getOrNull() }
             ?: return EarlierChain(found.reversed(), brokenAt = segment)
@@ -69,6 +72,7 @@ fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long? = T
     return EarlierChain(found.reversed())
 }
 
+/** How many segments back a running recording's trends and timeline reach at most (decision `0089`). */
 private const val MAX_EARLIER_SEGMENTS = 200
 
 /**
