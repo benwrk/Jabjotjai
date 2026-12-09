@@ -25,12 +25,13 @@ would keep the path running.
 
 Where the beep was lowered: only in the track's gain. The tone's samples are always at half of full
 scale, and the slider's value squared went to `AudioTrack.setVolume`, which "Sets the specified
-output gain value on all channels of this track" (SDK 37 source, read 2026-12-09). So anything
-written between beeps is lowered with the beep. Where the platform applies that gain, and in what
-format the samples go on from there, its documentation does not say, and the test phone's outputs
-were not read for this. If any stage after the gain holds 16-bit samples, it rounds whatever is under
-half a step to zero: a keep-alive of two steps under a gain below a quarter, 12 dB down, would be
-zeros again there, as at most of the levels the beep was heard uneven at, 10 to 31 dB down.
+output gain value on all channels of this track" (developer.android.com/reference/android/media/
+AudioTrack, `setVolume`, read 2026-12-09). So anything written between beeps is lowered with the
+beep. Where the platform applies that gain, and in what format the samples go on from there, its
+documentation does not say, and the test phone's outputs were not read for this. If any stage after
+the gain holds 16-bit samples, it rounds whatever is under half a step to zero: a keep-alive of two
+steps under a gain below a quarter, 12 dB down, would be zeros again there, as at most of the levels
+the beep was heard uneven at, 10 to 31 dB down.
 
 ## Decision
 
