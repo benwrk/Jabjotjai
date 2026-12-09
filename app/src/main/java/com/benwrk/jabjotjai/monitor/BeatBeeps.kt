@@ -26,9 +26,11 @@ private const val MAX_SLEEP_MS = 200L
  * @throws UnsupportedOperationException if the device cannot open an audio track
  */
 suspend fun beepAtBeats(beats: () -> List<Long>, gain: () -> Float, renewals: () -> Int = { 0 }) {
+    // Read before the track opens, so a rise while the audio server builds it, as the app comes on
+    // screen, still moves the beep onto a new track; a move nothing needed costs only the move.
+    var renewed = renewals()
     BeatBeeper().use { beeper ->
         var signalled = SystemClock.elapsedRealtimeNanos()
-        var renewed = renewals()
         while (true) {
             val asked = renewals()
             if (asked > renewed) {
