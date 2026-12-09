@@ -162,10 +162,10 @@ away is enough, since over the constant, with not one zero between beeps, it was
 
 ## Open
 
-- **Whether the app's beep is even with the hum, and the hum unheard.** The owner listens on the
-  test phone at full media volume, with the slider as low as the beep was uneven, through the
-  speaker, the Sudio C8 and the Shokz OpenRun Pro 2 (`docs/backlog.md`): for evenness, for the hum,
-  and for a click when the beep is turned off.
+- **Whether the app's beep is even with the hum, and the hum unheard, through headphones.** Through
+  the test phone's speaker it is: on 2026-12-10, with the build of commit `215a5a03`, the owner heard
+  the beep even with the slider low and did not hear the hum at all. Still to hear through the Sudio
+  C8 and the Shokz OpenRun Pro 2 (`docs/backlog.md`), and whether turning the beep off clicks.
 - **What in the output path acts on a quiet signal**, and so whether the hum's level has any margin:
   at 30 dB down -60 dBFS worked and -70 did not, and nothing between, nor any beep lowered further,
   was tried.

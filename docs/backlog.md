@@ -549,10 +549,10 @@ near-silence between beeps; what, unconfirmed. To tell: record the phone's outpu
 through the speaker into a microphone or through a wired output, and look at the beeps' peaks.
 
 Built since (decision `0106`, proposed): the app plays that hum under and between beeps, at the same
-level at every setting of the slider, which lowers only the tone's samples. What remains is for the
-owner to listen in the app on the test phone at full media volume, with the slider as low as the beep
-was uneven, through the speaker, the Sudio C8 and the Shokz OpenRun Pro 2: for whether the beep is
-even, and for any hum, or a click when the beep is turned off. Even and unheard through all three,
+level at every setting of the slider, which lowers only the tone's samples. Through the test phone's
+speaker it is even and the hum unheard (the owner, 2026-12-10, build `215a5a03`). What remains is to
+listen the same way through the Sudio C8 and the Shokz OpenRun Pro 2: for whether the beep is even,
+and for any hum, or a click when the beep is turned off. Even and unheard through all three,
 `0106` is accepted. Done then, or when the cause is known and the beep is even at every level, or the
 slider changes what it lowers.
 
