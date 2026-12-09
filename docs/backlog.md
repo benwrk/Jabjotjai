@@ -111,13 +111,15 @@ step, saying so in a warning, and passed `MonitorPlaybackTest`.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
   offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
 - **The README's "Honest data" does not say that each file names the device's time zone and the build
-  that wrote it** (0.13 item 73).
+  that wrote it** (0.13 item 73), **and says a dropout is recorded as a gap**, where from 0.13 item 99
+  no dropout is written: the disconnection or the stream failing is, and the app finds the dropout
+  from it and the frames, never stitched over.
 - **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
   frames on the emulator, so nothing else shows what R8's rewritten libraries do with real frames.
   Installing the release build over the debug one stops `adb run-as` working until the debug build
-  goes back on. Keep the recording, its identifiers replaced, among the reference recordings: the one
-  of schema 3.0 there was written on an emulator with the fake sensor, so none yet holds what a sensor
-  sent in 3.0 (`app/src/test/resources/raw-reference/README.md`).
+  goes back on. Keep the recording, its identifiers replaced, among the reference recordings: the ones
+  of schemas 3.0 and 4.0 there were written on an emulator with the fake sensor, so none yet holds what
+  a sensor sent in either (`app/src/test/resources/raw-reference/README.md`).
 
 Done when 0.13 is released with each done.
 
@@ -416,7 +418,7 @@ load is light: about 8 lines and 10 KB a second. Not measured, and three risks r
   the streams only once `deviceConnected` has returned there (`BDBleApiImpl.startDevicesStateMonitor`,
   read from its bytecode, review of 2026-12-05). So a main thread stalled at the moment the sensor
   connects or reconnects delays ECG, motion and heart rate by as long, and the connection is stamped
-  that late, since the link stamps a callback on the thread that calls it. The gap record still
+  that late, since the link stamps a callback on the thread that calls it. The dropout found still
   covers the stretch, and frames already streaming arrive on Bluetooth's own thread, unaffected. How
   long the main thread stalls on a slow phone is not measured. Capture in its own process would
   remove this; moving the service's readers off the main thread only lessens it.
@@ -426,9 +428,9 @@ load is light: about 8 lines and 10 KB a second. Not measured, and three risks r
 Done when the service runs nothing on the main thread; the fake-sensor recording test passes on an
 emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
 monitor replaying at 8×, including a dropout while the main thread is busy; such an emulator has
-recorded a night with the fake sensor whose `t_ns` has no hole outside a gap record; no run's exit
-records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`) show an ANR; and whether
-capture moves to its own process has been decided from those results.
+recorded a night with the fake sensor whose `t_ns` has no hole but across a disconnection or a
+stream failing; no run's exit records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`)
+show an ANR; and whether capture moves to its own process has been decided from those results.
 
 ## Read a running recording's earlier segments as they are needed, if a budget phone reads them too slowly
 
@@ -561,22 +563,23 @@ that main-thread and capture-thread work moves off them.
 
 ## Place the monitor's trace afresh after every dropout, so a sensor clock that started again draws right
 
-Chosen: every dropout starts the least delay afresh, the second option below. To build once raw
-schema 4.0 has landed, as it changes how the monitor learns of its dropouts.
+Chosen: every dropout starts the least delay afresh, the second option below. Raw schema 4.0 changed
+how the monitor learns of its dropouts: as each stream comes back, from `DropoutTracker`
+(`MonitorModel.streamBack`; decision `0127`), where the delays can be started afresh.
 
 The monitor tells a new run of the sensor's clock only by its times going back: then `SampleSeries`
 drops the samples before, `SensorGaps` keeps no gap across, and `ArrivalDelay` drops the delays
 measured against the old run (`MonitorModel.kt`, decision `0034`). An H10's clock starts again from
 its default whenever the sensor shuts down (`docs/raw-format.md`, "Three clocks"), so a sensor that
 had been on for less time than it then takes to send again starts its new run later than the old one
-had got to. Its times then run on across the `dropout` records, by less than the device's clocks do,
+had got to. Its times then run on across each stream's dropout, by less than the device's clocks do,
 and nothing it sends says that it started again.
 
 Seen on an emulator with the fake sensor (`FakeSensor.restartClock`), in a run of
 `RecordingWithFakeSensorTest.aSensorClockThatStartsAgainAndRunsOnPastWhereItHadGotIsWrittenAsSentAndItsDropoutCountedOnce`
 on 2026-12-09 that also checked the monitor: the clock started again 1 s before Start, the last ECG
 sample before the dropout was timed 2.26 s from the default, and the first after it, once the clock
-had started again, 5.50 s. Across the ECG's `dropout` the device's clocks moved 6.17 s and the
+had started again, 5.50 s. Across ECG's dropout the device's clocks moved 6.17 s and the
 sensor's 3.24 s. Read whole by `MonitorModel`, as the monitor at live reads a file that short, the
 ECG trace held the old run's 146 samples beside the new run's 219, 3.24 s apart where they had been
 6.17 s apart, with a gap kept between them; and the new run was placed by the old run's least delay,
@@ -615,35 +618,6 @@ Derived output stamped by the sensor's clock per stretch of it staying on (decis
 needs the same answer. Done when one is chosen and, unless it is to leave it, that test checks the
 monitor too, with `assertTheMonitorDrawsTheNewRunAlone`, which the test where the times go back
 passes.
-
-## Decide whether capture keeps writing dropout records
-
-Whole frames the sensor loses while connected are found by readers, from the frame after each hole,
-and counted as dropouts with no record in the file (decision `0126`). A `dropout` record's own fields,
-its stream, its reason, and the last frame before and first frame after it on both clocks, look as
-derivable from the file's events and frames. Worked out from them alone, by the rule capture writes
-the records by, over all 203 segments kept outside the repository (schemas 1.0 to 2.1) and the
-reference recordings (3.0 among them, `DerivedDropoutsTest`): every one of the 45 records, written by
-apps 0.7.0 to 0.12.0, matched in every field, each written just before the frame that closed it, with
-none derived that was not recorded; the open ones of all 84 `end` records matched; and of the 119
-segments with no `end`, one ended inside a dropout that only the derivation finds. No stream was
-started again without an event. Nothing in a record was found that the file does not also say;
-derivation does rest on the events being readable, in the order capture handled them, and on capture's
-rule, which no kept file of apps 0.1.0 to 0.6.0 or 0.10.0 tests, as none holds a dropout. Decision
-`0126`, Open, has the details; the scripts and results are with the recordings
-(`analysis/dropout-derivation/`).
-
-The options:
-
-- **Keep writing them**, as now, each reader reading them, the holes alone found by readers.
-- **Stop writing them, in schema 4.0**, since a reader of 3.0 would miss every dropout of a file
-  without them, readers deriving every dropout by one function beside `FrameHoles`; files already
-  written keep theirs, read or derived alike.
-- **Keep writing them, as a check**: readers derive every dropout, and say where a record differs
-  from what the events and frames say.
-
-Done when the owner has chosen and a decision records it, resolving `0126`'s Open, and what it
-chooses is built.
 
 ## Build decision 0108's time base before the first detector
 
