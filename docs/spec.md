@@ -1250,7 +1250,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 74. **A dropout is written as a `dropout` record** (raw schema 3.0, decision `0079`), the screens' word,
     in place of the `gap` record and the `end` record's `open_gaps`, whose fields it keeps. Recordings
     made before keep their files as they are and are read as before. Seen in tests on the JVM, against
-    the reference recordings of every schema, and on an API 37 emulator with the fake sensor.
+    the reference recordings of every schema, and on an API 37 emulator with the fake sensor. (No
+    dropout is written at all since item 99, in schema 4.0.)
 76. **Under and between beeps the beat beep plays a faint 50 Hz hum rather than digital silence, and
     the slider lowers the tone itself** (decision `0106`), so that a beep lowered by the slider sounds
     even (0.12 item 12). The hum is a sine at -60 dBFS, a peak of 33 steps of 16-bit full scale, at the
@@ -1414,3 +1415,13 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     1 December, and eight on 30 November, 198 s in all, where none was counted. Seen in tests on the
     JVM, on a part of a real recording, and counted over every recording kept; not yet on the test
     phone.
+99. **A dropout is no longer written; the app finds every dropout from the file's events and frames**
+    (raw schema 4.0, decision `0127`), in place of item 74's `dropout` record and the `end` record's
+    `open_dropouts`. The disconnections, stream failures and frames capture writes are as before, and
+    say where each dropout was, as item 98's frames lost while connected already did. One part of the
+    app finds every dropout from them, in recordings of every schema, passing over the records older
+    ones hold, which said the same in every recording kept: the count on the monitor, in the
+    notification and on Main's card, the time not recorded, the timeline, and the gaps the monitor
+    draws in the waveforms and the heart-rate rows are as before. Each recording's dropouts are counted
+    again once. `docs/raw-format.md` gives the rules. Seen in tests on the JVM, over every reference
+    recording, and on an emulator with the fake sensor; not yet on the test phone.
