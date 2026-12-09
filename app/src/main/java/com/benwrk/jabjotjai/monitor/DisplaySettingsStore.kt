@@ -84,6 +84,13 @@ object DisplaySettingsForm {
     private const val HOLD_ORIENTATION_WHEN_LOCKED = "hold_orientation_when_locked"
     private const val HIDE_HEART_RATE_ON_LOCK_SCREEN = "hide_heart_rate_on_lock_screen"
 
+    /**
+     * How many steps of a waveform's gain make a doubling on the ladders the traces' fixed steps are
+     * places on ([ScaleLadder.STEPS_PER_DOUBLING]). Not kept by 0.12 and earlier, whose ladders only
+     * doubled, so a step kept without it is a place on those (decision `0117`).
+     */
+    private const val GAIN_STEPS_PER_DOUBLING = "gain_steps_per_doubling"
+
     // Kept by 0.8 and earlier in place of the traces, and read only to make traces of them.
 
     /** The one sweep speed of 0.4, which its rows were drawn at. */
@@ -100,7 +107,9 @@ object DisplaySettingsForm {
     /**
      * The settings [kept] holds, as shared preferences give them all at once, each value as the type
      * it was put as. Anything missing or no longer valid falls back to its default. Where no traces
-     * are kept, they are made from what 0.8 and earlier kept in their place (see [RowsKeptBy08]).
+     * are kept, they are made from what 0.8 and earlier kept in their place (see [RowsKeptBy08]). A fixed
+     * gain kept as a place on the ladders of 0.12 and earlier, which only doubled, is read as the step of
+     * today's at the same gain, so a gain kept as ×2 is still ×2.
      */
     fun read(kept: Map<String, *>): DisplaySettings {
         val defaults = DisplaySettings()
@@ -108,7 +117,7 @@ object DisplaySettingsForm {
         return DisplaySettings(
             traces = when (val traces = kept[CHART_TRACES]) {
                 null -> tracesKeptBefore(kept)
-                else -> (traces as? String)?.let(::decodeChartTraces) ?: defaults.traces
+                else -> (traces as? String)?.let { decodeChartTraces(it, doublingSteps = kept[GAIN_STEPS_PER_DOUBLING] == null) } ?: defaults.traces
             },
             calibrationPulse = boolean(CALIBRATION_PULSE, defaults.calibrationPulse),
             beep = boolean(BEEP, defaults.beep),
@@ -138,6 +147,7 @@ object DisplaySettingsForm {
         BEEP_VOLUME to settings.beepVolume,
         TIME_FROM_START to settings.timeFromStart,
         CHART_TRACES to encodeChartTraces(settings.traces),
+        GAIN_STEPS_PER_DOUBLING to ScaleLadder.STEPS_PER_DOUBLING,
         CHART_UNDER_CUTOUT to settings.chartUnderCutout,
         TREND_ROBUST_SCALE to settings.trendRobustScale,
         TREND_HIDE_NO_CONTACT to settings.trendHideNoContact,
@@ -161,9 +171,12 @@ object DisplaySettingsForm {
             ?: checkNotNull(RowsKeptBy08.traces(RowsKeptBy08.DEFAULT, sweep, ecg, acc)) { "the rows 0.8 showed by default cannot be read" }
     }
 
-    /** One signal's scale as 0.8 and earlier kept it: automatic unless [auto] is false, and then the step at [index] of [ladder]. */
+    /**
+     * One signal's scale as 0.8 and earlier kept it: automatic unless [auto] is false, and then the step
+     * of [ladder] at the gain of step [index] of the ladder 0.8 had, which only doubled.
+     */
     private fun scaleKeptBefore(auto: Any?, index: Any?, ladder: ScaleLadder): TraceScale {
         if (auto as? Boolean != false) return TraceScale.Auto
-        return TraceScale.Step((index as? Int)?.takeIf { it in 0 until ladder.size } ?: ladder.standardIndex)
+        return TraceScale.Step((index as? Int)?.let(::stepOnDoublingLadder)?.takeIf { it in 0 until ladder.size } ?: ladder.standardIndex)
     }
 }

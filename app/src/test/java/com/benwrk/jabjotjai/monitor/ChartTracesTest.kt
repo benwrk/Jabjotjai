@@ -61,7 +61,7 @@ class ChartTracesTest {
         assertNull(decodeChartTraces("""[{"signal":"ECG","rows":6}]"""))
         assertNull(decodeChartTraces("""[{"signal":"ECG","height":5}]"""))
         // A step beyond its signal's ladder, and a step on heart rate, which has none.
-        assertNull(decodeChartTraces("""[{"signal":"ECG","scale":{"type":"step","index":5}}]"""))
+        assertNull(decodeChartTraces("""[{"signal":"ECG","scale":{"type":"step","index":9}}]"""))
         assertNull(decodeChartTraces("""[{"signal":"HR","scale":{"type":"step","index":0}}]"""))
     }
 

@@ -39,14 +39,31 @@ class ScaleLadder(
         /** Microvolts per millivolt, and milli-g per g. */
         const val SAMPLES_PER_UNIT: Float = 1_000f
 
-        /** ECG gain from ×0.25 to ×4 of the conventional 10 mm/mV. Samples are microvolts. */
-        val ECG = ScaleLadder(floatArrayOf(2.5f, 5f, 10f, 20f, 40f), standardIndex = 2, minSpanSamples = 500)
+        /**
+         * How many steps of a ladder make a doubling: each step is about √2 times the one below it, so
+         * every other step doubles (decision `0117`). The ladders of 0.12 and earlier only doubled, so
+         * their steps are every other one of these, and settings that kept a step by its place on those
+         * say so by not naming this (see [DisplaySettingsForm]).
+         */
+        const val STEPS_PER_DOUBLING = 2
 
         /**
-         * Accelerometer scale, in millimetres per g. The smallest step fits the sensor's whole
-         * ±8 g range in a band about 20 mm tall. Samples are milli-g.
+         * ECG gain from ×0.25 to ×4 of the conventional 10 mm/mV, in steps of about √2: ×0.25, ×0.35,
+         * ×0.5, ×0.71, ×1, ×1.4, ×2, ×2.8 and ×4. A step between two doublings is √2 times the one
+         * below, rounded to two figures, so the label states the gain drawn exactly. Samples are
+         * microvolts.
          */
-        val ACC = ScaleLadder(floatArrayOf(1.25f, 2.5f, 5f, 10f, 20f, 40f), standardIndex = 2, minSpanSamples = 100)
+        val ECG = ScaleLadder(floatArrayOf(2.5f, 3.5f, 5f, 7.1f, 10f, 14f, 20f, 28f, 40f), standardIndex = 4, minSpanSamples = 500)
+
+        /**
+         * Accelerometer scale, in millimetres per g, in steps of about √2 as [ECG]'s. The smallest step
+         * fits the sensor's whole ±8 g range in a band about 20 mm tall. Samples are milli-g.
+         */
+        val ACC = ScaleLadder(
+            floatArrayOf(1.25f, 1.8f, 2.5f, 3.5f, 5f, 7.1f, 10f, 14f, 20f, 28f, 40f),
+            standardIndex = 4,
+            minSpanSamples = 100,
+        )
     }
 }
 

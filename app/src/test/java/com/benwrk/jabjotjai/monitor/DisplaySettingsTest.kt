@@ -58,7 +58,7 @@ class DisplaySettingsTest {
     fun settingsAreKeptAndReadBack() {
         val settings = DisplaySettings(
             traces = listOf(
-                ChartTrace(TraceSignal.ACC_Y, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_50, scale = TraceScale.Step(0)),
+                ChartTrace(TraceSignal.ACC_Y, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_50, scale = TraceScale.Step(3)),
                 ChartTrace(TraceSignal.RR, height = 4, span = TrendSpan.MIN_30, scale = TraceScale.Range(300, 2_500)),
             ),
             calibrationPulse = false,
@@ -111,8 +111,8 @@ class DisplaySettingsTest {
         assertEquals(
             DisplaySettings(
                 traces = listOf(
-                    // The two cascaded ECG rows at the speed of the first, with ECG's one gain, ×2.
-                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_12_5, scale = TraceScale.Step(3)),
+                    // The two cascaded ECG rows at the speed of the first, with ECG's one gain, ×2, step 3 of the five 0.8 had.
+                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_12_5, scale = TraceScale.Step(6)),
                     // The two accelerometer rows joined into one graph twice as tall as one row.
                     ChartTrace(TraceSignal.ACC, height = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Auto),
                     ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_5),
@@ -138,7 +138,7 @@ class DisplaySettingsTest {
         assertEquals(
             DisplaySettings(
                 traces = listOf(
-                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(1)),
+                    ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(2)),
                     ChartTrace(TraceSignal.HR, span = TrendSpan.MIN_15),
                     ChartTrace(TraceSignal.RR, span = TrendSpan.MIN_15),
                 ),
@@ -161,7 +161,7 @@ class DisplaySettingsTest {
     fun rows08CouldNotReadBecomeTheTracesItShowedInstead() {
         val kept = mapOf("chart_rows" to "ECG@MM_25,PPG@MM_25", "ecg_auto" to false, "ecg_gain_index" to 4)
         assertEquals(
-            listOf(ChartTrace(TraceSignal.ECG, rows = 2, scale = TraceScale.Step(4))) + DEFAULT_CHART_TRACES.drop(1),
+            listOf(ChartTrace(TraceSignal.ECG, rows = 2, scale = TraceScale.Step(8))) + DEFAULT_CHART_TRACES.drop(1),
             DisplaySettingsForm.read(kept).traces,
         )
     }
@@ -172,6 +172,31 @@ class DisplaySettingsTest {
         assertEquals(traces, DisplaySettingsForm.read(keptBy08 + ("chart_traces" to encodeChartTraces(traces))).traces)
         // Traces kept that cannot be read are not made up from what was kept before them.
         assertEquals(DEFAULT_CHART_TRACES, DisplaySettingsForm.read(keptBy08 + ("chart_traces" to "[]")).traces)
+    }
+
+    /**
+     * Traces as 0.12 kept them: a fixed step was its place on ladders that only doubled, here ECG at
+     * ×2, step 3 of 2.5 to 40 mm/mV, and the Z axis at 40 mm/g, step 5 of 1.25 to 40, with nothing to
+     * say which ladder. With steps of about √2 between those, each is the same gain at twice its place
+     * (decision `0117`), and a step kept since says it is a place on these.
+     */
+    @Test
+    fun aGainKeptOnTheLaddersThatOnlyDoubledIsTheSameGainOnTheFinerOnes() {
+        val keptBy012 = mapOf(
+            "chart_traces" to
+                """[{"signal":"ECG","rows":2,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":3}},""" +
+                """{"signal":"ACC_Z","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":5}},""" +
+                """{"signal":"HR","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"range","low":40,"high":180}}]""",
+        )
+        val read = DisplaySettingsForm.read(keptBy012).traces
+        assertEquals(listOf(TraceScale.Step(6), TraceScale.Step(10), TraceScale.Range(40, 180)), read.map { it.scale })
+        assertEquals(20f, ScaleLadder.ECG.mmPerUnit((read[0].scale as TraceScale.Step).index))
+        assertEquals(40f, ScaleLadder.ACC.mmPerUnit((read[1].scale as TraceScale.Step).index))
+
+        // Kept again, and read back, it stays ×2, not ×4.
+        val keptAgain = DisplaySettingsForm.write(DisplaySettingsForm.read(keptBy012))
+        assertEquals(2, keptAgain["gain_steps_per_doubling"])
+        assertEquals(read, DisplaySettingsForm.read(keptAgain).traces)
     }
 
     /**

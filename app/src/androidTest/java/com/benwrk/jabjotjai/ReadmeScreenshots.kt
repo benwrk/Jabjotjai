@@ -518,10 +518,11 @@ class ReadmeScreenshots {
         /**
          * One ECG two ways, each trace at its own speed and gain: at 25 mm/s and ×0.5 on a tall row,
          * and at 12.5 mm/s and ×0.25 folded across two rows. Steps index the ECG ladder, ×0.25 to
-         * ×4; at ×1 the tall row's R waves, about 2 mV, ran off its top.
+         * ×4 in steps of about √2, so ×0.5 is step 2; at ×1 the tall row's R waves, about 2 mV, ran off
+         * its top.
          */
         val TWO_WAYS_TRACES = listOf(
-            ChartTrace(TraceSignal.ECG, height = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(1)),
+            ChartTrace(TraceSignal.ECG, height = 2, speed = SweepSpeed.MM_25, scale = TraceScale.Step(2)),
             ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_12_5, scale = TraceScale.Step(0)),
         )
         val CASCADED_TRACES = listOf(ChartTrace(TraceSignal.ECG, rows = 5, speed = SweepSpeed.MM_25))

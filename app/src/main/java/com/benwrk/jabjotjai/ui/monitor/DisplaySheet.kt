@@ -201,7 +201,7 @@ fun DisplaySheet(
     }
 }
 
-/** An ECG step as a multiple of the conventional 10 mm/mV: ×0.25 to ×4. */
+/** An ECG step as a multiple of the conventional 10 mm/mV: ×0.25, ×0.35, ×0.5 and so on to ×4. */
 fun ecgMultiple(index: Int): Float = ScaleLadder.ECG.mmPerUnit(index) / 10f
 
 /** A setting's value without trailing zeros: 6.25, 12.5, 25. */

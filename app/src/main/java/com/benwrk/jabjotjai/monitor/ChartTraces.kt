@@ -233,17 +233,31 @@ fun encodeChartTraces(traces: List<ChartTrace>): String = tracesJson.encodeToStr
 
 /**
  * The traces [text] keeps, or null if it is not a list [encodeChartTraces] would write: not JSON of
- * traces, empty, holding a setting the cog menu cannot set, or more than [MAX_CHART_ROWS] rows.
+ * traces, empty, holding a setting the cog menu cannot set, or more than [MAX_CHART_ROWS] rows. With
+ * [doublingSteps], each fixed step is read as the place on the ladders of 0.12 and earlier, which only
+ * doubled, and becomes the step of today's ladder at the same gain (see [stepOnDoublingLadder]).
  */
-fun decodeChartTraces(text: String): List<ChartTrace>? {
-    val traces = try {
+fun decodeChartTraces(text: String, doublingSteps: Boolean = false): List<ChartTrace>? {
+    val read = try {
         tracesJson.decodeFromString(ListSerializer(ChartTrace.serializer()), text)
     } catch (e: IllegalArgumentException) {
         // kotlinx.serialization's SerializationException, which a malformed text or an unknown name throws, is one.
         return null
     }
+    val traces = if (!doublingSteps) {
+        read
+    } else {
+        read.map { trace -> (trace.scale as? TraceScale.Step)?.let { trace.copy(scale = TraceScale.Step(stepOnDoublingLadder(it.index))) } ?: trace }
+    }
     return traces.takeIf { it.isNotEmpty() && it.all(ChartTrace::isValid) && chartRows(it) <= MAX_CHART_ROWS }
 }
+
+/**
+ * The step of today's ladders at the gain kept as step [index] of the ladders of 0.12 and earlier,
+ * which only doubled: those are every other step of today's (see [ScaleLadder.STEPS_PER_DOUBLING]), so a
+ * gain kept as ×2, step 3 of five, is step 6 of nine.
+ */
+fun stepOnDoublingLadder(index: Int): Int = index * ScaleLadder.STEPS_PER_DOUBLING
 
 /** Where a heart-rate or RR trace draws each moment when the playhead is at [nowNs]: [span] across each row. */
 fun ChartTrace.trendStrip(nowNs: Long): TraceStrip = TraceStrip(nowNs, span.ns, rows, display)
