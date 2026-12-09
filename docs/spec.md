@@ -1255,3 +1255,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     24's ends shrink in a row too low for both, in place of standing one digit into the trace. It takes
     an automatic range of 10,000 ms or more, as when the values fitted were sent without skin contact;
     ends of four digits or fewer are as before, and the trace keeps its width. Seen in tests on the JVM.
+79. **Smaller gaps in resuming are closed**, each found by reading the code and seen first in a test on an
+    API 37 emulator:
+    - **A recording in which nothing was recorded is not offered on its way to the bin**: it was let go
+      for the offer to resume just before it was moved there, so a look at that moment could offer it.

@@ -144,10 +144,6 @@ Each read from the code or reasoned out when resuming was reworked on 2026-12-05
 - **A device too full to save the app's preferences** cannot keep the mark that a recording that
   may have stopped was said, so the notice can repeat each time the app is reopened after a
   force-stop.
-- **A recording that ends with nothing recorded** is released for offering just before it goes to
-  the bin, so a look at that moment could offer it; Main looks only after the state is published,
-  so it is not normally reached. Moving the bin step ahead of the release would close it, with a
-  `try`/`finally` so an exception cannot hold recovery off.
 - **When a resume cannot make its file**, the notice repeats the earlier stop's why and when rather
   than saying the resume failed; its Resume still works. New recording that cannot make its file is
   said apart from it: as ended, with nothing to resume (`EndedNotice`).

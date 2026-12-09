@@ -397,16 +397,21 @@ class CaptureService : Service() {
         } finally {
             if (holdingRecovery.getAndSet(false)) {
                 val written = currentSegment?.ended == true
-                when {
-                    written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
-                    currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
-                    // A start that failed has nothing of its own to remember, and a segment Stop could
-                    // not end stays remembered, for recovery to note and offer.
-                    else -> CaptureRecovery.release()
+                try {
+                    // While recovery is still held off it: a recording on its way to the bin, released first,
+                    // could be found by a look meanwhile and offered to resume.
+                    if (written && currentFile != null) binIfNothingRecorded(currentFile)
+                } finally {
+                    when {
+                        written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
+                        currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
+                        // A start that failed has nothing of its own to remember, and a segment Stop could
+                        // not end stays remembered, for recovery to note and offer.
+                        else -> CaptureRecovery.release()
+                    }
                 }
                 // Kept beside what is remembered, for the recording's row (decision `0081`).
                 if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile.nameWithoutExtension, reason)
-                if (written && currentFile != null) binIfNothingRecorded(currentFile)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said
                 // here, as the watchdog would say it, a start that failed before its segment was made
                 // among them (decision `0045`).

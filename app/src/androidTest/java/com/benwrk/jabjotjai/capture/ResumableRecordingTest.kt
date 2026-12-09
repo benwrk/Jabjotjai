@@ -8,6 +8,8 @@ import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
@@ -15,6 +17,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -142,6 +145,53 @@ class ResumableRecordingTest {
     }
 
     /**
+     * A recording in which nothing was recorded goes to the bin as it ends, and is not offered to resume on
+     * its way there: a look while it is being moved finds nothing. It was let go to recovery just before the
+     * move, so a look then found it and offered it. The move is held up where it writes the bin's note, by a
+     * named pipe put there in its place, which nothing opens to read until the look has been made; the
+     * capture thread is seen to be in the move before the look is made, since a look made before the ending
+     * reached the move would find nothing either way.
+     */
+    @Test
+    fun aRecordingInWhichNothingWasRecordedIsNotOfferedOnItsWayToTheBin() {
+        RECORDED_STREAMS.forEach(sensor::hold)
+        val notes = File(context.filesDir, "held-notes").apply { mkdirs() }
+        var segment: String? = null
+        try {
+            Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+            val started = awaitRunning().nameWithoutExtension.also { segment = it }
+            // Where the bin puts the recording, named after its first segment (RecordingStorage, RecordingBin).
+            val note = File(File(context.filesDir, "bin/$started").apply { mkdirs() }, "deleted.json")
+            Os.mkfifo(note.path, OsConstants.S_IRUSR or OsConstants.S_IWUSR)
+            val held = File(notes, started)
+            try {
+                stopServiceWithoutWaiting()
+                await("the capture thread held up moving the recording to the bin") { true.takeIf { captureThreadIsIn("RecordingBin", "delete") } }
+                val found = CaptureRecovery.find(context)
+                assertFalse("found on its way to the bin: $found", found is Recovery.Found)
+            } finally {
+                // Moved away, so nothing more opens it there; opened to read, it lets the capture thread write
+                // into it and go on, and is kept open until the recording has ended, so nothing writes to it
+                // with no reader. The note is lost, which the bin can do without.
+                assertTrue("the pipe moved aside", note.renameTo(held))
+                val reading = Os.open(held.path, OsConstants.O_RDONLY or OsConstants.O_NONBLOCK, 0)
+                try {
+                    await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+                } finally {
+                    Os.close(reading)
+                }
+            }
+            assertEquals("went to the bin", started, Capture.nothingRecorded.value)
+            assertEquals(Recovery.None, CaptureRecovery.find(context))
+        } finally {
+            RECORDED_STREAMS.forEach(sensor::release)
+            Capture.clearNothingRecorded()
+            notes.deleteRecursively()
+            segment?.let { File(context.filesDir, "bin/$it").deleteRecursively() }
+        }
+    }
+
+    /**
      * The service takes a wake lock of its own only once it has started, and until then nothing else
      * keeps the device awake for a resume made while it slept.
      */
@@ -166,9 +216,18 @@ class ResumableRecordingTest {
 
     /** Stops the service without the app's own Stop, as the operating system does to one it finds idle. */
     private fun stopService() {
-        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        stopServiceWithoutWaiting()
         await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
     }
+
+    private fun stopServiceWithoutWaiting() {
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+    }
+
+    /** Whether the capture thread is, at this moment, in [method] of the app's class named [simpleName]. */
+    private fun captureThreadIsIn(simpleName: String, method: String): Boolean = Thread.getAllStackTraces().entries
+        .filter { it.key.name == "jabjotjai-capture" }
+        .any { (_, stack) -> stack.any { it.className.substringAfterLast('.') == simpleName && it.methodName.startsWith(method) } }
 
     private fun endReason(file: File): String? = RawReader(file).lastLines().firstNotNullOfOrNull {
         ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason
