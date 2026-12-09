@@ -12,7 +12,9 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
@@ -51,6 +53,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
@@ -61,7 +64,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -96,19 +98,29 @@ class CaptureService : Service() {
     private val intakeDispatcher = intakeExecutor.asCoroutineDispatcher()
 
     /**
-     * Everything that follows the recording rather than making it: the reader behind [Capture.live]
-     * and the notification, on the main thread unless they move off it. The beat beep is the app's,
-     * not the service's, and follows [Capture.live] ([com.benwrk.jabjotjai.monitor.BeatBeep], decision
-     * `0096`). Separate from [scope] because a failure here must not end the recording: it is logged,
-     * and the rest carries on. [finish] cancels it before taking the notification down, so a late
-     * update cannot put it back.
+     * The live thread: everything that follows the recording rather than making it, the reader behind
+     * [Capture.live], the notification and the notices that nothing is received. Off the main thread, so
+     * a screen that holds the main thread up holds none of it up, and none of it holds up a screen. The
+     * beat beep is the app's, not the service's, and follows [Capture.live]
+     * ([com.benwrk.jabjotjai.monitor.BeatBeep], decision `0096`).
+     */
+    private val liveExecutor = Executors.newSingleThreadExecutor { Thread(it, "jabjotjai-live") }
+    private val liveDispatcher = liveExecutor.asCoroutineDispatcher()
+
+    /**
+     * What runs on the live thread. Separate from [scope] because a failure here must not end the
+     * recording: it is logged, and the rest carries on. [stopFollowing] cancels it on that one thread
+     * before the notification is taken down, so a late update cannot put it back.
      */
     private val liveScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error -> Log.e(TAG, "live reading failed", error) },
+        SupervisorJob() + liveDispatcher + CoroutineExceptionHandler { _, error -> Log.e(TAG, "live reading failed", error) },
     )
 
-    // Touched only on the main thread.
+    // Set only on the main thread, and read on the live thread too, before the notification is posted.
+    @Volatile
     private var running = false
+
+    // Touched only on the main thread.
 
     /** Whether this service has begun a segment. One that has stops itself once the segment has ended. */
     private var begun = false
@@ -117,7 +129,18 @@ class CaptureService : Service() {
     private var stopping = false
     private var wakeLock: PowerManager.WakeLock? = null
 
-    /** When the recording started, as Main's card counts it: its first segment's start. Null until known. */
+    /** Whether the operating system has destroyed this service: a command still waiting is then dropped. */
+    private var destroyed = false
+
+    /** Commands that came while a segment of a service destroyed before this one was still ending, in the order they came. */
+    private val waiting = ArrayDeque<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * When the recording started, as Main's card counts it: its first segment's start. Null until known.
+     * Set on the live thread, and cleared on the main thread once that has stopped following the recording.
+     */
+    @Volatile
     private var recordingStartWallMs: Long? = null
 
     /**
@@ -154,6 +177,25 @@ class CaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A segment of a service destroyed before this one may still be ending, on its own capture thread
+        // ([onDestroy]). What is asked of this one waits for that, in the order asked, as it did while the
+        // ending held the main thread: a start before it, or a look for a stop to resume, would find
+        // recovery held off, or what is remembered half rewritten, by the segment still ending.
+        val command = { handle(intent, startId) }
+        val earlier = endingInProcess?.takeIf { it.isActive }
+        when {
+            waiting.isNotEmpty() -> waiting += command
+            earlier != null -> {
+                waiting += command
+                earlier.invokeOnCompletion { main.post { while (!destroyed && waiting.isNotEmpty()) waiting.removeFirst()() } }
+            }
+            else -> command()
+        }
+        // Re-created if its process is killed while it is started (Service.START_STICKY).
+        return START_STICKY
+    }
+
+    private fun handle(intent: Intent?, startId: Int) {
         when (intent?.action) {
             ACTION_START -> start(
                 sensorId = requireNotNull(intent.getStringExtra(EXTRA_SENSOR_ID)),
@@ -172,13 +214,11 @@ class CaptureService : Service() {
             // null intent's place, which is sent only "if there are not any pending start commands to
             // be delivered to the service" (Service.START_STICKY, developer.android.com/reference/
             // android/app/Service, read 2026-12-05), so it resumes the recording too. A service ending
-            // its segment is left to finish: stopped here, it would keep the main thread waiting for
-            // the ending ([onDestroy]).
+            // its segment is left to finish: stopped here, its notification would go while the segment is
+            // still ending ([onDestroy]).
             null, ACTION_ON_SCREEN -> if (!begun) resumeAfterRestart(startId)
             else -> if (!running) stopSelf(startId)
         }
-        // Re-created if its process is killed while it is started (Service.START_STICKY).
-        return START_STICKY
     }
 
     /**
@@ -374,7 +414,7 @@ class CaptureService : Service() {
     @Suppress("SameParameterValue")
     private fun stop(reason: String) {
         // A second Stop leaves the first to finish, which stops the service. Stopped here, the service
-        // would be destroyed, and [onDestroy] would hold the main thread until the ending is done.
+        // would be destroyed, its notification gone while the segment is still ending ([onDestroy]).
         if (stopping) return
         if (!running) {
             stopSelf()
@@ -384,6 +424,7 @@ class CaptureService : Service() {
         stopping = true
         scope.launch {
             endCapture(reason)
+            stopFollowing()
             withContext(Dispatchers.Main) { finish() }
         }
     }
@@ -506,6 +547,7 @@ class CaptureService : Service() {
         Log.e(TAG, "capturing failed", error)
         scope.launch {
             endCapture(STOP_ON_ERROR, failure = error.message ?: error.toString())
+            stopFollowing()
             withContext(Dispatchers.Main) {
                 running = false
                 finish()
@@ -513,6 +555,7 @@ class CaptureService : Service() {
         }
     }
 
+    /** Takes the notification down and stops the service, once the segment has ended and nothing follows it. */
     private fun finish() {
         stopping = false
         letGo()
@@ -527,32 +570,58 @@ class CaptureService : Service() {
     }
 
     /**
-     * Takes down what follows the recording once it has ended: the readers and the wake lock. The beep
-     * stops following the recording as it is no longer published as running.
+     * Stops following the recording: the readers, the notification's updates and the notices that nothing
+     * is received. Done on the live thread, which runs nothing else, so none of them is part-way through a
+     * step, and once cancelled none takes another: each waits only where cancelling ends it. So none can
+     * post the notification once this has returned. The beep stops following the recording as it is no
+     * longer published as running.
      */
-    private fun letGo() {
+    private suspend fun stopFollowing() = withContext(liveDispatcher) {
         liveScope.coroutineContext.cancelChildren()
-        StoppedNotification.cancelNothingReceived(this)
+        StoppedNotification.cancelNothingReceived(this@CaptureService)
         Capture.publishLive(LiveReading.EMPTY)
+    }
+
+    /** Lets go of the wake lock once the segment has ended and nothing follows it. */
+    private fun letGo() {
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         recordingStartWallMs = null
     }
 
     override fun onDestroy() {
-        liveScope.cancel()
         running = false
-        // The operating system destroying the service mid-segment, or while a Stop is still ending it:
-        // end the file properly, or let that ending finish, before the capture thread goes away. With
-        // no segment, there is nothing to end and this returns at once.
-        runBlocking(captureDispatcher) { endCapture(STOP_SERVICE_DESTROYED) }
-        // Already stopped: a Stop's ending, waited for here, is published here, its own finish being
-        // cancelled with [scope] below.
-        publishEnded()
-        letGo()
-        scope.cancel()
-        captureExecutor.shutdown()
-        intakeExecutor.shutdown()
+        destroyed = true
+        // The operating system destroying the service mid-segment, or while a Stop is still ending it: the
+        // segment is ended properly, or that ending is let finish, on the capture thread, which then goes
+        // away with the others. Not waited for here: on the main thread, the wait held up every screen for
+        // as long as the sensor took to disconnect and its streams to drain. A service started meanwhile
+        // waits for it instead ([onStartCommand]). The wake lock is let go only once it is done.
+        endingInProcess = scope.launch {
+            try {
+                // Before the ending, so that nothing posts again the notification a foreground service's
+                // stop cancels: it stays "posted until the service is fully stopped, at which time it will
+                // automatically be cancelled" (`Service.stopForeground`, SDK 37 source, read 2026-12-09).
+                // One posted between that and this is cancelled here.
+                stopFollowing()
+                getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+                // With no segment, there is nothing to end and this returns at once.
+                endCapture(STOP_SERVICE_DESTROYED)
+            } finally {
+                // Already stopped: the ending, or a Stop's ending let finish, is published here, a Stop's own
+                // finish being cancelled with [scope] below (see [ended]). A start made as it is seen still
+                // waits for this ending, which is not over until this block is.
+                withContext(NonCancellable + Dispatchers.Main) {
+                    publishEnded()
+                    letGo()
+                }
+                scope.cancel()
+                liveScope.cancel()
+                captureExecutor.shutdown()
+                intakeExecutor.shutdown()
+                liveExecutor.shutdown()
+            }
+        }
         super.onDestroy()
     }
 
@@ -1001,6 +1070,12 @@ class CaptureService : Service() {
          * when read, and is passed over if read more than 150 ms late, so this stays well under that.
          */
         private const val LIVE_TAIL_POLL_MS = 50L
+
+        /**
+         * The ending of the service last destroyed in this process, which may still be under way on its
+         * capture thread when the next service is started ([onDestroy]). Touched only on the main thread.
+         */
+        private var endingInProcess: Job? = null
 
         const val STOP_BY_USER = "user_stop"
         const val STOP_ON_ERROR = "error"
