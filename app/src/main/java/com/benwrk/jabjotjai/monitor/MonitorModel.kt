@@ -313,7 +313,13 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
      * A stream back from [dropout], as the frame that brings it back is read and before that frame is
      * taken in: a heart-rate dropout restarts the beats and forgets the last RR interval, as a
      * disconnection does, and breaks the history; an ECG or accelerometer dropout is a gap in its
-     * waveform.
+     * waveform, and its frames from here on are placed on the device's clock by their own delays alone
+     * (decision `0130`). The sensor may have shut down during the dropout and its clock started again
+     * from its default, and a sensor that had been on for less time than it then took to send again
+     * starts its new run later than the old one had got to (`docs/raw-format.md`, "Three clocks"): its
+     * times run on across the dropout, so nothing else tells the new run, and placed by the old run's
+     * least delay the sweep's cursor stood ahead of the newest sample, by as long as the sensor had been
+     * on. The old run's samples stay, drawn where their times put them.
      */
     private fun streamBack(dropout: StreamDropout) {
         when (dropout.stream) {
@@ -322,8 +328,15 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 lastRr = null
             }
 
-            RawStreams.ECG -> ecgGaps.add(dropout)
-            RawStreams.ACC -> accGaps.add(dropout)
+            RawStreams.ECG -> {
+                ecgGaps.add(dropout)
+                ecgArrival.clear()
+            }
+
+            RawStreams.ACC -> {
+                accGaps.add(dropout)
+                accArrival.clear()
+            }
         }
         breakTrendsAt(dropout, shiftNs = 0)
     }
@@ -619,7 +632,10 @@ fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(Locale.ROOT, seco
  * taken and its frame arriving. Frames are only ever delayed on the way, by amounts that vary from
  * frame to frame, so the least delay is the steadiest map from the sensor's clock to the device's.
  * The sweep's cursor, anchored to each frame's own arrival, jumped by that variation at every
- * frame; anchored to this, it moves at an even pace.
+ * frame; anchored to this, it moves at an even pace (decision `0034`). Its reader starts it afresh at
+ * each dropout of its stream (decision `0130`) and at a segment's start; not at a run of frames lost
+ * while connected, through which the sensor stays connected, so it does not shut down and its clock
+ * runs on (`docs/raw-format.md`, "Three clocks").
  */
 internal class ArrivalDelay {
     private val received = ArrayDeque<Long>()

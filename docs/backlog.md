@@ -582,64 +582,6 @@ to `monitor`; one class names the raw directory's files; the SDK is supplied fro
 service (a decision says how, under `AGENTS.md`'s rule against switches in shipped builds); and
 that main-thread and capture-thread work moves off them.
 
-## Place the monitor's trace afresh after every dropout, so a sensor clock that started again draws right
-
-Chosen: every dropout starts the least delay afresh, the second option below. Raw schema 4.0 changed
-how the monitor learns of its dropouts: as each stream comes back, from `DropoutTracker`
-(`MonitorModel.streamBack`; decision `0127`), where the delays can be started afresh.
-
-The monitor tells a new run of the sensor's clock only by its times going back: then `SampleSeries`
-drops the samples before, `SensorGaps` keeps no gap across, and `ArrivalDelay` drops the delays
-measured against the old run (`MonitorModel.kt`, decision `0034`). An H10's clock starts again from
-its default whenever the sensor shuts down (`docs/raw-format.md`, "Three clocks"), so a sensor that
-had been on for less time than it then takes to send again starts its new run later than the old one
-had got to. Its times then run on across each stream's dropout, by less than the device's clocks do,
-and nothing it sends says that it started again.
-
-Seen on an emulator with the fake sensor (`FakeSensor.restartClock`), in a run of
-`RecordingWithFakeSensorTest.aSensorClockThatStartsAgainAndRunsOnPastWhereItHadGotIsWrittenAsSentAndItsDropoutCountedOnce`
-on 2026-12-09 that also checked the monitor: the clock started again 1 s before Start, the last ECG
-sample before the dropout was timed 2.26 s from the default, and the first after it, once the clock
-had started again, 5.50 s. Across ECG's dropout the device's clocks moved 6.17 s and the
-sensor's 3.24 s. Read whole by `MonitorModel`, as the monitor at live reads a file that short, the
-ECG trace held the old run's 146 samples beside the new run's 219, 3.24 s apart where they had been
-6.17 s apart, with a gap kept between them; and the new run was placed by the old run's least delay,
-2.37 s shorter than its own, so the sweep's cursor stood 1.37 s ahead of the newest sample as it
-arrived, where on one run it is under a second behind it. By the code, not run: the cursor stays
-that far ahead until the old run's delays leave `ArrivalDelay`'s 30 s, so the newest stretch of the
-trace is drawn short of it, as if not yet received; the old run's samples are drawn too near the new
-run for as long as the trace shows them; and Main's ECG strip (`EcgTail`) keeps the old run for its
-first few seconds too. The file holds what was sent, and the dropout is counted once and marked
-where it was, as when the times go back (that test, and the one beside it where they go back).
-
-Rare: the sensor must have run, from waking on the strap to its last frame, for less time than it
-then takes to send after waking again, as when the strap is put on and taken off again within
-seconds while it is adjusted. Two gaps in the owner's recordings had only 2.2 s of ECG after them
-(`docs/observations/the-h10s-ecg-starts-far-above-its-baseline-on-a-new-connection.md`). It shows on
-the monitor and Main's strip only, the cursor for up to 30 s.
-
-Nothing tells the case exactly. The options:
-
-- **A dropout whose sensor-time span falls short of its receive-time span** by more than its first
-  frame's own span and a margin starts a new run, as times going back do. Across a dropout the
-  sensor stays on through, the two differ by that span and by how much later the first frame after
-  came through than the last before: 0.56 s in `20261128T121407Z-ea1f`. After a restart they differ
-  by as long as the sensor had been on as well. The margin is a guess at how much later one frame
-  can come through than another, not measured: a first frame after a reconnection held up for
-  longer would clear the trace before the dropout and start the delays afresh.
-- **Every dropout starts the least delay afresh**, with no margin: the new run is placed by its own
-  frames whatever its clock did, while the old run's samples stay, placed too near it by as long as
-  the sensor had been on. After a dropout the sensor stayed on through, the cursor is then placed by
-  fewer frames for a while, as at a segment's start.
-- **Every dropout clears what was drawn before it** and the delays: exact, but the stretch before
-  each dropout leaves the sweep as soon as the sensor is back.
-- **Leave it**: rare, brief, on screen only, and the file is right.
-
-Derived output stamped by the sensor's clock per stretch of it staying on (decision `0108`, option A)
-needs the same answer. Done when one is chosen and, unless it is to leave it, that test checks the
-monitor too, with `assertTheMonitorDrawsTheNewRunAlone`, which the test where the times go back
-passes.
-
 ## Build decision 0108's time base before the first detector
 
 Decision `0108`, accepted, sets out the options: the sensor's clock per stretch

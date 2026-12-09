@@ -28,9 +28,11 @@ import com.benwrk.jabjotjai.monitor.DEFAULT_CHART_TRACES
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorModel
+import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.SensorGap
 import com.benwrk.jabjotjai.monitor.Sweep
 import com.benwrk.jabjotjai.monitor.TimelineGap
+import com.benwrk.jabjotjai.monitor.TraceSnapshot
 import com.benwrk.jabjotjai.monitor.onTimeline
 import com.benwrk.jabjotjai.monitor.readRecordingTrends
 import com.benwrk.jabjotjai.monitor.timelineGaps
@@ -296,10 +298,10 @@ class RecordingWithFakeSensorTest {
      * nothing the sensor sends says that it started again. The file holds what it sent, and the dropout
      * is counted once and marked where the device's clock has it, as when the times go back.
      *
-     * What the monitor draws of it is not checked: it tells a new run of the sensor's clock only by its
-     * times going back, so it draws the old run where the new run's times put it, and the new run by the
-     * old run's delays (`docs/backlog.md`, "Decide how the monitor tells that the sensor's clock started
-     * again when its times run on").
+     * The monitor places the new run by its own frames all the same, since every dropout starts the
+     * least delay afresh (decision `0130`), so the sweep's cursor runs behind the newest sample, where
+     * placed by the old run's delays it stood over a second ahead; the old run's samples stay, drawn
+     * where the new run's times put them, too near it by about as long as the sensor had been on.
      */
     @Test
     fun aSensorClockThatStartsAgainAndRunsOnPastWhereItHadGotIsWrittenAsSentAndItsDropoutCountedOnce() {
@@ -334,6 +336,7 @@ class RecordingWithFakeSensorTest {
             val times = (before + after).flatMap { it.tNs }
             assertEquals("$stream's times go back", times.sorted(), times)
         }
+        assertTheMonitorKeepsTheOldRunAndPlacesTheNewRunByItsOwnFrames(written)
     }
 
     /**
@@ -426,28 +429,75 @@ class RecordingWithFakeSensorTest {
     /**
      * Checks what the monitor draws of [written], read whole, as at live with the file shorter than the
      * stretch the monitor reads: for each waveform, the samples after its dropout alone, every one of
-     * them, with no gap reaching back to the run before, and placed on the device's clock by the frames
-     * after it alone, so the sweep's cursor runs a second behind the newest sample, as it does on one run
-     * of the sensor's clock.
+     * them, with no gap reaching back to the run before, placed as [assertTheMonitorPlacesTheNewRunByItsOwnFrames]
+     * checks.
      */
     private fun assertTheMonitorDrawsTheNewRunAlone(written: List<RawRecord>) {
-        val model = MonitorModel(ChartHistory.of(DEFAULT_CHART_TRACES).keepNs)
-        for (record in written) model.accept(RawLine.Record(record))
-        val shown = model.snapshot()
+        val (_, shown) = readByTheMonitor(written)
         for (stream in WAVEFORMS) {
             val (_, _, after) = aroundTheDropout(written, stream)
-            val (traces, gaps, timing) = when (stream) {
-                RawStreams.ECG -> Triple(listOf(shown.ecg), shown.ecgGaps, shown.ecgTiming)
-                else -> Triple(listOf(shown.accX, shown.accY, shown.accZ), shown.accGaps, shown.accTiming)
-            }
-            for (trace in traces) assertEquals("$stream's samples drawn", after.flatMap { it.tNs }, trace.tNs.toList())
-            assertEquals("$stream's gaps drawn", emptyList<SensorGap>(), gaps)
+            val drawn = Drawn.of(shown, stream)
+            for (trace in drawn.traces) assertEquals("$stream's samples drawn", after.flatMap { it.tNs }, trace.tNs.toList())
+            assertEquals("$stream's gaps drawn", emptyList<SensorGap>(), drawn.gaps)
+        }
+        assertTheMonitorPlacesTheNewRunByItsOwnFrames(written, shown)
+    }
+
+    /**
+     * Checks what the monitor draws of [written], read whole, where the sensor's times run on across its
+     * dropout: for each waveform, every sample before and after it, with the dropout's gap between, placed
+     * as [assertTheMonitorPlacesTheNewRunByItsOwnFrames] checks.
+     */
+    private fun assertTheMonitorKeepsTheOldRunAndPlacesTheNewRunByItsOwnFrames(written: List<RawRecord>) {
+        val (keepNs, shown) = readByTheMonitor(written)
+        for (stream in WAVEFORMS) {
+            val (before, dropout, after) = aroundTheDropout(written, stream)
+            val drawn = Drawn.of(shown, stream)
+            for (trace in drawn.traces) assertEquals("$stream's samples drawn", (before + after).flatMap { it.tNs }.within(keepNs), trace.tNs.toList())
+            assertEquals("$stream's gaps drawn", listOf(SensorGap(checkNotNull(dropout.fromTNs), checkNotNull(dropout.toTNs))), drawn.gaps)
+        }
+        assertTheMonitorPlacesTheNewRunByItsOwnFrames(written, shown)
+    }
+
+    /**
+     * Checks that [shown], the monitor's reading of [written], places each waveform's samples on the
+     * device's clock by the frames after its dropout alone, so the sweep's cursor runs a second behind
+     * the newest sample, as it does on one run of the sensor's clock.
+     */
+    private fun assertTheMonitorPlacesTheNewRunByItsOwnFrames(written: List<RawRecord>, shown: MonitorSnapshot) {
+        for (stream in WAVEFORMS) {
+            val (_, _, after) = aroundTheDropout(written, stream)
+            val timing = Drawn.of(shown, stream).timing
             // The frames after it are all within the 30 s over which the least delay is taken.
             val newest = after.last()
-            assertEquals(FrameTiming(newest.tNs.last(), newest.tNs.last() + after.minOf { it.monoNs - it.tNs.last() }), timing)
+            assertEquals("$stream's timing", FrameTiming(newest.tNs.last(), newest.tNs.last() + after.minOf { it.monoNs - it.tNs.last() }), timing)
             val cursorNs = Sweep.cursorNs(checkNotNull(timing), newest.monoNs)
             val behindNs = newest.tNs.last() - cursorNs
             assertTrue("$stream's cursor $behindNs ns behind the newest sample as it arrived", behindNs in 0..Sweep.DISPLAY_LATENCY_NS)
+        }
+    }
+
+    /** [written] read whole by the monitor, as at live with the file shorter than it reads, and how much waveform it keeps. */
+    private fun readByTheMonitor(written: List<RawRecord>): Pair<Long, MonitorSnapshot> {
+        val keepNs = ChartHistory.of(DEFAULT_CHART_TRACES).keepNs
+        val model = MonitorModel(keepNs)
+        for (record in written) model.accept(RawLine.Record(record))
+        return keepNs to model.snapshot()
+    }
+
+    /**
+     * These sample times less those more than [keepNs] older than the newest, which the monitor no longer
+     * keeps: on a slow emulator the old run and the new can lie further apart than that.
+     */
+    private fun List<Long>.within(keepNs: Long): List<Long> = filter { it >= last() - keepNs }
+
+    /** What the monitor draws of one waveform stream: its traces, its gaps and the timing that places them. */
+    private class Drawn(val traces: List<TraceSnapshot>, val gaps: List<SensorGap>, val timing: FrameTiming?) {
+        companion object {
+            fun of(shown: MonitorSnapshot, stream: String): Drawn = when (stream) {
+                RawStreams.ECG -> Drawn(listOf(shown.ecg), shown.ecgGaps, shown.ecgTiming)
+                else -> Drawn(listOf(shown.accX, shown.accY, shown.accZ), shown.accGaps, shown.accTiming)
+            }
         }
     }
 

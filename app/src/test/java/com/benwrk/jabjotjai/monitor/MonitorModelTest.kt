@@ -348,6 +348,76 @@ class MonitorModelTest {
     }
 
     /**
+     * A sensor whose clock started again during a dropout, having been on for less time than it then
+     * took to send again: its times run on across the dropout, by less than the device's clocks do, so
+     * only the dropout tells the new run. Its frames are placed by their own delays, about 4 s here,
+     * not by the old run's 100 ns, which put the sweep's cursor 4 s ahead of the newest sample; the old
+     * run's samples stay, with the gap between (decision `0130`).
+     */
+    @Test
+    fun aDropoutStartsTheLeastDelayAfreshSoANewRunOfTheSensorsClockIsPlacedByItsOwnFrames() {
+        val model = MonitorModel()
+        model.feed(
+            EcgRecord(0, 1_100, listOf(1_000), listOf(1)),
+            AccRecord(0, 1_100, listOf(1_000), listOf(1), listOf(1), listOf(1)),
+            EcgRecord(0, 1_250, listOf(1_100), listOf(2)),
+            AccRecord(0, 1_250, listOf(1_100), listOf(2), listOf(2), listOf(2)),
+            lostAt(1_300),
+            EcgRecord(0, 7_000, listOf(3_000), listOf(3)),
+            AccRecord(0, 7_010, listOf(3_000), listOf(3), listOf(3), listOf(3)),
+            EcgRecord(0, 7_120, listOf(3_100), listOf(4)),
+            AccRecord(0, 7_120, listOf(3_100), listOf(4), listOf(4), listOf(4)),
+        )
+        val snapshot = model.snapshot()
+        assertEquals(FrameTiming(3_100, 3_100 + 4_000), snapshot.ecgTiming)
+        assertEquals(FrameTiming(3_100, 3_100 + 4_010), snapshot.accTiming)
+        assertArrayEquals(longArrayOf(1_000, 1_100, 3_000, 3_100), snapshot.ecg.tNs)
+        assertArrayEquals(longArrayOf(1_000, 1_100, 3_000, 3_100), snapshot.accZ.tNs)
+        assertEquals(listOf(SensorGap(1_100, 3_000)), snapshot.ecgGaps)
+        assertEquals(listOf(SensorGap(1_100, 3_000)), snapshot.accGaps)
+    }
+
+    /**
+     * A stream that fails alone while the others go on: its own delays start afresh as it comes back,
+     * and the others' are left as they were.
+     */
+    @Test
+    fun aDropoutOfOneWaveformStartsOnlyItsOwnDelaysAfresh() {
+        val model = MonitorModel()
+        model.feed(
+            EcgRecord(0, 1_010, listOf(1_000), listOf(1)),
+            AccRecord(0, 1_010, listOf(1_000), listOf(1), listOf(1), listOf(1)),
+            EventRecord(0, 1_100, RawEvents.STREAM_ERROR, stream = RawStreams.ECG, message = "x"),
+            AccRecord(0, 2_200, listOf(2_000), listOf(2), listOf(2), listOf(2)),
+            EcgRecord(0, 3_300, listOf(3_000), listOf(3)),
+        )
+        val snapshot = model.snapshot()
+        // ECG's least delay before its dropout was 10; after, its one frame since took 300.
+        assertEquals(FrameTiming(3_000, 3_000 + 300), snapshot.ecgTiming)
+        // The accelerometer's 10 still holds over its 200.
+        assertEquals(FrameTiming(2_000, 2_000 + 10), snapshot.accTiming)
+    }
+
+    /**
+     * Frames lost while the sensor stayed connected leave its clock running on, so the delays measured
+     * before them still place the frames after: a quick frame before the hole keeps the least delay.
+     */
+    @Test
+    fun framesLostWhileConnectedLeaveTheLeastDelayAsItWas() {
+        val model = MonitorModel()
+        model.feed(
+            EcgRecord(0, 35, listOf(0, 10, 20, 30), listOf(1, 1, 1, 1)),
+            EcgRecord(0, 120, listOf(40, 50, 60, 70), listOf(2, 2, 2, 2)),
+            // Two frames of four lost: the SDK spread this one back over them, to the 70 before.
+            EcgRecord(0, 240, listOf(100, 130, 160, 190), listOf(3, 3, 3, 3)),
+        )
+        val snapshot = model.snapshot()
+        assertEquals("the hole is found", listOf(SensorGap(70, 160)), snapshot.ecgGaps)
+        assertEquals(1, snapshot.dropouts)
+        assertEquals(FrameTiming(190, 190 + 5), snapshot.ecgTiming)
+    }
+
+    /**
      * A frame that came through quickly sets the least delay for 30 s after it arrived, and no longer,
      * so the sweep follows the sensor's clock drifting against the device's.
      */

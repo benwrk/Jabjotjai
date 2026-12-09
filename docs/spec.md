@@ -1435,3 +1435,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     draws in the waveforms and the heart-rate rows are as before. Each recording's dropouts are counted
     again once. `docs/raw-format.md` gives the rules. Seen in tests on the JVM, over every reference
     recording, and on an emulator with the fake sensor; not yet on the test phone.
+100. **After every dropout the monitor places each waveform by the frames that came since**
+     (decision `0130`), where it went on placing them by the delays measured before the dropout unless
+     the sensor's times went back. A sensor that shut down during a dropout, having been on for less time
+     than it then took to send again, starts its clock again later than it had got to, and was drawn
+     with the sweep's cursor over a second ahead of the newest sample, the newest stretch short of it as
+     if not yet received, for up to 30 s. The samples before the dropout stay drawn, as before. After a
+     dropout the sensor stayed on through, the cursor can run a little further behind the newest sample
+     for a while, as at a recording's start. Seen in tests on the JVM and on an emulator with the fake
+     sensor; not yet on the test phone.
