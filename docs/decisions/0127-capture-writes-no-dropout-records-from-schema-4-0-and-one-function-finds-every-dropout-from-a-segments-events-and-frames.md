@@ -80,7 +80,9 @@ How it is built, choices made in building it that the owner may revisit:
   on an emulator with the fake sensor, through a disconnection, Bluetooth switched off and on and off
   again at Stop, streams failing alone and just before a disconnection, and the sensor's clock starting
   again during a dropout, it finds what a 3.0 build wrote, by the rule worked out in the test apart from
-  the app's code, and the files hold no record (`RecordingWithFakeSensorTest`). The dropouts counted,
+  the app's code, and the files hold no record (`RecordingWithFakeSensorTest`; the 57 instrumented tests
+  of capture and the 15 of the recordings' screens passed on an API 37 emulator at commit `38a525d`). So
+  it does in the 4.0 reference recording, one of those files (`DerivedDropoutsTest`). The dropouts counted,
   the time not recorded, the timeline's stretches, the monitor's waveform gaps and the heart-rate
   breaks of every reference recording are as they were (`ReferenceRecordingsTest`, `SegmentIndexTest`,
   `DropoutsTest`, their assertions on those recordings unchanged). Broken once, a `stream_error` taking
@@ -118,9 +120,8 @@ nothing it knows, so it would count no dropout in a 3.1 file: a change an older 
 major one (decision `0004`, `docs/rules/raw-format.md`).
 
 **Derive in 4.0 files only, and go on reading the records of older ones.** Two ways of reading one
-thing, chosen by the header, where the evidence shows the records of older files are what the
-derivation finds; a record of one that is damaged or missing, as an unreadable line can be, would have
-counted where its events were readable, which the derivation also counts.
+thing, chosen by the header, where the evidence shows the records of older files say what the
+derivation finds.
 
 ## Consequences
 
@@ -133,8 +134,8 @@ counted where its events were readable, which the derivation also counts.
 - The model has no `dropout` record and no `open_dropouts`; `DropoutRecord` becomes `StreamDropout`,
   which no file holds. `RecordType` has no `DROPOUT`.
 - `app/src/test/resources/raw-reference/4.0/` keeps a recording the app wrote on an emulator with the
-  fake sensor, Bluetooth switched off and on and off again at Stop, holding no `dropout` record, from
-  which the app finds the dropouts a 3.0 build wrote in the 3.0 one; `RawCodecTest` pins a 4.0 `end`.
+  fake sensor, Bluetooth switched off and on and off again at Stop, holding no `dropout` record, in
+  which the app finds the dropouts a 3.0 build would have written; `RawCodecTest` pins a 4.0 `end`.
 - `docs/spec.md` 0.13 item 99 says what changes; the backlog's "Decide whether capture keeps writing
   dropout records" is done.
 - `AGENTS.md`'s bullet on dropouts leads with "A dropout is found, never written".
