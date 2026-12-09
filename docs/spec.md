@@ -1343,15 +1343,6 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
     reads 9 s at least, where it read 17. Seen in tests on the JVM, and after a jump back and going
     back to live on an API 37 emulator with the fake sensor; not yet on the test phone.
-95. **The recording's notification keeps its status-bar icon and its place on the lock screen where
-    silent notifications are hidden** (decision `0105`, proposed). It is posted on a new channel,
-    still named "Recording", of default importance but with no sound and no vibration, in place of
-    item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
-    still never sounds, vibrates or pops up, and the app's notices, such as that nothing is received,
-    are still heard while it shows. On Android 16 before QPR2 it is drawn filled
-    with a color, which keeps Android 16 from grouping the notices with it and silencing them. On
-    Android 14 and 15 the status bar shows the app's plain icon in place of the heart while a notice
-    shows. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09.
 90. **A restart of only Android's system process is not blamed on battery optimisation** (decision
     `0120`), as a restart of the device is not (item 3). The suggestion to run unrestricted (0.11 item
     5) and the offer's line about battery optimisation tell a start-up by Android's count of them, as
@@ -1378,14 +1369,15 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     screen. What is shown is unchanged, but that the past played back can be a sixtieth of a second
     behind the playhead, which the sweep, drawn a second behind its newest sample, does not show. Not
     yet on the test phone.
-97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
-    in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
-    from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red
-    live mark, the pen at now. A themed launcher draws it in the theme's colours from a layer of its
-    own, the same trace and mark in one colour, where the placeholder's themed layer was its
-    foreground. The template's bitmap icons, packaged but never drawn, are gone. Seen on an API 37
-    emulator's Pixel Launcher in colour and themed, light and dark, cut as a circle, a square and a
-    4-sided cookie; not yet on the test phone.
+95. **The recording's notification keeps its status-bar icon and its place on the lock screen where
+    silent notifications are hidden** (decision `0105`, proposed). It is posted on a new channel,
+    still named "Recording", of default importance but with no sound and no vibration, in place of
+    item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
+    still never sounds, vibrates or pops up, and the app's notices, such as that nothing is received,
+    are still heard while it shows. On Android 16 before QPR2 it is drawn filled
+    with a color, which keeps Android 16 from grouping the notices with it and silencing them. On
+    Android 14 and 15 the status bar shows the app's plain icon in place of the heart while a notice
+    shows. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09.
 96. **The app's notices pop up, with a sound of their own** (decision `0123`, proposed). Every notice
     but the recording's own notification (that a recording stopped, could not be resumed or was
     resumed, that nothing is received, that the sensor reports no skin contact, or that streams are
@@ -1398,3 +1390,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     shows on it, and whatever the user set on it is not carried over. For a while after the device
     starts, Android 17 holds back the sound and the pop-up of a notice, on this channel as on the one
     before. Seen on emulators (API 33 to 37) on 2026-12-09 and 2026-12-10; not yet on the test phone.
+97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
+    in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
+    from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red
+    live mark, the pen at now. A themed launcher draws it in the theme's colours from a layer of its
+    own, the same trace and mark in one colour, where the placeholder's themed layer was its
+    foreground. The template's bitmap icons, packaged but never drawn, are gone. Seen on an API 37
+    emulator's Pixel Launcher in colour and themed, light and dark, cut as a circle, a square and a
+    4-sided cookie; not yet on the test phone.
