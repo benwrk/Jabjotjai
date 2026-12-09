@@ -95,8 +95,8 @@ segment `20261208T115402Z-9553`, the H10 unclipped at about 18:55:01 and clipped
 18:59:22:
 
 - **The H10 reported the loss of contact about 10 s late.** From 18:55:01 to 18:55:10 every ECG
-  sample was 19,597 µV, its ceiling, while its `hr` records still said contact, repeating 79 bpm.
-  From 18:55:11 they said no contact, and the ECG fell off the ceiling into noise of 8 to 15 mV peak
+  sample was 19,597 µV, pinned there, while its `hr` records still said contact, repeating 79 bpm.
+  From 18:55:11 they said no contact, and the ECG fell from that value into noise of 8 to 15 mV peak
   to peak, 6 to 10 times the ECG's own, from 18:55:17: the jump the owner saw on the monitor, scaled
   by its automatic gain.
 - **The screens went by the contact reported**: from 18:55:17 the monitor read "No skin contact" and

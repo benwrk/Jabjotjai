@@ -61,8 +61,9 @@ plausibility, and by eye on a few stretches.
 - **The sensor's missed beats.** An interval of 1.6 times that median or more holds round(ratio) − 1
   missed beats, as in `the-h10-misses-beats-after-movement-and-in-noise.md`. A detector recovers
   those it places inside, at least a quarter of the median from either end, and not within 0.3 s of
-  ECG at the sensor's limits (19 mV or more either way; the files reach about ±19.6 mV), where no beat
-  can be checked.
+  ECG at the extremes the files reach (19 mV or more either way, up to about ±19.6 mV), where no beat
+  can be checked. That these are the sensor's limits is inferred from the files; no Polar document
+  read gives the H10's ECG range.
 - **Likely false.** A beat only that detector found, with no sensor beat within 80 ms.
 - **Plausibility.** Each detector's own intervals below 0.6 or above 1.6 times the median of the 11
   around them, and outside 270 to 2,000 ms.
