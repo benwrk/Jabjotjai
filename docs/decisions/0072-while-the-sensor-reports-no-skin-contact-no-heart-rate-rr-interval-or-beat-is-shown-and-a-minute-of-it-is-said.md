@@ -12,6 +12,15 @@ date: 2026-12-08
 Amends: `0052`, `0071`
 Amended by: `0095`
 
+Corrected: 19,597 µV is not the H10's ceiling, as this entry called it without a source. It is
+code +8191, the top of the 14-bit codes the H10 sends its ECG in, at a scale of 19,600 µV for code
+8192. That scale changes between recordings and within one, so the codes' limits run from ±19.1 to
+±21.6 mV, near the "Dynamic input range = +- 20 000 µV" of Polar's H10 specification (polar-ble-sdk,
+`technical_documentation/H10_ECG_Explained.docx`, read 2026-12-09). Which stage saturates first is not
+known (`docs/observations/the-h10s-ecg-and-rr-against-polars-specification.md`). What was decided does
+not rest on it; an ECG pinned at that limit, as the open question has it, is a code, not a fixed
+number of microvolts.
+
 ## Context
 
 Decision `0052` has a recording that receives nothing say so, and say it heard after a while, both for
@@ -108,9 +117,9 @@ repository; `docs/observations/the-0.13-build-on-the-test-phone.md`):
   "No heart rate", and the notification "— bpm"; "No skin contact since 18:55" came at 18:56:17 and
   went when contact returned, at 18:59:29.
 - **The H10 reported the loss of contact about 10 s late.** From 18:55:01 to 18:55:10 every ECG sample
-  was 19,597 µV, its ceiling, while its `hr` records still said contact and repeated the last heart
-  rate, 79 bpm. From 18:55:11 they said no contact, and the ECG fell off its ceiling into noise of 8 to
-  15 mV peak to peak.
+  was 19,597 µV, the top of its codes at the scale then in force, while its `hr` records still said
+  contact and repeated the last heart rate, 79 bpm. From 18:55:11 they said no contact, and the ECG
+  fell from that value into noise of 8 to 15 mV peak to peak.
 - **It took time to recover.** Contact was reported again at 18:59:23. The ECG swung between both ends
   of its range for about 3 s and was clean from 18:59:26, but the heart rate the H10 reported stayed at
   148 bpm, its RR intervals giving about 80, until 18:59:36, and was 87 by 18:59:41, so the monitor
@@ -146,10 +155,10 @@ artifacts, rather than in what the readouts show now.
     the heart rate the H10 reports agrees with the rate from its RR intervals, within 10%;
   - the same for a fixed time after contact returns;
   - show them from the first record with contact, as now.
-- **The ECG pinned at its ceiling before the H10 reports no contact.** For about 10 s after the strap
-  came off, the H10 still reported contact and repeated its last heart rate while every ECG sample was
-  19,597 µV (Evidence). The options:
-  - count an ECG pinned at its ceiling as no contact, whatever the `hr` records say;
+- **The ECG pinned at the limit of its codes before the H10 reports no contact.** For about 10 s after
+  the strap came off, the H10 still reported contact and repeated its last heart rate while every ECG
+  sample was 19,597 µV (Evidence). The options:
+  - count an ECG pinned at the limit of its codes as no contact, whatever the `hr` records say;
   - leave it to analysis alone;
   - go by the contact the H10 reports alone, as now.
 - **The reading at 18:57:03 that showed contact and a heart rate** while the file had no contact

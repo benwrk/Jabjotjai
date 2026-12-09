@@ -23,10 +23,10 @@ Technical Specification":
 - "Sample rate = 130 Hz ± 2% (Tamb = +20 … +40 °C)", "130 Hz ± 5% (Tamb = -20 … +70 °C)"
 - "Accurate timestamps of samples available"
 
-So `four-r-peak-detectors-on-the-h10s-ecg.md`'s "no Polar document read gives the H10's ECG range" now
-has one; the files' extremes, below, are the limits of the values' representation, near that range. The
-SDK's page for the sensor (`documentation/products/PolarH10.md`, read 2026-12-09) says its offline
-recording "supports HR with one second sampletime", one recording at a time, and lists no ECG for it.
+So the H10's ECG range, which the notes before this one found no Polar document for, has one; the
+files' extremes, below, are the limits of the values' representation, near that range. The SDK's page
+for the sensor (`documentation/products/PolarH10.md`, read 2026-12-09) says its offline recording
+"supports HR with one second sampletime", one recording at a time, and lists no ECG for it.
 
 ## Rate
 
@@ -88,9 +88,9 @@ against the device's monotonic clock, as single recordings showed before
 - **The extremes are the codes' limits.** Each segment's most extreme values are codes −8192 and +8191
   at the scale in force: −21,600 and +21,597 µV at 21,600; −19,300 and +19,297 at 19,300; −19,600 and
   +19,597; −19,166 and +19,164; +19,664 and +19,797 µV. They are held flat for up to 1,503 samples (11.6
-  s, `20261208T111642Z-d060` at 18:16). So "the extremes the files reach (19 mV or more either way, up
-  to about ±19.6 mV)", as `four-r-peak-detectors-on-the-h10s-ecg.md` gives them, run from ±19.1 to ±21.6
-  mV with the scale. Which stage saturates first is not known.
+  s, `20261208T111642Z-d060` at 18:16). So the extremes that `four-r-peak-detectors-on-the-h10s-ecg.md`
+  leaves out, 19 mV or more either way, run from ±19.1 to ±21.6 mV with the scale. Which stage
+  saturates first is not known.
 - **An offset.** The ECG's mean over still minutes is +86 to +92 µV in every recording and condition
   read.
 

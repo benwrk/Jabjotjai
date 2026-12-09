@@ -29,9 +29,10 @@ side, every one inside a set or within 10 s of its end, none in the rests: 16 in
 bench press at 109 kg, 7 in two at 49 kg, the other 6 in five other sets. Each is twice its neighbours
 but one, three times. In the ECG, 10 s around each, a simple peak detection finds QRS a median 0.42
 to 0.55 s apart, none over 1.1 times the median: the heart did not skip. The ECG stayed far from
-the extremes the files reach elsewhere, 19 mV or more either way (−3.6 to +3.4 mV over the
-session); during sets it carried noise, median 10 µV against 3.7 µV at rest between 35 and 60 Hz,
-and baseline dips as deep as −3.5 mV, through which the QRS stay visible. The sets come from the
+the extremes the files reach elsewhere, the limits of its 14-bit codes at ±19.1 to ±21.6 mV as their
+scale changes (`the-h10s-ecg-and-rr-against-polars-specification.md`), running from −3.6 to +3.4 mV
+over the session; during sets it carried noise, median 10 µV against 3.7 µV at rest between 35 and
+60 Hz, and baseline dips as deep as −3.5 mV, through which the QRS stay visible. The sets come from the
 watch's FIT file. That the noise is the chest muscles' own is the usual explanation for a chest strap,
 not checked here; mechanism unconfirmed.
 

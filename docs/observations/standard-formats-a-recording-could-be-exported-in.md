@@ -33,9 +33,11 @@ The night `20261201T173953Z-eef7`, kept with the recordings outside the reposito
 What that means for any format:
 
 - **Every value fits a signed 16-bit integer at one µV or one mG a unit**, so a 16-bit format keeps
-  them exactly. 9 samples sat at the lowest ECG value and 28 at the highest, which may be the
-  sensor's limits; nothing read states the H10's ECG range, so whether a stronger signal could
-  exceed 16 bits is not known.
+  them exactly. 9 samples sat at the lowest ECG value and 28 at the highest, the limits of the 14-bit
+  codes the H10 sends its ECG in at the scale then in force, 19,300 µV for code 8192. Across the
+  recordings read in `the-h10s-ecg-and-rr-against-polars-specification.md`, that scale ran from
+  19,133⅓ to 21,600 µV, near the ±20,000 µV input range Polar's specification gives, far inside 16
+  bits; whether it could ever reach 32,767 µV is not known.
 - **The rates are neither the nominal ones nor steady.** Every signal format below stores a start
   and a rate and places sample k at start + k / rate; none stores a time per sample. Placed that
   way, the night's samples land this far from the `t_ns` they were delivered with, at most:
@@ -431,4 +433,6 @@ All read on 2026-12-09.
   implementation guide, status date 2015-06-25.
 - The H10's ECG range: github.com/polarofficial/polar-ble-sdk, `documentation/products/PolarH10.md`
   when 9.0.0 was the latest release, which says only "Electrocardiography (ECG) data in µV with
-  sample rate 130Hz".
+  sample rate 130Hz". The range is in the same repository's
+  `technical_documentation/H10_ECG_Explained.docx`, as
+  `the-h10s-ecg-and-rr-against-polars-specification.md` quotes it.
