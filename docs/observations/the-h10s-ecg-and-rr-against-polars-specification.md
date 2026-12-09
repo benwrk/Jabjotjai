@@ -41,10 +41,14 @@ step of more than four sample periods, in stretches of 10 minutes or more:
   clock. Polar ties the ECG's tolerance to ambient temperature, which was not measured; mechanism
   unconfirmed.
 - **The other two lost samples without a record, as did a third.** In three segments the ECG's
-  timestamps step by 2 to 4 sample periods, too little to count as a break, losing 4,453 samples in all:
-  `20261201T084344Z-5946` at 15:51 (584, which makes it read 129.26 Hz), `20261128T121407Z-ea1f` at
-  19:36 (73), and `20261129T191645Z-e9b0` around its reconnections between 09:27 and 09:35 (3,796). A
-  reader looking for breaks at four periods misses them. Why they happen is not known.
+  timestamps step by 2 to 10 sample periods inside a frame, too little to count as a break:
+  `20261201T084344Z-5946` at 15:51 (584 samples, which makes it read 129.26 Hz),
+  `20261128T121407Z-ea1f` at 19:36 (73), and `20261129T191645Z-e9b0` around its reconnections between
+  09:27 and 09:35 (7,738). A reader looking for breaks at four periods misses them. Corrected: this
+  note first counted 4,453 samples, only the frames stepping by 2 to 4 periods; they are 8,395, whole
+  frames lost while connected, which the SDK's stamps spread over the hole, as
+  [the H10's ECG loses whole frames while connected](the-h10s-ecg-loses-whole-frames-while-connected.md)
+  shows.
 - **Every ECG frame holds 73 samples, every accelerometer frame 36**, in every segment.
 - **In each frame all stamps but one are multiples of 128 ns** (72 of 73, 35 of 36). That fits the SDK
   working the in-between stamps out as doubles, whose step near 6 × 10^17 ns is 128 ns; not checked in
