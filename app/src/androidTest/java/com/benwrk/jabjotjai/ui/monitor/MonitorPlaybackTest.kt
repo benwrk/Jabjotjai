@@ -7,6 +7,7 @@ import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
@@ -218,8 +219,8 @@ class MonitorPlaybackTest {
     /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
     private fun onTheMonitor(test: () -> Unit) {
         val sensor = (context.applicationContext as FakeSensorApplication).fakeSensor
-        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
         ActivityScenario.launch(MainActivity::class.java).use {
+            upright()
             Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
             await("the recording to start") { Capture.state.value as? CaptureState.Running }
             click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
@@ -236,6 +237,28 @@ class MonitorPlaybackTest {
                 await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
             }
         }
+    }
+
+    /**
+     * Freezes the screen upright once the activity has started, and waits for the activity to show so.
+     * Frozen before, the screen could be frozen sideways again as the activity started. The launcher
+     * asks not to be turned by the sensor (`SCREEN_ORIENTATION_NOSENSOR` in `dumpsys activity`), and
+     * when such an activity comes in front the system keeps the rotation the screen is frozen at, to
+     * freeze it there again when another activity comes in front (`DisplayRotationReversionController`
+     * in the platform's sources, tag android-16.0.0_r1 and main, read 2026-12-09). On an API 36 emulator
+     * the drag test left the screen at 90° as the launcher came in front, and 43 ms before the next
+     * test's activity was created the system froze the screen that test had frozen upright back at 90°
+     * (`revertOverride` in `dumpsys window displays`); so it went for every test after it on that boot,
+     * and the drag test failed in the next run, turning to 90° then recreating nothing. Those sources
+     * freeze it again only while the screen is frozen, yet on that emulator it was frozen at 90° so 0.2 s
+     * after [letTheScreenTurn] had unfrozen it; why is unconfirmed. The system settles the rotation
+     * before it has the app start an activity (`realStartActivityLocked` in `ActivityTaskSupervisor`,
+     * main), so a freeze once the activity has started stands: there it had the screen upright again
+     * 1.4 s after it was frozen at 90°, and the test passed.
+     */
+    private fun upright() {
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+        await("the activity upright") { resumedActivity()?.takeIf { onMain { it.resources.configuration.orientation } == Configuration.ORIENTATION_PORTRAIT } }
     }
 
     private fun viewModel(): MonitorViewModel = ViewModelProvider(activity())[MonitorViewModel::class.java]
