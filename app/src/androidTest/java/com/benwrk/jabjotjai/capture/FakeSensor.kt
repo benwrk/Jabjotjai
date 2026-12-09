@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Collections
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -82,7 +83,8 @@ class ReferenceFrames(
 /**
  * A Polar H10 for the tests that need one (decision `0021`). It replays [reference]'s frames at the
  * pace they arrived on the test phone, over and over, and tells the app's callback what the SDK told
- * it there: connecting, connected, its features ready, battery and device information. A test can
+ * it there: connecting and connected, on the main thread as the SDK does ([announceConnection]), its
+ * features ready, battery and device information. A test can
  * make it [dropOut] and [comeBack], or [fail] a stream. Its clock keeps running while it is away, as
  * the H10's did when Bluetooth was switched off on the test phone: in raw file
  * `20261128T121407Z-ea1f` (2026-11-28), the ECG gap spans 12.23 s of sensor time and 12.79 s of
@@ -328,14 +330,25 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     /** What the sensor's clock reads at [monoNs] on the device's monotonic clock, once replaying has begun. */
     private fun clockNs(monoNs: Long): Long = monoNs - replayStartNs + firstNs + leadNs - clockSetBackNs
 
+    /**
+     * Connecting and connected are told on the main thread, and what starts the streams only once
+     * connected has returned there, as SDK 9.0.0 does: its state monitor calls `deviceConnecting` and
+     * `deviceConnected` each in `withContext(Dispatchers.Main)`, and sets the device up only after
+     * (`BDBleApiImpl.startDevicesStateMonitor`, read from its bytecode on 2026-12-09). So a main thread held
+     * up holds up connecting as much. The disconnection is still told at once, before the streams end
+     * ([reportDisconnection]), though on the test phone the ECG and accelerometer streams ended with an
+     * error 17 to 18 ms before the disconnection was told, when Bluetooth was switched off (raw file
+     * `20261128T121407Z-ea1f`, 2026-11-28): told in that order, a dropout's reason depends on which comes
+     * first.
+     */
     private suspend fun announceConnection() {
         val callback = callback ?: return
-        callback.deviceConnecting(info)
+        withContext(Dispatchers.Main) { callback.deviceConnecting(info) }
         delay(CONNECT_DELAY_MS.milliseconds)
         if (replayStartNs == 0L) replayStartNs = SystemClock.elapsedRealtimeNanos()
         connection++
         connected = true
-        callback.deviceConnected(info)
+        withContext(Dispatchers.Main) { callback.deviceConnected(info) }
         callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_HR)
         callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_DEVICE_INFO)
         callback.bleSdkFeatureReady(deviceId, PolarBleSdkFeature.FEATURE_BATTERY_INFO)
