@@ -11,14 +11,20 @@ date: 2026-12-09
 
 Amends: `0080`
 
+Corrected: the gym session's 10 s were not lost to one disconnection. They span the app stopped by an
+update, the new segment's start, a first connection that ended with `GATT_ERROR` 0.84 s in, before the
+link would have disconnected it, and a second connection 2.5 s later, whose first ECG frame came 4.5 s
+after it connected (`docs/observations/updates-during-a-recording.md`). From the first connection's end
+to that frame took 7 s, still a few seconds; what was decided does not rest on it.
+
 ## Context
 
 Decision `0080` gets a missing stream back by disconnecting the sensor and connecting it again, after
 a pause of 5 s that doubles each time up to 10 minutes, and goes back to 5 s for a stream that goes
 missing a minute or more into a connection. So the pause grows only while a stream goes missing again
-within a minute of each connection, and each disconnection costs every stream a few seconds: the
-gym session of 2026-12-08 lost 10 s to one disconnection with a failed connection in it
-(`docs/observations/updates-during-a-recording.md`).
+within a minute of each connection, and each disconnection costs every stream a few seconds: in the
+gym session of 2026-12-08, the first ECG frame came 7 s after a connection ended, 4.5 s after the next
+one connected (`docs/observations/updates-during-a-recording.md`).
 
 A review found the pauses growing four times each time instead of twice: the link took the next
 pause as it asked for each disconnection as well as before it. The question then was whether they
