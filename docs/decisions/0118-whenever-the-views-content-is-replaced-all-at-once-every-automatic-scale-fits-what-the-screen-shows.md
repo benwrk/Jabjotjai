@@ -103,6 +103,10 @@ the view on by less than a second.
   landing, the hold from it, a drag, and going back to live.
 - In the first seconds of the monitor opened at the start of a recording, the trace is drawn no
   larger than the standard step, as before.
+- Where the screen shows the ECG's first seconds after a new connection, far above the baseline and
+  drawn as any other samples (`0116`), a landing fits them too, however short, where the live rule
+  sets aside the two most extreme seconds: the gain drops to fit them, and steps up again once they
+  have left the windows and 8 s have passed since the fit.
 - Decisions `0107`, `0114` and `0027` gain `Amended by: 0118`. `0107`'s Open, a moment in the running
   recording's past drawn a step lower than at live for the height the REPLAY banner takes, no longer
   departs from anything promised: the past fits its own rows. Whether the banner is worth that height
