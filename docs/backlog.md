@@ -417,10 +417,14 @@ segment that started more than 6 hours before the running one, or 200 segments, 
 reads the earlier segments again: 60 to 70 MB a second on the test phone, so six hours, about 220 MB,
 takes 3 to 4 s (decision `0089`). The replacement planned is to read them as they are needed, newest
 first in the background and at once when the timeline is scrubbed into one not yet read, for the
-running recording's monitor and the viewer alike. Opening a 494 MB night took about 14 s on an
-emulator limited to a budget phone's resources, from which a budget phone is estimated to take 72 to
-99 s. This waits, with the rest of the work for cheap phones, until the owner has discussed it. Done
-when either reading is judged fast enough and this entry is closed, or the replacement is built.
+running recording's monitor and the viewer alike. On an emulator held to a small share of the host
+(`docs/observations/reading-a-night-on-a-constrained-emulator.md`), reading a 494 MB night to view it
+took 14 to 22 s on two performance cores, the least constrained setting; 55 and 57 s on two efficiency
+cores with the host also busy; and 228 s on one efficiency core, where the process crashed in two of
+three runs before giving a result, why not recorded. A budget phone was estimated from these at 72 to
+99 s, rough by a factor of two either way, its benchmark scores and their sources not kept: a lead, not
+a measurement. This waits to be decided with the rest of the work for cheap phones. Done when either
+reading is judged fast enough and this entry is closed, or the replacement is built.
 
 ## Check the battery request against Google Play's policy before publishing there
 
