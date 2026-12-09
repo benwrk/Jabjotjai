@@ -84,7 +84,7 @@ whether Samsung's Smart Switch goes through Android's transfer at all are not se
 second phone to move to. Would change when one is at hand, and then means trying a real move with
 recordings over and under 2 GB and saying in the README what it carries.
 
-## A frame the sensor's SDK drops before the app takes it leaves no gap record
+## A frame the sensor's SDK drops before the app takes it leaves no dropout record
 
 The SDK hands each stream's frames over through a buffer of 64, filled with `trySend` whose result
 it discards, so a frame that finds it full is dropped without a word (`BlePMDClient.safeParseAndEmit`,

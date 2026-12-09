@@ -1223,6 +1223,16 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     (decision `0098`), in place of item 63's 10 minutes: 5, 10, 20 and 40 s, then a minute each time.
     A stream that can come back is back within a minute of when it could; one that fails on every
     connection costs the others a few seconds a minute.
+73. **Each segment's raw file names the device's time zone and the build that wrote it** (raw schema
+    3.0, decisions `0079`, `0103` and `0104`). Its header holds the id of the zone the device was in
+    when the segment started, such as `Asia/Bangkok`, and the commit the app was built from, with
+    whether the tree it was built from had changes not committed; a build made outside a git checkout
+    names no commit. Every time in the file stays UTC, the screens keep showing times in the device's
+    current zone, and a change of zone during a segment is not recorded. A segment written by a build
+    made between two releases no longer passes for the earlier release's.
+74. **A dropout is written as a `dropout` record** (raw schema 3.0, decision `0079`), the screens' word,
+    in place of the `gap` record and the `end` record's `open_gaps`, whose fields it keeps. Recordings
+    made before keep their files as they are and are read as before.
 76. **Between beeps the beat beep plays a constant far below hearing rather than digital silence, and
     the slider lowers the tone itself** (decision `0106`), to try whether an output path taking the
     silence for nothing playing is what makes a beep lowered by the slider uneven (0.12 item 12). The

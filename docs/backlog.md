@@ -58,6 +58,8 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
   written in three since 0.13 item 60.
 - **The README says uninstalling deletes every recording.** From Android 15 the operating system
   offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
+- **The README's "Honest data" does not say that each file names the device's time zone and the build
+  that wrote it** (0.13 item 73).
 - **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
   frames on the emulator, so nothing else shows what R8's rewritten libraries do with real frames.
   Installing the release build over the debug one stops `adb run-as` working until the debug build
@@ -109,28 +111,6 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 `am_proc_start`; and logcat's `CorePackageUpdate` lines. Done when the cause is known, and either
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
-
-## Move the raw format to schema 3.0: the time zone and the build in the header, and gap renamed dropout
-
-One major version, so the format changes once (decision `0079`):
-
-- **The time zone in each segment's header** (decision `0069`): the zone the device was in when the
-  segment started, as the zone's id only, while every time in the file stays UTC and the app keeps
-  showing times in the device's current zone. Every recording made until it is built stays without
-  its zone. Still open in `0069`: whether a change of zone during a segment gets a record of its own.
-- **The build that wrote the segment in its header**, beside `app`, which goes on naming the version:
-  a field `build` holding `commit`, the commit it was built from, taken from git when it is built, and
-  `uncommitted_changes`, true when the tree had changes not committed. A build made outside a git
-  checkout leaves `build` out. A segment written between two releases then no longer passes for the
-  earlier release's.
-- **The `gap` record renamed `dropout`, and the `end` record's `open_gaps` renamed `open_dropouts`**,
-  their fields as they are, so the format says what the screens say. A 3.0 reader renames them in 1.x
-  and 2.x files as it reads them (decision `0006`).
-
-Not built yet. It takes a section in `docs/raw-format.md`, the decoders that upgrade older files,
-`RawCodecTest` and a 3.0 reference recording (`docs/rules/raw-format.md`), and the code that mirrors the
-schema's names, such as `GapRecord`, takes the new ones; the build reads the commit and the state of the
-tree from git. Done when 3.0 is written and read, and `0069`'s open question is answered.
 
 ## Close the smaller gaps left in resuming
 
