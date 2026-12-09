@@ -13,6 +13,16 @@ Amends: `0044`
 
 Amended by: `0058`
 
+Corrected: the exact alarm does not let the app start the capture service from the background,
+though `setExactAndAllowWhileIdle` says alarms set so "will be allowed to start a foreground service
+even if the app is in the background". The app holds neither exact-alarm permission, so its alarm is
+exact only through the power-save allowlist, and such an alarm is given no right to start one:
+"We grant temporary allow-list to allow-while-idle alarms but without FGS capability. ... Note that
+apps that are in either of the power-save allow-lists do not need it" (`AlarmManagerService`, the
+binder's `set`, AOSP android16-release and android17-release, read 2026-12-09). Being on the
+allowlist, which "The user turns off battery optimizations for your app" exempts (as `0044` cites),
+is what allows the start; it is the condition decided below, so what was decided stands.
+
 ## Context
 
 An independent review of decision `0044`'s watchdog and restart resume, on 2026-12-01, found facts
