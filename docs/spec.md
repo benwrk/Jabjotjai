@@ -1362,9 +1362,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     played back is copied at most once a frame, where at 8× it was copied at every line. On an API 37
     emulator of one core and about 2 GB, with the fake sensor, opening the monitor nearly 2 minutes
     into a recording showed the whole sweep after 9 s, where it took 47 to 49 s, and played back at 8×
-    the past moved on screen 11 to 15 times a second, where it stood still. What is shown is
-    unchanged, but that the past played back can be a sixtieth of a second behind the playhead, which
-    the sweep, drawn a second behind its newest sample, does not show. Not yet on the test phone.
+    the past moved on screen 11 to 15 times a second, where it stood still; and the sensor's frames
+    were stamped and written to the file sooner than before, and about as soon as with only Main on
+    screen. What is shown is unchanged, but that the past played back can be a sixtieth of a second
+    behind the playhead, which the sweep, drawn a second behind its newest sample, does not show. Not
+    yet on the test phone.
 97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
     in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
     from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red

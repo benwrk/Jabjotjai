@@ -362,9 +362,10 @@ every figure):
 | 4 cores: 8×, allocated, MB a second | 47.8 | 41.8, 41.8 |
 
 Reading on `Dispatchers.IO` instead, at nice 0 against the main thread's -10, freed the main thread
-on 4 cores but on 1 core was no better than before. Whether the reading thread should take -4,
-`THREAD_PRIORITY_DISPLAY`, is open in decision `0122`. The capture service's own reader still takes
-its lines in on the main thread (the entry below).
+on 4 cores but on 1 core was no better than before. At the main thread's -10 the reading thread was
+measured not to delay capture's stamping or writing more than at -4 or 0 (decision `0122`,
+Evidence); whether capture's own threads, at 0, should run above the screen's is open there. The
+capture service's own reader still takes its lines in on the main thread (the entry below).
 
 Still found by reading, not measured:
 

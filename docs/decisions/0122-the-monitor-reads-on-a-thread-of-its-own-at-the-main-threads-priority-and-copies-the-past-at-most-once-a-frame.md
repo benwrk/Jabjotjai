@@ -46,6 +46,13 @@ the playhead, so the past stood still (Evidence).
   (developer.android.com/reference/android/os/Process, read 2026-12-10); there the process may set
   any of its threads as high as nice -20 (`Max nice priority 40` in `/proc/<pid>/limits`), and the
   reading thread was seen at -10. A priority refused is logged and leaves the thread as it was.
+- **Capture comes first, and the reading thread does not delay it.** Capture's own threads, the one
+  that stamps each frame as it arrives and the one that writes and syncs, run at nice 0 in the same
+  process, below the reader. On one core, with the fake sensor recording and the monitor replaying at
+  8×, frames were stamped and written about as late with the reader at -10 as at -4 or 0, within the
+  spread between runs, and as in each run's own 10 s on Main before the monitor opened; as the monitor
+  opens they were stamped and written sooner at -10, its burst of reading being over sooner; and in
+  every case sooner than when the reading ran on the main thread (Evidence).
 - **A moment of the past is copied at most once a frame**, a sixtieth of a second of real time: within
   a frame of the last moment copied, a line the playhead reaches before the frame ends is taken in to
   be copied with the next, and otherwise the next waits for the frame to end. So what is shown is at
@@ -110,6 +117,31 @@ at 8×, 100 and 123 of it outside frames, and 42 frames a second in the busier; 
 cores but that one. Fewer moments of the past are shown a second than before, at most one a frame,
 and so fewer copied.
 
+Capture, on one core with the fake sensor recording and the monitor replaying, the reading thread's
+priority set by the probe, not the app, in runs interleaved on one boot. "Stamp to written" is from a
+frame's stamp, `mono_ns`, to its line appearing in the file, seen through a `FileObserver` on a thread
+at nice -19; "due to stamp" is from when the fake sensor's replay had an ECG or accelerometer frame
+fall due to its stamp. The fake's frames are taken on capture's intake thread, woken by kotlinx's
+`DefaultExecutor`, both at nice 0; a real sensor's come through the SDK's threads. The 99th percentile
+and the longest, in ms, two runs each but where one is given:
+
+| Reading | 8×: stamp to written | 8×: due to stamp | Opening: stamp to written | Opening: due to stamp |
+| --- | --- | --- | --- | --- |
+| On the main thread, before | 193 / 239, 93 / 151 | 169 / 177, 65 / 128 | 197 / 320, 134 / 187 | 116 / 251, 111 / 198 |
+| Own thread, nice -10 | 38 / 44, 42 / 69 | 75 / 91, 50 / 64 | 104 / 120, 93 / 119 | 53 / 93, 42 / 73 |
+| Own thread, nice -4 | 49 / 74, 40 / 44 | 57 / 60, 47 / 72 | 144 / 269, 114 / 170 | 76 / 93, 58 / 176 |
+| Own thread, nice 0 | 30 / 129 | 61 / 69 | 172 / 192 | 84 / 129 |
+
+In the same runs' 10 s on Main before the monitor opened, stamp to written was 65 to 225 ms at the
+99th percentile and due to stamp 49 to 104. At -4 the monitor showed the whole sweep after 15.4 and
+22.4 s of opening, against 8.4 and 7.7 at -10, and kept up at 8× as well; at 0 after 36.7 s in one
+run, and not within the probe's 60 s in the other, which ended it there. Capture's two threads forced
+to nice -12, above the main thread, did no better than in the runs at -10 interleaved with them: at
+8× stamp to written 37 and 29 ms at the 99th percentile against 11 and 11. There `CaptureWrites`
+timed a write call at 10 to 30 ms on average and up to 185 ms in every run, the minute before the
+monitor opened included, so on that emulator the storage, not the processor, sets how late a line is
+written.
+
 ## Rejected
 
 **Reading on `Dispatchers.IO`**, the shared pool, as the first version of this change did. On four
@@ -119,6 +151,16 @@ RenderThread while the monitor kept that core busy, and the readings were as lat
 **A higher priority than the main thread's.** The reading would then take the core from the frames
 whenever a burst of lines comes, as when the monitor opens; at the main thread's priority it shares
 the core as the reading did before, and the main thread no longer queues its frames behind it.
+
+**`THREAD_PRIORITY_DISPLAY`, -4**, the "standard priority of system display threads, involved in
+updating the user interface", where Android's reference says of -10, `THREAD_PRIORITY_VIDEO`, that
+"applications should not normally change to this priority"
+(developer.android.com/reference/android/os/Process, read 2026-12-10). Measured, -4 delayed capture no
+less than -10 and opened the monitor two to three times slower; the reading thread takes -10 only by
+matching the main thread, which the operating system raises there while the app is in front.
+
+**The default priority, 0**, that of capture's own threads: no kinder to capture than -10, and the
+monitor took 37 s or more to open.
 
 **Snapshots that share the model's arrays rather than copy them.** The model only ever appends, so a
 snapshot could hold a view of the arrays as they stood, and copy nothing. But a `TraceSnapshot` hands
@@ -135,14 +177,13 @@ draws the same.
 
 ## Open
 
-**Whether the reading thread should take `THREAD_PRIORITY_DISPLAY`, -4, rather than the main thread's
--10.** The main thread is at -10 because the operating system raises it while the app is in front,
-and Android's reference says of `THREAD_PRIORITY_VIDEO`, -10, that "applications should not normally
-change to this priority", while `THREAD_PRIORITY_DISPLAY` is the "standard priority of system display
-threads, involved in updating the user interface" and carries no such note
-(developer.android.com/reference/android/os/Process, read 2026-12-10). -4 was not measured: at 8× on
-the one core the reading needed about 14 % of it, and at -4 it would compete with RenderThread
-rather than the main thread.
+**Whether capture's own threads should run above the screen's.** The thread that stamps frames as
+they arrive and the one that writes them run at nice 0, below the main thread and RenderThread at -10
+while the app is in front, and below this reading thread; with only Main on screen, on one core, a
+frame was stamped up to about 100 ms late and written up to about 225 ms after its stamp at the 99th
+percentile. Raising both to -12 made no difference on the emulator, whose storage held each write
+for 10 to 30 ms on average, so whether a phone's would is for a measurement on the test phone. It is
+a change to capture, and capture's to decide.
 
 ## Consequences
 
