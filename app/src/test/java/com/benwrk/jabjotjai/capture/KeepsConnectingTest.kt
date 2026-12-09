@@ -26,15 +26,16 @@ import com.polar.sdk.api.model.PolarEcgData
 import com.polar.sdk.api.model.PolarHrData
 import com.polar.sdk.api.model.PolarSensorSetting
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,7 +46,6 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.LinkedBlockingDeque
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -54,16 +54,33 @@ import java.util.concurrent.atomic.AtomicInteger
  * fail if an SDK upgrade gives up where [PolarH10Link] expects it to go on. Only two things are stood
  * in for: Android's Bluetooth beneath it, and the code above it that turns its states into callbacks.
  *
- * Time runs [SPEED] times as fast, in the SDK too, so the times below are the sensor's and the app's.
+ * Time is simulated, in the SDK too, so the times below are the sensor's and the app's. It passes only
+ * as a test lets it (see [pass]), and whatever falls due then runs on the test's own thread, one task
+ * at a time, in the order it fell due: what a test sees depends on the code, not on how busy the
+ * machine is. Run on real time sped up, a busy machine slipped each step by its scheduling delays
+ * times the speed-up, and failed the tests that time a connection.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class KeepsConnectingTest {
 
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val capture = SpedUpThread("test-capture", SPEED)
-    private val captureDispatcher = capture.asCoroutineDispatcher()
-    private val scope = CoroutineScope(SupervisorJob() + captureDispatcher)
+    /**
+     * The simulated time, and what falls due when. A dispatcher made on it runs nothing itself: it hands
+     * each task, and each `delay`, to the scheduler, which runs them as [pass] lets time pass.
+     */
+    private val time = TestCoroutineScheduler()
+    private val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(time, "test-capture"))
+
+    /** Where the link takes the streams' frames: a thread of its own in the app, on the simulated time here. */
+    private val intake = StandardTestDispatcher(time, "test-intake")
+
+    /** The device's clocks, reading the simulated time. */
+    private val clock = object : DeviceClock {
+        override fun wallMs(): Long = time.currentTime
+        override fun monoNs(): Long = time.currentTime * 1_000_000
+    }
 
     private var sensor: SdkSensor? = null
 
@@ -71,7 +88,6 @@ class KeepsConnectingTest {
     fun shutDown() {
         sensor?.shutDown()
         scope.cancel()
-        capture.shutdownNow()
     }
 
     /**
@@ -95,15 +111,13 @@ class KeepsConnectingTest {
         if (androidGivesUpAfterMs >= 30_000) {
             // Asked again 1 s after each time the SDK closes its session at 30 s, where asking only every
             // 60 s would leave the sensor untried for half of each 90. Told by how soon each close is
-            // followed by an ask, not by how many asks fit in three minutes: the delays run on real
-            // time sped up, so a busy machine, as when lint runs beside the tests, slips every step of
-            // each attempt and fits fewer in, while the pause after a close stays short.
-            val closed = sensor.closedAtNs.toList()
-            val asked = sensor.askedAtNs.toList()
-            assertTrue("the SDK closed its session ${closed.size} times in three minutes: ${recording.told()}", closed.size >= 3)
+            // followed by an ask.
+            val closes = sensor.closes.toList()
+            val asked = sensor.askedAtMs.toList()
+            assertTrue("the SDK closed its session ${closes.size} times in three minutes: ${recording.told()}", closes.size >= 3)
             // The last may have come too near the end to be followed yet.
-            for (closedAtNs in closed.dropLast(1)) {
-                val afterMs = asked.firstOrNull { it > closedAtNs }?.let { (it - closedAtNs) * SPEED / 1_000_000 }
+            for (close in closes.dropLast(1)) {
+                val afterMs = asked.getOrNull(close.asksBefore)?.let { it - close.atMs }
                 val told = "asked again ${afterMs ?: "never"} ms after the SDK closed its session: ${recording.told()}"
                 assertTrue(told, afterMs != null && afterMs <= ASKED_AGAIN_WITHIN_MS)
             }
@@ -134,12 +148,12 @@ class KeepsConnectingTest {
     fun aConnectionLostToWhatTheSdkTakesForThePairingIsTriedAgainAtOnce() {
         val sensor = sensor()
         val recording = connectedRecording(sensor)
-        val lostNs = capture.clock.monoNs()
+        val lostNs = clock.monoNs()
         sensor.dropOut(BleDeviceSession.DisconnectReason.PAIRING_NEGOTIATION_FAILED)
         assertEquals(DeviceSessionState.SESSION_CLOSED, sensor.session.sessionState)
         sensor.switchOn()
         waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
-        val awayMs = (capture.clock.monoNs() - lostNs) / 1_000_000
+        val awayMs = (clock.monoNs() - lostNs) / 1_000_000
         assertTrue("it took $awayMs ms, as if the SDK were still waiting for the sensor", awayMs < 45_000)
         recording.stop()
     }
@@ -175,10 +189,10 @@ class KeepsConnectingTest {
     fun aSensorDisconnectedForItsStreamingIsConnectedAgainAtOnce() {
         val sensor = sensor()
         val recording = connectedRecording(sensor)
-        val foundNs = capture.clock.monoNs()
+        val foundNs = clock.monoNs()
         sensor.streamingUnavailable()
         waitUntil("the sensor to be connected again", recording::told) { recording.count(RawEvents.CONNECTED) == 2 }
-        val awayMs = (capture.clock.monoNs() - foundNs) / 1_000_000
+        val awayMs = (clock.monoNs() - foundNs) / 1_000_000
         assertTrue("it took $awayMs ms, as if the SDK were still waiting for the sensor", awayMs < 45_000)
         recording.stop()
     }
@@ -246,7 +260,7 @@ class KeepsConnectingTest {
         assertEquals(DeviceSessionState.SESSION_CLOSED, sensor.session.sessionState)
     }
 
-    private fun sensor(androidGivesUpAfterMs: Long = 30_000) = SdkSensor(androidGivesUpAfterMs).also { sensor = it }
+    private fun sensor(androidGivesUpAfterMs: Long = 30_000) = SdkSensor(time, androidGivesUpAfterMs).also { sensor = it }
 
     /** A recording whose [sensor] is worn and connected. */
     private fun connectedRecording(sensor: SdkSensor): Recording {
@@ -259,14 +273,14 @@ class KeepsConnectingTest {
 
     private inner class Recording(name: String, private val sensor: SdkSensor) {
         private val file = File(temp.root, name)
-        private val writer = RawWriter.createWithSync(file, capture.clock::monoNs, RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})
-        private val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), capture.clock, scope, Dispatchers.IO)
+        private val writer = RawWriter.createWithSync(file, clock::monoNs, RawWriter.DEFAULT_SYNC_INTERVAL_NS, sync = {})
+        private val link = PolarH10Link(sensor, DEVICE_ID, ADDRESS, SegmentCapture(writer), clock, scope, intake)
 
-        fun start() = runBlocking { withContext(captureDispatcher) { link.connect() } }
+        fun start() = runOnCaptureThread { link.connect() }
 
         /** Stops the link, and checks that it named the sensor only by its address throughout. */
         fun stop() {
-            runBlocking { withContext(captureDispatcher) { link.stop("test") } }
+            runOnCaptureThread { link.stop("test") }
             assertEquals("what the sensor was asked for by", setOf(ADDRESS), sensor.askedFor.toSet())
         }
 
@@ -299,22 +313,32 @@ class KeepsConnectingTest {
             "the SDK's session is ${sensor.session.sessionState}, it was asked to connect ${sensor.asked.get()} time(s), and the file has ${events()}"
     }
 
-    private fun pass(ms: Long) = Thread.sleep(ms / SPEED)
+    /** Lets [ms] pass, running what falls due meanwhile and then. */
+    private fun pass(ms: Long) {
+        time.advanceTimeBy(ms)
+        time.runCurrent()
+    }
 
-    /** Waits up to three minutes for [condition], and fails with [told] without it. */
+    /** Lets time pass until [condition] holds, looking every [LOOK_EVERY_MS], for up to three minutes; fails with [told] without it. */
     private fun waitUntil(what: String, told: () -> String = { "" }, condition: () -> Boolean) {
-        val deadline = capture.clock.monoNs() + THREE_MINUTES_MS * 1_000_000
+        val deadlineMs = time.currentTime + THREE_MINUTES_MS
+        time.runCurrent()
         while (!condition()) {
-            if (capture.clock.monoNs() > deadline) throw AssertionError("waited three minutes for $what: ${told()}")
-            Thread.sleep(5)
+            if (time.currentTime >= deadlineMs) throw AssertionError("waited three minutes for $what: ${told()}")
+            pass(LOOK_EVERY_MS)
         }
     }
 
-    /** The SDK's connection handling over a simulated radio. */
-    private class SdkSensor(private val androidGivesUpAfterMs: Long) : SensorApi {
-        private val radio = SpedUpThread("test-radio", SPEED)
-        private val sdk = SpedUpThread("test-sdk", SPEED)
-        private val sdkScope = CoroutineScope(SupervisorJob() + sdk.asCoroutineDispatcher())
+    /** Runs [block] on the capture thread, as the app does, and lets time pass until it has finished. */
+    private fun runOnCaptureThread(block: suspend () -> Unit) {
+        val running = scope.launch { block() }
+        waitUntil("the capture thread to finish") { running.isCompleted }
+    }
+
+    /** The SDK's connection handling over a simulated radio, both on [time]. */
+    private class SdkSensor(private val time: TestCoroutineScheduler, private val androidGivesUpAfterMs: Long) : SensorApi {
+        private val radio = CoroutineScope(SupervisorJob() + StandardTestDispatcher(time, "test-radio"))
+        private val sdkScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(time, "test-sdk"))
 
         @Volatile
         private var callback: PolarBleApiCallback? = null
@@ -340,9 +364,11 @@ class KeepsConnectingTest {
         val asked = AtomicInteger()
         val disconnects = AtomicInteger()
 
-        /** When, by `System.nanoTime`, the app asked the SDK to connect, and the SDK closed its session. */
-        val askedAtNs: MutableList<Long> = CopyOnWriteArrayList()
-        val closedAtNs: MutableList<Long> = CopyOnWriteArrayList()
+        /** When, in ms of [time], the app asked the SDK to connect. */
+        val askedAtMs: MutableList<Long> = CopyOnWriteArrayList()
+
+        /** Each time the SDK closed its session. */
+        val closes: MutableList<Close> = CopyOnWriteArrayList()
 
         /**
          * Every identifier the app named the sensor by. The link lets out no failure of a request to
@@ -368,11 +394,8 @@ class KeepsConnectingTest {
                 if (on) later(300) { linkUp() }
                 // The SDK's GattCallback hands the failed attempt on 500 ms after Android reports it. So
                 // where Android gives an attempt as long as the SDK's own watchdog, the watchdog closes
-                // the session first. Here the two run on threads of their own, where 500 ms is 10 ms of
-                // real time, which a busy machine can turn round, as lint running beside the tests did:
-                // the SDK then parked the session instead. So that order is kept by a wider margin.
-                val answerLateMs = if (androidGivesUpAfterMs >= SDK_GIVES_UP_AFTER_MS) WATCHDOG_FIRST_BY_MS else 500L
-                later(androidGivesUpAfterMs + answerLateMs) {
+                // the session first.
+                later(androidGivesUpAfterMs + 500) {
                     if (direct == attempt) {
                         direct = 0
                         handler.deviceDisconnected(this@SdkSensor.session)
@@ -425,7 +448,7 @@ class KeepsConnectingTest {
                     }
                     DeviceSessionState.SESSION_OPEN_PARK -> if (previous == DeviceSessionState.SESSION_OPEN) disconnected(session)
                     DeviceSessionState.SESSION_CLOSED -> if (previous != DeviceSessionState.SESSION_CLOSED) {
-                        closedAtNs += System.nanoTime()
+                        closes += Close(atMs = time.currentTime, asksBefore = askedAtMs.size)
                         disconnected(session)
                     }
                     else -> Unit
@@ -450,7 +473,10 @@ class KeepsConnectingTest {
         private val handler: ConnectionHandler = ConnectionHandler(android, scanner, observer, sdkScope)
 
         private fun later(ms: Long, action: () -> Unit) {
-            radio.schedule(action, ms, TimeUnit.MILLISECONDS)
+            radio.launch {
+                delay(ms)
+                action()
+            }
         }
 
         private fun linkUp() {
@@ -486,8 +512,7 @@ class KeepsConnectingTest {
 
         fun shutDown() {
             sdkScope.cancel()
-            sdk.shutdownNow()
-            radio.shutdownNow()
+            radio.cancel()
         }
 
         override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
@@ -498,7 +523,7 @@ class KeepsConnectingTest {
         override fun connectToDevice(identifier: String) {
             askedFor += identifier
             asked.incrementAndGet()
-            askedAtNs += System.nanoTime()
+            askedAtMs += time.currentTime
             val state = session.sessionState
             if (state == DeviceSessionState.SESSION_CLOSED || state == DeviceSessionState.SESSION_OPEN_PARK) handler.connectDevice(session, true)
         }
@@ -522,23 +547,21 @@ class KeepsConnectingTest {
         override fun searchForDevice(): Flow<PolarDeviceInfo> = flow { awaitCancellation() }
     }
 
+    /** The SDK closed its session at [atMs], in ms of the simulated time, after the app had asked it to connect [asksBefore] times. */
+    private data class Close(val atMs: Long, val asksBefore: Int)
+
     private companion object {
-        const val SPEED = 50L
         const val THREE_MINUTES_MS = 3 * 60_000L
         const val FOUR_MINUTES_MS = 4 * 60_000L
 
+        /** How often [waitUntil] looks: more finely than any test here times what it waits for. */
+        const val LOOK_EVERY_MS = 100L
+
         /**
-         * How soon after the SDK closes its session the app must ask again: the app's 1 s, with room for
-         * a busy machine, and well short of the 29.5 s that asking every 60 s would leave after a close
-         * at 30.5 s.
+         * How soon after the SDK closes its session the app must ask again: the app's 1 s, with room to
+         * spare, and well short of the 30 s that asking every 60 s would leave after a close at 30 s.
          */
         const val ASKED_AGAIN_WITHIN_MS = 15_000L
-
-        /** The SDK's own watchdog on a connection attempt (`ConnectionHandler`, SDK 9.0.0). */
-        const val SDK_GIVES_UP_AFTER_MS = 30_000L
-
-        /** How far ahead of Android's answer the SDK's watchdog is kept where both give an attempt 30 s. */
-        const val WATCHDOG_FIRST_BY_MS = 5_000L
         const val DEVICE_ID = "0FA4E001"
         const val ADDRESS = "02:00:00:00:00:01"
 
