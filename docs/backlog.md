@@ -17,7 +17,8 @@ update only from that key, so losing the keystore means the next build forces an
 which erases every recording on the device. The keystore lives only on the development machine.
 Done when a copy is kept somewhere that survives losing that machine, and a copy restored from it
 shows certificate SHA-256 `325a1e6688323ec147ea2eeb2dcd2c44d900b1e4301d2c996735863fcb5b4799` in
-`keytool -list`.
+`keytool -list`. A copy was put off the machine on 2026-12-09; restoring one and checking it is what
+remains.
 
 ## Replace the adopted debug key with a dedicated signing key
 
