@@ -595,6 +595,60 @@ jobs:
             exit 1
           fi
 
+      # An app the system finds not responding gets a dialog in front of every app, and in front of
+      # Main only that dialog, the navigation bar and a window with no title were reported to
+      # accessibility, none of the app's (a local emulator of this image, 2026-12-09). So
+      # MonitorPlaybackTest, which finds Main's card through accessibility, failed all three of its
+      # tests in runs 48120781953, 48170379905 and 48242651549: in each, System UI had not started a
+      # service of its own within 20 s, 18 to 20 s after the emulator set sys.boot_completed ("ANR in
+      # com.android.systemui" in logcat), before this job had stopped waiting for the boot, and its
+      # dialog stayed on screen until after those tests. Runs 48038802558, 48166189159 and
+      # 48240653935, which passed them, had no such dialog.
+      #
+      # So no error dialog is shown from here on, and one already showing is closed by ending the
+      # process it names, as its Close app would. With hide_error_dialogs set, "the crash and ANR
+      # dialogs will not be shown, and the system will just proceed as if they had been accepted by
+      # the user" (Settings.Global, SDK 37.0 sources), which for an ANR kills the app
+      # (AppErrors.handleShowAnrUi); and the system dismisses a process's dialogs when it cleans up
+      # after the process has died (ProcessErrorStateRecord.onCleanupApplicationRecordLSP; each read
+      # in AOSP android-16.0.0_r1 on 2026-12-09). On the local emulator, System UI's dialog went within
+      # 0.7 s of its process being killed, and System UI, being persistent, was started again within
+      # 2.2 s.
+      # The dialog's own way to close, ACTION_CLOSE_SYSTEM_DIALOGS, did close it at once after the
+      # boot there, but not within a minute while System UI was held stopped. An ANR of the app under
+      # test now ends its process, which fails the test running, rather than leaving a dialog in front
+      # of the tests after it.
+      - name: Hide the system's error dialogs and close any already showing
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" -s "$SERIAL" shell settings put global hide_error_dialogs 1
+          anr_dialogs() { "$adb" -s "$SERIAL" shell dumpsys window windows | grep -o 'Application Not Responding: [A-Za-z0-9._:]*' | sort -u; }
+          showing=$(anr_dialogs)
+          if [[ -z "$showing" ]]; then
+            echo "No error dialog was showing."
+            exit 0
+          fi
+          echo "::warning::Closing what the emulator showed while it booted: ${showing//$'\n'/, }"
+          "$adb" -s "$SERIAL" logcat -d -b main,system | grep -A 2 'ANR in ' || true
+          system_ui() { "$adb" -s "$SERIAL" shell pidof com.android.systemui | tr -d '\r'; }
+          system_ui_before=$(system_ui)
+          # Only root can end another app's process; su, which this image has, runs one command as
+          # root and leaves adb as it was for the tests.
+          for process in ${showing//Application Not Responding: /}; do
+            pids=$("$adb" -s "$SERIAL" shell pidof "$process" | tr -d '\r') || true
+            [[ -z "$pids" ]] || "$adb" -s "$SERIAL" shell su 0 kill -9 $pids
+          done
+          system_ui_back() { now=$(system_ui); [[ -n "$now" && "$now" != "$system_ui_before" ]]; }
+          start=$SECONDS
+          until [[ -z "$(anr_dialogs)" ]] && { [[ "$showing" != *com.android.systemui* ]] || system_ui_back; }; do
+            if (( SECONDS - start > 60 )); then
+              echo "::error::Within a minute the dialog did not close, or System UI did not start again: $(anr_dialogs)"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "Closed after $(( SECONDS - start ))s."
+
       # ANDROID_SERIAL names the device. developer.android.com documents it only for adb, so this is
       # from AGP 9.5.3's own classes, read 2026-12-01: its ConnectedDeviceProvider tests only that
       # device, and fails with "Connected device with serial ... not found!" if it is not connected.
