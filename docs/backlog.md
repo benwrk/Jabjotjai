@@ -469,8 +469,11 @@ permission (decisions `0017` and `0040`). Play's policy and Android's documentat
   (Unrestricted, Optimised, Restricted), the same page as Settings > Apps > the app > Battery, whose
   Unrestricted and Optimised each took the app out of Deep sleeping apps on this phone (decision
   `0047`, "The ways out"); taking it out by this route was not tried again. So the fallback is a
-  search or a scroll and two taps where the request is one. Also check beforehand what a refusal
-  costs a developer account on Play, which the policy read did not say.
+  search or a scroll and two taps where the request is one. A refusal by Play's review is not a
+  strike against the developer account, though repeated ones can lead to a suspension, which is;
+  a closed test is the earliest track Play reviews for certain
+  ([the observation](observations/the-battery-request-and-google-plays-policy.md), "What a refusal
+  costs the developer account").
 - **The manifest's and `BatteryOptimisation.kt`'s notes that the app is not on Google Play**, which
   would no longer be true.
 
