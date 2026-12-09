@@ -217,7 +217,14 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         segmentEndNs = endNs
     }
 
-    fun accept(line: RawLine) {
+    /**
+     * Takes [line] in. [shiftNs] is how far its segment's times were moved onto the clock it is read on,
+     * as [earlierLines] moves every record's ([clockShiftNs]); a line that does not decode, whose time
+     * only its text holds, as written, is moved by it here, so that its frame counts on the clock every
+     * other line does. Counted on its own clock, one in a segment moved by an hour was a dropout of an
+     * hour (decision `0127`).
+     */
+    fun accept(line: RawLine, shiftNs: Long = 0L) {
         when (line) {
             is RawLine.Unknown, is RawLine.Retired -> Unit
             is RawLine.Malformed -> {
@@ -226,7 +233,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 // text tells, as every reader takes it (see [SegmentIndex.accept]); nothing of it is drawn.
                 val stream = waveformOf(RecordType.of(line.text))
                 val monoNs = monoNsOf(line.text)
-                if (stream != null && monoNs != null) captureState.frame(stream, monoNs, frameStampsOf(line.text))
+                if (stream != null && monoNs != null) captureState.frame(stream, monoNs + shiftNs, frameStampsOf(line.text))
             }
             is RawLine.Record -> accept(line.record)
         }

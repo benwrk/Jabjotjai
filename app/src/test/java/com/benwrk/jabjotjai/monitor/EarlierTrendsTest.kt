@@ -11,6 +11,7 @@ import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.Recording
@@ -255,6 +256,37 @@ class EarlierTrendsTest {
         val offsetOfSecond = file.readLines().take(2).sumOf { it.length + 1 }.toLong()
         val lines = runBlocking { earlierLines(file, offsetOfSecond, shiftNs = -100 * s).toList() }
         assertEquals(listOf(hr(3 * s, 63)), lines.map { (it as RawLine.Record).record })
+    }
+
+    /**
+     * A waveform frame that does not decode, in a segment moved onto another clock as after the device
+     * started again, counts as its stream's on the clock every other line of it is read on, as the past
+     * reader takes its lines: counted on its own clock, it was one dropout of 3,601 s in a segment moved
+     * by an hour (found in a review of decision `0126`'s counting; decision `0127`).
+     */
+    @Test
+    fun aDamagedFrameOfAMovedSegmentCountsOnTheClockTheRestAreReadOn() {
+        val start = 1_000 * s
+        val header = header("a", wallMs = 1_795_766_523_219, monoNs = start)
+        val damaged = RawCodec.encode(Samples.ecg.copy(monoNs = start + s)).replace("\"uV\":[", "\"uV\":[,")
+        val lines = listOf(
+            RawCodec.encode(header),
+            RawCodec.encode(Samples.hr.copy(wallMs = 1, monoNs = start + s / 2)),
+            damaged,
+            RawCodec.encode(Samples.acc.copy(monoNs = start + 1_200_000_000L)),
+            RawCodec.encode(Samples.ecg.copy(monoNs = start + 2 * s)),
+        )
+        val file = File(folder.root, "a.jsonl").apply { writeText(lines.joinToString("") { it + "\n" }) }
+        fun read(shiftNs: Long): MonitorSnapshot {
+            val model = MonitorModel(keepNs = 10 * s)
+            runBlocking { earlierLines(file, 0, shiftNs).toList() }.forEach { model.accept(it, shiftNs) }
+            return model.snapshot()
+        }
+        val unmoved = read(0)
+        val moved = read(-3_600 * s)
+        assertEquals(1, unmoved.malformedLines)
+        assertEquals(0, unmoved.dropouts)
+        assertEquals(listOf(unmoved.dropouts, unmoved.dropoutsEndedLostNs), listOf(moved.dropouts, moved.dropoutsEndedLostNs))
     }
 
     /**

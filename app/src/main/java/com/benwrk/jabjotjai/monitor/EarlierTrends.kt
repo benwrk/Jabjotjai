@@ -293,9 +293,10 @@ internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
 
 /**
  * The lines of an earlier segment's finished file from [offset], a line start such as a timeline mark (or
- * else the next line's start), decoded as its header says and with their times moved by
- * [shiftNs]; it ends with the file's last complete line. The file is closed however collecting
- * stops, as it does at every step of a scrub.
+ * else the next line's start), decoded as its header says and with their times moved by [shiftNs]; a
+ * line that does not decode is passed on as it is, its time unmoved, for its reader to move by
+ * [shiftNs] ([MonitorModel.accept]). It ends with the file's last complete line. The file is closed
+ * however collecting stops, as it does at every step of a scrub.
  *
  * @throws java.io.IOException if the file cannot be read, or its header names a schema this build
  *   cannot read

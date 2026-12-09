@@ -392,12 +392,15 @@ class RecordingPlayer(
 
     /** What reading the past comes to next. */
     private sealed interface Read {
-        /** A [line] of the segment that ends at [segmentEndNs], or null if it is still being written. */
-        class Line(val line: RawLine, val segmentEndNs: Long?) : Read {
+        /**
+         * A [line] of the segment that ends at [segmentEndNs], or null if it is still being written, whose
+         * times were moved by [shiftNs] onto the clock it is read on ([earlierLines]).
+         */
+        class Line(val line: RawLine, val segmentEndNs: Long?, val shiftNs: Long = 0L) : Read {
             /** Takes it into [model], in its segment. */
             fun into(model: MonitorModel) {
                 model.segmentEndsAt(segmentEndNs)
-                model.accept(line)
+                model.accept(line, shiftNs)
             }
         }
 
@@ -423,7 +426,7 @@ class RecordingPlayer(
             } else {
                 earlierLines(segment.file, (start as? RawReader.Start.At)?.offset ?: 0L, segment.shiftNs)
                     .catch { e -> if (e is IOException) onPassedOver(segment.file, e) else throw e }
-                    .collect { emit(Read.Line(it, segment.endNs)) }
+                    .collect { emit(Read.Line(it, segment.endNs, segment.shiftNs)) }
             }
         }
     }.flowOn(dispatcher)
