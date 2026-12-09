@@ -137,6 +137,19 @@ the device was locked and its screen on (`dumpsys window`, `isKeyguardShowing`; 
 every update resumes the recording, by the broadcast or another way, such as the watchdog, or the
 app and README say when it does not.
 
+## Find why Back on Main finishes the activity
+
+On an API 37 emulator on 2026-12-09, Back on Main finished `MainActivity` (`wm_finish_activity …
+app-request`), its process living on, whether the launcher or the notice had opened it, so every
+return after Back is a cold start of the screen. Android documents that since Android 12 Back moves
+a root launcher activity's task to the back instead
+(developer.android.com/about/versions/12/behavior-changes-all, read 2026-12-09); why it does not
+here is unconfirmed. Main itself handles no Back (`PageHost`'s handler is enabled only with a page
+under it). The notice's pending Resume no longer depends on it (`docs/spec.md` 0.13 item 82). Check
+on the test phone's One UI as well as the emulator, and whether a `PredictiveBackHandler` or
+`enableOnBackInvokedCallback` changes it. Done when the cause is known, and Back on Main either moves
+the task to the back, as Android describes, or the spec says why it does not.
+
 ## See the sensor link's recoveries on a phone
 
 Since decision `0057` the app keeps the sensor connected itself, and since decision `0080` connects it
