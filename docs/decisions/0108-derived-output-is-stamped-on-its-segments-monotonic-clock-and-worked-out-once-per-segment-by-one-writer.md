@@ -169,8 +169,6 @@ monitor** would use it as they use B once placed.
 
 ## Decision
 
-Proposed:
-
 - **Derived output is stamped on its segment's monotonic clock (`mono_ns`)**, in the overlay beside
   the segment, never on a clock that spans segments. Output found in the samples also keeps the `t_ns`
   of the sample it was found at, as delivered.
@@ -253,8 +251,6 @@ across a dropout: it is stitching across a gap, which `AGENTS.md` forbids.
 
 ## Open
 
-- **The stamp's clock**: the device's monotonic clock with the sample's `t_ns` beside it, as proposed,
-  or the sensor's clock with a stretch number as the stamp and `mono_ns` beside it.
 - **The map from the sensor's clock**: the least delay over the last 30 s, as the sweep has it (decision
   `0034`), or a fit that follows the drift more closely. Either has to work from what came before, as
   the live writer does, or live and written output would differ.
