@@ -473,7 +473,7 @@ class RecordingPlayerTest {
         // A drag from live, over before anything could be read.
         player.scrub(150 * s)
         player.endScrub(150 * s)
-        assertEquals("live stays until the moment has been read", Shown(Playback.Live, past = null), player.shown.value)
+        assertEquals("live stays until the moment has been read", Playback.Live to null, player.shown.value.let { it.playback to it.past })
         settle()
         assertEquals(bpmAt(150), player.past.heartRate?.bpm)
         // From one moment in the past to another, the same way.
@@ -595,11 +595,11 @@ class RecordingPlayerTest {
         settle()
         assertEquals("a sweep at the slowest speed", 310, player.ecgFromS())
 
-        // At 25 mm/s a drag reads the 17 s an automatic scale judges from, more than the 10 s a sweep
-        // shows, and at 6.25 mm/s the 40 s it shows.
+        // At 25 mm/s a drag reads the 10 s a sweep shows, and at 6.25 mm/s the 40 s it shows: the gain
+        // stays as it is while the finger is down, so needs no more (decision 0118).
         player.scrub(300 * s)
         settle()
-        assertEquals(283, player.ecgFromS())
+        assertEquals(290, player.ecgFromS())
         player.endScrub(300 * s)
         history.value = ChartHistory.of(listOf(ChartTrace(TraceSignal.ECG, speed = SweepSpeed.MM_6_25)))
         player.scrub(301 * s)
@@ -687,5 +687,79 @@ class RecordingPlayerTest {
         val mmPerMv = "${ScaleLadder.ECG.mmPerUnit(liveStep)} mm/mV live, ${ScaleLadder.ECG.mmPerUnit(pastStep)} played back"
         assertEquals(mmPerMv, liveStep, pastStep)
         assertEquals("only the resumed segment's samples", 165L, player.ecgFromS())
+    }
+
+    /**
+     * Whenever the playhead lands somewhere else the screen's content is replaced all at once, and the
+     * scales fit what it shows (decision `0118`). The player counts each landing as its moment is shown:
+     * a jump, a drag let go, going back to live; not pausing, playing on or another speed.
+     */
+    @Test
+    fun eachLandingOfThePlayheadIsCountedAsItsMomentIsShown() = runTest {
+        val running = Growing(header("a", startS = 100), received(101L..300))
+        val player = player(nowS = 300, running::recording)
+        settle()
+        fun replaced() = player.shown.value.replaced
+        assertEquals(0, replaced())
+
+        player.jump(-JUMP_NS)
+        assertEquals("not before the moment jumped to is shown", 0, replaced())
+        settle()
+        assertEquals(bpmAt(285), player.past.heartRate?.bpm)
+        assertEquals(1, replaced())
+
+        player.togglePause()
+        settle()
+        player.togglePause()
+        settle()
+        player.setSpeed(2f)
+        settle()
+        assertEquals("paused, played on and faster", 1, replaced())
+
+        // The moments under the finger are shown as it drags, and none is counted.
+        player.scrub(200 * s)
+        settle()
+        assertEquals(true, player.shown.value.scrubbing)
+        player.scrub(210 * s)
+        settle()
+        assertEquals(bpmAt(210), player.past.heartRate?.bpm)
+        assertEquals(true, player.shown.value.scrubbing)
+        assertEquals(1, replaced())
+        // Let go, the screen holds the moment under the finger, still dragged, until the one let go at is shown.
+        player.endScrub(210 * s)
+        assertEquals(true to 1, player.shown.value.let { it.scrubbing to it.replaced })
+        settle()
+        assertEquals(false to 2, player.shown.value.let { it.scrubbing to it.replaced })
+
+        // Live is shown at once, and counted with it.
+        player.goLive()
+        assertEquals(Playback.Live to 3, player.shown.value.let { it.playback to it.replaced })
+    }
+
+    /** Played faster than live, the playhead goes live once within a second of it: the screen goes on, not replaced. */
+    @Test
+    fun catchingUpWithLiveIsNotCounted() = runTest {
+        val running = Growing(header("a", startS = 100), received(101L..400))
+        val player = player(nowS = 300, running::recording)
+        settle()
+        player.jump(-JUMP_NS)
+        settle()
+        assertEquals(1, player.shown.value.replaced)
+        player.setSpeed(4f)
+        delay(6.seconds)
+        assertEquals(Playback.Live, player.shown.value.playback)
+        assertEquals(1, player.shown.value.replaced)
+    }
+
+    /** A finished recording opened replaces the screen's content as its start is shown. */
+    @Test
+    fun aFinishedRecordingOpenedIsCountedAsItIsShown() = runTest {
+        writeTwoSegments()
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.finished(startNs = 100 * s, endNs = 260 * s, nowNs = nowNs(), paused = false))
+        assertEquals(0, player.shown.value.replaced)
+        settle()
+        assertEquals(1, player.shown.value.replaced)
     }
 }

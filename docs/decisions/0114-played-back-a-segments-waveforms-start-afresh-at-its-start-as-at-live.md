@@ -11,6 +11,8 @@ date: 2026-12-09
 
 Amends: `0107`
 
+Amended by: `0118`
+
 ## Context
 
 Decision `0107` works a waveform's automatic gain out from the samples received by the moment shown

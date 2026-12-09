@@ -308,4 +308,39 @@ class TrendTest {
         assertEquals(true, settings.rrFilter.robust)
         assertEquals(false, settings.copy(trendRobustScale = false).rrFilter.robust)
     }
+
+    /**
+     * Held across a jump, a heart-rate row could land up to two steps wider than the values it then
+     * shows need. Whenever the view's content is replaced all at once, it fits exactly the values in
+     * view, and holds from there (decision `0118`).
+     */
+    @Test
+    fun aJumpThatLandsOnNarrowerValuesFitsThemAtOnce() {
+        val second = 1_000_000_000L
+        val series = TrendSeries()
+        // A minute from 41 to 89 bpm, then, ten minutes on, a minute from 61 to 70.
+        for (s in 0 until 60) series.append(s * second, 41 + s * 48 / 59)
+        for (s in 600 until 660) series.append(s * second, 61 + s % 10)
+        val trends = listOf(series.snapshot())
+        val trace = ChartTrace(TraceSignal.HR, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_1)
+        val filter = DisplaySettings().heartRateFilter
+
+        val held = TrendScaleHold()
+        held.inView(0)
+        assertEquals(40 to 90, trace.trendRangeAt(trends, 59 * second, filter, held))
+        // Moved to the narrower minute with nothing replacing the view, as by playing on, the scale holds.
+        assertEquals("a step wider than they need", 40 to 90, trace.trendRangeAt(trends, 659 * second, filter, held))
+
+        val jumped = TrendScaleHold()
+        jumped.inView(0)
+        assertEquals(40 to 90, trace.trendRangeAt(trends, 59 * second, filter, jumped))
+        jumped.inView(1)
+        assertEquals(40 to 80, trace.trendRangeAt(trends, 659 * second, filter, jumped))
+        // Held from there: 71 bpm still fits it.
+        series.append(660 * second, 71)
+        assertEquals(40 to 80, trace.trendRangeAt(listOf(series.snapshot()), 660 * second, filter, jumped))
+        // The same view again lets nothing go.
+        jumped.inView(1)
+        assertEquals(40 to 80, trace.trendRangeAt(listOf(series.snapshot()), 660 * second, filter, jumped))
+    }
 }

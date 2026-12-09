@@ -9,6 +9,8 @@ date: 2026-11-30
 
 # 0027 — Heart rate fits every value, RR keeps its middle 98%, and trend scales hold
 
+Amended by: `0118`
+
 ## Context
 
 A heart-rate or RR trace's automatic scale was worked out afresh at every frame from the values in

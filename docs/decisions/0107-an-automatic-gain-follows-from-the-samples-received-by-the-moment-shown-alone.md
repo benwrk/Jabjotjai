@@ -9,7 +9,7 @@ date: 2026-12-09
 
 # 0107 — An automatic gain follows from the samples received by the moment shown alone
 
-Amended by: `0114`
+Amended by: `0114`, `0118`
 
 ## Context
 

@@ -117,12 +117,13 @@ class ChartTracesTest {
         val s = 1_000_000_000L
         assertEquals(40 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 2), ChartTrace(ACC_X, speed = SweepSpeed.MM_6_25))).shownNs)
         assertEquals(30 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 3), ChartTrace(HR))).shownNs)
-        // Never less than the vitals and the automatic scales need: since an automatic scale looks back
-        // over the last 8 s as they stood at each of the last 8 s, 17 s, where 10 s did for the last 8 s alone.
-        assertEquals(17 * s, ChartHistory.of(listOf(ChartTrace(ECG, speed = SweepSpeed.MM_50))).shownNs)
-        assertEquals(17 * s, ChartHistory.of(listOf(ChartTrace(RR))).shownNs)
+        // Never less than the vitals and a band need: the last 8 s a band follows while the timeline is
+        // dragged, 9 s. The gain stays as it was while the finger is down and fits what the screen shows
+        // once it is lifted, so it no longer needs the 17 s an automatic gain judges from (decision 0118).
+        assertEquals(9 * s, ChartHistory.of(listOf(ChartTrace(ECG, speed = SweepSpeed.MM_50))).shownNs)
+        assertEquals(9 * s, ChartHistory.of(listOf(ChartTrace(RR))).shownNs)
         assertEquals(20 * s, ChartHistory.of(listOf(ChartTrace(ECG, rows = 2))).shownNs)
-        assertEquals(true, 17 * s > AutoScale.HISTORY_NS)
+        assertEquals(true, 9 * s > AutoScale.LOOKBACK_NS)
     }
 
     /** The live waveforms are read from that many bytes before the end of the file, so a slow sweep fills at once. */

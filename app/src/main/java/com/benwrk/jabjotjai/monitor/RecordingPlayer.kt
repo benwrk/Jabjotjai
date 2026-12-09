@@ -66,8 +66,16 @@ class PlayedRecording(val header: HeaderRecord, val startNs: Long, val segments:
  * What the monitor shows: the moment [playback] is at, drawn from [past], everything received by
  * then, or from the live readings while that is null. The two change together, so one moment's
  * readings are never drawn at another.
+ *
+ * @param replaced how many times the playhead has landed somewhere else, replacing what the screen
+ *   shows all at once: a drag let go, a jump, a tap on the timeline, going back to live, and a finished
+ *   recording opened. It changes with the first content shown there, so the scales fit that (see
+ *   [ViewReplacements]); playing on, pausing, another speed and catching up with live leave it.
+ * @param scrubbing the timeline is being dragged, and what is shown is the moment under the finger,
+ *   at which the waveforms' gain stays as it was (decision `0118`); it stays so until the moment let go
+ *   at is shown
  */
-data class Shown(val playback: Playback, val past: MonitorSnapshot?)
+data class Shown(val playback: Playback, val past: MonitorSnapshot?, val replaced: Int = 0, val scrubbing: Boolean = false)
 
 /**
  * Plays a recording's past from its raw files: the running recording's, rewound, and a finished
@@ -112,6 +120,9 @@ class RecordingPlayer(
     /** Whether the screen holds still at an earlier moment, until the one the playhead is at has been read. */
     private var holding = false
 
+    /** Whether the past next shown replaces what the screen shows all at once (see [Shown.replaced]). */
+    private var replacing = false
+
     /** Changes whenever the past has to be read from somewhere else: a jump, leaving live, or another recording. */
     private val restarts = MutableStateFlow(0)
 
@@ -124,13 +135,18 @@ class RecordingPlayer(
     /** Where a finished recording ends; null for the running one, which is the only one that has a live. */
     private val endNs: Long? get() = (mutablePlayback.value as? Playback.Past)?.endNs
 
-    /** Plays what [recording] describes from now on, at [playback], letting go of what was read before. */
+    /**
+     * Plays what [recording] describes from now on, at [playback], letting go of what was read before.
+     * The past it opens at replaces the screen's content once it is shown; live is the running segment's
+     * own, which starts as it starts.
+     */
     fun open(playback: Playback) {
         beforeScrub = null
         scrubTarget.value = null
         holding = false
+        replacing = playback is Playback.Past
         mutablePlayback.value = playback
-        mutableShown.value = Shown(playback, if (playback is Playback.Live) null else MonitorSnapshot.EMPTY)
+        mutableShown.value = Shown(playback, if (playback is Playback.Live) null else MonitorSnapshot.EMPTY, mutableShown.value.replaced)
         restarts.value++
     }
 
@@ -160,12 +176,12 @@ class RecordingPlayer(
             }
         }
         // Faster-than-live playback that has caught up becomes live; a finished recording played to
-        // its end pauses there.
+        // its end pauses there. Within a second of live, the screen goes on rather than being replaced.
         while (true) {
             val current = mutablePlayback.value
             val next = current.caughtUp(nowNs())
             if (next != current) {
-                if (next is Playback.Live) goLive() else carryOn(next)
+                if (next is Playback.Live) jumpTo(Playback.Live, replaces = false) else carryOn(next)
             }
             delay(CATCH_UP_CHECK_MS.milliseconds)
         }
@@ -182,7 +198,10 @@ class RecordingPlayer(
         if (beforeScrub == null) {
             val before = mutablePlayback.value
             beforeScrub = before
-            jumpTo(if (before is Playback.Past) before.pausedAt(before.positionNs(now), now) else before)
+            jumpTo(if (before is Playback.Past) before.pausedAt(before.positionNs(now), now) else before, replaces = false)
+            // The drag replaces whatever was to be; the scales keep their step until it is let go.
+            replacing = false
+            mutableShown.value = mutableShown.value.copy(scrubbing = true)
         }
         scrubTarget.value = targetNs.coerceIn(start, maxOf(start, endNs ?: now))
     }
@@ -198,13 +217,13 @@ class RecordingPlayer(
             Playback.Live -> Playback.Live
             is Playback.Past -> before.copy(anchorNs = targetNs, anchorNowNs = now)
         }
-        jumpTo(base.seek(targetNs, start, now))
+        jumpTo(base.seek(targetNs, start, now), replaces = true)
     }
 
     /** Moves the playhead [byNs] from where it is, back if negative; see [Playback.jump]. */
     fun jump(byNs: Long) {
         val start = recording()?.startNs ?: return
-        jumpTo(mutablePlayback.value.jump(byNs, start, nowNs()))
+        jumpTo(mutablePlayback.value.jump(byNs, start, nowNs()), replaces = true)
     }
 
     fun setSpeed(speed: Float) {
@@ -218,9 +237,9 @@ class RecordingPlayer(
         carryOn(mutablePlayback.value.togglePause(nowNs()))
     }
 
-    /** Back to live; a finished recording has none. */
+    /** Back to live, as the REPLAY banner and LIVE take it, replacing what the screen shows; a finished recording has none. */
     fun goLive() {
-        if (endNs == null) jumpTo(Playback.Live)
+        if (endNs == null) jumpTo(Playback.Live, replaces = true)
     }
 
     /**
@@ -238,10 +257,16 @@ class RecordingPlayer(
     /**
      * Moves the playhead to another moment, [playback]'s. Live is shown at once; the past once it
      * has been read, and until then the screen stays as it was: live goes on, and the past holds still.
+     * Where it [replaces] what the screen shows, [Shown.replaced] counts it as that moment is shown.
      */
-    private fun jumpTo(playback: Playback) {
+    private fun jumpTo(playback: Playback, replaces: Boolean) {
         mutablePlayback.value = playback
-        if (playback is Playback.Live) mutableShown.value = Shown(playback, past = null)
+        if (playback is Playback.Live) {
+            replacing = false
+            mutableShown.value = Shown(playback, past = null, mutableShown.value.replaced + if (replaces) 1 else 0)
+        } else if (replaces) {
+            replacing = true
+        }
         holdStill()
         restarts.value++
     }
@@ -262,7 +287,9 @@ class RecordingPlayer(
         if (restart != restarts.value) return
         holding = false
         mutablePlayback.value = playback
-        mutableShown.value = Shown(playback, past)
+        val replaced = mutableShown.value.replaced + if (replacing) 1 else 0
+        replacing = false
+        mutableShown.value = Shown(playback, past, replaced, scrubbing = beforeScrub != null)
     }
 
     /**

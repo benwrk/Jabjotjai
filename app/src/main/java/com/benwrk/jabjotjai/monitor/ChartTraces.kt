@@ -209,11 +209,13 @@ data class ChartHistory(val keepNs: Long, val shownNs: Long) {
         const val MOST_BYTES_PER_SECOND = 12_000L
 
         /**
-         * Read however little the traces show, since the vitals and the automatic scales are read from
-         * it too: all that an automatic scale judges from (see [AutoScale.recentRanges]), with a second
-         * to spare for when frames arrive, so a moment dragged to is drawn at the step it has when played.
+         * Read however little the traces show, since the vitals and where a band sits are read from it
+         * too: the last [AutoScale.LOOKBACK_NS] a band follows while the timeline is dragged, with a
+         * second to spare for when frames arrive. The step needs no more: it stays as it was while the
+         * finger is down, and fits what the screen shows once it is lifted (decision `0118`), which the
+         * read the player then makes holds.
          */
-        const val LEAST_SHOWN_NS = AutoScale.HISTORY_NS + AutoScale.BIN_NS
+        const val LEAST_SHOWN_NS = AutoScale.LOOKBACK_NS + AutoScale.BIN_NS
 
         /**
          * What [traces] need: a sweep of [MonitorModel.DEFAULT_KEEP_NS] for each row of the waveform

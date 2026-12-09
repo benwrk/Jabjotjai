@@ -45,7 +45,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
      fixed or automatic. Automatic is the default: it picks one of the same
      steps from the last few seconds of the trace (as received by the moment shown, by the sensor's
      clock, since 0.13 item 77), ignoring a second or two of outliers, and moves the band to keep
-     the trace in its middle. The label always states the step in use, and the 1 mV calibration
+     the trace in its middle (fitting everything the screen shows whenever the view's content is
+     replaced all at once since 0.13 item 86). The label always states the step in use, and the 1 mV calibration
      pulse follows the gain and the speed, rising from the line where the trace draws 0 mV over the
      left of the trace; it is shown by default and can be hidden;
    - a beep at each beat the sensor reports, off by default (none while it reports no skin contact
@@ -461,7 +462,9 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
    value moving by one at the edge no longer moves the whole scale. Heart rate counts every value
    with skin contact, in place of 0.7 item 5's middle 98%, so a real rise, such as getting up in
    the night, is never drawn flat at the edge. RR keeps the middle 98% and its limit on long
-   intervals, and the cog menu's switch for the 98% says it is RR's.
+   intervals, and the cog menu's switch for the 98% says it is RR's. (Whenever the view's content is
+   replaced all at once, an automatic scale lets go of the one held and fits the values in view
+   exactly since 0.13 item 86.)
 
 8. **A stream that falls silent while the sensor stays connected is recorded** (decision `0028`),
    where before only the empty reading on the monitor showed it. A started stream that delivers
@@ -1251,7 +1254,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     down at once, and up only once a larger step has fitted the last 8 s as they stood at each of the
     last 8 seconds, by the sensor's clock, and no further than the standard step until a trace has
     that long behind it. A moment is drawn at the same gain at live, played back at any speed and
-    jumped or dragged to, in rows of the same height, and a gap no longer changes it, where at live the
+    jumped or dragged to (played on alone since item 86, where landing on it fits the screen), in rows
+    of the same height, and a gap no longer changes it, where at live the
     test phone drew one again at twice the gain 7 s into it. Played back, a segment's waveforms start
     afresh at its start (decision `0114`), as at live, where the monitor reads only the running
     segment's file: the earlier segment's last seconds, which the sensor's clock running on across a
@@ -1303,3 +1307,17 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     fixed gain. An automatic gain always follows the trace, so the choice is greyed while the gain is
     automatic and says so when tapped. A trace kept by an earlier version with a fixed gain follows the
     trace until set at zero. Seen in tests on the JVM; not yet on a device.
+86. **Whenever the view's content is replaced all at once, every automatic scale fits what the screen
+    shows; otherwise it follows its own rule from the scale it has** (decision `0118`), in place of
+    item 77's same gain at a moment landed on as at live. The content is replaced all at once when a
+    drag is let go, on a jump or a tap on the timeline, on going back to live, as a finished recording
+    opens, and as the monitor opens or the app comes back to the front; not when playing on from a
+    pause, when a recording resumed at live starts its next segment, whose trace starts empty, nor
+    when playing faster than live catches up with it. A waveform's automatic gain then fits everything
+    its row shows, nothing set aside, in 80 % of the row with the band about its middle, so a tall
+    stretch at the left of the sweep is no longer clipped; from there it steps down at once and up
+    only once a larger step has fitted for 8 s. While the timeline is dragged the gain stays as it is,
+    and the band follows the trace. Heart-rate and RR rows let go of the scale they held and fit
+    exactly the values in view. After a gap of more than 8 s at live, the gain carries on from the one
+    it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
+    reads 9 s at least, where it read 17. Seen in tests on the JVM; not yet on a device.

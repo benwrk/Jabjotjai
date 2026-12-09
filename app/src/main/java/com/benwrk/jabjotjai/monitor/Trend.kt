@@ -212,7 +212,8 @@ internal fun trendWindow(trends: List<TrendSnapshot>, fromNs: Long, toNs: Long, 
 /**
  * One trace's automatic scale, kept from one frame to the next by [heldTrendScale], and shared by its
  * rows and the cog menu. While there is nothing to fit, it draws nothing and keeps the scale it had
- * for when values come back.
+ * for when values come back. When the view's content is replaced all at once, it starts afresh
+ * ([inView]).
  *
  * [rangeFor] works the values in view out again only when they may have changed: when a value has
  * arrived, the filter has changed, or a value has left or entered the window as it moves, which at
@@ -231,6 +232,23 @@ class TrendScaleHold internal constructor(private val window: (List<TrendSnapsho
 
     /** What [rangeFor] last worked out, and from what. */
     private var last: Worked? = null
+
+    /** The view [inView] was last given; null before. */
+    private var view: Int? = null
+
+    /**
+     * Lets go of the scale held whenever [view] is another than last time, as the view's content has
+     * then been replaced all at once (see [ViewReplacements]), so the next is fitted to exactly the
+     * values in view, and held from there (decision `0118`). Held across it, a scale could land up to
+     * two steps wider than the values it then shows need.
+     */
+    fun inView(view: Int) {
+        if (this.view != null && view != this.view) {
+            held = null
+            last = null
+        }
+        this.view = view
+    }
 
     private class Worked(
         val trends: List<TrendSnapshot>,

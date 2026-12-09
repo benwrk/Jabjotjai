@@ -37,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,6 +74,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -85,19 +87,23 @@ import com.benwrk.jabjotjai.monitor.BeatBeep
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.EarlierTrends
+import com.benwrk.jabjotjai.monitor.FrameTiming
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
 import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.ScaleLadder
+import com.benwrk.jabjotjai.monitor.Sweep
 import com.benwrk.jabjotjai.monitor.SweepSpeed
 import com.benwrk.jabjotjai.monitor.TimelineGap
 import com.benwrk.jabjotjai.monitor.TimelineSegment
 import com.benwrk.jabjotjai.monitor.TraceScale
 import com.benwrk.jabjotjai.monitor.TraceSignal
 import com.benwrk.jabjotjai.monitor.TraceSnapshot
+import com.benwrk.jabjotjai.monitor.TraceStrip
 import com.benwrk.jabjotjai.monitor.TrendFilter
 import com.benwrk.jabjotjai.monitor.TrendScaleHold
 import com.benwrk.jabjotjai.monitor.TrendSnapshot
+import com.benwrk.jabjotjai.monitor.ViewReplacements
 import com.benwrk.jabjotjai.monitor.heartRateFilter
 import com.benwrk.jabjotjai.monitor.interruptions
 import com.benwrk.jabjotjai.monitor.interruptionsBetween
@@ -222,16 +228,43 @@ private fun Monitor(
     val waves = remember { derivedStateOf { shown.value.past ?: liveWaves.value } }
     val vitals = remember { derivedStateOf { shown.value.past ?: live.value.snapshot } }
 
+    // How many times the view's content has been replaced all at once, at which every automatic scale
+    // fits what the screen shows afresh (decision 0118). ViewReplacements is the one place that says
+    // when: the player counts the playhead's landings, and the screen's starting, as the monitor opens or
+    // the app comes back, counts the first content after the one it had. A derived state changes in the
+    // same frame as the content, so no scale follows its own rule for a frame on content it then fits.
+    val replacements = remember { ViewReplacements() }
+    LifecycleStartEffect(replacements) {
+        replacements.started(waves.value)
+        onStopOrDispose { }
+    }
+    val view = remember { derivedStateOf { replacements.at(waves.value, shown.value.replaced) } }
+    val scrubbing = remember { derivedStateOf { shown.value.scrubbing } }
+
     val traces = settings.value.traces
-    // The height of each trace's rows, by the trace's place in the chart, which its automatic scale
-    // fits the trace to.
+    // The height and width of each trace's rows, by the trace's place in the chart, which its automatic
+    // scale fits the trace to.
     val bandMm = remember { mutableStateMapOf<Int, Float>() }
+    val bandWidthMm = remember { mutableStateMapOf<Int, Float>() }
     // Each waveform trace's scale, its own and never another's (decision 0023); none for heart rate
     // and RR, which scale as they draw. Keyed by the trace's place and signal, so a scale is never
     // carried over to another signal's ladder; a single accelerometer axis is centred on its own level.
     val scales = traces.mapIndexed { index, trace ->
         key(index, trace.signal) {
-            trace.signal.ladder?.let { ladder -> rememberBandScale(waves, ladder, trace, { bandMm[index] ?: 0f }, waveLines(trace.signal)) }
+            trace.signal.ladder?.let { ladder ->
+                rememberBandScale(
+                    snapshot = waves,
+                    ladder = ladder,
+                    trace = trace,
+                    bandMm = { bandMm[index] ?: 0f },
+                    bandWidthMm = { bandWidthMm[index] ?: 0f },
+                    clock = displayClock,
+                    view = view,
+                    scrubbing = scrubbing,
+                    lines = waveLines(trace.signal),
+                    timing = waveTiming(trace.signal),
+                )
+            }
         }
     }
     var showDisplaySheet by rememberSaveable { mutableStateOf(false) }
@@ -291,7 +324,9 @@ private fun Monitor(
     }
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
-    val bands = remember(pxPerMm, segment) { Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, finished, inPast, interruptions) }
+    val bands = remember(pxPerMm, segment) {
+        Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, bandWidthMm, finished, inPast, interruptions, view)
+    }
     val playheadAtSecond = shownPlayback.value.positionNs(secondsClock.value)
     // The wall-clock time of the moment shown, for the clock and the banner; none at live, where the
     // clock is the device's own. Placed by the header of the segment whose clock the times are on.
@@ -499,12 +534,16 @@ private class Bands(
     val settings: State<DisplaySettings>,
     /** The height of each trace's rows, in millimetres, by the trace's place in the chart. */
     val bandMm: MutableMap<Int, Float>,
+    /** The width of each trace's rows, in millimetres, by the trace's place in the chart. */
+    val bandWidthMm: MutableMap<Int, Float>,
     /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
     val finished: Boolean,
     /** Whether the running recording's past is shown, which the traces draw in muted colours (decision `0062`). */
     val inPast: State<Boolean>,
     /** The interruptions between the recording's segments, which the readings under a finger say (decision `0086`). */
     val interruptions: State<List<TimelineGap>>,
+    /** How many times the view's content has been replaced all at once (see [ViewReplacements]). */
+    val view: State<Int>,
 ) {
     /** [signal]'s colour as the traces draw it: muted while the running recording's past is shown. */
     fun color(signal: Color): Color = if (inPast.value) MonitorColors.past(signal) else signal
@@ -526,11 +565,13 @@ private class Bands(
     /**
      * Each heart-rate or RR trace's automatic scale, held from frame to frame (decision `0027`),
      * and shared by its rows and the cog menu, so they all read the one it is drawn at. Kept by
-     * the trace's settings, so a trace whose settings change starts afresh.
+     * the trace's settings, so a trace whose settings change starts afresh, and started afresh
+     * whenever the view's content is replaced all at once (decision `0118`). Reading [view] where
+     * drawn draws the trace again when it changes.
      */
     private val holds = mutableMapOf<ChartTrace, TrendScaleHold>()
 
-    fun holdOf(trace: ChartTrace): TrendScaleHold = holds.getOrPut(trace) { TrendScaleHold() }
+    fun holdOf(trace: ChartTrace): TrendScaleHold = holds.getOrPut(trace) { TrendScaleHold() }.also { it.inView(view.value) }
 
     /** The range heart-rate or RR [trace] is drawn across now; null for a waveform, or while there is nothing to fit it to. */
     fun trendRangeOf(trace: ChartTrace): Pair<Int, Int>? =
@@ -555,6 +596,7 @@ private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State
                 for (row in 0 until trace.rows) {
                     val rowModifier = Modifier.weight(trace.rowShare(traces)).onSizeChanged { size ->
                         bands.bandMm[index] = size.height / bands.pxPerMm
+                        bands.bandWidthMm[index] = size.width / bands.pxPerMm
                     }
                     when (trace.signal) {
                         TraceSignal.ECG -> if (scale != null) EcgBand(bands, trace, row, scale, heldX, rowModifier)
@@ -744,6 +786,10 @@ private fun accAxes(signal: TraceSignal): List<AccAxis> = if (signal == TraceSig
 private fun waveLines(signal: TraceSignal): (MonitorSnapshot) -> List<TraceSnapshot> =
     if (signal == TraceSignal.ECG) { snapshot -> listOf(snapshot.ecg) } else { snapshot -> accAxes(signal).map { it.trace(snapshot) } }
 
+/** The timing of the stream a waveform trace of [signal] draws, which places its sweep's cursor. */
+private fun waveTiming(signal: TraceSignal): (MonitorSnapshot) -> FrameTiming? =
+    if (signal == TraceSignal.ECG) { snapshot -> snapshot.ecgTiming } else { snapshot -> snapshot.accTiming }
+
 /** How far above a band's middle line a sample is drawn, at the band's current scale. */
 private fun bandOffset(ladder: ScaleLadder, scale: State<BandScale>, pxPerMm: Float): (Int) -> Float = { value ->
     val current = scale.value
@@ -900,11 +946,16 @@ internal fun pulseRoom(height: Float, labelBottom: Float, gap: Float): ClosedFlo
 
 /**
  * A waveform trace's scale on [ladder], as [trace] sets it: chosen by [AutoScale] from the trace's
- * recent [lines] to fit a row [bandMm] tall; or fixed at a [TraceScale.Step], its band following the
- * trace as an automatic one does or fixed at zero, as its [ChartTrace.baseline] says (decision `0117`).
- * Worked out again whenever the lines or the row change. Saved across the activity being recreated,
- * such as on rotation, so where the band sits does not start over. Auto scaling and a band following
- * the trace run only while the screen is showing.
+ * [lines] to fit a row [bandMm] tall; or fixed at a [TraceScale.Step], its band following the trace as
+ * an automatic one does or fixed at zero, as its [ChartTrace.baseline] says (decision `0117`).
+ *
+ * As it starts, and whenever [view] changes, the view's content having been replaced all at once, it
+ * fits what the row shows then: the moments of a strip [bandWidthMm] wide at the trace's speed and
+ * rows, up to the cursor, which [timing] and [clock] place (decision `0118`). Otherwise it follows the
+ * live rule from the step it has, keeping its step while [scrubbing]. Worked out again whenever the
+ * lines, the row or [view] change. Saved across the activity being recreated, such as on rotation, so
+ * where the band sits does not start over. Auto scaling and a band following the trace run only while
+ * the screen is showing.
  */
 @Composable
 private fun rememberBandScale(
@@ -912,32 +963,58 @@ private fun rememberBandScale(
     ladder: ScaleLadder,
     trace: ChartTrace,
     bandMm: () -> Float,
+    bandWidthMm: () -> Float,
+    clock: State<Long>,
+    view: State<Int>,
+    scrubbing: State<Boolean>,
     lines: (MonitorSnapshot) -> List<TraceSnapshot>,
+    timing: (MonitorSnapshot) -> FrameTiming?,
 ): State<BandScale> {
     val fixedIndex = (trace.scale as? TraceScale.Step)?.index ?: ladder.standardIndex
     val auto = trace.scale == TraceScale.Auto
     val follows = trace.bandFollowsTrace
     val scale = rememberSaveable(stateSaver = BandScaleSaver) { mutableStateOf(BandScale(fixedIndex, centre = 0)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    // Its speed, rows and display, read as it fits, so changing them does not start the scale again.
+    val latest by rememberUpdatedState(trace)
     LaunchedEffect(auto, fixedIndex, follows, lifecycleOwner) {
         if (!follows) {
             scale.value = BandScale(fixedIndex, centre = 0)
             return@LaunchedEffect
         }
-        // A fixed gain keeps its step and moves only the band, from where it was.
-        if (!auto) scale.value = scale.value.copy(index = fixedIndex)
         val autoScale = AutoScale(ladder, initial = scale.value)
+
+        // The moments the row shows: a strip of its width at its speed, folded across its rows, up to its cursor.
+        fun shownNs(shown: MonitorSnapshot): LongRange? {
+            val frameTiming = timing(shown) ?: return null
+            val widthMm = bandWidthMm()
+            if (widthMm <= 0f) return null
+            val shownStrip =
+                TraceStrip(Sweep.cursorNs(frameTiming, clock.value), Sweep.windowNs(widthMm, latest.speed.mmPerSecond), latest.rows, latest.display)
+            return shownStrip.fromNs + 1..shownStrip.newestNs
+        }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            // snapshotFlow runs the block again whenever a state it read changes, here the samples read
-            // and the row's height, and skips results equal to the last. The step follows from those
-            // alone (see AutoScale), so the moment shown is drawn at it as soon as it is read.
-            snapshotFlow { lines(snapshot.value) to bandMm() }.collect { (read, mm) ->
-                scale.value = if (auto) autoScale.update(read, mm) else autoScale.follow(read, mm)
+            // snapshotFlow runs the block again whenever a state it read changes, here the samples read,
+            // the row's height, the view and whether the timeline is dragged, and skips results equal to
+            // the last. The clock is read only as the scale fits, so a frame of the screen alone does not
+            // run it.
+            snapshotFlow { BandInputs(snapshot.value, bandMm(), view.value, scrubbing.value) }.collect { inputs ->
+                scale.value = autoScale.show(
+                    lines(inputs.snapshot),
+                    inputs.bandMm,
+                    shownNs(inputs.snapshot),
+                    inputs.view,
+                    inputs.scrubbing,
+                    fixedIndex = if (auto) null else fixedIndex,
+                )
             }
         }
     }
     return scale
 }
+
+/** What a waveform's scale is worked out again from, whenever any of it changes. */
+private data class BandInputs(val snapshot: MonitorSnapshot, val bandMm: Float, val view: Int, val scrubbing: Boolean)
 
 private val BandScaleSaver = listSaver(
     save = { listOf(it.index, it.centre) },

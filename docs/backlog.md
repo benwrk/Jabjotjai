@@ -300,10 +300,11 @@ gain went from ×0.25 to ×0.5, and the trace already drawn before the gap was d
 the height; replaying the same gap, the gain did not change. The likeliest cause, from the raw file:
 the 8 s a larger step had to fit before it was taken were timed by the screen's clock, which ran on
 through the gap with no samples to judge. The gain now follows from the samples received by the
-moment shown alone (decision `0107`, `docs/spec.md` 0.13 item 77), seen in tests only. Still open: in
-the running recording's past the REPLAY banner takes height from the rows, so a moment near a step's
-edge is drawn a step lower than at live (`0107`, "Open"). Done when a gap has been watched at live
-and replayed on the test phone without the gain changing within it.
+moment shown alone (decision `0107`, `docs/spec.md` 0.13 item 77), seen in tests only. Where the
+playhead lands in the past, the gain now fits what the screen shows rather than what live drew there
+(decision `0118`), so the REPLAY banner's taking height from the rows (`0107`, "Open") changes only
+how much the rows show. Done when a gap has been watched at live and played on through on the test
+phone without the gain changing within it.
 
 ## Measure the monitor's work and take it off the main thread
 
