@@ -30,12 +30,27 @@ does not track is one. In a repository made to find out, with git 2.49.0 on 2026
 yet added left `git describe --dirty` and the exit status of `git diff --quiet HEAD` as on a clean
 tree, while `git status --porcelain` listed it (`?? b.txt`); a changed tracked file gave `-dirty`.
 
+On Windows, git opens a long path only with `core.longpaths` set: "Enable long path (> 260) support
+for builtin commands in Git for Windows. This is disabled by default" (git-config as git
+2.49.0.vfs.0.3 for Windows installs it, read 2026-12-09). A clone of this repository made with the
+setting given on git's command line, so not kept in the clone's own configuration, at a root 131
+characters deep, had nine decision files whose paths came to 260 to 276 characters there, and `git
+status --porcelain` listed each as modified, `git diff` saying "Filename too long"; with `-c
+core.longpaths=true` it listed nothing (2026-12-09). The clone had written its index in the same
+second as the files, and git reads a file whose time is not older than the index's to tell whether
+it changed ("Racy Git" in git's `technical/racy-git.adoc`): once a status with the setting had
+written the index again, a second later, the status without it listed nothing too. So without the
+setting such a clone builds as having changes while it has none.
+
 ## Decision
 
 - **Untracked files count as changes.** `uncommitted_changes` is true when `git status --porcelain
   --untracked-files=normal` lists anything: a file changed, staged, deleted, or new and not ignored.
   A new source file not yet added changes what is built as much as an edit does. Ignored files, the
-  build's own outputs and `local.properties` among them, do not count.
+  build's own outputs and `local.properties` among them, do not count. Git is run with
+  `core.longpaths` set, so a checkout at a deep path on Windows is not taken for one with changes.
+  Git on Linux does not know the setting, which `git help --config` of git 2.34.1 does not list, and
+  answered with it as without it (probed 2026-12-09).
 - **A tree is a checkout when `.git` is at the root of the project**, a directory, or a file in a
   worktree. Without one, as in a source archive, git is not run and the header leaves `build` out.
   With one, git must answer: if it cannot run or fails, the build fails, rather than write segments
@@ -47,13 +62,17 @@ tree, while `git status --porcelain` listed it (`?? b.txt`); a changed tracked f
   build of `generateDebugBuildConfig` run again after a commit said "Reusing configuration cache"
   and wrote the new commit into `BuildConfig`.
 - **A Gradle task checks the reading against repositories it makes for the purpose**, clean, with a
-  file changed, with a new file, with an ignored one, and outside a checkout, before the unit tests
-  run: a mistake there would name every build wrongly without anything else failing.
+  file changed, with a new file, with an ignored one, with a path longer than 260 characters, and
+  outside a checkout, before the unit tests run: a mistake there would name every build wrongly
+  without anything else failing.
 
 ## Rejected
 
 **`git describe --dirty`, or `git diff --quiet HEAD`.** Neither sees a new file not yet added, so a
 build of a tree with one would pass for the commit's own.
+
+**Shorter names for the files with long paths.** However short its names, a tree at a deep enough
+root passes 260 characters.
 
 **Leaving `build` out whenever git fails.** A checkout whose git failed, such as one a CI runner
 does not own, would write segments that read as built outside any checkout: a failure taken for the

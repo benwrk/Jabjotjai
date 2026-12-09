@@ -209,12 +209,17 @@ abstract class GitTree : ValueSource<GitTree.State, GitTree.Parameters> {
             return State(commit, changes.isNotEmpty())
         }
 
+        // Git for Windows opens a path longer than 260 characters only with core.longpaths set: "This is
+        // disabled by default" (git-config as git 2.49.0.vfs.0.3 for Windows installs it, read 2026-12-09).
+        // Without it, status listed such files as modified in a fresh clone at a deep path, which then
+        // built as having changes it did not have (decision 0104). Given here, it holds whatever the
+        // checkout's own configuration says; git on Linux does not know the setting and answers as without it.
         private fun git(exec: org.gradle.process.ExecOperations, directory: File, vararg arguments: String): String {
             val output = ByteArrayOutputStream()
             try {
                 exec.exec {
                     workingDir = directory
-                    commandLine("git", *arguments)
+                    commandLine("git", "-c", "core.longpaths=true", *arguments)
                     standardOutput = output
                 }
             } catch (e: Exception) {
@@ -272,7 +277,10 @@ abstract class GitTreeCheck : DefaultTask() {
                     workingDir = checkout
                     environment("GIT_CONFIG_GLOBAL", noSettings.path)
                     environment("GIT_CONFIG_NOSYSTEM", "1")
-                    commandLine("git", "-c", "init.defaultBranch=main", "-c", "user.name=check", "-c", "user.email=check@example.invalid", *arguments)
+                    commandLine(
+                        "git", "-c", "init.defaultBranch=main", "-c", "user.name=check", "-c", "user.email=check@example.invalid",
+                        "-c", "core.longpaths=true", *arguments,
+                    )
                     standardOutput = output
                 }
                 return output.toString(Charsets.UTF_8).trim()
@@ -296,6 +304,21 @@ abstract class GitTreeCheck : DefaultTask() {
             expect("a tree with a change staged", GitTree.State(head, uncommittedChanges = true), GitTree.read(exec, checkout))
             setUp("commit", "--quiet", "--message", "second")
             expect("a tree just committed", GitTree.State(setUp("rev-parse", "HEAD"), uncommittedChanges = false), GitTree.read(exec, checkout))
+            // A path longer than Windows' 260 characters wherever the temporary directory is, dated ahead so
+            // that git has to open the file to tell it is unchanged, as it had to in a clone that wrote its
+            // index in the same second as its files ("Racy Git", git's technical/racy-git.adoc; decision 0104).
+            val longName = "long-".padEnd(240, 'x') + ".txt"
+            checkout.resolve(longName).apply {
+                writeText("long\n")
+                if (!setLastModified(System.currentTimeMillis() + 3_600_000)) throw GradleException("could not date $this ahead")
+            }
+            setUp("add", longName)
+            setUp("commit", "--quiet", "--message", "third")
+            expect(
+                "a clean tree with a path longer than 260 characters",
+                GitTree.State(setUp("rev-parse", "HEAD"), uncommittedChanges = false),
+                GitTree.read(exec, checkout),
+            )
 
             result.get().asFile.writeText("GitTree read every case as expected\n")
         } finally {

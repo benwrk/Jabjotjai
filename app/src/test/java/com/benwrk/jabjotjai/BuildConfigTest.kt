@@ -32,9 +32,13 @@ class BuildConfigTest {
         assertEquals("git status listed \"$changes\"", changes.isNotEmpty(), BuildConfig.UNCOMMITTED_CHANGES)
     }
 
-    /** What git printed to its standard output, as the build reads it; its errors go to the test's own. */
+    /**
+     * What git printed to its standard output, run as the build runs it (`GitTree` in `app/build.gradle.kts`);
+     * its errors go to the test's own.
+     */
     private fun git(vararg arguments: String): String {
-        val git = ProcessBuilder("git", *arguments).directory(root).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        val command = listOf("git", "-c", "core.longpaths=true") + arguments
+        val git = ProcessBuilder(command).directory(root).redirectError(ProcessBuilder.Redirect.INHERIT).start()
         val output = git.inputStream.bufferedReader().readText()
         assertEquals("git ${arguments.joinToString(" ")} printed \"$output\"", 0, git.waitFor())
         return output
