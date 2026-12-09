@@ -1295,8 +1295,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     there and nothing recording. The tap is let go once it has been acted on, so an activity recreated
     meanwhile, as when the device is turned, acts on it instead. Seen in tests on an API 37 emulator
     with the fake sensor; not yet on the test phone. (A tap the app is closed on before acting, as by
-    Back on Main, which closes the app the notice opened, goes with it, where the app opened again later
-    resumed the recording with no new tap.)
+    Back on Main, which closes the app, goes with it, where the app opened again later resumed the
+    recording with no new tap.)
 84. **A waveform's gain goes up in steps of about √2** (decision `0117`), in place of 0.1 item 2's
     steps, which doubled: ECG ×0.25, ×0.35, ×0.5, ×0.71, ×1, ×1.4, ×2, ×2.8 and ×4 of 10 mm/mV, and
     the accelerometer 1.25, 1.8, 2.5, 3.5, 5, 7.1, 10, 14, 20, 28 and 40 mm/g, for automatic gain and
