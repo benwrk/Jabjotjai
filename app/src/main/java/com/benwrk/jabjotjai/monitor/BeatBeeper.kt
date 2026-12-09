@@ -13,9 +13,12 @@ import kotlin.math.sin
  * A short tone, played once per beat. It follows the media volume, and must neither interrupt
  * what else is playing nor show up as media playing anywhere, so:
  *
- * - its usage is `USAGE_MEDIA`, which the platform plays on the music stream, the one the media
- *   volume sets (`AudioAttributes`, usage-to-stream mapping, SDK 37 source, read 2026-11-27); its
- *   content type is `CONTENT_TYPE_SONIFICATION`, "a beep or sound effect";
+ * - its usage is `USAGE_MEDIA` and its content type `CONTENT_TYPE_SONIFICATION`, "a beep or sound
+ *   effect" ([BEEP_ATTRIBUTES]). Which volume stream these follow, the device's audio policy says
+ *   first: `AudioAttributes.toVolumeStreamType` asks the product strategies the device configures,
+ *   and only where they name none maps the usage, `USAGE_MEDIA` to the music stream, the one the
+ *   media volume sets (SDK 37 source, read 2026-12-09). On an AOSP API 37 emulator they give the music
+ *   stream (`BeepAttributesTest`); on the test phone's One UI that has not been looked at;
  * - it never requests audio focus. Another app is faded out or ducked only when an app requests
  *   focus; otherwise "the system mixes everything together"
  *   (developer.android.com/media/optimize/audio-focus, read 2026-11-27);
@@ -26,8 +29,12 @@ import kotlin.math.sin
  * One streaming track plays for as long as the beeper is open, and a beep changes only what is
  * written next ([ToneStream]): nothing starts or stops at a beat (decision `0050`). Between beeps it
  * plays a constant level far below hearing rather than digital silence, and the beep's gain scales
- * the tone's samples rather than the track, so that the output receives no exact zeros while the
- * beep is on, at any gain (decision `0106`).
+ * the tone's samples rather than the track, whose gain would scale that level too, so that between
+ * beeps the output receives no digital silence while the beep is on, at any gain (decision `0106`).
+ * The tone is written as it is, its zeros too: every 300th sample, where its sine crosses zero on a
+ * sample, and its last, where it has faded out. Below a gain of about 3e-5, half a step divided by its
+ * peak of 16,383, the slider below about 0.0055, every one of its samples rounds to zero, and a beep is
+ * 80 ms of digital silence within the constant.
  *
  * A static track stopped, rewound and started again at each beat made each beep a little louder or
  * quieter than the last and crackle at its end on Bluetooth headphones (a Sudio C8, SBC at 44.1 kHz)
@@ -48,12 +55,7 @@ import kotlin.math.sin
 class BeatBeeper : AutoCloseable {
 
     private val track: AudioTrack = AudioTrack.Builder()
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
+        .setAudioAttributes(BEEP_ATTRIBUTES)
         .setAudioFormat(
             AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -160,3 +162,9 @@ class BeatBeeper : AutoCloseable {
         }
     }
 }
+
+/** What the beep's track plays as: media, a sound effect (see [BeatBeeper]). */
+internal val BEEP_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    .build()
