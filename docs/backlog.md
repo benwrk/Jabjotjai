@@ -259,11 +259,13 @@ Seen on 2026-12-09 on emulators of the API 36 image `BE2A.250530.026.D1` and the
   `setSilent`, or in a group of its own, failed the same way for the same reason, not for `setSilent`.
 - **The low channel colorized on API 36** keeps the icon but not the lock screen.
 
-Recommended: accept `0105`, once it has been seen on the test phone, which no emulator stands for:
-install the branch's build when no recording is running, start one, take the strap off until the
-notice that nothing is received comes, and check that the notification made no sound and did not pop
-up, and that the notice sounded. If the colorized look on Android 16, or a channel that the settings
-show as alerting with no sound, is not wanted, accept `0066` as it is.
+On the test phone (One UI 9, Android 17), with the branch's build on 2026-12-09, the notification
+showed its heart in the status bar and on the lock screen and never popped up, sounded or vibrated, and
+the notice that nothing is received and the notice of no skin contact were heard while it showed,
+grouped with it by One UI (decision `0105`, Evidence).
+
+Recommended: accept `0105`. If the colorized look on Android 16, or a channel that the settings show
+as alerting with no sound, is not wanted, accept `0066` as it is.
 
 Done when the owner has accepted one of `0066` and `0105`, and the other says Superseded or has been
 dropped with its branch.
