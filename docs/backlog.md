@@ -348,7 +348,7 @@ Reading on `Dispatchers.IO` instead, at nice 0 against the main thread's -10, fr
 on 4 cores but on 1 core was no better than before. At the main thread's -10 the reading thread was
 measured not to delay capture's stamping or writing more than at -4 or 0 (decision `0122`,
 Evidence); whether capture's own threads, at 0, should run above the screen's is open there. The
-capture service's own reader still takes its lines in on the main thread (the entry below).
+capture service's own reader takes its lines in on a thread of its own (decision `0119`).
 
 Still found by reading, not measured:
 
@@ -416,6 +416,38 @@ monitor replaying at 8×, including a dropout while the main thread is busy; suc
 recorded a night with the fake sensor whose `t_ns` has no hole but across a disconnection or a
 stream failing; no run's exit records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`)
 show an ANR; and whether capture moves to its own process has been decided from those results.
+
+## Decide whether capture runs in a process of its own
+
+Since decision `0119` the capture service runs nothing on the main thread but what Android calls there:
+starting (14 to 56 ms on a one-core emulator) and the SDK's connection callbacks. A screen that holds the
+main thread no longer stops the live reading, the notification or a segment's ending, and the file is
+written on. Two exposures remain, both from sharing the process with the screens:
+
+- **A screen not responding ends capture with it**: the app is declared not responding once a touch
+  waits 5 s, and the process can then be ended (decision `0119`, Consequences). On the one-core
+  emulator, before the monitor's reading moved off the main thread (decision `0122`), Main or the
+  monitor on screen kept the main thread 86 to 97 % busy, its longest message
+  0.2 to 1.1 s, and no run's exit records show one; it was seen once, in the log, with the host's CPU
+  96 to 100 % busy, while the runtime took 4.5 s to suspend all threads.
+- **A held main thread delays reconnecting**: a dropout during a 4 s hold ended 0.85 to 1.4 s after the
+  hold, since the SDK calls `deviceConnected` there. The dropout is longer by as much, and the file
+  shows all of it.
+
+The options:
+
+- **Stay in the app's process**, and keep the screens' main thread short instead (`Measure the monitor's
+  work and take it off the main thread`). Nothing more to build; both exposures stay.
+- **Run the service in a process of its own** (`android:process`): no screen could end capture or delay
+  its reconnecting, and the live screens already read the raw file. But `Capture`'s state, the
+  service's `CaptureTimeline`, `DisplaySettingsStore` and the beep's `Capture.live` (decision `0096`)
+  are shared in memory today and would need a channel between the processes, recovery and the
+  watchdog would act from two processes, the tests' fake sensor would have to reach the service's
+  process, and a second runtime costs memory on the phones this is for, how much not measured.
+- **Decide once the test phone has been measured**: the monitor's main-thread work there, from the
+  trace `Measure the monitor's work` asks for.
+
+Done when one is chosen, with a decision.
 
 ## Read a running recording's earlier segments as they are needed, if a budget phone reads them too slowly
 
@@ -545,8 +577,7 @@ so `capture` and `monitor` depend on each other. The service reaches the sensor
 through `SensorApi`, which the `Application` supplies, so tests give it a fake sensor (decision
 `0021`). The segment-to-file-name mapping is written in four places.
 `UpdateReceiver` and `onStartCommand` read files and the operating system's exit records on the
-main thread,
-and `onDestroy` waits for the capture thread with no time limit. The watchdog's alarm is moved on
+main thread. The watchdog's alarm is moved on
 from the capture thread, and `AlarmManager` waits on Android's system process, which can hang for a
 minute before it is restarted, as one did on an emulator on 2026-12-05; the minute's note that the
 segment is still captured is written first, but the alarm call belongs off the capture thread.
