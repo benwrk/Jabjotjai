@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -300,8 +301,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
      * recording first, but for [running]'s. Each file is read whole once and its count kept (see
      * [com.benwrk.jabjotjai.recordings.DropoutCounts]), so after the first time this costs a small read
      * a segment. It runs apart from the reads and moves, which never wait for it, and a newer listing
-     * starts it again; a count that failed is tried again then, as a file being moved to the bin or
-     * back can fail to read.
+     * starts it again, stopping it part-way through the file it is reading; a count that failed is
+     * tried again then, as a file being moved to the bin or back can fail to read.
      */
     private fun countDropouts(recordings: List<Recording>, running: File?) {
         counting?.cancel()
@@ -315,7 +316,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
                 ensureActive()
                 if ((mutableSegmentCounts.value[segment.file] as? SegmentCount.Counted)?.bytes == segment.bytes) continue
                 val count = try {
-                    SegmentCount.Counted(segment.bytes, dropoutCounts.of(segment.file))
+                    SegmentCount.Counted(segment.bytes, dropoutCounts.of(segment.file) { isActive })
                 } catch (e: IOException) {
                     Log.w(TAG, "cannot count the dropouts of ${segment.file.name}", e)
                     SegmentCount.Failed(segment.bytes, e.message ?: e.toString())

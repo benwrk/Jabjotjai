@@ -576,7 +576,8 @@ class CaptureService : Service() {
         // shown is the whole recording's (decision 0064).
         launch(Dispatchers.IO) {
             val earlier = countEarlierDropoutsOf(file)
-            // Not once the recording has ended, which cancels this while the files are still being read.
+            // Not once the recording has ended, which cancels this: then a count still reading stops
+            // part-way, and one that has just finished is not published.
             if (isActive) live.earlier(earlier)
         }
         try {
@@ -619,17 +620,19 @@ class CaptureService : Service() {
      * none for a segment that continues nothing. A segment that cannot be read, or [file]'s own
      * header, so that its earlier segments cannot be found, is a failure, which Main's card and the
      * recording's page say as dropouts not known. A failure here is never thrown into the
-     * segment's own reading, which it would end.
+     * segment's own reading, which it would end. Once the recording ends, a file still being counted
+     * is left part-way, and nothing is kept of it (see [DropoutCounts.of]).
      */
-    private fun countEarlierDropoutsOf(file: File): EarlierDropouts = try {
+    private suspend fun countEarlierDropoutsOf(file: File): EarlierDropouts = try {
         val header = RawReader(file).header() ?: throw IOException("${file.name} has no complete first line")
         val directory = file.parentFile ?: throw IOException("${file.name} has no directory to find its earlier segments in")
         if (header.continues == null) {
             EarlierDropouts.Counted(Dropouts.NONE)
         } else {
             val counts = RecordingStorage.dropoutCounts(this)
+            val context = currentCoroutineContext()
             val startedNs = SystemClock.elapsedRealtimeNanos()
-            val earlier = earlierDropouts(directory, header, counts::of)
+            val earlier = earlierDropouts(directory, header) { segment -> counts.of(segment) { context.isActive } }
             val ms = (SystemClock.elapsedRealtimeNanos() - startedNs) / 1_000_000
             Log.i(TAG, "counted the dropouts of the earlier segments in $ms ms: $earlier")
             earlier

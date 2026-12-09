@@ -14,11 +14,13 @@ import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.DropoutCounts
 import com.benwrk.jabjotjai.recordings.Dropouts
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * What the capture service adds to the running segment's dropouts for the segments it continues
@@ -91,6 +93,27 @@ class EarlierDropoutsTest {
             EarlierDropouts.Failed(inSecond, "cannot read the header of ${firstFile.name}"),
             earlierDropouts(folder.root, running, counts::of),
         )
+    }
+
+    /**
+     * The capture service counts while its coroutine is active, so a recording that ends stops the
+     * count. A stop ends the whole count at the segment being read, rather than being taken for a
+     * segment that could not be read, after which the count would go on to the next.
+     */
+    @Test
+    fun aCountToldToStopEndsTheWholeCountAtTheSegmentItIsReading() {
+        writeBoth()
+        val asked = mutableListOf<String>()
+        try {
+            earlierDropouts(folder.root, running) { file ->
+                asked += file.name
+                counts.of(file) { false }
+            }
+            fail("a count told to stop went on to the end")
+        } catch (e: CancellationException) {
+            // Expected.
+        }
+        assertEquals(listOf(first.segment + RawFiles.SUFFIX), asked)
     }
 
     /** As Main says of such a recording that its beginning is not on this device, rather than that its dropouts are not known. */

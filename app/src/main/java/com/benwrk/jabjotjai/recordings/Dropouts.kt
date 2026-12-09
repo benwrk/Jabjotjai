@@ -22,6 +22,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlin.coroutines.cancellation.CancellationException
 
 /** How many dropouts there were, and the time they lost in all, on the device's monotonic clock. */
 data class Dropouts(val count: Int, val lostNs: Long) {
@@ -316,13 +317,22 @@ class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = {
  * stream's first frame that had lasted [MISSING_AFTER_NS] by then. Waveform frames are told by their
  * line's type and time without being decoded, as most of a file is made of them.
  *
+ * [keepGoing] is asked at the first line and every [CHECK_EVERY_LINES] lines after it. Once it says
+ * no, counting stops there, part-way through the file, with a [CancellationException], so that a count
+ * of part of a file never passes for the whole. Given a coroutine's `isActive`, a count no longer
+ * wanted stops as the coroutine is cancelled: "A coroutine that throws a CancellationException is
+ * considered to be cancelled normally" (kotlinx.coroutines 1.11.0, `Job`, read 2026-12-09).
+ *
  * @throws IOException if the file cannot be read, or its header is of a schema this build cannot read
+ * @throws CancellationException if [keepGoing] says no
  */
-fun dropoutsIn(file: File): Dropouts {
+fun dropoutsIn(file: File, keepGoing: () -> Boolean = { true }): Dropouts {
     val tracker = DropoutTracker()
     var lastNs: Long? = null
+    var read = 0
     RawReader(file).lines().use { lines ->
         for (line in lines) {
+            if (read++ % CHECK_EVERY_LINES == 0 && !keepGoing()) throw CancellationException("stopped counting the dropouts of ${file.name}")
             val timeNs = when (line.type) {
                 RecordType.ECG -> line.monoNs?.also { tracker.frame(RawStreams.ECG, it) }
                 RecordType.ACC -> line.monoNs?.also { tracker.frame(RawStreams.ACC, it) }
@@ -334,6 +344,9 @@ fun dropoutsIn(file: File): Dropouts {
     val endNs = lastNs ?: return Dropouts(tracker.state.count, 0L)
     return Dropouts(tracker.state.countAt(endNs), tracker.lostNs(endNs))
 }
+
+/** How many lines [dropoutsIn] reads between asking whether to go on. */
+private const val CHECK_EVERY_LINES = 256
 
 /** The latest time this record holds on the device's monotonic clock: a dropout's end, a header's start, or when it was received. */
 private fun RawRecord.latestNs(): Long? = when (this) {
@@ -355,15 +368,17 @@ private fun RawRecord.latestNs(): Long? = when (this) {
 class DropoutCounts(private val directory: File) {
 
     /**
-     * What [file]'s segment lost to dropouts.
+     * What [file]'s segment lost to dropouts. Where it has to be counted, [keepGoing] is asked as
+     * [dropoutsIn] asks it, and a count it stops keeps nothing.
      *
      * @throws IOException if it has to be counted and its file cannot be read
+     * @throws CancellationException if it has to be counted and [keepGoing] says no
      */
-    fun of(file: File): Dropouts {
+    fun of(file: File, keepGoing: () -> Boolean = { true }): Dropouts {
         val kept = File(directory, file.name.removeSuffix(RawFiles.SUFFIX) + KEPT_SUFFIX)
         val bytes = file.length()
         read(kept)?.takeIf { it.version == VERSION && it.bytes == bytes }?.let { return Dropouts(it.count, it.lostNs) }
-        val counted = dropoutsIn(file)
+        val counted = dropoutsIn(file, keepGoing)
         keep(kept, KeptDropouts(version = VERSION, bytes = bytes, count = counted.count, lostNs = counted.lostNs))
         return counted
     }

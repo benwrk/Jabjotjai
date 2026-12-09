@@ -16,10 +16,12 @@ import com.benwrk.jabjotjai.raw.Stamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 /** How dropouts are counted, and the time they lost (decisions `0064` and `0078`). */
 class DropoutsTest {
@@ -283,5 +285,39 @@ class DropoutsTest {
         kept.writeText(kept.readText().replace("\"version\":${DropoutCounts.VERSION}", "\"version\":0").replace("\"count\":1", "\"count\":7"))
         assertEquals(1, counts.of(raw).count)
         assertEquals(listOf(kept.name), cache.list()?.toList())
+    }
+
+    /**
+     * Counting is told to stop as it reads, as when the recording it counts for has ended or a newer
+     * listing on Main counts again: it stops part-way through the file at the first look after that,
+     * and keeps nothing, so no count of part of a file passes for the whole.
+     */
+    @Test
+    fun aCountToldToStopStopsPartWayThroughItsFileAndKeepsNothing() {
+        val raw = File(folder.root, "20261127T090000Z-0001.jsonl")
+        // Two thousand frames, then the one dropout, past where the count is told to stop.
+        val records = listOf(Samples.header) + List(2_000) { hrAt(it.toLong()) } + event(2_000, RawEvents.DISCONNECTED)
+        raw.writeText(records.joinToString("") { RawCodec.encode(it) + "\n" })
+        val cache = File(folder.root, "cache")
+        val counts = DropoutCounts(cache)
+
+        var looks = 0
+        try {
+            counts.of(raw) { looks++ < 2 }
+            fail("a count told to stop read on to the end of its file")
+        } catch (e: CancellationException) {
+            // Expected: told no at its third look.
+        }
+        assertEquals("looks before stopping", 3, looks)
+        assertEquals("kept of a count that stopped", emptyList<String>(), cache.list().orEmpty().toList())
+
+        // Never told to stop, it looks more often than that on its way through, and counts the dropout.
+        looks = 0
+        val counted = counts.of(raw) {
+            looks++
+            true
+        }
+        assertEquals(1, counted.count)
+        assertTrue("looked $looks times through the whole file", looks > 3)
     }
 }
