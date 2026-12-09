@@ -43,6 +43,26 @@ data class Sensor(
     val address: String? = null,
 )
 
+/**
+ * The build of the app that wrote a segment, as git told the build when the app was built (decisions
+ * `0079` and `0104`). Schema 3.0.
+ */
+@Serializable
+data class AppBuild(
+    /** The full hash of the commit the app was built from. */
+    val commit: String,
+    /** Whether the tree it was built from had changes not committed, files git does not track and does not ignore among them. */
+    @SerialName("uncommitted_changes") val uncommittedChanges: Boolean,
+) {
+    companion object {
+        /**
+         * The build as the app's `BuildConfig` gives it, whose [commit] is empty for a build made
+         * outside a git checkout, which has no commit to name and so no build to write.
+         */
+        fun of(commit: String, uncommittedChanges: Boolean): AppBuild? = if (commit.isEmpty()) null else AppBuild(commit, uncommittedChanges)
+    }
+}
+
 /** The first line of every raw file. */
 @Serializable
 @SerialName("header")
@@ -50,10 +70,19 @@ data class HeaderRecord(
     val schema: String,
     /** This segment's id: its start time and a random suffix, which names its file (decision `0022`). */
     val segment: String,
+    /** The app's version name and code; [build] says which build of it, as the version moves only before a release. */
     val app: String,
+    /** The build that wrote the segment; absent for one made outside a git checkout. Schema 3.0, absent before. */
+    val build: AppBuild? = null,
     val sdk: String,
     val device: Device,
     val start: Stamp,
+    /**
+     * The id of the time zone the device was in as the segment started, such as `Asia/Bangkok`, and no
+     * offset: every time in the file is UTC whatever it says, and a change of zone during the segment is
+     * not recorded (decisions `0069` and `0103`). Schema 3.0, absent before.
+     */
+    @SerialName("time_zone") val timeZone: String? = null,
     val sensor: Sensor,
     /** The date sensor timestamps count from, at midnight UTC (`docs/raw-format.md`, "Three clocks"). */
     @SerialName("sensor_epoch") val sensorEpoch: String,

@@ -17,16 +17,50 @@ class RawCodecTest {
     @Test
     fun headerIsWrittenWithTypeFirstAndTheDocumentedFieldNames() {
         // Schema 2.0 renamed 1.x's `session` to `segment` and `phone` to `device` (decision 0022,
-        // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`. Written as 3.0
-        // since that renamed the `gap` record (decision 0079), which changes no field here.
+        // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`. Schema 3.0 added
+        // `build` after `app` and `time_zone` after `start` (decisions 0079 and 0103).
         assertEquals(
             """{"type":"header","schema":"3.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
+                """"build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":false},""" +
                 """"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
-                """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},""" +
+                """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},"time_zone":"Asia/Bangkok",""" +
                 """"sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4","address":"00:11:22:33:44:55"},""" +
                 """"sensor_epoch":"2000-01-01"}""",
             RawCodec.encode(Samples.header),
         )
+    }
+
+    /** A build from a tree with changes not committed says so; one made outside a git checkout names no build at all. */
+    @Test
+    fun aHeadersBuildSaysWhetherTheTreeHadChangesAndIsLeftOutWithoutACheckout() {
+        val changed = RawCodec.encode(Samples.header.copy(build = AppBuild(Samples.header.build!!.commit, uncommittedChanges = true)))
+        assertTrue(changed, changed.contains(""""build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":true},"sdk""""))
+        val outside = RawCodec.encode(Samples.header.copy(build = null))
+        assertTrue(outside, outside.contains(""""app":"0.1.0 (1000)","sdk":"9.0.0""""))
+        assertTrue(outside, "build" !in outside)
+    }
+
+    /** `BuildConfig` gives an empty commit for a build made outside a git checkout (decision `0104`). */
+    @Test
+    fun theBuildConfigsCommitAndChangesMakeTheHeadersBuild() {
+        val commit = "0123456789abcdef0123456789abcdef01234567"
+        assertEquals(AppBuild(commit, uncommittedChanges = true), AppBuild.of(commit, uncommittedChanges = true))
+        assertEquals(AppBuild(commit, uncommittedChanges = false), AppBuild.of(commit, uncommittedChanges = false))
+        assertEquals(null, AppBuild.of("", uncommittedChanges = false))
+    }
+
+    /**
+     * A 2.x header has no `build` or `time_zone`, so either in one is a field 2.x did not have, skipped
+     * as any other it did not know rather than read as 3.0's (decision `0006`); a 1.x header likewise.
+     */
+    @Test
+    fun anOlderHeadersBuildAndTimeZoneAreSkippedAsFieldsItDidNotHave() {
+        val stray = RawCodec.encode(Samples.header.copy(schema = "2.1"))
+        val strayInOne = stray.replace("\"segment\"", "\"session\"").replace("\"device\"", "\"phone\"").replace("\"2.1\"", "\"1.2\"")
+        for ((schema, line) in listOf(RawSchema(2, 1) to stray, RawSchema(1, 2) to strayInOne)) {
+            val header = (requireNotNull(RawDecoders.forSchema(schema))(line) as RawLine.Record).record as HeaderRecord
+            assertEquals("$schema", Samples.header.copy(schema = "$schema", build = null, timeZone = null), header)
+        }
     }
 
     @Test
@@ -370,9 +404,11 @@ internal object Samples {
         schema = RAW_SCHEMA,
         segment = "20261127T091530Z-3f9a",
         app = "0.1.0 (1000)",
+        build = AppBuild(commit = "0123456789abcdef0123456789abcdef01234567", uncommittedChanges = false),
         sdk = "9.0.0",
         device = Device(make = "samsung", model = "SM-S931B", android = "16", api = 36),
         start = Stamp(wallMs = 1795766523219, monoNs = 81234567890123),
+        timeZone = "Asia/Bangkok",
         sensor = Sensor(id = "A1B2C3D4", name = "Polar H10 A1B2C3D4", address = "00:11:22:33:44:55"),
         sensorEpoch = "2000-01-01",
     )

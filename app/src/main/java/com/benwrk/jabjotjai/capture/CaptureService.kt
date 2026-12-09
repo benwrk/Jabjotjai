@@ -17,6 +17,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import com.benwrk.jabjotjai.BuildConfig
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.CaptureTimeline
@@ -30,6 +31,7 @@ import com.benwrk.jabjotjai.monitor.TrendSnapshot
 import com.benwrk.jabjotjai.monitor.earlierDropouts
 import com.benwrk.jabjotjai.monitor.malformedLineLogger
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
+import com.benwrk.jabjotjai.raw.AppBuild
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
@@ -63,6 +65,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
@@ -486,9 +489,14 @@ class CaptureService : Service() {
             schema = RAW_SCHEMA,
             segment = segmentId,
             app = "${packageInfo.versionName} (${packageInfo.longVersionCode})",
+            // BuildConfig's two fields are written by the build from git (app/build.gradle.kts, decision 0104).
+            build = AppBuild.of(BuildConfig.COMMIT, BuildConfig.UNCOMMITTED_CHANGES),
             sdk = PolarApi.sdkVersion,
             device = Device(make = Build.MANUFACTURER, model = Build.MODEL, android = Build.VERSION.RELEASE, api = Build.VERSION.SDK_INT),
             start = start,
+            // The process's default zone, which follows a change of the device's zone while it runs
+            // (docs/observations/the-0.13-build-on-the-test-phone.md, the monitor's clock in Asia/Tokyo).
+            timeZone = ZoneId.systemDefault().id,
             sensor = sensor,
             sensorEpoch = "2000-01-01",
             continues = continues,

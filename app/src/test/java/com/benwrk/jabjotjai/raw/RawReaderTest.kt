@@ -345,7 +345,7 @@ class RawReaderTest {
             val all = lines.asSequence().toList()
             assertEquals(listOf(RecordType.HEADER, RecordType.EVENT, RecordType.ECG), all.map { it.type })
             assertTrue("nothing is decoded until asked for", all.none { it.isDecoded() })
-            assertEquals(RawLine.Record(Samples.header.copy(schema = "1.2")), all[0].decoded)
+            assertEquals(RawLine.Record(Samples.header.copy(schema = "1.2", build = null, timeZone = null)), all[0].decoded)
             assertEquals(RawLine.Record(EventRecord(wallMs = 1, monoNs = 2, event = RawEvents.SENSOR_INFO, key = "model", value = "H10")), all[1].decoded)
             assertFalse("a line not asked for stays undecoded", all[2].isDecoded())
         }

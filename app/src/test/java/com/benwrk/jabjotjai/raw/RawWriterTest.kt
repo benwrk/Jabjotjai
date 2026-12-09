@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.raw
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -29,6 +30,29 @@ class RawWriterTest {
                 RawCodec.encode(Samples.header) + "\n" + RawCodec.encode(Samples.ecg) + "\n",
                 file.readText(),
             )
+        }
+    }
+
+    /**
+     * A header written with the device's time zone and the build that wrote it reads back with both,
+     * by the reader every screen uses, whether the tree it was built from had changes or not (decisions
+     * `0079`, `0103` and `0104`).
+     */
+    @Test
+    fun aHeaderWrittenWithItsTimeZoneAndBuildReadsBackWithBoth() {
+        for ((index, changes) in listOf(false, true).withIndex()) {
+            val header = Samples.header.copy(
+                segment = "20261209T020304Z-000$index",
+                timeZone = "America/St_Johns",
+                build = AppBuild(commit = "fedcba9876543210fedcba9876543210fedcba98", uncommittedChanges = changes),
+            )
+            val file = File(temp.root, "raw/${header.segment}.jsonl")
+            RawWriter.create(file, monoNs = { 0L }).use { it.write(header) }
+
+            assertEquals("$changes", header, RawReader(file).header())
+            val stored = file.readLines().single()
+            assertTrue(stored, stored.contains(""""build":{"commit":"fedcba9876543210fedcba9876543210fedcba98","uncommitted_changes":$changes}"""))
+            assertTrue(stored, stored.contains(""""time_zone":"America/St_Johns""""))
         }
     }
 

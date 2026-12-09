@@ -303,10 +303,40 @@ another delivered can (decision `0080`); it is then watched again from that fram
 
 ## Schema 3.0
 
-First written by app 0.13.0. Everything in 2.1, with the `gap` record renamed `dropout` and the
-`end` record's `open_gaps` renamed `open_dropouts`, so that the format calls a stream lost while
-capturing what the screens call it, a dropout, and keeps "gap" for any time not recorded, a dropout
-or an interruption (decisions `0022` and `0079`). Their fields keep their names, meanings and units.
+First written by app 0.13.0. Everything in 2.1, with two fields added to the `header`, and the `gap`
+record renamed `dropout` and the `end` record's `open_gaps` renamed `open_dropouts` (decision `0079`).
+
+### `header`
+
+Two fields are added: `build` after `app`, and `time_zone` after `start`.
+
+| Field       | Type   | Meaning                                                                                                    |
+| ----------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `build`     | object | The build of the app that wrote the segment, as git described the tree it was built from (decision `0104`): `commit`, the full hash of the commit, and `uncommitted_changes`, `true` when the tree had changes not committed, files git does not track and does not ignore among them, and `false` otherwise. Absent for a build made outside a git checkout |
+| `time_zone` | string | The id of the time zone the device was in when the segment started, such as `"Asia/Bangkok"`, as `java.time.ZoneId.systemDefault()` gave it: the id only, with no offset (decisions `0069` and `0103`) |
+
+`app` goes on naming the version, which moves only just before a release, so a segment written by a
+build made between two releases names the earlier one there; `build` says which build it was.
+
+Every time in the file stays UTC. With a time zone database, `time_zone` gives the offset from UTC at
+any instant of the segment, across a switch to or from summer time too, as the reader's database has
+it. A change of the device's zone during the segment is not recorded: the zone at its start stands for
+all of it (decision `0103`).
+
+A 3.0 header reads:
+
+```
+{"type":"header","schema":"3.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)","build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":false},"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},"time_zone":"Asia/Bangkok","sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4","address":"00:11:22:33:44:55"},"sensor_epoch":"2000-01-01"}
+```
+
+A 1.x or 2.x header has neither field; in one, a field of either name is one that schema did not have,
+and is skipped like any other unknown field.
+
+### `dropout`, and the `end` record's `open_dropouts`
+
+Renamed so that the format calls a stream lost while capturing what the screens call it, a dropout,
+and keeps "gap" for any time not recorded, a dropout or an interruption (decisions `0022` and `0079`).
+Their fields keep their names, meanings and units.
 
 | Schemas 1.x and 2.x | Schema 3.0              | Meaning                                                                                      |
 | ------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
