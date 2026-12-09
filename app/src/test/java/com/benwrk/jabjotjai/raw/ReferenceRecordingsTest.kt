@@ -15,6 +15,7 @@ import com.benwrk.jabjotjai.monitor.readRecordingTrends
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.recordings.dropoutsIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -42,7 +43,7 @@ class ReferenceRecordingsTest {
      */
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(11, recordings.size)
+        assertEquals(12, recordings.size)
         var retired = 0
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
@@ -253,6 +254,29 @@ class ReferenceRecordingsTest {
         val text = file.readText()
         assertEquals(3, Regex("\\{\"type\":\"dropout\"").findAll(text).count())
         assertTrue("\"open_dropouts\":[{" in text)
+    }
+
+    /**
+     * The recording of schema 4.0, made on an emulator with the fake sensor as 3.0's was (see the
+     * README): no record of a dropout, open or not, and its dropouts, Bluetooth switched off and on and
+     * off again at Stop, found from its events and frames, a stream each time (decision `0127`).
+     */
+    @Test
+    fun theSchema4RecordingHoldsNoRecordOfItsDropoutsAndTheyAreFound() {
+        val file = File(root, "4.0/20261209T221503Z-9008.jsonl")
+        val records = recordsOf(file)
+        val header = records.first() as HeaderRecord
+        assertEquals("4.0", header.schema)
+        assertEquals("Asia/Bangkok", header.timeZone)
+        assertEquals(AppBuild(commit = "38a525d631394543712a1f32176eb3f5b2037e16", uncommittedChanges = false), header.build)
+        val text = file.readText()
+        assertTrue("dropout" !in text)
+        assertEquals(EndRecord(wallMs = 1796854513544, monoNs = 97869466800, reason = "user_stop"), records.last())
+        val found = streamDropoutsIn(records.asSequence())
+        val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+        assertEquals(listOf(streams, streams), listOf(found.ended, found.open).map { dropouts -> dropouts.map { it.stream }.toSet() })
+        assertTrue("${found.ended + found.open}", (found.ended + found.open).all { it.reason == RawEvents.DISCONNECTED })
+        assertEquals(2, dropoutsIn(file).count)
     }
 
     @Test

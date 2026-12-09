@@ -107,9 +107,9 @@ class TimelineGapsTest {
             starts[recording.id] = viewing.startNs
         }
         val counts = found.mapValues { it.value.size }
-        // 2.1 and 3.0: Bluetooth switched off twice, the second time until Stop, which ends that gap at the
+        // 2.1, 3.0 and 4.0: Bluetooth switched off twice, the second time until Stop, which ends that gap at the
         // last line.
-        val bluetoothOffTwice = listOf("20261130T160236Z-f075", "20261209T012900Z-4171")
+        val bluetoothOffTwice = listOf("20261130T160236Z-f075", "20261209T012900Z-4171", "20261209T221503Z-9008")
         for (id in bluetoothOffTwice) assertEquals("gaps in $found", 2, counts[id])
         val bluetoothOff = requireNotNull(found["20261130T160236Z-f075"])
         // The 1.2 pair's interruption.

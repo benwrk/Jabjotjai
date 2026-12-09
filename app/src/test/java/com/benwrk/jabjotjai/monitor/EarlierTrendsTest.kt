@@ -479,9 +479,9 @@ class EarlierTrendsTest {
             }
         }
         assertEquals(emptyList<Pair<String, Long>>(), told)
-        // Every segment was read, both parts of 20261128T121407Z-ea1f and the 3.0 recording among them, and
+        // Every segment was read, both parts of 20261128T121407Z-ea1f and the 3.0 and 4.0 recordings among them, and
         // with heart rates in it, so a reader that read nothing cannot pass.
-        assertEquals(11, segments)
+        assertEquals(12, segments)
         assertTrue("$heartRates heart rates read", heartRates > 100)
     }
 

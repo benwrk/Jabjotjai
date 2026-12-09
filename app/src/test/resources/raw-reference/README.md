@@ -1,8 +1,8 @@
 # Reference recordings
 
 Real recordings, kept so every later reader is tested against the files earlier versions actually
-wrote, and, until the test phone records in schema 3.0, one the app wrote on an emulator (see
-below). Raw files are kept for good, so the app has to read every schema it has ever written
+wrote, and, until the test phone records in schemas 3.0 and 4.0, those the app wrote on an emulator
+(see below). Raw files are kept for good, so the app has to read every schema it has ever written
 (`docs/raw-format.md`, `docs/rules/raw-format.md`).
 
 Each is the whole file as the app wrote it, with one change: the sensor's identifiers are replaced
@@ -30,6 +30,7 @@ starting with its header (decision `0035`).
 | `2.0/20261128T151143Z-88c6.jsonl`       | 2.0    | 0.8 * | A part of a run: 40 s in which the sensor missed 5 beats, each an RR interval twice its neighbours  |
 | `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`       |
 | `3.0/20261209T012900Z-4171.jsonl`       | 3.0    | 0.13 *| On an emulator, the fake sensor: the header's `time_zone` and `build`; Bluetooth off for 3 s, a `dropout` per stream; off again at Stop, an open dropout per stream in `end` |
+| `4.0/20261209T221503Z-9008.jsonl`       | 4.0    | 0.13 *| On an emulator, the fake sensor, as 3.0's: Bluetooth off for 3 s and off again at Stop, with no record of either dropout, which a reader finds from the events and frames |
 
 * Written while that version was being built, before the version moved on, so their headers name
 the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8, `0.12.0 (12000)` for 0.13, whose
@@ -69,5 +70,16 @@ which the notes for a reader in `docs/raw-format.md` give from the recordings ma
 fake tells the app nothing of Bluetooth's state when the app registers for its callbacks, so the
 file's first `ble_power` is a switch, line 22's `off`. It connects 0.2 s after it is asked to, and
 the file's first frame came 1.3 s after the header.
+
+The 4.0 recording was made as the 3.0 one was, by the same test, renamed
+`theHeaderNamesTheZoneAndTheBuildAndBluetoothOffIsFoundAsDropoutsWithNoRecordOfThem` (decision `0127`),
+on an emulator of the same image (API 37, `CE2A.260420.051.A3`, its zone `Asia/Bangkok`), run on its own
+from a tree with nothing not committed at commit `38a525d`, which its header's `build` names; copied off
+the same way and checked by its SHA-256. It holds no `dropout` record and its `end` no
+`open_dropouts`: Bluetooth switched off on line 21 and on again on line 23, and off again on line 70
+before Stop, a dropout of every stream each time, which a reader finds from the `disconnected` events
+and the frames, as the test checks against the rule a 3.0 build wrote its records by. Its first
+`ble_power` is a switch, line 21's `off`; it connects 0.2 s after it is asked to, and its first frame
+came 1.6 s after the header.
 
 Add a recording here for every new schema version, from the first app version that writes it.

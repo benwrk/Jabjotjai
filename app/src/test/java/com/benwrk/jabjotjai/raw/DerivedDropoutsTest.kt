@@ -31,31 +31,39 @@ class DerivedDropoutsTest {
         toTNs = get("to_t_ns")?.jsonPrimitive?.longOrNull,
     )
 
-    /** The dropouts [file] holds as records, and those its `end` lists as open; null for a file with no `end`. */
-    private fun written(file: File): Pair<List<StreamDropout>, List<StreamDropout>?> {
+    /**
+     * The dropouts [file] holds as records, and those its `end` lists as open, null for a file with no
+     * `end`; or null for a file of schema 4.0 or later, which holds neither (decision `0127`).
+     */
+    private fun written(file: File): Pair<List<StreamDropout>, List<StreamDropout>?>? {
         val objects = file.readLines().filter { it.isNotEmpty() }.map { Json.parseToJsonElement(it).jsonObject }
+        if (requireNotNull(RawDecoders.schemaOf(file.readLines().first())).major >= 4) return null
         val records = objects.filter { it.getValue("type").jsonPrimitive.content in setOf("dropout", "gap") }.map { it.asDropout() }
         val end = objects.last().takeIf { it.getValue("type").jsonPrimitive.content == "end" }
         val open = end?.let { (it["open_dropouts"] ?: it["open_gaps"])?.jsonArray?.map { item -> item.jsonObject.asDropout() } ?: emptyList() }
         return records to open
     }
 
+    /** [file]'s records as the app reads them, its retired lines passed over. */
+    private fun recordsOf(file: File): List<RawRecord> =
+        RawReader(file).lines().use { lines -> lines.asSequence().mapNotNull { (it.decoded as? RawLine.Record)?.record }.toList() }
+
+    private val recordings get() = root.walk().filter { it.name.endsWith(".jsonl") }.sortedBy { it.path }.toList()
+
     /**
-     * In every reference recording, 3.0's written by app 0.13 on an emulator among them, the dropouts
-     * found are what its records and its `end` record's open ones say, every field and in the same
-     * order. Over the 203 segments kept outside the repository, schemas 1.0 to 2.1, the same held for all
-     * 45 records, written by apps 0.7.0 to 0.12.0, and the open ones of all 84 `end` records (decision
-     * `0126`, Open). A 4.0 file holds neither; the instrumented `RecordingWithFakeSensorTest` checks the
-     * dropouts found in one the app writes against what a 3.0 build wrote.
+     * In every reference recording up to schema 3.0, 3.0's written by app 0.13 on an emulator among them,
+     * the dropouts found are what its records and its `end` record's open ones say, every field and in the
+     * same order. Over the 203 segments kept outside the repository, schemas 1.0 to 2.1, the same held for
+     * all 45 records, written by apps 0.7.0 to 0.12.0, and the open ones of all 84 `end` records (decision
+     * `0126`, Open).
      */
     @Test
     fun theDropoutsFoundInEveryReferenceRecordingAreTheRecordsItHolds() {
         var compared = 0
         var openCompared = 0
-        for (file in root.walk().filter { it.name.endsWith(".jsonl") }.sortedBy { it.path }) {
-            val records = RawReader(file).lines().use { lines -> lines.asSequence().mapNotNull { (it.decoded as? RawLine.Record)?.record }.toList() }
-            val found = streamDropoutsIn(records.asSequence())
-            val (writtenRecords, writtenOpen) = written(file)
+        for (file in recordings) {
+            val found = streamDropoutsIn(recordsOf(file).asSequence())
+            val (writtenRecords, writtenOpen) = written(file) ?: continue
             assertEquals(file.path, writtenRecords, found.ended)
             compared += writtenRecords.size
             writtenOpen?.let {
@@ -67,6 +75,57 @@ class DerivedDropoutsTest {
         // open at the end of 2.1 and of 3.0.
         assertEquals(9, compared)
         assertEquals(6, openCompared)
+    }
+
+    /**
+     * In every reference recording, 4.0's among them, which holds no record of its dropouts, the dropouts
+     * found are those a 3.0 build would have written, by the rule `SegmentCapture` wrote them by, worked
+     * out here apart from the app's code: a `disconnected` event opened one for every stream that had
+     * delivered a frame in the segment, in the order they first did, and a `stream_error` one for its
+     * stream if that had, unless it was open; the stream's next frame closed it, from the receive time and
+     * last sample of its frame before to the receive time and first sample of that frame; those still open
+     * were listed at the end in the order they opened.
+     */
+    @Test
+    fun theDropoutsFoundInEveryReferenceRecordingAreThoseA3BuildWouldHaveWritten() {
+        var found4 = 0
+        for (file in recordings) {
+            val records = recordsOf(file)
+            val found = streamDropoutsIn(records.asSequence())
+            assertEquals(file.path, asA3BuildWroteThem(records), found)
+            if ((records.first() as HeaderRecord).schema.startsWith("4.")) found4 += found.ended.size + found.open.size
+        }
+        // Not vacuous for 4.0: three that ended and three open at its end.
+        assertEquals(6, found4)
+    }
+
+    private fun asA3BuildWroteThem(records: List<RawRecord>): StreamDropouts {
+        val lastFrames = LinkedHashMap<String, Pair<Long, Long?>>()
+        val open = LinkedHashMap<String, StreamDropout>()
+        val closed = mutableListOf<StreamDropout>()
+        fun open(stream: String, reason: String) {
+            if (stream in open) return
+            val (monoNs, tNs) = lastFrames[stream] ?: return
+            open[stream] = StreamDropout(stream, reason, fromMonoNs = monoNs, fromTNs = tNs)
+        }
+        fun frame(stream: String, monoNs: Long, tNs: List<Long>?) {
+            open.remove(stream)?.let { closed += it.copy(toMonoNs = monoNs, toTNs = tNs?.firstOrNull()) }
+            lastFrames[stream] = monoNs to tNs?.lastOrNull()
+        }
+        for (record in records) {
+            when (record) {
+                is HeaderRecord -> lastFrames.clear()
+                is EventRecord -> when (record.event) {
+                    RawEvents.DISCONNECTED -> lastFrames.keys.toList().forEach { open(it, RawEvents.DISCONNECTED) }
+                    RawEvents.STREAM_ERROR -> record.stream?.let { open(it, RawEvents.STREAM_ERROR) }
+                }
+                is EcgRecord -> frame(RawStreams.ECG, record.monoNs, record.tNs)
+                is AccRecord -> frame(RawStreams.ACC, record.monoNs, record.tNs)
+                is HrRecord -> frame(RawStreams.HR, record.monoNs, null)
+                is EndRecord -> Unit
+            }
+        }
+        return StreamDropouts(closed, open.values.toList())
     }
 
     /** A rule that differed from capture's would not pass: a `stream_error` taking out every stream, as a disconnection does. */
