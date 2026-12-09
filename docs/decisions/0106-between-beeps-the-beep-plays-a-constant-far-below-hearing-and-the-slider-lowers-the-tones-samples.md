@@ -1,13 +1,13 @@
 ---
 number: 0106
-title: "Between beeps the beep's track plays a constant far below hearing, and the slider lowers the tone's samples"
+title: "Between beeps the beep plays a constant far below hearing, and the slider lowers the tone's samples"
 status: Proposed
 component: app
 area: ui
 date: 2026-12-09
 ---
 
-# 0106 — Between beeps the beep's track plays a constant far below hearing, and the slider lowers the tone's samples
+# 0106 — Between beeps the beep plays a constant far below hearing, and the slider lowers the tone's samples
 
 Amends: `0050`
 
