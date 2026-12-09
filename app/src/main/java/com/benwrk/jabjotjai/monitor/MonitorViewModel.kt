@@ -240,15 +240,17 @@ class MonitorViewModel private constructor(application: Application, private val
         val context = currentCoroutineContext()
         val model = MonitorModel(keepNs = 0)
         val startedNs = SystemClock.elapsedRealtimeNanos()
-        val read = try {
+        // Its history copied out of the model there too, off the main thread: a night's is tens of thousands of values.
+        val (read, trends) = try {
             withContext(Dispatchers.IO) {
-                readRecordingTrends(
+                val read = readRecordingTrends(
                     model,
                     recording,
                     onProgress = { fraction -> if (context.isActive) updateViewing(recording) { it.copy(read = EarlierTrends.Reading(segment, fraction)) } },
                     keepGoing = { context.isActive },
                     onMalformed = malformedLineLogger(TAG),
                 )
+                read to model.snapshot()
             }
         } catch (e: CancellationException) {
             throw e
@@ -264,7 +266,6 @@ class MonitorViewModel private constructor(application: Application, private val
             "read ${read.segments} segments, ${read.bytes / 1_000_000} MB, in $ms ms, to view them; " +
                 "${read.unreadable} could not be read, and ${read.malformedLines} lines",
         )
-        val trends = model.snapshot()
         updateViewing(recording) { viewing ->
             // The last line found by reading, if later than the one the list of recordings found.
             val endNs = maxOf(viewing.endNs, read.read.maxOfOrNull { it.endNs } ?: viewing.endNs)

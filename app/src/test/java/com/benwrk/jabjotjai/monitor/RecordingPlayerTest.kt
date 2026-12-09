@@ -762,4 +762,34 @@ class RecordingPlayerTest {
         settle()
         assertEquals(1, player.shown.value.replaced)
     }
+
+    /**
+     * Played fast, a past whose lines come close together was copied out for the screen at every line,
+     * hundreds of times a second where the screen draws 60, each copy all of a sweep that is kept. It is
+     * copied at most once a frame, and what is shown is never more than a frame behind the playhead.
+     */
+    @Test
+    fun aPastPlayedFastIsCopiedForTheScreenAtMostOnceAFrame() = runTest {
+        // A heart rate every 10 ms from 100 to 160 s, which at 8x comes every 1.25 ms.
+        val lineNs = 10_000_000L
+        write(header("a", startS = 100), (10_001L..16_000L).map { Samples.hr.copy(monoNs = it * lineNs) })
+        val recording = finishedRecording()
+        val player = player(nowS = 5_000) { recording }
+        player.open(Playback.Past(110 * s, 5_000 * s, speed = 8f, paused = false, endNs = 160 * s))
+        settle()
+
+        var shown = 0
+        val watching = backgroundScope.launch { player.shown.collect { shown++ } }
+        delay(1.seconds)
+        watching.cancel()
+        assertTrue("$shown moments shown in a second", shown in 30..61)
+        val playheadNs = player.playback.value.positionNs(nowNs())
+        val behindNs = playheadNs - checkNotNull(player.past.heartRate).receivedMonoNs
+        assertTrue("${behindNs / 1e6} ms behind the playhead", behindNs in 0..8 * FRAME_NS + lineNs)
+    }
+
+    private companion object {
+        /** A frame at 60 Hz, the most often the player copies a moment for the screen. */
+        const val FRAME_NS = 16_666_667L
+    }
 }

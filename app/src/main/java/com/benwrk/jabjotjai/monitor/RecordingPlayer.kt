@@ -13,11 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
@@ -87,16 +89,19 @@ data class Shown(val playback: Playback, val past: MonitorSnapshot?, val replace
  * file from its start, and it crosses from each segment into the next.
  *
  * Plain Kotlin, given its clock and dispatcher, so tests can play a recording without waiting for
- * it. Not thread-safe: [run] and the controls are called on one thread, the main thread in the app.
+ * it. Not thread-safe: [run] and the controls are called on one thread, the main thread in the app,
+ * and only the reading runs elsewhere, on [dispatcher].
  *
  * @param recording what there is to play, asked for at each read and each move of the playhead,
  *   since the running recording's earlier segments take a moment to be read; null while there is
  *   nothing to play
  * @param history how much waveform the chart needs read; read again when it changes, as when a trace
  *   takes more rows
- * @param nowNs the real time, which moves the playhead; for the running recording, also where live is
- * @param dispatcher where the files are read and decoded
- * @param onReadError told why reading stopped, if a file could not be read
+ * @param nowNs the real time, which moves the playhead; for the running recording, also where live is.
+ *   Read on [dispatcher] too.
+ * @param dispatcher where the files are read and decoded, their lines taken in, and what is shown
+ *   copied out, so the thread that runs the player only shows it
+ * @param onReadError told, on [dispatcher], why reading stopped, if a file could not be read
  * @param onPassedOver told, on [dispatcher], of a segment that could not be read to its end
  */
 class RecordingPlayer(
@@ -292,48 +297,69 @@ class RecordingPlayer(
         mutableShown.value = Shown(playback, past, replaced, scrubbing = beforeScrub != null)
     }
 
-    /**
-     * Reads the past from a little before the playhead and keeps pace with it: a line is taken
-     * only once the playhead has reached the time it was received, so the model holds exactly what
-     * had arrived by then. Lines up to the playhead are taken at once, and shown together.
-     */
+    /** Reads the past from a little before the playhead and keeps pace with it, showing each moment as [playing] gives it. */
     private suspend fun play(restart: Int, history: ChartHistory) {
         val from = readFrom(mutablePlayback.value.positionNs(nowNs()) - history.keepNs, history.keepNs) ?: return
+        playing(from).collect { past -> show(past, restart) }
+    }
+
+    /**
+     * Everything received by the playhead, from [from] on, as it moves: a line is taken only once the
+     * playhead has reached the time it was received, so the model holds exactly what had arrived by then.
+     * Lines up to the playhead are taken at once, and given together.
+     *
+     * Read, taken in and copied out of the model on [dispatcher], so the thread that shows what this gives,
+     * the main thread in the app, does none of it. A moment is copied at most once a frame ([FRAME_NS]):
+     * within a frame of the last one given, the next waits for the frame to end, and a line the playhead
+     * reaches before then is taken in to be given with it. One the collector has not taken by the time
+     * the next is given is passed over.
+     */
+    private fun playing(from: ReadStart): Flow<MonitorSnapshot> = flow {
         val model = from.model
-        // Whether the model holds something not shown yet. Nothing is shown until the read reaches
+        // Whether the model holds something not given yet. Nothing is given until the read reaches
         // the playhead: the screen keeps what it shows.
         var unshown = true
-        reportingReadErrors {
-            readingFrom(from).collect { read ->
-                val time = ((read as? Read.Line)?.line as? RawLine.Record)?.record?.timeMonoNs()
-                val ahead = time != null && time > mutablePlayback.value.positionNs(nowNs())
-                if (unshown && (ahead || read is Read.AtEnd)) {
-                    show(model.snapshot(), restart)
+        // The real time the frame of the last moment given ends at; null before the first.
+        var frameEndsNs: Long? = null
+        readingFrom(from).reportingReadErrors().collect { read ->
+            val time = ((read as? Read.Line)?.line as? RawLine.Record)?.record?.timeMonoNs()
+            val ahead = time != null && time > mutablePlayback.value.positionNs(nowNs())
+            if (unshown && (ahead || read is Read.AtEnd)) {
+                // Within the frame of the last moment given, a line the playhead reaches before the frame
+                // ends is taken in to be given with this one; otherwise this waits for the frame to end.
+                val frameEnds = frameEndsNs
+                val givenWithNext = frameEnds != null && ahead && awaitPlayhead(time, untilNs = frameEnds)
+                if (!givenWithNext) {
+                    if (frameEnds != null) awaitRealTime(frameEnds)
+                    emit(model.snapshot())
+                    frameEndsNs = nowNs() + FRAME_NS
                     unshown = false
                 }
-                if (ahead) awaitPlayhead(time)
-                if (read is Read.Line) {
-                    read.into(model)
-                    unshown = true
-                }
+            }
+            if (ahead) awaitPlayhead(time)
+            if (read is Read.Line) {
+                read.into(model)
+                unshown = true
             }
         }
-        if (unshown) show(model.snapshot(), restart)
-    }
+        if (unshown) emit(model.snapshot())
+    }.conflate().flowOn(dispatcher)
 
     /**
      * Reads what the chart shows up to [targetNs], or as much of it as has been written, then shows
      * it: the screen and the paused playhead move there together, so what is drawn always matches
-     * the moment it is drawn at.
+     * the moment it is drawn at. Read, taken in and copied on [dispatcher], as [playing] is.
      */
     private suspend fun showMoment(targetNs: Long, restart: Int, history: ChartHistory) {
         val from = readFrom(targetNs - history.shownNs, history.keepNs) ?: return
-        reportingReadErrors {
+        val past = withContext(dispatcher) {
             readingFrom(from)
                 .takeWhile { read -> read is Read.Line && ((read.line as? RawLine.Record)?.record?.timeMonoNs() ?: Long.MIN_VALUE) <= targetNs }
+                .reportingReadErrors()
                 .collect { read -> if (read is Read.Line) read.into(from.model) }
+            from.model.snapshot()
         }
-        show(from.model.snapshot(), restart, mutablePlayback.value.pausedAt(targetNs, nowNs()))
+        show(past, restart, mutablePlayback.value.pausedAt(targetNs, nowNs()))
     }
 
     /** Where a read starts: the segment holding the moment, the place in it, and a model as things stood there. */
@@ -402,28 +428,44 @@ class RecordingPlayer(
         }
     }.flowOn(dispatcher)
 
-    private suspend fun reportingReadErrors(read: suspend () -> Unit) {
-        try {
-            read()
-        } catch (e: IOException) {
-            onReadError(e)
+    /** These reads, ending where a file could not be read, which [onReadError] is told of, on [dispatcher]. */
+    private fun Flow<Read>.reportingReadErrors(): Flow<Read> = catch { e -> if (e is IOException) onReadError(e) else throw e }
+
+    /**
+     * Waits until the playhead reaches [timeNs], sleeping for as long as that takes at the playing speed,
+     * or until the real time reaches [untilNs], if that comes first. Gives whether the playhead reached it.
+     */
+    private suspend fun awaitPlayhead(timeNs: Long, untilNs: Long = Long.MAX_VALUE): Boolean {
+        while (true) {
+            val playback = mutablePlayback.value
+            val now = nowNs()
+            val position = playback.positionNs(now)
+            if (playback is Playback.Live || position >= timeNs) return true
+            if (now >= untilNs) return false
+            val waitMs = if (playback.paused) MAX_WAIT_MS else ((timeNs - position) / playback.speed / 1e6).toLong()
+            delay(minOf(waitMs, ceilMs(untilNs - now)).coerceIn(1, MAX_WAIT_MS).milliseconds)
         }
     }
 
-    /** Waits until the playhead reaches [timeNs]: sleeping for as long as that takes at the playing speed. */
-    private suspend fun awaitPlayhead(timeNs: Long) {
-        while (true) {
-            val playback = mutablePlayback.value
-            val position = playback.positionNs(nowNs())
-            if (playback is Playback.Live || position >= timeNs) return
-            val waitMs = if (playback.paused) MAX_WAIT_MS else ((timeNs - position) / playback.speed / 1e6).toLong()
-            delay(waitMs.coerceIn(1, MAX_WAIT_MS).milliseconds)
-        }
+    /** Waits until the real time reaches [timeNs]. */
+    private suspend fun awaitRealTime(timeNs: Long) {
+        val waitNs = timeNs - nowNs()
+        if (waitNs > 0) delay(ceilMs(waitNs).milliseconds)
     }
+
+    /** [ns], which is positive, in whole milliseconds, rounded up, so a wait of that long has not ended early. */
+    private fun ceilMs(ns: Long): Long = ns / 1_000_000 + if (ns % 1_000_000 != 0L) 1 else 0
 
     private companion object {
         const val MAX_WAIT_MS = 50L
         const val CATCH_UP_CHECK_MS = 200L
+
+        /**
+         * The least real time between two moments of the past copied for the screen: a frame at 60 Hz.
+         * At 8× the past brings a line every 15 ms or so, most of which a moment copied for each would
+         * have the screen never draw. One that draws more often draws a moment again, which copies nothing.
+         */
+        const val FRAME_NS = 16_666_667L
     }
 }
 

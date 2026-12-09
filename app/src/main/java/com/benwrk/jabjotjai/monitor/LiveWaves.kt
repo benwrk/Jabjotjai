@@ -3,11 +3,14 @@ package com.benwrk.jabjotjai.monitor
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawReader
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -21,7 +24,9 @@ import java.io.File
  * that is read too, at the same time, and shown until the whole of [keptBytes] has been read, which
  * is shown from then on: opening the monitor never waits for more than it shows.
  *
- * Lines are read and decoded on [dispatcher], and taken into the model wherever this is collected.
+ * Lines are read, decoded and taken into the model on [dispatcher], and each snapshot is copied out of
+ * it there too, so the collector, the main thread in the app, only takes what it is given. A snapshot
+ * the collector has not taken by the time the next is made is passed over.
  */
 fun liveWaves(
     file: File,
@@ -33,7 +38,9 @@ fun liveWaves(
 ): Flow<MonitorSnapshot> {
     if (shownBytes >= keptBytes) return waves(file, header, keepNs, keptBytes, dispatcher)
     return channelFlow {
-        val shown = launch { waves(file, header, keepNs, shownBytes, dispatcher).collect { send(it) } }
+        // Its reading started before the whole one's, so that where the two cannot run at once, as on a
+        // device of one core, the shorter is read first rather than after.
+        val shown = launch(start = CoroutineStart.UNDISPATCHED) { waves(file, header, keepNs, shownBytes, dispatcher).collect { send(it) } }
         waves(file, header, keepNs, keptBytes, dispatcher).collect { kept ->
             // Stops the shorter read before the whole one is first sent, so nothing of it comes after;
             // from then on it has already stopped.
@@ -43,11 +50,14 @@ fun liveWaves(
     }
 }
 
-/** The waveforms in [file] from about its last [bytes] on, each time everything written so far has been read. */
+/**
+ * The waveforms in [file] from about its last [bytes] on, each time everything written so far has been
+ * read: read, taken in and copied on [dispatcher], the newest only.
+ */
 private fun waves(file: File, header: HeaderRecord, keepNs: Long, bytes: Long, dispatcher: CoroutineDispatcher): Flow<MonitorSnapshot> = flow {
     val model = MonitorModel(keepNs)
     model.setHeader(header)
     RawReader(file).followWithEnds(RawReader.Start.NearEnd(bytes), dispatcher = dispatcher).collect { followed ->
         if (followed is RawReader.Line) model.accept(followed.decoded) else emit(model.snapshot())
     }
-}
+}.conflate().flowOn(dispatcher)
