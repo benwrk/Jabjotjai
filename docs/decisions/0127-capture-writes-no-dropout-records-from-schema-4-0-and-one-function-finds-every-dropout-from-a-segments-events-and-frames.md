@@ -72,6 +72,37 @@ How it is built, choices made in building it that the owner may revisit:
 - **`DropoutCounts.VERSION` moves to 4**, so every kept count is worked out again once, without the
   records.
 
+## Evidence
+
+- **The app's own function finds what the records said.** In every reference recording of schemas 1.2,
+  2.1 and 3.0, the 9 records and the 6 open ones of `end` records, every field and in the same order
+  (`DerivedDropoutsTest`, the evidence of `0126` now run on the app's code). In 4.0 files the app wrote
+  on an emulator with the fake sensor, through a disconnection, Bluetooth switched off and on and off
+  again at Stop, streams failing alone and just before a disconnection, and the sensor's clock starting
+  again during a dropout, it finds what a 3.0 build wrote, by the rule worked out in the test apart from
+  the app's code, and the files hold no record (`RecordingWithFakeSensorTest`). The dropouts counted,
+  the time not recorded, the timeline's stretches, the monitor's waveform gaps and the heart-rate
+  breaks of every reference recording are as they were (`ReferenceRecordingsTest`, `SegmentIndexTest`,
+  `DropoutsTest`, their assertions on those recordings unchanged). Broken once, a `stream_error` taking
+  out every stream as a disconnection does, 10 tests on the JVM failed: the comparison with every
+  reference recording's records, the dropouts of the 1.2 and 2.1 recordings, the count of the 2.1
+  recording read line by line, the monitor's beats and heart-rate breaks, a rewound reader's count,
+  and those of capture's own files.
+- **Three faults in the counting of `0126`, found by a review of the code this moved, are fixed with
+  it**, each kept as a test that fails without its fix:
+  - A waveform frame that does not decode, in a segment the past reader reads moved onto another clock
+    after the device started again, was counted on its own clock and the rest on the other: one
+    dropout of 3,601 s in a segment moved by an hour. The past reader now moves such a line's time as it
+    moves every record's (`MonitorModel.accept`).
+  - One frame whose stamps were drawn together, as a digit changed in its first stamp would leave them,
+    taught its stream a period two thirds of the true one, and every frame after it read as following a
+    hole: one dropout of 30.0 s in 34.1 s of frames. The period is now learned again only from a frame
+    the SDK spread back to the stream's frame before it, its first stamp one step after that frame's
+    last, as every frame stamped from the one before is (`FrameHoles.periodAfter`).
+  - A hole that joined a run of holes later could reach back past the end of the dropout before the
+    run, so the time they shared was counted twice: 11.11 s not recorded where the timeline drew
+    10.07 s. A run now never starts before the dropout before it ended (`HoleRun`).
+
 ## Rejected
 
 **Keep writing them, each reader reading them**, as before. Two places decide one fact, and the
@@ -114,3 +145,11 @@ counted where its events were readable, which the derivation also counts.
 Nothing stored changes. Capture can write the records again in a later schema; a 4.0 reader would pass
 them over as an unknown type, so readers would go on finding the dropouts, and the record would be a
 second statement again.
+
+## Open
+
+- **A stream's first frame in a segment still teaches its period with nothing to confirm it**, so a
+  damaged stamp in that frame, drawing its stamps together, would make every frame after it read as
+  following a hole, as the fault fixed above did from any frame. Not seen in the recordings kept. The
+  SDK stamps that frame at the rate the stream was started with, its `settings` event's `rate_hz`,
+  which could confirm it.
