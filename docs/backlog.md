@@ -582,32 +582,6 @@ service types, and the capture service's type, `connectedDevice`, may then stop 
 when the beep has been heard in the background on a device that enforces the rule, such as Google's
 own image, or the rule's later form has been read and the service's type checked against it.
 
-## Find why a beep lowered by the slider sounds uneven
-
-With the beep slider below full, the beep sounds every few beats a little louder or quieter. On the
-test phone it was heard so through a Sudio C8 on 2026-12-01, the tone 10 to 31 dB lower, as much
-from WAV files played by Files by Google as from the app, and on 2026-12-08 through the phone's
-speaker and through Shokz OpenRun Pro 2 headphones too; at full level it was even each time. So it is
-not the C8 or Bluetooth alone, which is why it left `docs/wont-fix.md`. The slider lowers the tone's
-own level by the slider's value squared, as the track's gain until decision `0106` and in the tone's
-samples since. Mechanism unconfirmed.
-
-Files played on the test phone on 2026-12-09 narrowed it (decision `0106`, Evidence). A beep 20 or
-30 dB down was uneven over digital silence and over a constant of two steps, -84 dBFS, which the app
-had played between beeps and was still uneven with; it was even over a 50 Hz hum at -60 dBFS, or over
-white noise at -80 dBFS RMS or more, and even when lowered by the media volume instead. The hum 10 dB
-lower was uneven again. So something in the phone's output path acts on a quiet signal that falls to
-near-silence between beeps; what, unconfirmed. To tell: record the phone's output at a lowered level,
-through the speaker into a microphone or through a wired output, and look at the beeps' peaks.
-
-Built since (decision `0106`, proposed): the app plays that hum under and between beeps, at the same
-level at every setting of the slider, which lowers only the tone's samples. Through the test phone's
-speaker it is even and the hum unheard (the owner, 2026-12-10, build `215a5a03`). What remains is to
-listen the same way through the Sudio C8 and the Shokz OpenRun Pro 2: for whether the beep is even,
-and for any hum, or a click when the beep is turned off. Even and unheard through all three,
-`0106` is accepted. Done then, or when the cause is known and the beep is even at every level, or the
-slider changes what it lowers.
-
 ## See the data kept through uninstalling come back on the test phone
 
 One UI's uninstall dialog offers Keep app data, unticked, as seen on the test phone (decision `0088`),

@@ -1259,7 +1259,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     constant of two steps, they were uneven; alone, at full media volume, it was not heard. The slider
     lowers the tone's samples by its value squared, in place of the track's gain, which would have
     lowered the hum too. The beep itself is as loud as before, at the same moment. Seen in tests on the
-    JVM; not yet heard in the app.
+    JVM, and heard even, the hum unheard, through the test phone's speaker on 2026-12-10.
 77. **A waveform's automatic gain follows from the samples received by the moment shown alone**
     (decision `0107`), in place of 0.1 item 2's last few seconds as the screen watched them: it steps
     down at once, and up only once a larger step has fitted the last 8 s as they stood at each of the
