@@ -48,10 +48,13 @@ fun beepFollows(settings: DisplaySettings, recording: Boolean, monitorOnScreen: 
 /**
  * The beats a screen in front sounds while it shows the past, moved onto the real clock at the playing
  * speed ([replayBeatsOnRealClock]): none while paused or faster than [MAX_BEEP_SPEED], so that what is
- * heard is still not the running recording; and null while it is not on screen ([onScreen]) or shows
- * live, when it has no past to be heard.
+ * heard is still not the running recording; and null, with no past to be heard, while it shows live,
+ * while it is not on screen ([onScreen]), and while its page is not the one the app is on
+ * ([pageShown]): a page a back gesture previews, or one giving way to another, is composed and read
+ * on screen, but is not in front (decision `0055`).
  */
-fun pastInFront(onScreen: Boolean, shown: Shown): List<Long>? = if (onScreen) replayBeatsOnRealClock(shown.past?.beats.orEmpty(), shown.playback) else null
+fun pastInFront(onScreen: Boolean, pageShown: Boolean, shown: Shown): List<Long>? =
+    if (onScreen && pageShown) replayBeatsOnRealClock(shown.past?.beats.orEmpty(), shown.playback) else null
 
 /**
  * The beat beep, one for the whole app (decision `0096`): one track ([beepAtBeats]), open while anything

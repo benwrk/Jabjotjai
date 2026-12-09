@@ -194,6 +194,12 @@ private fun Monitor(
     val finished = viewed != null
     // Whether this is the page the app is on, rather than one giving way to another (see PageHost).
     val pageShown = LocalPageShown.current
+    // Only the page the app is on is heard: a page a back gesture previews, or one giving way, still
+    // reads its past to draw it, but the beep does not follow it (decision `0096`).
+    DisposableEffect(viewModel, pageShown) {
+        viewModel.setPageShown(pageShown)
+        onDispose { viewModel.setPageShown(false) }
+    }
     // Collected only while the screen is started, and the view model reads only while it is collected.
     val liveWaves = viewModel.snapshot.collectAsStateWithLifecycle()
     val live = viewModel.live.collectAsStateWithLifecycle()

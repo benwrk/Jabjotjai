@@ -82,8 +82,8 @@ private const val MAX_MALFORMED_LOGGED = 20
  * on as before.
  *
  * In the past, everything comes from a [RecordingPlayer], which each gives a description of its
- * recording's segments. Either one's past, while it is on screen, is what the beat beep sounds, and the
- * running recording's beep waits for it (decision `0096`).
+ * recording's segments. Either one's past, while it is on screen and its page in front, is what the
+ * beat beep sounds, and the running recording's beep waits for it (decision `0096`).
  *
  * Both instances are kept for as long as the activity is, behind Main and all night in the background,
  * so they read only while the monitor is on screen ([onScreen]).
@@ -118,6 +118,17 @@ class MonitorViewModel private constructor(application: Application, private val
 
     /** Whether the monitor is on screen, which is when [snapshot] is collected. */
     private val onScreen: Flow<Boolean> = mutableSnapshot.subscriptionCount.map { it > 0 }.distinctUntilChanged()
+
+    private val pageShown = MutableStateFlow(false)
+
+    /**
+     * Whether the monitor's page is the one the app is on (`LocalPageShown`), which the screen says. A
+     * page a back gesture previews, or one giving way to another, is composed and collects [snapshot]
+     * as one on screen does, but the past it shows is not heard (decision `0096`).
+     */
+    fun setPageShown(shown: Boolean) {
+        pageShown.value = shown
+    }
 
     /**
      * The running segment as the capture service's reader has read it from its first line. A
@@ -186,10 +197,10 @@ class MonitorViewModel private constructor(application: Application, private val
         viewModelScope.launch {
             onScreen.collectLatest { if (it) player.run() }
         }
-        // The past shown is heard while it is on screen, and the running recording's beep waits for it
-        // to go, live or not on screen (decision `0096`).
+        // The past shown is heard while its page is in front, and the running recording's beep waits for
+        // it to go, live, not on screen or not in front (decision `0096`).
         viewModelScope.launch {
-            combine(onScreen, player.shown, ::pastInFront).collect { beats -> BeatBeep.showPast(this@MonitorViewModel, beats) }
+            combine(onScreen, pageShown, player.shown, ::pastInFront).collect { beats -> BeatBeep.showPast(this@MonitorViewModel, beats) }
         }
     }
 

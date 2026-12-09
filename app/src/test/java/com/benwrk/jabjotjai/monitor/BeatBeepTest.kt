@@ -51,12 +51,24 @@ class BeatBeepTest {
      */
     @Test
     fun aScreenShowsItsPastToBeHeardOnlyWhileItIsOnScreen() {
-        assertEquals(listOf(301 * s, 302 * s), pastInFront(onScreen = true, shown(playing)))
-        assertEquals(listOf(300_500_000_000L, 301 * s), pastInFront(onScreen = true, shown(playing.copy(speed = 2f))))
-        assertEquals(emptyList<Long>(), pastInFront(onScreen = true, shown(playing.copy(paused = true))))
-        assertEquals(emptyList<Long>(), pastInFront(onScreen = true, shown(playing.copy(speed = 4f))))
-        assertNull(pastInFront(onScreen = true, shown(Playback.Live)))
-        assertNull(pastInFront(onScreen = false, shown(playing)))
-        assertNull(pastInFront(onScreen = false, shown(playing.copy(paused = true))))
+        assertEquals(listOf(301 * s, 302 * s), pastInFront(onScreen = true, pageShown = true, shown(playing)))
+        assertEquals(listOf(300_500_000_000L, 301 * s), pastInFront(onScreen = true, pageShown = true, shown(playing.copy(speed = 2f))))
+        assertEquals(emptyList<Long>(), pastInFront(onScreen = true, pageShown = true, shown(playing.copy(paused = true))))
+        assertEquals(emptyList<Long>(), pastInFront(onScreen = true, pageShown = true, shown(playing.copy(speed = 4f))))
+        assertNull(pastInFront(onScreen = true, pageShown = true, shown(Playback.Live)))
+        assertNull(pastInFront(onScreen = false, pageShown = true, shown(playing)))
+        assertNull(pastInFront(onScreen = false, pageShown = true, shown(playing.copy(paused = true))))
+    }
+
+    /**
+     * A page that a back gesture previews, or one giving way to another, is composed and on screen, but
+     * is not the page the app is on (decision `0055`): its past is not heard, playing or paused, so the
+     * page in front, a monitor at live among them, is not silenced by one only glimpsed. Both were heard
+     * as the page in front was.
+     */
+    @Test
+    fun aPagePreviewedByABackGestureOrGivingWayHasNoPastToBeHeard() {
+        assertNull(pastInFront(onScreen = true, pageShown = false, shown(playing)))
+        assertNull(pastInFront(onScreen = true, pageShown = false, shown(playing.copy(paused = true))))
     }
 }
