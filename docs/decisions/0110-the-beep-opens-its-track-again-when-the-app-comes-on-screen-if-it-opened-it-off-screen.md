@@ -143,7 +143,11 @@ step of up to 33 steps where it lands near the hum's peak.
 
 - After a resume in the background, the first opening of the app opens a second track for a moment,
   playing the hum beside the old one's until the old one has played out: in step, the hum twice as loud;
-  out of step, anywhere from that to near silence.
+  out of step, anywhere from that to near silence. Where the old track is silenced, only the new one is
+  heard. On the API 37.0 image, under 0.2 s and +2.8 dB at most on the hum (Evidence).
+- The move happens wherever a track was opened off screen, silenced or not: after an update, which the
+  API 37.0 image unsilences on opening the app anyway, and on the API 37.2 image and the test phone,
+  which never silenced it. There it gains nothing and costs what it costs everywhere (Evidence).
 - `TrackOpeningsTest` checks when the beep moves. `BeepWriterTest` plays the move out sample by sample,
   with the new track handed over at each of 40 ticks around five beeps (two overlapping, one asked for
   as the one before ends, each ending on a chunk boundary), on a new track in step and on five out of
@@ -163,6 +167,59 @@ step of up to 33 steps where it lands near the hum's peak.
   and removed by the audio server 0.18 s after that with no frames left to play, no underrun on either,
   and the new one unsilenced on screen, after Home and with the screen off. Beeps themselves were not
   heard there, with no sensor.
+
+## Evidence
+
+What the move costs, against master without it, on 2026-12-10: Google's API 37.0 image
+(`system-images;android-37.0;default;x86_64`, revision 6, `CE2A.260420.051.A3`) on emulator 37.3.10,
+cold-booted, with `-gpu host`. The debug builds of master at `46904675` and of this change on it, each
+installed clean. A recording seeded as the observation did (`raw-reference/3.0/20261209T012900Z-4171.jsonl`
+without its end line, remembered as running) and resumed from Main, the beep on and set to go on in the
+background. With no sensor, the beep's track played the hum alone. The output was the primary mixer
+thread at 48 kHz, 1,088 frames a period, the track at the media volume's default, -33 dB.
+
+Read from `dumpsys audio` (players, their muted state and events), `dumpsys media.audio_flinger` (tracks
+added and removed with their frames ready and underruns, the mixer's underrun counters, and its signal
+power history in 50 ms bins), `/proc` (CPU per thread in 1/100 s ticks, over 60 s), `dumpsys meminfo`,
+logcat, and, for timing, a build of this change with log lines added and not kept: the frames each
+track held, by frames written less `AudioTrack.getPlaybackHeadPosition`, and how long each write took.
+
+- **Silenced after a restart, master never recovers; this change does.** `adb reboot` with the recording
+  running: on both builds the boot resume opened the track at the full level and it was
+  `mutedState:opControlAudio`, and the mixer's power history was empty. Master, opened: still
+  `opControlAudio` on screen, 20 s after Home, and 15 s after the screen went off. This change, opened
+  at 05:07:45.27: "opening the beep's track again" at .854, the new track made at .861 and started at
+  .882, the old one stopped at .886 and the stream moved at .891, the old player released at .952; the
+  new one `mutedState:none` on screen, after Home and with the screen off. The power history: nothing
+  before, then -93.0 dB in every 50 ms bin from .907 on, as the hum, -62.9 dBFS RMS, would read at
+  -33 dB on two channels.
+- **One extra track, for under 0.2 s.** The audio server held both from adding the new one to removing
+  the old: 160, 176 and 173 ms in three moves; the audio service listed both players for 84 and 128 ms.
+  The old track was removed with no frames left to play and no underrun; the new one ran with none; the
+  mixer counted no underrun, and logcat had none. "AudioTrackShared: releaseBuffer: dropped wake" was
+  logged at two of the moves, and on master, with no move, too.
+- **The two hums together, where the old one was not silenced.** Installing a build over the running
+  recording resumed it silenced, and opening the app unsilenced it ("processMuteEvent … from 0x80 to 0")
+  before the move, so both played: the bins over the move read -92.4 and -90.2 dB, then -93.0 again,
+  the hums adding partly in step, +2.8 dB at most, for about 0.1 s.
+- **The hum written on, and one beep's lateness.** Each move with the timing build wrote 832 samples of
+  hum on, 17.3 ms: the new track, started full at 2,880 frames, had one period of 1,088 frames taken at
+  once, and 1,088 is 128 past a period of the hum. In the restart run without those log lines, none was
+  written on, the move coming before the mixer took from the new track. At the move the old track held
+  864 and 1,056 frames, so the stream's next chunk went in behind 2,880 + 832 where it would have gone
+  behind those: a beep asked for during the move's write, which blocked 35 and 44 ms, would sound about
+  55 to 59 ms later than without the move. The new track then held 1,856 to 2,848 frames between
+  writes, which is up to its 2,880 less at most one period the mixer takes, so later beeps are as late
+  as before; that the old one held the same between writes is inferred, not read. No beep was heard
+  or timed, with no sensor.
+- **Steady state, the same.** Recording resumed on screen, then Home, two minutes each: the beep's
+  writing thread used 44 and 51 ticks a minute on master, 40 and 38 with this change; the whole app
+  811 and 872, against 522 and 540; memory 94,050 and 94,096 KB PSS; 33 and 32 threads. Across all runs
+  the whole app ranged from 129 to 872 ticks a minute, almost all on the coroutines' timer thread, on
+  both builds alike, which hides any difference this change could make there.
+- **With the beep off, or no recording, nothing.** The beep off: the recording resumed, restarted and
+  resumed again, and the app opened, with no player at any point, no thread of the beep's and not one
+  line from it. No recording, the beep on: the app opened and left twice, no player and no line.
 
 ## Open
 
