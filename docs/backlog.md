@@ -35,27 +35,27 @@ tag; nothing has tagged since it was added. The other checks added with it ran g
 2026-12-08, the emulator job driving the release build through `scripts/interruptions.sh`, restart
 included, in 14 minutes (decision `0060`). Done when the next tag's draft release carries it.
 
-## Find why `MonitorPlaybackTest` misses Main's card on CI's emulator
+## See CI's emulator job close an error dialog shown while the emulator booted
 
-CI's emulator job failed all three of its tests with "waited 20000 ms for the running recording's
-card" in run 48242651549, as in run 48120781953, before the walk of the screen asked for a branch at a
-time (`ScreenNodes.kt`); run 48166189159 passed them. Ruled out for 48242651549, from its logcat:
+`MonitorPlaybackTest` failed all three of its tests on CI's emulator, "waited 20000 ms for the running
+recording's card", in runs 48120781953, 48170379905 and 48242651549. In each, System UI had not started
+a service of its own within 20 s, 18 to 20 s after the emulator booted ("ANR in com.android.systemui"
+in logcat), and the dialog saying so stayed in front of every app until after those tests. Runs
+48038802558, 48166189159 and 48240653935, which passed them, had no such dialog. On a local API 36
+emulator made as CI's, whose boot had put up the same dialog, the class failed 9 tests of 9, each
+failed wait saying that the dialog was the active window and that the last walk found no node:
+UiAutomation reported the dialog, the navigation bar and a window with no title, none of the app's.
+With the dialog closed, it passed 9 of 9 (2026-12-09). Why each of those tests took 41 to 323 s on
+CI, where here a whole run of the class took 102 to 145 s, is unconfirmed; a failed wait now says
+how long its walks took.
 
-- **The commits before it, on counting dropouts and the bin.** The recording the tests found running
-  continued no segment, so the capture service's count of earlier segments returned before the code
-  they changed, and Main's count had finished before the recording started.
-- **The card not being there.** Main listed the recordings again as it saw the recording running
-  (`LaunchedEffect(running?.file)`; nothing else lists them then), and not again until the test
-  failed, so the card was composed and stayed.
-
-On a local API 36 emulator made as CI's (two cores, 2 GB), the class passed every time on 2026-12-09:
-as it was, held to one host processor, and held to one with a quarter of it kept busy. Held to one
-shared half and half with a busy loop, the app failed to start, or its window stopped responding,
-before any card was looked for. Mechanism unconfirmed.
-
-Since then a test that fails before its body stops its recording, which on CI had run on into the next
-two, and a failed wait says how many walks it made, the longest and the last, how many nodes the last
-found and which windows were on screen. Done when a failure on CI has said that and its cause is fixed.
+The emulator job now hides the system's error dialogs before the tests, so an ANR kills the app rather
+than showing one, and ends the process an ANR dialog already showing names, which closes it
+(`.github/workflows/ci.yml`). On the local emulator that step closed a dialog of System UI, held
+stopped, in 4 s, after which the class passed 15 tests of 15; and with error dialogs hidden, a System
+UI made not to respond was killed and started again with no dialog. Not yet run on GitHub, where such
+a dialog showed in 3 of the 8 runs whose logcat was kept. Done when a run there has closed one in that
+step, saying so in a warning, and passed `MonitorPlaybackTest`.
 
 ## Get ready to release 0.13
 
