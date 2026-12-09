@@ -86,7 +86,8 @@ class ReferenceFrames(
  * make it [dropOut] and [comeBack], or [fail] a stream. Its clock keeps running while it is away, as
  * the H10's did when Bluetooth was switched off on the test phone: in raw file
  * `20261128T121407Z-ea1f` (2026-11-28), the ECG gap spans 12.23 s of sensor time and 12.79 s of
- * receive time.
+ * receive time. Or it starts again from its default on cue, as an H10's does when the sensor shuts
+ * down ([restartClock]).
  *
  * Every frame it sends is kept, in [sentEcg], [sentAcc] and [sentHr], so a test can compare what
  * the app wrote with exactly what arrived.
@@ -151,6 +152,18 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
 
     /** How long one pass of the reference lasts before it repeats, from its first frame to a pause after its last. */
     private val loopNs = maxOf(reference.ecg.last().monoNs, reference.acc.last().monoNs, reference.hr.last().monoNs) - firstNs + LOOP_PAUSE_NS
+
+    /**
+     * How far the sensor's clock reads ahead of the reference's receive times: the most that a
+     * reference frame's last sample time exceeds its receive time by, as if that frame, the one that
+     * came through quickest, arrived the moment its last sample was taken. So no sample is sent timed
+     * later than the clock reads as it is sent.
+     */
+    private val leadNs = maxOf(reference.ecg.maxOf { it.tNs.last() - it.monoNs }, reference.acc.maxOf { it.tNs.last() - it.monoNs })
+
+    /** How far [restartClock] has set the sensor's clock back, all told: every sample is timed that much earlier. */
+    @Volatile
+    private var clockSetBackNs = 0L
 
     override fun setApiCallback(callback: PolarBleApiCallbackProvider) {
         this.callback = callback
@@ -295,6 +308,26 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         failing += stream
     }
 
+    /**
+     * Starts the sensor's clock again from its default, [CLOCK_DEFAULT_NS], as an H10's does whenever
+     * the sensor shuts down (`docs/raw-format.md`, "Three clocks"): from now on each sample is timed
+     * by how long after this it was taken, counted on from the default. An H10 shuts down only once it
+     * is off the strap and has no connection, so a test calls this after [dropOut], as when the strap
+     * is taken off long enough, and a second or more before [comeBack]: replaying the reference, a
+     * frame's first sample is timed up to 0.65 s before the clock reads as the frame is sent, and a
+     * sensor sends nothing it took before it started. Or before a recording starts, as for a sensor
+     * just put on.
+     */
+    fun restartClock() {
+        check(!connected) { "an H10 shuts down only once it has no connection" }
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        if (replayStartNs == 0L) replayStartNs = nowNs
+        clockSetBackNs += clockNs(nowNs) - CLOCK_DEFAULT_NS
+    }
+
+    /** What the sensor's clock reads at [monoNs] on the device's monotonic clock, once replaying has begun. */
+    private fun clockNs(monoNs: Long): Long = monoNs - replayStartNs + firstNs + leadNs - clockSetBackNs
+
     private suspend fun announceConnection() {
         val callback = callback ?: return
         callback.deviceConnecting(info)
@@ -333,8 +366,9 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
 
     /**
      * [frames] sent at the pace they arrived, from the one due now, each made with the shift that
-     * keeps the sensor's clock running on from pass to pass. It fails once the connection it
-     * started on has gone, as the SDK's streams did when the connection dropped.
+     * keeps the sensor's clock running on from pass to pass, less how far [restartClock] has set it
+     * back. It fails once the connection it started on has gone, as the SDK's streams did when the
+     * connection dropped.
      */
     private fun <F, T> replay(stream: String, frames: List<F>, monoNs: (F) -> Long, toSdk: (frame: F, shiftNs: Long) -> T): Flow<T> = flow {
         val startedOn = connection
@@ -352,7 +386,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
             if (waitMs > 0) delay(waitMs.milliseconds)
             check(connected && connection == startedOn) { "the fake sensor's connection has gone" }
             check(!failing.remove(stream)) { "the fake sensor's $stream stream was made to fail" }
-            if (stream !in held) emit(toSdk(frame, pass * loopNs))
+            if (stream !in held) emit(toSdk(frame, pass * loopNs - clockSetBackNs))
             if (++index == frames.size) {
                 index = 0
                 pass++
@@ -368,11 +402,17 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
         else -> throw IllegalArgumentException("unknown stream setting $name")
     }
 
-    private companion object {
-        const val RSSI_DBM = -50
-        const val CONNECT_DELAY_MS = 200L
-        const val BATTERY_PERCENTAGE = 90
-        const val DEVICE_INFO_KEY = "SYSTEM_ID_HEX"
-        const val LOOP_PAUSE_NS = 1_000_000_000L
+    companion object {
+        /**
+         * An H10's clock as it starts when its time has not been set, 2019-01-01T00:00:00Z, in
+         * nanoseconds since the SDK's epoch, 2000-01-01T00:00:00Z (`docs/raw-format.md`, "Three clocks").
+         */
+        const val CLOCK_DEFAULT_NS = 599_616_000_000_000_000L
+
+        private const val RSSI_DBM = -50
+        private const val CONNECT_DELAY_MS = 200L
+        private const val BATTERY_PERCENTAGE = 90
+        private const val DEVICE_INFO_KEY = "SYSTEM_ID_HEX"
+        private const val LOOP_PAUSE_NS = 1_000_000_000L
     }
 }

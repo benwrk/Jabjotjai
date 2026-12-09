@@ -21,7 +21,17 @@ import com.benwrk.jabjotjai.BuildConfig
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.ChartHistory
+import com.benwrk.jabjotjai.monitor.DEFAULT_CHART_TRACES
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
+import com.benwrk.jabjotjai.monitor.FrameTiming
+import com.benwrk.jabjotjai.monitor.MonitorModel
+import com.benwrk.jabjotjai.monitor.SensorGap
+import com.benwrk.jabjotjai.monitor.Sweep
+import com.benwrk.jabjotjai.monitor.TimelineGap
+import com.benwrk.jabjotjai.monitor.onTimeline
+import com.benwrk.jabjotjai.monitor.readRecordingTrends
+import com.benwrk.jabjotjai.monitor.timelineGaps
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.AppBuild
@@ -44,10 +54,12 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.SILENCE_NS
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnwrittenEnds
+import com.benwrk.jabjotjai.recordings.dropoutsIn
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.polar.sdk.api.model.EcgSample
 import org.junit.After
@@ -225,6 +237,227 @@ class RecordingWithFakeSensorTest {
             "the ECG dropout spans ${dropoutNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
             dropoutNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
         )
+    }
+
+    /**
+     * The sensor's clock starting again from its default during a dropout, as an H10's does when the
+     * strap is taken off long enough for the sensor to shut down and put back on (`docs/raw-format.md`,
+     * "Three clocks"; decision `0021`). The file holds the samples timed as the sensor sent them, going
+     * back across the `dropout` records, whose ends both device clocks place; the dropout is counted
+     * once and marked on the timeline where the device's clock has it; and the monitor draws the new
+     * run of the sensor's clock alone, placed by its own frames, since nothing places one run against
+     * the other.
+     */
+    @Test
+    fun aSensorClockThatStartsAgainDuringADropoutIsWrittenAsSentAndTheMonitorDrawsItsNewRunAlone() {
+        val ecgSentBefore = sensor.sentEcg.size
+        val accSentBefore = sensor.sentAcc.size
+        val file = startRecording()
+        val restartedNs = restartTheClockDuringADropout(file, DROPOUT_MS)
+        val written = checkTheDropoutCountedAndMarked(file)
+        // Every frame as the sensor sent it, its samples timed on whichever run of its clock they were taken.
+        assertWrittenAsSent(written, ecgSentBefore, accSentBefore)
+
+        for (stream in WAVEFORMS) {
+            val (before, dropout, after) = aroundTheDropout(written, stream)
+            // The old run had been counting for longer than the sensor was away: for hours, as the
+            // reference's sensor had, unless an earlier test started it again. The new run's first sample
+            // is no further on from the default than the time since the restart.
+            assertTrue("$stream: from ${dropout.fromTNs} back to ${dropout.toTNs}", checkNotNull(dropout.toTNs) < checkNotNull(dropout.fromTNs))
+            val sinceRestartNs = after.first().monoNs - restartedNs
+            val fromDefaultNs = after.first().tNs.first() - FakeSensor.CLOCK_DEFAULT_NS
+            assertTrue(
+                "$stream: the new run's first sample is $fromDefaultNs ns on from the default, $sinceRestartNs ns after the restart",
+                fromDefaultNs in 0..sinceRestartNs,
+            )
+            // And that is the only place the sensor's times go back.
+            val times = (before + after).flatMap { it.tNs }
+            assertEquals("$stream's times go back other than at its dropout", 1, times.zipWithNext().count { (earlier, later) -> later < earlier })
+        }
+        assertTheMonitorDrawsTheNewRunAlone(written)
+    }
+
+    /**
+     * A sensor whose clock started again just before the recording did, as one put on just before
+     * Start, and again during a dropout soon after: its new run starts later than the old one had got
+     * to, so its times run on across the `dropout` records, by less than the device's clocks do, and
+     * nothing the sensor sends says that it started again. The file holds what it sent, and the dropout
+     * is counted once and marked where the device's clock has it, as when the times go back.
+     *
+     * What the monitor draws of it is not checked: it tells a new run of the sensor's clock only by its
+     * times going back, so it draws the old run where the new run's times put it, and the new run by the
+     * old run's delays (`docs/backlog.md`, "Decide how the monitor tells that the sensor's clock started
+     * again when its times run on").
+     */
+    @Test
+    fun aSensorClockThatStartsAgainAndRunsOnPastWhereItHadGotIsWrittenAsSentAndItsDropoutCountedOnce() {
+        val ecgSentBefore = sensor.sentEcg.size
+        val accSentBefore = sensor.sentAcc.size
+        val putOnNs = SystemClock.elapsedRealtimeNanos()
+        sensor.restartClock()
+        // Long enough that the first frame sent holds nothing taken before the clock started.
+        Thread.sleep(FIRST_FRAME_AFTER_RESTART_MS)
+        val file = startRecording()
+        await("frames of every stream before the dropout") {
+            records(file).takeIf { written ->
+                written.count { it is EcgRecord } >= 2 && written.count { it is AccRecord } >= 2 && written.any { it is HrRecord }
+            }
+        }
+        // Away for longer than the sensor had been on, so its new run starts later than the old one ended.
+        val onNs = SystemClock.elapsedRealtimeNanos() - putOnNs
+        restartTheClockDuringADropout(file, onNs / 1_000_000 + DROPOUT_MS)
+        val written = checkTheDropoutCountedAndMarked(file)
+        assertWrittenAsSent(written, ecgSentBefore, accSentBefore)
+
+        for (stream in WAVEFORMS) {
+            val (before, dropout, after) = aroundTheDropout(written, stream)
+            // The sensor's times run on across it, short of the device's by about as long as the sensor had
+            // been on, which a frame's delay on the way, under a second, cannot account for.
+            val sensorNs = checkNotNull(dropout.toTNs) - checkNotNull(dropout.fromTNs)
+            val receivedNs = checkNotNull(dropout.toMonoNs) - dropout.fromMonoNs
+            assertTrue(
+                "$stream: the sensor's times run on by $sensorNs ns across a dropout of $receivedNs ns",
+                sensorNs > 0 && receivedNs - sensorNs > onNs / 2,
+            )
+            val times = (before + after).flatMap { it.tNs }
+            assertEquals("$stream's times go back", times.sorted(), times)
+        }
+    }
+
+    /**
+     * Checks that every ECG and accelerometer frame in [written] is the one the sensor sent, in order, its
+     * samples timed as they were sent, counting from the frames sent before the recording started,
+     * [ecgSentBefore] and [accSentBefore].
+     */
+    private fun assertWrittenAsSent(written: List<RawRecord>, ecgSentBefore: Int, accSentBefore: Int) {
+        val ecg = written.filterIsInstance<EcgRecord>()
+        val sentEcg = synchronized(sensor.sentEcg) { sensor.sentEcg.drop(ecgSentBefore).take(ecg.size) }
+        assertEquals(sentEcg.map { frame -> frame.samples.map { it.timeStamp } }, ecg.map { it.tNs })
+        val acc = written.filterIsInstance<AccRecord>()
+        val sentAcc = synchronized(sensor.sentAcc) { sensor.sentAcc.drop(accSentBefore).take(acc.size) }
+        assertEquals(sentAcc.map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
+    }
+
+    /**
+     * Once [file]'s recording has frames of every stream: drops the sensor out, starts its clock again,
+     * and brings it back [awayMs] later, then waits for frames of each stream after its dropout. Returns
+     * when the clock started again, on the device's monotonic clock.
+     */
+    private fun restartTheClockDuringADropout(file: File, awayMs: Long): Long {
+        await("frames of every stream before the dropout") {
+            records(file).takeIf { written ->
+                written.count { it is EcgRecord } >= 2 && written.count { it is AccRecord } >= 2 && written.any { it is HrRecord }
+            }
+        }
+        sensor.dropOut()
+        val restartedNs = SystemClock.elapsedRealtimeNanos()
+        sensor.restartClock()
+        Thread.sleep(awayMs)
+        sensor.comeBack()
+        await("frames of every stream after the dropout") {
+            records(file).takeIf { written ->
+                written.any { it is DropoutRecord && it.stream == RawStreams.HR } &&
+                    WAVEFORMS.all { stream ->
+                        written.indexOfFirst { it is DropoutRecord && it.stream == stream }.let { at ->
+                            at >= 0 &&
+                                framesOf(stream, written.drop(at)).size >= 3
+                        }
+                    }
+            }
+        }
+        return restartedNs
+    }
+
+    /**
+     * Checks that the dropout of [file]'s recording, under way, is counted once and marked on its
+     * timeline by the capture service's reader, and once it has stopped, by a count of the file and on
+     * the finished recording's timeline: each from the first stream's last frame before it to the last
+     * stream's first frame after, on the device's monotonic clock. Each stream's `dropout` record spans
+     * its own frames either side, on both device clocks. Stops the recording; returns what the file holds.
+     */
+    private fun checkTheDropoutCountedAndMarked(file: File): List<RawRecord> {
+        val dropouts = records(file).filterIsInstance<DropoutRecord>()
+        assertEquals("one dropout record per stream", STREAMS, dropouts.map { it.stream }.toSet())
+        assertEquals(STREAMS.size, dropouts.size)
+        val lost = TimelineGap(dropouts.minOf { it.fromMonoNs }, dropouts.maxOf { checkNotNull(it.toMonoNs) })
+
+        val live = await("the capture service's reader to count the dropout over") {
+            Capture.live.value.takeIf { it.snapshot.dropouts == 1 && it.snapshot.dropoutSinceNs == null }
+        }
+        assertEquals(listOf(lost), checkNotNull(live.timeline).dropouts(openUntilNs = SystemClock.elapsedRealtimeNanos()))
+        stopAndWait(file)
+
+        val written = records(file)
+        assertEquals(dropouts, written.filterIsInstance<DropoutRecord>())
+        assertEquals(Dropouts(count = 1, lostNs = lost.toNs - lost.fromNs), dropoutsIn(file))
+        val recording = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.all(context)).recordings.single { it.holds(file) }
+        val segments = readRecordingTrends(MonitorModel(keepNs = 0), recording).read
+        val header = written.first() as HeaderRecord
+        assertEquals(listOf(lost), timelineGaps(header.start.monoNs, checkNotNull(recording.segments.single().last).monoNs, segments.map { it.onTimeline() }))
+
+        val heartRate = dropouts.single { it.stream == RawStreams.HR }
+        assertEquals(listOf(null, null), listOf(heartRate.fromTNs, heartRate.toTNs))
+        for (stream in WAVEFORMS) {
+            val (before, dropout, after) = aroundTheDropout(written, stream)
+            val last = before.last()
+            val back = after.first()
+            assertEquals(
+                listOf(last.monoNs, back.monoNs, last.tNs.last(), back.tNs.first()),
+                listOf(dropout.fromMonoNs, dropout.toMonoNs, dropout.fromTNs, dropout.toTNs),
+            )
+            // Both device clocks ran on across it, together.
+            val receivedNs = back.monoNs - last.monoNs
+            assertTrue("$stream: away for $receivedNs ns", receivedNs >= DROPOUT_MS * 1_000_000)
+            assertEquals("$stream: the wall clock across the dropout", receivedNs / 1e6, (back.wallMs - last.wallMs).toDouble(), CLOCKS_AGREE_MS)
+        }
+        return written
+    }
+
+    /**
+     * Checks what the monitor draws of [written], read whole, as at live with the file shorter than the
+     * stretch the monitor reads: for each waveform, the samples after its dropout alone, every one of
+     * them, with no gap reaching back to the run before, and placed on the device's clock by the frames
+     * after it alone, so the sweep's cursor runs a second behind the newest sample, as it does on one run
+     * of the sensor's clock.
+     */
+    private fun assertTheMonitorDrawsTheNewRunAlone(written: List<RawRecord>) {
+        val model = MonitorModel(ChartHistory.of(DEFAULT_CHART_TRACES).keepNs)
+        for (record in written) model.accept(RawLine.Record(record))
+        val shown = model.snapshot()
+        for (stream in WAVEFORMS) {
+            val (_, _, after) = aroundTheDropout(written, stream)
+            val (traces, gaps, timing) = when (stream) {
+                RawStreams.ECG -> Triple(listOf(shown.ecg), shown.ecgGaps, shown.ecgTiming)
+                else -> Triple(listOf(shown.accX, shown.accY, shown.accZ), shown.accGaps, shown.accTiming)
+            }
+            for (trace in traces) assertEquals("$stream's samples drawn", after.flatMap { it.tNs }, trace.tNs.toList())
+            assertEquals("$stream's gaps drawn", emptyList<SensorGap>(), gaps)
+            // The frames after it are all within the 30 s over which the least delay is taken.
+            val newest = after.last()
+            assertEquals(FrameTiming(newest.tNs.last(), newest.tNs.last() + after.minOf { it.monoNs - it.tNs.last() }), timing)
+            val cursorNs = Sweep.cursorNs(checkNotNull(timing), newest.monoNs)
+            val behindNs = newest.tNs.last() - cursorNs
+            assertTrue("$stream's cursor $behindNs ns behind the newest sample as it arrived", behindNs in 0..Sweep.DISPLAY_LATENCY_NS)
+        }
+    }
+
+    /** A waveform frame's times: when it was received, on both device clocks, and when each of its samples was taken, on the sensor's. */
+    private class FrameTimes(val wallMs: Long, val monoNs: Long, val tNs: List<Long>)
+
+    /** The frames of [stream], ECG or the accelerometer, among [records]. */
+    private fun framesOf(stream: String, records: List<RawRecord>): List<FrameTimes> = records.mapNotNull { record ->
+        when {
+            stream == RawStreams.ECG && record is EcgRecord -> FrameTimes(record.wallMs, record.monoNs, record.tNs)
+            stream == RawStreams.ACC && record is AccRecord -> FrameTimes(record.wallMs, record.monoNs, record.tNs)
+            else -> null
+        }
+    }
+
+    /** [stream]'s one `dropout` record in [written], with its frames before and after it. */
+    private fun aroundTheDropout(written: List<RawRecord>, stream: String): Triple<List<FrameTimes>, DropoutRecord, List<FrameTimes>> {
+        val dropout = written.filterIsInstance<DropoutRecord>().single { it.stream == stream }
+        val at = written.indexOf(dropout)
+        return Triple(framesOf(stream, written.subList(0, at)), dropout, framesOf(stream, written.subList(at, written.size)))
     }
 
     /**
@@ -856,6 +1089,12 @@ class RecordingWithFakeSensorTest {
         const val NOTIFICATION_WAIT_MS = 3_000L
         const val ENDING_MS = 2_000L
 
+        /** How far the two device clocks may disagree over a dropout: by nothing, unless the wall clock is set meanwhile. */
+        const val CLOCKS_AGREE_MS = 250.0
+
+        /** How long after its clock starts again the fake sensor first sends: a second, as [FakeSensor.restartClock] asks. */
+        const val FIRST_FRAME_AFTER_RESTART_MS = 1_000L
+
         /** How long before the test the segment it remembers as stopped began. */
         const val STOPPED_AGO_MS = 60_000L
 
@@ -865,5 +1104,8 @@ class RecordingWithFakeSensorTest {
         /** How long a stream is silent while the others deliver before it is taken for missing: 10 s past its 10 s silence (`PolarH10Link`). */
         const val MISSING_NS = 2 * SILENCE_NS
         val STREAMS = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+
+        /** The streams whose samples carry the sensor's own time. */
+        val WAVEFORMS = listOf(RawStreams.ECG, RawStreams.ACC)
     }
 }
