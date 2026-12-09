@@ -612,44 +612,59 @@ jobs:
       # and 09). So this waits only when the build job started late, and stops as soon as that job
       # has ended without handing it on. An artifact is "immediately available to download from the
       # API after being uploaded" (github.blog/changelog/2024-02-12-github-actions-artifacts-v4-is-
-      # now-generally-available, read 2026-12-09), and gh run download does not check that the run
-      # has ended (cli/cli's pkg/cmd/run/download/download.go, read 2026-12-09). A question GitHub's
-      # API fails to answer stops the step, so it is never read as "not yet".
+      # now-generally-available, read 2026-12-09).
+      #
+      # A run's artifacts are listed across its attempts, as attempt 2 of run 48206738651 listed
+      # attempt 1's emulator-reports, and one past its retention stays listed, marked expired
+      # (cli/cli's pkg/cmd/run/download/download.go skips such; each read 2026-12-09). So only an
+      # APK uploaded since the build job started is taken, by its id. Re-running all jobs starts the
+      # build job again, so an earlier attempt's APK is not taken. Re-running this job alone keeps the
+      # earlier attempt's build job with its start, as the jobs of run 48206738651's attempt 2 did,
+      # so that attempt's APK is taken, unless its day has passed. The build job is asked about before
+      # its APK, so one that has ended has handed on all it will. A question GitHub's API fails to
+      # answer stops the step, so it is never read as "not yet".
       - name: Take the release APK from the build job
         id: release-apk
         if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          handed_on() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=release-apk" --jq .total_count; }
-          build_status() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "build") | .status'; }
+          # The build job as the latest attempt lists it: its status and when it started.
+          build_job() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "build") | [.status, (.started_at // "")] | @tsv'; }
+          # The newest release APK uploaded at or after $1: its id and whether it has expired.
+          handed_on() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=release-apk&per_page=100" --jq "[.artifacts[] | select(.created_at >= \"$1\")] | max_by(.id) | select(. != null) | [.id, .expired] | @tsv"; }
           while true; do
-            count=$(handed_on)
-            if (( count > 0 )); then break; fi
-            status=$(build_status)
-            if [[ "$status" == completed ]]; then
-              # It may have handed the APK on between the two questions.
-              count=$(handed_on)
-              if (( count > 0 )); then break; fi
+            job=$(build_job)
+            IFS=$'\t' read -r status started <<< "$job"
+            artifact=
+            if [[ -n "$started" ]]; then
+              artifact=$(handed_on "$started")
+            fi
+            IFS=$'\t' read -r id expired <<< "$artifact"
+            if [[ "$expired" == false ]]; then
+              break
+            elif [[ "$expired" == true ]]; then
+              echo "::error::The release APK the build job handed on has expired, as it does after a day. Re-run all jobs, so that the build job makes it again."
+              exit 1
+            elif [[ "$status" == completed ]]; then
               echo "::error::The build job ended without handing on its release APK, so there is none to drive. Its log says why."
               exit 1
-            fi
-            if (( SECONDS > 1200 )); then
-              echo "::error::The build job, '$status', had not handed on its release APK after 20 minutes."
+            elif (( SECONDS > 1200 )); then
+              echo "::error::The build job, '${status:-not listed}', had not handed on its release APK after 20 minutes."
               exit 1
             fi
-            echo "Waiting for the build job, '$status', to hand on its release APK."
+            echo "Waiting for the build job, '${status:-not listed}', to hand on its release APK."
             sleep 15
           done
-          gh run download "$GITHUB_RUN_ID" --name release-apk --dir "$RUNNER_TEMP/release-apk"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/release-apk.zip"
+          unzip -q "$RUNNER_TEMP/release-apk.zip" -d "$RUNNER_TEMP/release-apk"
           apk="$RUNNER_TEMP/release-apk/app-release.apk"
           if [[ ! -f "$apk" ]]; then
-            echo "::error::No APK at $apk after downloading the build job's."
+            echo "::error::No APK at $apk in artifact $id."
             ls -lR "$RUNNER_TEMP/release-apk" || true
             exit 1
           fi
-          echo "Taken after ${SECONDS}s: $(sha256sum "$apk")"
+          echo "Took artifact $id, uploaded since the build job started at $started, after ${SECONDS}s: $(sha256sum "$apk")"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       # The script runs InterruptedRecordingFilesTest itself, through Gradle, once the files are off

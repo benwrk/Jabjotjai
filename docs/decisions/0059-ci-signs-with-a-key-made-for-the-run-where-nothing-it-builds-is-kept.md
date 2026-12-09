@@ -10,7 +10,7 @@ date: 2026-12-05
 # 0059 — CI signs with a key made for the run where nothing it builds is kept
 
 Amends: `0010`, `0011`
-Amended by: `0070`, `0073`
+Amended by: `0070`, `0073`, `0115`
 
 ## Context
 
