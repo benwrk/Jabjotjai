@@ -124,7 +124,11 @@ keeps its status, `Accepted`, while any of the rest of it stands, amended or not
 `Resolved by:` line says the question is answered. Its status becomes `Resolved` only when
 nothing of it stays current: when it was nothing but the question, or when the answer replaced the
 rest of it as well, as `0019` did `0008`. Write both pointers every time: a missing back-pointer
-makes a superseded entry look current at the place someone reads it. Superseded entries are kept,
+makes a superseded entry look current at the place someone reads it. A proposed entry writes them
+once it is in force: when it is accepted, or as soon as what it proposes is built, since the old entry
+then no longer says what the app does, as `0106` did `0050`. Until then it says under Consequences
+which pointers it will add, as `0108` does, so the old entry does not read as answered or changed by a
+proposal. Superseded entries are kept,
 not deleted.
 
 ## Every entry needs frontmatter
