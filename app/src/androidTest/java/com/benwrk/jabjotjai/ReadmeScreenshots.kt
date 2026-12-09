@@ -73,7 +73,7 @@ class ReadmeScreenshots {
         val night = checkNotNull(arguments.getString("night")) { "no night segment named" }
         val viewed = checkNotNull(arguments.getString("viewedStart")) { "no viewed recording's start time" }
         out.mkdirs()
-        // Lets the app's own window be found when another, such as the status bar, is the active one.
+        // Has UiAutomation report the windows on screen, which all() finds the app's own among.
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         for (permission in listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.POST_NOTIFICATIONS)) {
             automation.grantRuntimePermission(context.packageName, permission)
@@ -403,19 +403,8 @@ class ReadmeScreenshots {
         return nodes.firstOrNull { node -> node.says().any { it == text } } ?: nodes.firstOrNull { node -> node.says().any { text in it } }
     }
 
-    /** Every node in the app's own window, whichever window is active. */
-    private fun all(): List<AccessibilityNodeInfo> {
-        val root = automation.rootInActiveWindow?.takeIf { it.packageName == context.packageName }
-            ?: automation.windows.mapNotNull { it.root }.firstOrNull { it.packageName == context.packageName }
-        val nodes = mutableListOf<AccessibilityNodeInfo>()
-        fun walk(node: AccessibilityNodeInfo?) {
-            node ?: return
-            nodes += node
-            for (i in 0 until node.childCount) walk(node.getChild(i))
-        }
-        walk(root)
-        return nodes
-    }
+    /** Every node in the app's own window, whichever window is active, as the app has them now ([nodesOnScreen]). */
+    private fun all(): List<AccessibilityNodeInfo> = automation.nodesOnScreen(context.packageName)
 
     private fun click(text: String) = click(await(text) { find(text) })
 
