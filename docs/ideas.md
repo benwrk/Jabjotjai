@@ -192,9 +192,10 @@ The direction so far:
   2026-12-05): Main would count every boundary (`Recording.interruptions`), heart-rate and RR rows
   would break at each, a running recording's timeline would reach back only 200 files, each new
   running file would put a rewinding monitor back to live, and each new file's reader would read
-  every earlier one again. A connection dropped in a new file before its first frame would get no
-  `dropout` record; one already open at a boundary is listed in the old file's `end` record,
-  `open_dropouts`, but its closing `dropout` record would be missing. The past reader does follow
+  every earlier one again. Dropouts are found from each file's events and frames (decision `0127`):
+  a connection dropped in a new file before its first frame would be no dropout, as no stream has
+  delivered in it, and one going on at a boundary would end the old file inside it and leave the new
+  one only a wait for each stream's first frame. The past reader does follow
   chained files, so a finished recording would play through. So a chunk would first need to be its
   own thing: the segment's id with a chunk number rather than `continues`, one reader that walks a
   segment's files as one, and the dropouts open carried across the boundary. The other way is to keep one `.jsonl` per
