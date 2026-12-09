@@ -411,18 +411,55 @@ reading is judged fast enough and this entry is closed, or the replacement is bu
 
 The app asks the operating system to let it run unrestricted with
 `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, under the `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`
-permission (decisions `0017` and `0040`). Android's page on Doze states Google Play's rule: "Google
-Play policies prohibit apps from requesting direct exemption from Power Management features ...
-unless the core function of the app is adversely affected" (developer.android.com/training/
-monitoring-device-state/doze-standby, "Support for other use cases", read 2026-12-01). Its table of
-acceptable uses has no row for recording health data; the nearest, a companion app keeping a
-connection to a device, is for "providing the peripheral device internet access". No Play policy
-page of its own was found. On the test phone a night held with battery optimisation on
-(`docs/spec.md` 0.1), which argues against Doze breaking the app's core function there. The other
-way in, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, opens the list of apps and needs no
-permission, and the page does not restrict it. Done when the app is published on Google Play with
-either that list in place of the request and the permission dropped, or the request accepted by
-Play's review; nothing is needed while it is released only on GitHub.
+permission (decisions `0017` and `0040`). Play's policy and Android's documentation, read on
+2026-12-09, are quoted with their sources in
+`docs/observations/the-battery-request-and-google-plays-policy.md`.
+
+- **The request is allowed only where Doze or App Standby break the app's core function.** Android's
+  Doze page gives Play's rule: "unless the core function of the app is adversely affected". Play's
+  Device and Network Abuse policy gives "Apps that are not eligible for allowlisting and attempt to
+  bypass system power management" as an example of a violation. Play has no declaration for the
+  permission, so nothing can be argued in advance, and Google decides what is eligible. No row of
+  the Doze page's table of acceptable uses fits the app.
+- **Doze is not what stops a recording.** A night held on the test phone with battery optimisation
+  on (`docs/spec.md` 0.1), and Android's source keeps a foreground service's wake lock in Doze. What
+  the exemption buys is recovery after a stop:
+  - the watchdog's exact alarm, and its right to start the capture service from the background
+    (decision `0044`);
+  - on One UI, leaving Sleeping apps and Deep sleeping apps (decision `0047`).
+
+  Whether Play counts that recovery as the core function is unconfirmed.
+- **The list of apps is open to any app.** `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` needs no
+  permission, and Play's policy does not restrict it. It shows the same allowlist, and the app
+  checks only whether it is on that list, so the watchdog keeps everything the request gives it. The
+  cost is that the user has to find the app in the list, which is why decision `0017` rejected it.
+  Not seen yet: what the list shows on One UI 9, and whether it lifts deep sleep as the request did.
+
+**What Play would ask the app to declare:**
+
+- **A foreground service declaration for `connectedDevice`**, under its listed use case "Continuous
+  Data Transfer to an External Device". It asks for what a deferral or interruption would cost (a
+  gap), and a video of the sensor chosen and a recording started inside the app.
+- **The Health apps declaration**, with a category still to choose.
+
+**What must change before publishing there:**
+
+- **A privacy policy**, linked in the Play Console and inside the app. The app has none.
+- **Play's own wording in the store description**: the disclaimer "not a medical device and does not
+  diagnose, treat, cure, or prevent any medical condition", a reminder to consult a healthcare
+  professional, and the sensor the app needs.
+- **The request replaced by the list and the permission dropped**, in a decision amending `0017`;
+  or kept, at the risk Play's review refuses it.
+- **The manifest's and `BatteryOptimisation.kt`'s notes that the app is not on Google Play**, which
+  would no longer be true.
+
+**Not a blocker, but it affects visibility: Android vitals counts the capture's wake lock.** Every
+recording over 2 hours is an excessive session. Past 5% of sessions, Play may leave the app out of
+recommendations or warn on its listing; it is not a reason to refuse the app.
+
+Done when the app is published on Google Play with either the list in place of the request and the
+permission dropped, or the request accepted by Play's review. Nothing is needed while the app is
+released only on GitHub.
 
 ## Keep the beat beep heard in the background as Android tightens it
 
