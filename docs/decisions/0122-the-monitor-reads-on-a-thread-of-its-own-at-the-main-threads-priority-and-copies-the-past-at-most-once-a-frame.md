@@ -1,7 +1,7 @@
 ---
 number: 0122
 title: "The monitor reads on a thread of its own at the main thread's priority, and copies the past at most once a frame"
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-10

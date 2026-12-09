@@ -1,7 +1,7 @@
 ---
 number: 0120
 title: "The app keeps Android's count of start-ups for each segment, and the battery suggestion and the offer tell a restart by it"
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-09
