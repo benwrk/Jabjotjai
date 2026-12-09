@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.monitor
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import kotlinx.coroutines.CancellationException
@@ -80,6 +81,10 @@ object BeatBeep {
      * while one gives way to another (decision `0055`). The newest to show a past is the one heard.
      */
     private val pasts = MutableStateFlow<Map<Any, List<Long>>>(emptyMap())
+
+    /** The pasts given by [showPast], under each screen's key, for a test to see whose are to be heard. */
+    @VisibleForTesting
+    internal val shownPasts: StateFlow<Map<Any, List<Long>>> = pasts.asStateFlow()
 
     private val mutableError = MutableStateFlow<String?>(null)
 
