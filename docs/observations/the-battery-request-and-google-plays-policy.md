@@ -3,7 +3,8 @@
 What Google Play's policy and Android's documentation say, read on 2026-12-09, about three things: the
 app's request to run unrestricted (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, decisions `0017`,
 `0040`, `0041` and `0047`, `docs/spec.md` 0.11 item 5), its capture service's type, `connectedDevice`,
-and what Play asks of a health app. It also covers how Android vitals counts the capture's wake lock.
+and what Play asks of a health app. It also covers how Android vitals counts the capture's wake lock,
+and what a refusal by Play's review costs the developer account.
 Nothing was submitted to the Play Console, since the app is not published there, so no reviewer's
 answer is known. This note is the reference for the backlog's "Check the battery request against
 Google Play's policy before publishing there".
@@ -31,6 +32,11 @@ In short:
 - **Android vitals counts the capture's wake lock.** Every recording over 2 hours is an excessive
   session. Since 1 March 2026, Play may keep such an app out of recommendations or warn on its
   listing. That is a matter of visibility, not a refusal.
+- **A refusal (a rejection) is not a strike.** Play's help says rejections "don’t impact the standing"
+  of the account, and only suspensions count as strikes. But "repeated app rejections" are one of the
+  grounds it gives for a suspension, without saying how many. Updates on an internal test may skip
+  review, so a closed test, which a new personal account must run anyway, is where a review would
+  refuse the request. No first-hand report of a review of this permission from 2023 on was found.
 
 ## How it was looked at
 
@@ -314,6 +320,178 @@ not attributable to the application"
 (developer.android.com/develop/background-work/background-tasks/awake/wakelock/identify-wls, "Last
 updated 2026-12-08 UTC"). Whether frames would still arrive and be written on time without the app's
 own lock is not known. That is a lead, not a finding.
+
+## What a refusal costs the developer account
+
+Play Console Help pages read on 2026-12-09 as above, and developer reports of what a refusal of this
+permission has looked like. Nothing was submitted, so none of this was seen from an account of the
+app's own.
+
+### What Play's help says a rejection is
+
+**Enforcement Process**, support.google.com/googleplay/android-developer/answer/9899234, lists the
+actions Play may take. Under "Rejection":
+
+- "A new app or app update submitted for review will not be made available on Google Play."
+- "If an update to an existing app was rejected, the app version published prior to the update will
+  remain available on Google Play."
+- "Rejections don’t impact the standing of your Google Play Developer account."
+- "Note: Do not attempt to resubmit a rejected app until you’ve fixed all the policy violations."
+
+The other actions that bear on the account, from the same page:
+
+- **Removal** takes the app and its earlier versions off Google Play. "Removals don’t immediately
+  impact the standing of your Google Play Developer account, but multiple removals may result in a
+  suspension."
+- **Suspension**: "Suspension can occur as the result of egregious or multiple policy violations, as
+  well as repeated app rejections or removals." And: "Suspensions count as strikes against the good
+  standing of your Google Play Developer account. Multiple strikes can result in the termination of
+  individual and related Google Play Developer accounts."
+- **Account termination**: "Multiple suspensions or suspensions for egregious policy violations may
+  also result in the termination of your Play Console account." All apps are removed, and "Any new
+  account that you try to open will be terminated as well (without a refund of the developer
+  registration fee)".
+- At the top of the page: "Repeated or serious violations (such as malware, fraud, and apps that may cause
+  user or device harm) of these policies or the Developer Distribution Agreement (DDA) will result in
+  termination of individual or related Google Play Developer accounts."
+
+The page also says a review takes into account "account information (for example, past history of
+policy violations)".
+
+**My app has been removed from Google Play**, answer/2477981, repeats the same ladder and adds
+warnings, which "Don't impact the standing of your Google Play Developer account. However, your app
+will be removed after the number of days found in the initial warning email." On fixing:
+
+- The fix goes to "all release types in addition to your production release (for example, the open,
+  closed, and internal test track releases)", and the non-compliant bundles are deactivated: "If you
+  fail to deactivate the non-compliant app bundle(s), your attempt to resubmit your app will fail, and
+  live versions of your app bundle(s) may be removed from Google Play."
+- "You may submit one appeal per app removal, suspension, or other enforcement action."
+
+**Publish your app**, answer/9859751, on the statuses a rejection leaves:
+
+- "Update rejected": "One or more of the changes in your update are not compliant with the Google
+  Play policy or the Developer Distribution Agreement. You can fix the issue and resubmit, or you can
+  submit an appeal."
+- "App rejected only applies to apps in Draft that you’re attempting to publish for the first time."
+  An app in Draft "has no presence on Google Play because either you haven’t published it yet or it
+  was rejected during the review process."
+
+After a rejection, changes are not sent for review again by themselves: "You must go to the
+Publishing overview page and click Send for review" (answer/9859654). **Check your app’s policy
+status**, answer/9842754: "Your policy status shows any active enforcement against your app, such as
+rejection, removal, or suspension from Google Play."
+
+**What that settles, and what it leaves open:**
+
+- **A rejection is not a strike.** Only a suspension counts as one, and a rejection leaves the
+  version already published, its installs and its ratings as they were.
+- **Rejections are not free either.** "Repeated app rejections" are a named ground for a suspension.
+  How many count as repeated, and over what time, is not said on any page read: unconfirmed.
+- **Whether a rejection that was fixed leaves a lasting mark is unconfirmed.** Play says a rejection
+  does not affect standing, and the policy status page shows only "active enforcement". But reviews
+  weigh the "past history of policy violations", and no page says whether a fixed rejection stays in
+  that history.
+
+### What a new personal account adds
+
+**App testing requirements for new personal developer accounts**, answer/14151465:
+
+- "Developers with personal accounts created after November 13, 2023, must run a closed test for
+  their app with a minimum of 12 testers who have been opted in continuously for at least 14 days."
+  Production stays disabled until the account then applies for production access, whose review
+  "usually takes seven days or less". The number was 20 when announced and has been 12 since an
+  update dated "December 11, 2024" (android-developers.googleblog.com/2023/11/
+  ensuring-high-quality-apps-on-google-play.html, posted 2023-11-09).
+- Under "Ensure policy compliance": "Google evaluates production apps for policy adherence, but
+  review is not a troubleshooting step. Submitting non-compliant apps expecting reviewers to identify
+  issues leads to rejections, review delays, and lengthier appeal processes."
+
+**Review takes longer for some accounts.** "For certain developer accounts, we’ll take more time to
+thoroughly review your app to help better protect users. This may result in review times of up to
+seven days or longer in exceptional cases" (answer/9859751). Managed publishing is suggested "for
+apps that are subject to extended review times, such as apps submitted by new developer accounts"
+(answer/9859654). The 2023 post: "it may take us longer to review a small portion of apps, such as
+apps designed for children or that request certain device permissions."
+
+**Identity verification comes before any of it.** "All new developer accounts are required to
+complete these additional verifications before they can publish apps on Google Play"
+(answer/14177239, its row for July 12, 2023). A personal account gives an "Official government
+identity document" (answer/10841920). No page read ties a rejection to verification.
+
+**Not said anywhere read: what a rejection does to the 14 days.** A rejected update leaves the
+earlier closed-test version in place, so testers would have something to stay opted in to. A
+rejected first release leaves the app in Draft, with no test to join, so the 14 days could not begin
+until a release is approved. Both are inferred from the statuses above: unconfirmed.
+
+### Whether a test track shows a refusal before production
+
+**An internal test is not a reliable probe.**
+
+- "Policy and security reviews: Internal tests might not be subject to standard Play policy or
+  security reviews." (**Set up an open, closed, or internal test**, answer/9845334)
+- "App updates on internal test tracks are not subject to reviews but may be subject to retroactive
+  reviews after going live on the Play store." Two exceptions: "If your app's first release roll-out
+  is on an Internal test track, the submission must be reviewed before it can be published" (but
+  "This does not apply to internal test apps that are not fully configured"), and "If your previous
+  submission has been rejected, the next submission must be reviewed before it can be published."
+  (answer/9859654)
+- google.play/business/closed-testing/ (served from play.google.com/console/about/closed-testing/)
+  describes internal testing as "without the need to wait for app reviews".
+
+**A closed test is reviewed.** answer/14151465 says closed testing lets a developer "fix issues and
+ensure that your app complies with Google Play policy before launch". Managed publishing holds back
+"Full and staged roll-outs of your releases" until they are reviewed, and names internal test tracks
+as the tracks it does not cover (answer/9859654). That a closed-test release gets the same policy
+review as a production one is not said in so many words: unconfirmed.
+
+So the first release of a fully configured app is reviewed on whichever track it goes to. After
+that, a closed-test release is where a review would see each update, and for a new personal account
+a closed test comes before production anyway. An internal update with the permission may pass without
+review and be reviewed later. Whether a finding made then is a rejection or a removal is not said:
+unconfirmed.
+
+### What a refusal of this permission has looked like
+
+**First-hand reports found, both rejections with the live version untouched:**
+
+- **2018-03-14**, an update of a file-sync app (github.com/syncthing/syncthing-android/issues/1039;
+  forum.syncthing.net/t/latest-android-release-rejected-by-google-play/11384). The email, as the
+  maintainer posted it: "had to reject it for violating our device and network abuse policy. If you
+  submitted an update, the previous version of your app is still live on Google Play." Its steps
+  included "Remove android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS from your manifest", with
+  "Note: If you're submitting a peripheral companion app, please provide a summary of your use case to
+  our policy support team." It warned that "additional enforcement could occur if there are further
+  policy issues with your apps", and for a rejection thought to be in error said "please reach out to
+  our policy support team". The maintainer appealed, and wrote the same day: "It looks like Google
+  reverted their decision". A user confirmed later that day that the update installed from Play.
+- **2019-06-18**, an app that got the permission from a Cordova plugin
+  (github.com/katzer/cordova-plugin-background-mode/issues/455): "Your app was rejected from Google
+  Play because it violates our Device and Network Abuse policy.This does not affect your existing
+  app’s status on Google Play."
+
+The 2015 report under "What Play's policy says" above speaks of apps "banned" for the permission. It
+does not say whether that was a removal or a rejection; one of the reports it links has
+"removed_from_google_play" in its address.
+
+**From 2023 on, no first-hand report was found** of a review that rejected, removed or passed an app
+for this permission. Searched on 2026-12-09:
+
+- web search, in several phrasings, including the reviewer's sentence "Remove
+  android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS from your manifest";
+- Stack Overflow's search API, for posts since 2023-01-01;
+- not Reddit, whose search refused the automated request.
+
+What was found from 2026 is projects taking the permission out of their Play builds before any review,
+citing the policy, none reporting a review: github.com/dzulfikar08/joyofit/pull/10 (2026-10-19, a
+fitness band's companion), github.com/Krateos-BV/files-android/pull/44 (2026-11-01),
+github.com/GeiserX/CashPilot-android/pull/101 (2026-11-07). How today's review treats the permission,
+by rejection, removal or approval, is unconfirmed.
+
+**After a rejection, an appeal is the place to argue eligibility.** Play has no declaration for the
+permission, but a rejected update can be fixed and resubmitted "or you can submit an appeal"
+(answer/9859751), one per enforcement action. Whether the 2018 route for a peripheral companion app,
+a summary to the policy support team, still exists is unconfirmed.
 
 ## Not done
 
