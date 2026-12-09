@@ -72,6 +72,43 @@ seen on a sensor; the fake sensor of the instrumented tests does it (`FakeSensor
 What the files are seen to hold where a version's section below says less. These change no
 version's meaning.
 
+- **Only the last of a frame's `t_ns` is the sensor's own.** An `ecg` or `acc` frame comes from the
+  sensor with one timestamp, which the SDK gives to the frame's last sample. It works out the others
+  in `double` and rounds them to the nanosecond: spread evenly back to the timestamp of the last
+  frame of the stream it parsed before on that connection, or, for a stream's first frame on a
+  connection, back from this frame's own at the rate the stream was started with, its `settings`
+  event's `rate_hz` (`PmdTimeStampUtils.getTimeStamps` and `BlePMDClient.processPmdData` in SDK
+  9.0.0, read from its bytecode with `javap` on 2026-12-09; the header's `sdk` names the version).
+  So every stamp but a frame's last is stored as a multiple of 128 ns, the step of a `double` near
+  6 × 10^17. Polar's documentation (`TimeSystemExplained.md`, read 2026-12-09 for the observation
+  below) does not say which sample the sensor's timestamp belongs to; the SDK takes it for the last.
+  Spread from the frame before, the stamps are right only if no frame was lost between, and the H10
+  loses whole frames while connected, with no record of it. After k frames lost, the SDK spreads the
+  next one back over the hole, stamping sample j of its n, counted from 0, k × (n − 1 − j) sample
+  periods early: its first nearly the hole's length early, its last on time.
+  [The H10's ECG loses whole frames while connected](observations/the-h10s-ecg-loses-whole-frames-while-connected.md)
+  shows this, and how to find such a frame from the file alone.
+- **A frame's `wall_ms` and `mono_ns` are when the app was handed it, and up to app 0.8.0 may be
+  later than that.** From app 0.9.0, `ecg`, `acc` and `hr` frames are stamped as the SDK hands each
+  over, on a thread that does nothing else. Their time in the sensor, on the radio and in the SDK
+  before that is not measured, and has made frames arrive up to 29 s later than the quickest of the
+  minute before (the same observation). Up to 0.8.0 a frame was stamped only when the thread that
+  also writes and syncs the file took it, so one that arrived during a write or a sync is stamped
+  when that ended, as are those queued behind it. How long a write and a sync take on the test
+  phone, and so how late such a frame may be, is not yet measured. A header naming `0.7.0` or
+  earlier was stamped so, and one naming `0.9.0` or later on arrival; one naming `0.8.0` may be
+  either, as builds made while 0.9 was being built name the version before
+  (`app/src/test/resources/raw-reference/README.md`). Events the SDK reports have been stamped on
+  its thread as it reports them since app 0.1.0.
+- **Lines are in the order they were written, which is not always `mono_ns` order.** A stream's
+  frames are written in the order they arrived. Events the SDK reports are stamped first and written
+  in turn, so they can follow a line stamped after them: in two of the reference recordings made
+  with an H10, `feature_ready` events follow a `stream_started` stamped 0.5 to 1.4 ms after them
+  (read 2026-12-09). Up to app 0.8.0, frames were stamped as they were written, so frames of
+  different streams are in `mono_ns` order among themselves. From 0.9.0 each stream's frames wait in
+  a queue of their own, emptied in turn, so after a hold-up of the writing thread one stream's
+  frames can follow another's stamped after them, by up to that hold-up. A reader that needs one
+  order across streams sorts by `mono_ns`.
 - **A file's first `ble_power` gives Bluetooth's state as the segment started**, not a switch. Each
   segment registers for the SDK's callbacks, and the SDK answers with the current state: the
   second line of every reference recording made with an H10 and kept from its start is `ble_power`

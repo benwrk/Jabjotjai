@@ -92,30 +92,17 @@ found and which windows were on screen. Done when a failure on CI has said that 
 
 Done when 0.13 is released with each done.
 
-## Say what the stored times measure
+## Measure how long a write and a sync take on the test phone
 
-- ECG, accelerometer and heart-rate frames are stamped on the intake thread as the SDK's flow
-  hands them over, before any wait behind a write or a sync on the capture thread
-  (`PolarH10Link.stampedOnArrival`, `PolarH10LinkTest`). Before that stamp lies the SDK's own
-  path, from its Bluetooth callback through its buffer to the intake thread, whose length is not
-  measured. Files from earlier builds stamped frames when the capture thread took them, so their
-  `mono_ns` and `wall_ms` include any wait behind `fd.sync()` (traced 2026-11-28; the size of
-  the wait is not measured).
-- Each stream's frames wait in a buffer of their own and are written in turn, so after a wait on
-  the capture thread, lines of different streams can be out of `mono_ns` order by up to that wait.
-  The silence check counts from each frame's arrival, not its write, so such a wait does not
-  write a stream silent (decision `0028`). Nothing in `docs/raw-format.md` promises lines in time
-  order, and `CaptureTimeline` already allows for it.
-- In SDK 9.0.0 only the last sample of a frame carries the sensor's own time; the others are
-  computed from it in `double` and rounded, and on the first frame of a stream from the nominal
-  rate (`PmdTimeStampUtils.getTimeStamps`, read from the SDK's bytecode on 2026-11-28, not
-  checked again since).
+Up to app 0.8.0 a frame was stamped only when the capture thread took it, after any write or sync
+of the file under way, so how late such a frame may be stamped is how long a write and a sync take
+on the test phone, which is not measured (`docs/raw-format.md`, "Notes for a reader", which says
+what the stored times measure). The longest sync counts most: frames that arrived during it, and
+those queued behind it, were all stamped after it. Since 0.9.0 such a hold-up is also about how far
+lines of different streams can be out of `mono_ns` order.
 
-Done when how long a write and a sync take on the test phone has been measured, which bounds how
-late an earlier build's frames may be stamped, and `docs/raw-format.md` says, in its "Notes for a
-reader", which of `t_ns` is measured, that frames from builds before the intake thread may be
-stamped late, and that lines of different streams need not be in `mono_ns` order, leaving the 1.0
-section as written (`docs/rules/raw-format.md`).
+Done when the longest write and the longest sync seen, with the mean of each, the phone's
+operating system and the date, are in that note in place of "not yet measured".
 
 ## Find why an update sometimes leaves a recording stopped with the app not in front
 
