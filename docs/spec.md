@@ -1229,10 +1229,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     whether the tree it was built from had changes not committed; a build made outside a git checkout
     names no commit. Every time in the file stays UTC, the screens keep showing times in the device's
     current zone, and a change of zone during a segment is not recorded. A segment written by a build
-    made between two releases no longer passes for the earlier release's.
+    made between two releases no longer passes for the earlier release's. Seen in tests on the JVM and
+    on an API 37 emulator with the fake sensor; not yet on the test phone.
 74. **A dropout is written as a `dropout` record** (raw schema 3.0, decision `0079`), the screens' word,
     in place of the `gap` record and the `end` record's `open_gaps`, whose fields it keeps. Recordings
-    made before keep their files as they are and are read as before.
+    made before keep their files as they are and are read as before. Seen in tests on the JVM, against
+    the reference recordings of every schema, and on an API 37 emulator with the fake sensor.
 76. **Between beeps the beat beep plays a constant far below hearing rather than digital silence, and
     the slider lowers the tone itself** (decision `0106`), to try whether an output path taking the
     silence for nothing playing is what makes a beep lowered by the slider uneven (0.12 item 12). The

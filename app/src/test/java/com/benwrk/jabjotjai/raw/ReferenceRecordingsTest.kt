@@ -38,7 +38,7 @@ class ReferenceRecordingsTest {
 
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(8, recordings.size)
+        assertEquals(10, recordings.size)
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
@@ -181,6 +181,42 @@ class ReferenceRecordingsTest {
         val text = bluetoothOff.readText()
         assertEquals(3, Regex("\\{\"type\":\"gap\"").findAll(text).count())
         assertTrue("\"open_gaps\":[{" in text)
+    }
+
+    /** As [aSchema2RecordingsGapsArriveAsDropouts], for a 1.x file, which schema 2.0 renamed too. */
+    @Test
+    fun aSchema1RecordingsGapsArriveAsDropouts() {
+        val file = File(root, "1.2/20261128T121407Z-ea1f.jsonl")
+        val records = RawReader(file).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 115381415381057, toMonoNs = 115393401211574),
+                DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, 115381971088297, 115394307044073, 599622726645966372, 599622738806647040),
+                DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, 115381971246734, 115394757789698, 599622726585906960, 599622738818950272),
+            ),
+            records.filterIsInstance<DropoutRecord>(),
+        )
+        assertEquals("1.2", (records.first() as HeaderRecord).schema)
+        assertEquals(3, Regex("\\{\"type\":\"gap\"").findAll(file.readText()).count())
+    }
+
+    /**
+     * The recording of schema 3.0, made on an emulator with the fake sensor (see the README): its header
+     * names the zone and the build, and its dropouts are written by their 3.0 names.
+     */
+    @Test
+    fun theSchema3RecordingNamesItsZoneAndBuildAndItsDropouts() {
+        val file = File(root, "3.0/20261209T012900Z-4171.jsonl")
+        val records = RawReader(file).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        val header = records.first() as HeaderRecord
+        assertEquals("Asia/Bangkok", header.timeZone)
+        assertEquals(AppBuild(commit = "762c3d1637f107c70bdab1cbd62f291f97cb3336", uncommittedChanges = false), header.build)
+        val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+        assertEquals(streams, records.filterIsInstance<DropoutRecord>().map { it.stream }.toSet())
+        assertEquals(streams, (records.last() as EndRecord).openDropouts.map { it.stream }.toSet())
+        val text = file.readText()
+        assertEquals(3, Regex("\\{\"type\":\"dropout\"").findAll(text).count())
+        assertTrue("\"open_dropouts\":[{" in text)
     }
 
     @Test

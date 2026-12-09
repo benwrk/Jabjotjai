@@ -381,9 +381,11 @@ class SegmentIndexTest {
             assertEquals(file.name, counted.lostNs, drawn.sumOf { it.toNs - it.fromNs })
             dropouts += counted.count
         }
-        // Not a vacuous agreement: 2.1's two Bluetooth dropouts, and the waits of 1.0 and of 2.0's part of a run.
-        assertEquals(8, files.size)
-        assertEquals(4, dropouts)
+        // Not a vacuous agreement: the two Bluetooth dropouts of 2.1 and of 3.0, the one of 1.2's part of
+        // 20261128T121407Z-ea1f, and the waits of 1.0 and of the parts of 1.2 and 2.0, each cut from its
+        // header to lines minutes later.
+        assertEquals(10, files.size)
+        assertEquals(8, dropouts)
     }
 
     /** An earlier segment's dropouts are moved onto the clock it is read on, as its places are. */

@@ -63,7 +63,9 @@ included, in 14 minutes (decision `0060`). Done when the next tag's draft releas
 - **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
   frames on the emulator, so nothing else shows what R8's rewritten libraries do with real frames.
   Installing the release build over the debug one stops `adb run-as` working until the debug build
-  goes back on.
+  goes back on. Keep the recording, its identifiers replaced, among the reference recordings: the one
+  of schema 3.0 there was written on an emulator with the fake sensor, so none yet holds what a sensor
+  sent in 3.0 (`app/src/test/resources/raw-reference/README.md`).
 
 Done when 0.13 is released with each done.
 

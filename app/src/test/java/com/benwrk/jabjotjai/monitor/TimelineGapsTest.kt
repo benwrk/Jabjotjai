@@ -107,8 +107,10 @@ class TimelineGapsTest {
             starts[recording.id] = viewing.startNs
         }
         val counts = found.mapValues { it.value.size }
-        // 2.1: Bluetooth switched off twice, the second time until Stop, which ends that gap at the last line.
-        assertEquals("gaps in $found", 2, counts["20261130T160236Z-f075"])
+        // 2.1 and 3.0: Bluetooth switched off twice, the second time until Stop, which ends that gap at the
+        // last line.
+        val bluetoothOffTwice = listOf("20261130T160236Z-f075", "20261209T012900Z-4171")
+        for (id in bluetoothOffTwice) assertEquals("gaps in $found", 2, counts[id])
         val bluetoothOff = requireNotNull(found["20261130T160236Z-f075"])
         // The 1.2 pair's interruption.
         assertEquals("gaps in $found", 1, counts["20261127T131351Z-3af1"])
@@ -117,8 +119,14 @@ class TimelineGapsTest {
         // header to lines 63 minutes later, so it reads as a sensor that sent nothing for that long.
         val waitedFor = listOf("20261127T100423Z-3cf1", "20261128T151143Z-88c6")
         for (id in waitedFor) assertEquals("gaps in $found", starts[id], found[id]?.singleOrNull()?.fromNs)
+        // 1.2's part of 20261128T121407Z-ea1f is cut from its header to lines 9 minutes later, a wait as 2.0's
+        // part is, and then holds Bluetooth switched off, from heart rate's last frame to ECG's first after.
+        val cutThenOff = requireNotNull(found["20261128T121407Z-ea1f"])
+        assertEquals("gaps in $found", listOf(starts["20261128T121407Z-ea1f"], 115_381_415_381_057), cutThenOff.map { it.fromNs })
+        assertEquals("gaps in $found", 115_394_757_789_698, cutThenOff.last().toNs)
         // Every other reference recording holds no gap that the timeline marks.
-        assertEquals("gaps in $found", 0, counts.filterKeys { it != "20261130T160236Z-f075" && it != "20261127T131351Z-3af1" && it !in waitedFor }.values.sum())
+        val explained = bluetoothOffTwice + waitedFor + listOf("20261127T131351Z-3af1", "20261128T121407Z-ea1f")
+        assertEquals("gaps in $found", 0, counts.filterKeys { it !in explained }.values.sum())
         assertTrue(bluetoothOff.last().toNs > bluetoothOff.last().fromNs)
     }
 
