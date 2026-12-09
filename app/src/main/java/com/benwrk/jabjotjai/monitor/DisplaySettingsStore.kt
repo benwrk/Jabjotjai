@@ -86,8 +86,11 @@ object DisplaySettingsForm {
 
     /**
      * How many steps of a waveform's gain make a doubling on the ladders the traces' fixed steps are
-     * places on ([ScaleLadder.STEPS_PER_DOUBLING]). Not kept by 0.12 and earlier, whose ladders only
-     * doubled, so a step kept without it is a place on those (decision `0117`).
+     * places on ([ScaleLadder.STEPS_PER_DOUBLING]), as decision `0117` had it say. Written, never read:
+     * a build from before steps of about √2, installed over this one, keeps traces of its own without
+     * removing it, so it cannot say what they were kept by, and the traces say it themselves (see
+     * [decodeChartTraces]). It is still written for the builds made between that decision and `0127`,
+     * which read a step kept without it as a place on the ladders that only doubled.
      */
     private const val GAIN_STEPS_PER_DOUBLING = "gain_steps_per_doubling"
 
@@ -109,7 +112,8 @@ object DisplaySettingsForm {
      * it was put as. Anything missing or no longer valid falls back to its default. Where no traces
      * are kept, they are made from what 0.8 and earlier kept in their place (see [RowsKeptBy08]). A fixed
      * gain kept as a place on the ladders of 0.12 and earlier, which only doubled, is read as the step of
-     * today's at the same gain, so a gain kept as ×2 is still ×2.
+     * today's at the same gain, so a gain kept as ×2 is still ×2, even where such a build was installed
+     * over this one and kept it after this one had (see [decodeChartTraces]).
      */
     fun read(kept: Map<String, *>): DisplaySettings {
         val defaults = DisplaySettings()
@@ -117,7 +121,7 @@ object DisplaySettingsForm {
         return DisplaySettings(
             traces = when (val traces = kept[CHART_TRACES]) {
                 null -> tracesKeptBefore(kept)
-                else -> (traces as? String)?.let { decodeChartTraces(it, doublingSteps = kept[GAIN_STEPS_PER_DOUBLING] == null) } ?: defaults.traces
+                else -> (traces as? String)?.let(::decodeChartTraces) ?: defaults.traces
             },
             calibrationPulse = boolean(CALIBRATION_PULSE, defaults.calibrationPulse),
             beep = boolean(BEEP, defaults.beep),
@@ -139,7 +143,10 @@ object DisplaySettingsForm {
         )
     }
 
-    /** What [read] reads [settings] back from: each preference by name, as the type it is put as. */
+    /**
+     * What [read] reads [settings] back from: each preference by name, as the type it is put as, and
+     * [GAIN_STEPS_PER_DOUBLING], which only earlier builds read.
+     */
     fun write(settings: DisplaySettings): Map<String, Any> = mapOf(
         CALIBRATION_PULSE to settings.calibrationPulse,
         BEEP to settings.beep,

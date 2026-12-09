@@ -4,6 +4,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 /** What a trace of the chart shows: a waveform, or, if [trend], a value plotted over minutes. */
 enum class TraceSignal(val trend: Boolean = false) {
@@ -140,7 +142,8 @@ sealed interface TraceScale {
  *   for heart rate and RR, which do not use it, the same way as [speed]. A trace kept before there was
  *   this choice reads as following, the default, though its band was then fixed at zero: following is
  *   what keeps an accelerometer axis, which carries gravity, on its row, where zero left it far off
- *   (decision `0117`).
+ *   (decision `0117`). Kept, it also says that [scale]'s step is a place on today's ladders, so it is
+ *   written in every trace for as long as a step is kept by its place (see [BASELINE]).
  */
 @Serializable
 data class ChartTrace(
@@ -259,22 +262,33 @@ private val tracesJson = Json {
 fun encodeChartTraces(traces: List<ChartTrace>): String = tracesJson.encodeToString(ListSerializer(ChartTrace.serializer()), traces)
 
 /**
- * The traces [text] keeps, or null if it is not a list [encodeChartTraces] would write: not JSON of
- * traces, empty, holding a setting the cog menu cannot set, or more than [MAX_CHART_ROWS] rows. With
- * [doublingSteps], each fixed step is read as the place on the ladders of 0.12 and earlier, which only
- * doubled, and becomes the step of today's ladder at the same gain (see [stepOnDoublingLadder]).
+ * The name [ChartTrace.baseline] is kept under, which also says which ladder a trace's fixed step is a
+ * place on (decision `0127`). Every build with steps of about √2 writes it in every trace, since the
+ * defaults are written too, and no build before them knows it: 0.9 to 0.12 read traces with
+ * `ignoreUnknownKeys` as [tracesJson] does, passing it over, and keep them again from their own
+ * [ChartTrace], which has no field for it. So a trace kept with it was kept by a build with these
+ * ladders, and one kept without it by a build whose ladders only doubled, whatever else the settings hold.
  */
-fun decodeChartTraces(text: String, doublingSteps: Boolean = false): List<ChartTrace>? {
-    val read = try {
-        tracesJson.decodeFromString(ListSerializer(ChartTrace.serializer()), text)
+private const val BASELINE = "baseline"
+
+/**
+ * The traces [text] keeps, or null if it is not a list [encodeChartTraces] would write: not JSON of
+ * traces, empty, holding a setting the cog menu cannot set, or more than [MAX_CHART_ROWS] rows. A fixed
+ * step of a trace kept without a baseline is read as its place on the ladders of 0.12 and earlier, which
+ * only doubled, and becomes the step of today's ladder at the same gain (see [BASELINE] and
+ * [stepOnDoublingLadder]).
+ */
+fun decodeChartTraces(text: String): List<ChartTrace>? {
+    val traces = try {
+        tracesJson.parseToJsonElement(text).jsonArray.map { kept ->
+            val trace = tracesJson.decodeFromJsonElement(ChartTrace.serializer(), kept)
+            val step = trace.scale as? TraceScale.Step
+            if (step == null || BASELINE in kept.jsonObject) trace else trace.copy(scale = TraceScale.Step(stepOnDoublingLadder(step.index)))
+        }
     } catch (e: IllegalArgumentException) {
-        // kotlinx.serialization's SerializationException, which a malformed text or an unknown name throws, is one.
+        // kotlinx.serialization's SerializationException, which a malformed text or an unknown name throws,
+        // is one, as is what jsonArray throws for text that is not a list.
         return null
-    }
-    val traces = if (!doublingSteps) {
-        read
-    } else {
-        read.map { trace -> (trace.scale as? TraceScale.Step)?.let { trace.copy(scale = TraceScale.Step(stepOnDoublingLadder(it.index))) } ?: trace }
     }
     return traces.takeIf { it.isNotEmpty() && it.all(ChartTrace::isValid) && chartRows(it) <= MAX_CHART_ROWS }
 }

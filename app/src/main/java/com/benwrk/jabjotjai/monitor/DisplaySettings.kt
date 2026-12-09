@@ -42,8 +42,8 @@ class ScaleLadder(
         /**
          * How many steps of a ladder make a doubling: each step is about √2 times the one below it, so
          * every other step doubles (decision `0117`). The ladders of 0.12 and earlier only doubled, so
-         * their steps are every other one of these, and settings that kept a step by its place on those
-         * say so by not naming this (see [DisplaySettingsForm]).
+         * their steps are every other one of these, and a trace that kept a step by its place on those
+         * says so by having no baseline (see [decodeChartTraces], decision `0127`).
          */
         const val STEPS_PER_DOUBLING = 2
 

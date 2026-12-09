@@ -46,17 +46,41 @@ class ChartTracesTest {
     /**
      * A trace kept before there was a choice of baseline was drawn at a fixed gain with its band's
      * middle at zero, which left an accelerometer axis, carrying gravity, far off its row. It reads as
-     * following the trace, the default (decision `0117`).
+     * following the trace, the default (decision `0117`). Kept without a baseline, its step is a place on
+     * the ladder that only doubled, 20 mm/g at step 4, which is step 8 of today's (decision `0127`).
      */
     @Test
     fun aFixedGainKeptBeforeThereWasAChoiceOfBaselineFollowsTheTrace() {
         val keptBy012 = """[{"signal":"ACC_Z","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":4}}]"""
         val read = decodeChartTraces(keptBy012)
-        assertEquals(listOf(ChartTrace(TraceSignal.ACC_Z, scale = TraceScale.Step(4), baseline = Baseline.FOLLOWS)), read)
+        assertEquals(listOf(ChartTrace(TraceSignal.ACC_Z, scale = TraceScale.Step(8), baseline = Baseline.FOLLOWS)), read)
         assertEquals(true, read?.single()?.bandFollowsTrace)
         // Set at zero, it does not; an automatic gain always does.
         assertEquals(false, ChartTrace(ECG, scale = TraceScale.Step(4), baseline = Baseline.ZERO).bandFollowsTrace)
         assertEquals(true, ChartTrace(ECG, baseline = Baseline.ZERO).bandFollowsTrace)
+    }
+
+    /**
+     * Which ladder a fixed step is a place on is said by the trace it is kept in, which an earlier build
+     * keeping traces of its own replaces whole: one kept with a baseline, as every build with steps of
+     * about √2 keeps it, is on those; one kept without, as 0.12 and earlier keep it, is on the ladder that
+     * only doubled, and is read at twice its place (decision `0127`).
+     */
+    @Test
+    fun aStepIsAPlaceOnTheLadderThatOnlyDoubledWhenItsTraceWasKeptWithoutABaseline() {
+        // A trace of the signal kept at the step, then more of what it was kept with.
+        fun trace(signal: String, index: Int, more: String = "") = """{"signal":"$signal","scale":{"type":"step","index":$index}$more}"""
+        fun scales(vararg traces: String) = decodeChartTraces(traces.joinToString(",", "[", "]"))?.map { it.scale }
+        val follows = ",\"baseline\":\"FOLLOWS\""
+
+        assertEquals(listOf(TraceScale.Step(3), TraceScale.Step(6)), scales(trace("ECG", 3, follows), trace("ECG", 3)))
+        // Set at zero, the same; and an automatic gain has no place to read.
+        assertEquals(listOf(TraceScale.Step(3)), scales(trace("ECG", 3, ",\"baseline\":\"ZERO\"")))
+        assertEquals(listOf(TraceScale.Auto), scales("""{"signal":"ECG","scale":{"type":"auto"}}"""))
+        // The first and the last step of each ladder, the ECG's and the accelerometer's, as each kind of build keeps it.
+        assertEquals(listOf(TraceScale.Step(0), TraceScale.Step(0)), scales(trace("ACC", 0, follows), trace("ACC", 0)))
+        assertEquals(listOf(TraceScale.Step(8), TraceScale.Step(8)), scales(trace("ECG", 8, follows), trace("ECG", 4)))
+        assertEquals(listOf(TraceScale.Step(10), TraceScale.Step(10)), scales(trace("ACC_X", 10, follows), trace("ACC_X", 5)))
     }
 
     @Test
@@ -72,14 +96,20 @@ class ChartTracesTest {
         assertNull(decodeChartTraces(""))
         assertNull(decodeChartTraces("ECG@MM_25"))
         assertNull(decodeChartTraces("[]"))
+        // JSON, but not a list, and a list of something other than traces.
+        assertNull(decodeChartTraces("""{"signal":"ECG"}"""))
+        assertNull(decodeChartTraces("[7]"))
         assertNull(decodeChartTraces("""[{"signal":"PPG"}]"""))
         assertNull(decodeChartTraces("""[{"rows":1}]"""))
         assertNull(decodeChartTraces("""[{"signal":"ECG","rows":0}]"""))
         assertNull(decodeChartTraces("""[{"signal":"ECG","rows":6}]"""))
         assertNull(decodeChartTraces("""[{"signal":"ECG","height":5}]"""))
-        // A step beyond its signal's ladder, and a step on heart rate, which has none.
-        assertNull(decodeChartTraces("""[{"signal":"ECG","scale":{"type":"step","index":9}}]"""))
-        assertNull(decodeChartTraces("""[{"signal":"HR","scale":{"type":"step","index":0}}]"""))
+        // A step beyond its signal's ladder, today's or one that only doubled, and a step on heart rate, which has none.
+        assertNull(decodeChartTraces("""[{"signal":"ECG","scale":{"type":"step","index":9},"baseline":"FOLLOWS"}]"""))
+        assertNull(decodeChartTraces("""[{"signal":"ECG","scale":{"type":"step","index":5}}]"""))
+        assertNull(decodeChartTraces("""[{"signal":"ACC_Y","scale":{"type":"step","index":11},"baseline":"FOLLOWS"}]"""))
+        assertNull(decodeChartTraces("""[{"signal":"ACC_Y","scale":{"type":"step","index":6}}]"""))
+        assertNull(decodeChartTraces("""[{"signal":"HR","scale":{"type":"step","index":0},"baseline":"FOLLOWS"}]"""))
     }
 
     @Test

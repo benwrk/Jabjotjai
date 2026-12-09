@@ -1316,8 +1316,10 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     the accelerometer 1.25, 1.8, 2.5, 3.5, 5, 7.1, 10, 14, 20, 28 and 40 mm/g, for automatic gain and
     the cog menu's fixed gain alike. In a short row, as on a phone held sideways with four rows, a
     trace one step too big for it now drops to about 70 % rather than half, so it seldom fills under
-    half its row. A fixed gain kept by an earlier version keeps its gain. Seen in tests on the JVM, and
-    on an API 37 emulator held sideways with four rows, with the fake sensor; not yet on the test phone.
+    half its row. A fixed gain kept by an earlier version keeps its gain, even one kept by an earlier
+    version installed over this one with its data kept, once this one is installed again (decision
+    `0127`). Seen in tests on the JVM, and on an API 37 emulator held sideways with four rows, with the
+    fake sensor; not yet on the test phone.
 85. **A fixed gain's band follows the trace, unless its baseline is set at zero** (decision `0117`),
     in place of a fixed gain's band always having its middle at zero. Beside a waveform's fixed gain,
     the cog menu sets its baseline: Follows trace, the default, moves the band as an automatic gain

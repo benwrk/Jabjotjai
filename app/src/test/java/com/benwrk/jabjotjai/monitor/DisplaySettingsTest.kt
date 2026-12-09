@@ -178,7 +178,9 @@ class DisplaySettingsTest {
      * Traces as 0.12 kept them: a fixed step was its place on ladders that only doubled, here ECG at
      * ×2, step 3 of 2.5 to 40 mm/mV, and the Z axis at 40 mm/g, step 5 of 1.25 to 40, with nothing to
      * say which ladder. With steps of about √2 between those, each is the same gain at twice its place
-     * (decision `0117`), and a step kept since says it is a place on these.
+     * (decision `0117`), and a trace kept since says it is a place on these by its baseline (decision
+     * `0127`). How many steps make a doubling is still written, for the builds between the two decisions,
+     * which read it.
      */
     @Test
     fun aGainKeptOnTheLaddersThatOnlyDoubledIsTheSameGainOnTheFinerOnes() {
@@ -198,6 +200,45 @@ class DisplaySettingsTest {
         assertEquals(2, keptAgain["gain_steps_per_doubling"])
         assertEquals(read, DisplaySettingsForm.read(keptAgain).traces)
     }
+
+    /**
+     * A build of 0.12 or earlier installed over this one with its data kept, as `adb install -r -d` allows
+     * a debuggable build, keeps traces of its own without a baseline, and leaves
+     * `gain_steps_per_doubling` in place, since it saves only the settings it knows. Its steps are places
+     * on the ladders that only doubled whatever that says, so with this build installed again each gain
+     * is the one the earlier build drew, however many times the two are swapped (decision `0127`).
+     */
+    @Test
+    fun aGainKeptByAnEarlierBuildInstalledOverThisOneIsTheGainThatBuildDrew() {
+        // Kept by this build: ECG at ×1.4, a step between two doublings, and the Z axis at 3.5 mm/g.
+        val traces = listOf(ChartTrace(TraceSignal.ECG, scale = TraceScale.Step(5)), ChartTrace(TraceSignal.ACC_Z, scale = TraceScale.Step(3)))
+        val keptByThis = DisplaySettingsForm.write(DisplaySettings(traces = traces))
+        assertEquals(2, keptByThis["gain_steps_per_doubling"])
+        // An earlier build installed over it and changing nothing keeps nothing, so every gain stays.
+        assertEquals(listOf(14f, 3.5f), fixedGains(DisplaySettingsForm.read(keptByThis)))
+
+        // It sets ECG to ×4, step 4 of its five, and the Z axis to 2.5 mm/g, step 1 of its six.
+        val read = DisplaySettingsForm.read(keptByThis + ("chart_traces" to tracesKeptBy012(ecgStep = 4, accStep = 1)))
+        assertEquals(listOf(TraceScale.Step(8), TraceScale.Step(2)), read.traces.map { it.scale })
+        assertEquals(listOf(40f, 2.5f), fixedGains(read))
+
+        // This build keeps them again, and reads them back the same.
+        val keptAgain = DisplaySettingsForm.write(read)
+        assertEquals(read, DisplaySettingsForm.read(keptAgain))
+        // The earlier build is installed over it again and sets ECG to ×0.5, step 1, and the Z axis to 40 mm/g, step 5.
+        val readAgain = DisplaySettingsForm.read(keptAgain + ("chart_traces" to tracesKeptBy012(ecgStep = 1, accStep = 5)))
+        assertEquals(listOf(TraceScale.Step(2), TraceScale.Step(10)), readAgain.traces.map { it.scale })
+        assertEquals(listOf(5f, 40f), fixedGains(readAgain))
+    }
+
+    /** ECG and the Z axis as 0.12 keeps them, each at a fixed step of its ladder that only doubled. */
+    private fun tracesKeptBy012(ecgStep: Int, accStep: Int): String =
+        """[{"signal":"ECG","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":$ecgStep}},""" +
+            """{"signal":"ACC_Z","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":$accStep}}]"""
+
+    /** Each trace's fixed gain, in mm per mV or per g. */
+    private fun fixedGains(settings: DisplaySettings): List<Float> =
+        settings.traces.map { checkNotNull(it.signal.ladder).mmPerUnit((it.scale as TraceScale.Step).index) }
 
     /**
      * Muting and unmuting, from the monitor's speaker or the notification (decision `0097`), keep the
