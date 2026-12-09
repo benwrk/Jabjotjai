@@ -55,9 +55,10 @@ class CaptureOffTheMainThreadTest {
     @After
     fun stopAnyRecording() {
         sensor.disconnectMs = 0L
-        (Capture.state.value as? CaptureState.Running)?.let { running ->
+        // The recording is published as no longer running only once its ending is done. Its end record is not
+        // awaited: a recording stopped before anything was recorded in it goes to the bin with its file.
+        if (Capture.state.value is CaptureState.Running) {
             Capture.stop(context)
-            await("the end record") { records(running.file).lastOrNull() as? EndRecord }
             await("the service to finish") { Capture.state.value.takeIf { it !is CaptureState.Running } }
         }
         // A segment the service did not end by Stop stays remembered, and said, for recovery to offer:
