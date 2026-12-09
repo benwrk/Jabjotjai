@@ -24,13 +24,15 @@ class MonitorModelTest {
     @Test
     fun keepsOnlyTheLastStretchOfEachWaveformBySensorTime() {
         val model = MonitorModel(keepNs = 100)
+        // The second frame's samples are as far apart as the first's, so it follows no hole and is kept as
+        // stamped; samples twice as far apart would be placed again, as after frames lost (decision `0126`).
         model.feed(
             EcgRecord(0, 1_000, listOf(10, 20, 30), listOf(1, 2, 3)),
-            EcgRecord(0, 2_000, listOf(100, 125), listOf(4, 5)),
+            EcgRecord(0, 2_000, listOf(115, 125), listOf(4, 5)),
         )
         val ecg = model.snapshot().ecg
         // 125 - 100 = 25, so 10 and 20 are older than the window; 30 and later stay.
-        assertArrayEquals(longArrayOf(30, 100, 125), ecg.tNs)
+        assertArrayEquals(longArrayOf(30, 115, 125), ecg.tNs)
         assertArrayEquals(intArrayOf(3, 4, 5), ecg.values)
         // The first frame came through with the least delay, 970, so the newest sample is placed as if
         // it had too (see ArrivalDelay); the timing used to be the newest frame's own arrival.

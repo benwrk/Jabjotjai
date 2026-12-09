@@ -221,7 +221,7 @@ class PlaybackTest {
                 assertTrue("${file.name}: the last $missedMs ms of $name are past the cursor at the end", cursorNs >= trace.tNs.last())
             }
         }
-        // Nine of the recordings hold ECG and motion; the earliest holds neither.
-        assertEquals(18, checked)
+        // Ten of the recordings hold ECG and motion; the earliest holds neither.
+        assertEquals(20, checked)
     }
 }

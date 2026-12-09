@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.frameStampsOf
 
 /**
  * Maps one segment's raw file as its lines are read in order from its first: where in the file each
@@ -48,7 +49,11 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     /**
      * Notes [line], [decoded] being what it decodes to, or null for a line passed over undecoded. A
      * waveform frame passed over still counts towards the dropouts, as the stream it is of has
-     * delivered (see [com.benwrk.jabjotjai.recordings.DropoutTracker]).
+     * delivered, and by the hole before it, if it follows one, told from its text's first and last
+     * sensor timestamps (see [com.benwrk.jabjotjai.recordings.DropoutTracker]). So does a waveform
+     * frame that does not decode, as storage could leave one damaged, by what its text tells: a reader
+     * that passes frames over undecoded cannot tell it from one that decodes, so every reader takes it
+     * alike ([MonitorModel.accept] too).
      */
     fun accept(line: RawReader.Line, decoded: RawLine?) {
         val record = (decoded as? RawLine.Record)?.record
@@ -58,7 +63,8 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
         if (endNs.let { it == null || time > it }) endNs = time
         val changed = when {
             record != null -> captureState.accept(record)
-            decoded == null -> streamOf(line.type)?.let { captureState.frame(it, receivedNs) } ?: false
+            decoded == null -> streamOf(line.type)?.let { captureState.frame(it, receivedNs, frameStampsOf(line.text)) } ?: false
+            decoded is RawLine.Malformed -> waveformOf(line.type)?.let { captureState.frame(it, receivedNs, frameStampsOf(line.text)) } ?: false
             else -> false
         }
         if (changed) timeline.addState(time, captureState.state.shiftedBy(shiftNs))
@@ -73,15 +79,20 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
     /**
      * This state with the segment's start moved by [ns], as a reader starting from it reads the
      * segment's lines moved onto the clock it plays them on ([shiftedBy]), and waits for a first frame
-     * from there.
+     * from there; and with the run of holes counted last placed on that clock too.
      */
-    private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt =
-        if (ns == 0L) this else copy(dropouts = dropouts.copy(startNs = dropouts.startNs?.plus(ns)))
-
-    private fun streamOf(type: RecordType?): String? = when (type) {
-        RecordType.ECG -> RawStreams.ECG
-        RecordType.ACC -> RawStreams.ACC
-        RecordType.HR -> RawStreams.HR
-        else -> null
+    private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt {
+        if (ns == 0L) return this
+        val holes = dropouts.holes?.let { it.copy(offsetNs = it.offsetNs + ns, foundNs = it.foundNs + ns) }
+        return copy(dropouts = dropouts.copy(startNs = dropouts.startNs?.plus(ns), holes = holes))
     }
+
+    private fun streamOf(type: RecordType?): String? = if (type == RecordType.HR) RawStreams.HR else waveformOf(type)
+}
+
+/** The waveform stream a line of [type] is a frame of, or null for any other. */
+internal fun waveformOf(type: RecordType?): String? = when (type) {
+    RecordType.ECG -> RawStreams.ECG
+    RecordType.ACC -> RawStreams.ACC
+    else -> null
 }

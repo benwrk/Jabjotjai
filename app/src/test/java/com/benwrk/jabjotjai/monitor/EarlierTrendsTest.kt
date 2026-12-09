@@ -427,9 +427,11 @@ class EarlierTrendsTest {
         val told = mutableListOf<Pair<String, Long>>()
         var segments = 0
         var heartRates = 0
-        for (schema in reference.listFiles { file -> file.isDirectory }.orEmpty().sorted()) {
-            val copy = File(folder.root, schema.name).apply { mkdirs() }
-            schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
+        // Each folder holding recordings, `lost-frames/1.2` among them, copied to the same place under the copy.
+        val folders = reference.walk().filter { it.isDirectory && it.listFiles().orEmpty().any(File::isFile) }.sorted()
+        for (schema in folders) {
+            val copy = File(folder.root, schema.relativeTo(reference).path).apply { mkdirs() }
+            schema.listFiles().orEmpty().filter(File::isFile).forEach { it.copyTo(File(copy, it.name)) }
             for (recording in RecordingIndex.read(copy).recordings) {
                 val model = MonitorModel()
                 val read = readRecordingTrends(model, recording, onMalformed = { file, offset -> told += file.name to offset })
@@ -445,9 +447,9 @@ class EarlierTrendsTest {
             }
         }
         assertEquals(emptyList<Pair<String, Long>>(), told)
-        // Every segment was read, 1.2's part of 20261128T121407Z-ea1f and the 3.0 recording among them, and with
-        // heart rates in it, so a reader that read nothing cannot pass.
-        assertEquals(10, segments)
+        // Every segment was read, both parts of 20261128T121407Z-ea1f and the 3.0 recording among them, and
+        // with heart rates in it, so a reader that read nothing cannot pass.
+        assertEquals(11, segments)
         assertTrue("$heartRates heart rates read", heartRates > 100)
     }
 

@@ -38,7 +38,7 @@ class ReferenceRecordingsTest {
 
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(10, recordings.size)
+        assertEquals(11, recordings.size)
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
@@ -74,9 +74,13 @@ class ReferenceRecordingsTest {
         }
     }
 
-    /** Readers pass over lines by what [RecordType] and [monoNsOf] tell from their text, in every schema. */
+    /**
+     * Readers pass over lines by what [RecordType], [monoNsOf] and [frameStampsOf] tell from their text,
+     * in every schema.
+     */
     @Test
-    fun everyLineOfEveryRecordingIsToldItsTypeAndTimeWithoutDecoding() {
+    fun everyLineOfEveryRecordingIsToldItsTypeTimeAndStampsWithoutDecoding() {
+        var frames = 0
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
@@ -92,9 +96,17 @@ class ReferenceRecordingsTest {
                     is EndRecord -> RecordType.END
                 }
                 val monoNs = if (record is HeaderRecord) record.start.monoNs else record.receivedAt()?.monoNs
-                assertEquals("${file.name} line ${index + 1}", type to monoNs, RecordType.of(line) to monoNsOf(line))
+                val stamps = when (record) {
+                    is EcgRecord -> FrameStamps.of(record.tNs)
+                    is AccRecord -> FrameStamps.of(record.tNs)
+                    else -> null
+                }
+                if (stamps != null) frames++
+                assertEquals("${file.name} line ${index + 1}", Triple(type, monoNs, stamps), Triple(RecordType.of(line), monoNsOf(line), frameStampsOf(line)))
             }
         }
+        // Not none: thousands of frames, so a reader that told none would fail.
+        assertTrue("$frames frames", frames > 1_000)
     }
 
     @Test
@@ -237,6 +249,39 @@ class ReferenceRecordingsTest {
     }
 
     /**
+     * The part in which ECG lost one frame and the accelerometer 11 while connected (see the README),
+     * read as the monitor reads it (decision `0126`): each hole is a gap, from the last sample before it,
+     * and the frame after it is drawn as its samples were taken, a period apart up to its own timestamp,
+     * where they were drawn spread back over the hole two periods apart with no gap, and the holes are one
+     * dropout, beside the wait for the sensor the part starts with.
+     */
+    @Test
+    fun framesLostWhileConnectedAreShownAsAGapAndTheFrameAfterThemAsTaken() {
+        val file = File(root, "lost-frames/1.2/20261128T121407Z-ea1f.jsonl")
+        val lines = file.readLines()
+        val decode = RawDecoders.forHeaderLine(lines.first(), file)
+        val model = MonitorModel(keepNs = 60_000_000_000L)
+        lines.forEach { model.accept(decode(it)) }
+        val shown = model.snapshot()
+
+        assertEquals(2, shown.dropouts)
+        val ecg = shown.ecg.tNs
+        val steps = ecg.toList().zipWithNext { a, b -> b - a }
+        val period = 1e9 / 130
+        // One step is the hole, its gap's, and every other one ECG's period, the frame after the hole's too.
+        val hole = steps.indexOfFirst { it > 2 * period }
+        assertTrue("no hole in ${steps.size} steps", hole >= 0)
+        // The gap starts where the SDK spread the frame back to, the last sample before it to within the
+        // 128 ns a `double` rounds the SDK's stamps to, and ends at the frame's first sample as taken.
+        val gap = shown.ecgGaps.single()
+        assertEquals(ecg[hole].toDouble(), gap.fromTNs.toDouble(), 256.0)
+        assertEquals(ecg[hole + 1], gap.toTNs)
+        assertEquals(74 * period, steps[hole].toDouble(), 74 * period * 0.001)
+        steps.filterIndexed { i, _ -> i != hole }.forEach { assertEquals(period, it.toDouble(), period * 0.002) }
+        assertEquals(2, shown.accGaps.size)
+    }
+
+    /**
      * Whether the device's Bluetooth is off is read from the file, line by line as the running segment
      * is read, so Main's card, the monitor and the notification say so while it is (decision `0061`),
      * even after frames were received, as here, where nothing more can be until it is on again.
@@ -282,12 +327,19 @@ class ReferenceRecordingsTest {
         assertEquals(0, read.unreadable)
         val segment = read.read.single()
         val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
-        // Bluetooth was off at Stop, which the file's last ble_power says.
+        // Bluetooth was off at Stop, which the file's last ble_power says. ECG's and motion's periods are
+        // learned from their first frames, stamped at 130 and 200 Hz, by which holes are told (decision `0126`).
         assertEquals(
             CaptureStateAt(
                 RawEvents.DISCONNECTED,
                 batteryPercentage = 100,
-                dropouts = DropoutState(count = 2, delivered = streams, out = streams, startNs = recording.segments.single().header.start.monoNs),
+                dropouts = DropoutState(
+                    count = 2,
+                    delivered = streams,
+                    out = streams,
+                    startNs = recording.segments.single().header.start.monoNs,
+                    periodsNs = mapOf(RawStreams.ECG to 7_692_307L, RawStreams.ACC to 5_000_002L),
+                ),
                 bluetoothOff = true,
             ),
             segment.timeline.stateAt(segment.endNs),

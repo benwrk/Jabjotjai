@@ -120,6 +120,8 @@ class SegmentIndexTest {
         }
         // A frame whose lists differ in length, which only the running segment's reader decodes; a
         // heart rate that does not decode; and a record of a newer minor: all three placed by their text.
+        // The frame, its stamps two periods apart, is ECG's first of two samples, so the period is learned
+        // from it, by its text, whichever path reads it (decision `0126`).
         lines += "{\"type\":\"ecg\",\"wall_ms\":0,\"mono_ns\":${111 * s},\"t_ns\":[1,2],\"uV\":[3]}"
         lines += "{\"type\":\"hr\",\"wall_ms\":0,\"mono_ns\":${112 * s},\"bpm\":\"fast\"}"
         lines += "{\"type\":\"annotation\",\"wall_ms\":0,\"mono_ns\":${113 * s},\"text\":\"x\"}"
@@ -141,7 +143,11 @@ class SegmentIndexTest {
         val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
         val during = DropoutState(count = 1, delivered = streams, out = streams, startNs = header.start.monoNs)
         assertEquals(CaptureStateAt(RawEvents.DISCONNECTED, batteryPercentage = 80, dropouts = during), finished.timeline.stateAt(105 * s))
-        assertEquals(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, dropouts = during.copy(out = emptySet())), finished.timeline.stateAt(115 * s))
+        // ECG's period by then learned from the frame at 111 s, its first of two samples.
+        assertEquals(
+            CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 75, dropouts = during.copy(out = emptySet(), periodsNs = mapOf(RawStreams.ECG to 1L))),
+            finished.timeline.stateAt(115 * s),
+        )
     }
 
     /**
@@ -382,10 +388,38 @@ class SegmentIndexTest {
             dropouts += counted.count
         }
         // Not a vacuous agreement: the two Bluetooth dropouts of 2.1 and of 3.0, the one of 1.2's part of
-        // 20261128T121407Z-ea1f, and the waits of 1.0 and of the parts of 1.2 and 2.0, each cut from its
-        // header to lines minutes later.
-        assertEquals(10, files.size)
-        assertEquals(8, dropouts)
+        // 20261128T121407Z-ea1f, the run of frames lost while connected in its other part (decision
+        // `0126`), and the waits of 1.0 and of the three parts, each cut from its header to lines minutes
+        // later.
+        assertEquals(11, files.size)
+        assertEquals(10, dropouts)
+    }
+
+    /**
+     * Rewound to any place in the part of a real recording where frames were lost while connected, the
+     * past reader counts on from the state noted just before that place and counts what reading the
+     * whole file counts (decision `0126`): the hole is told from its frame by the stream's period in that
+     * state, and a hole joins the run counted before it.
+     */
+    @Test
+    fun aReaderRewoundAnywhereInAPartWithLostFramesCountsTheirRunOnce() {
+        val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
+        val file = File(folder.root, "20261128T121407Z-ea1f.jsonl")
+        File(reference, "lost-frames/1.2/${file.name}").copyTo(file)
+        val whole = MonitorModel()
+        runBlocking { earlierLines(file, 0, shiftNs = 0).toList() }.forEach(whole::accept)
+        assertEquals(2, whole.snapshot().dropouts)
+        // The part has no `end` record, so it is mapped as far as it goes, every line decoded, as the
+        // running segment's reader maps it, and with its frames passed over undecoded as any other's.
+        for ((path, timeline) in listOf("decoded" to mappedSoFar(file).timeline, "finished" to mappedAsFinished().timeline)) {
+            val marks = lineTimes(file).mapNotNull { timeline.markAtOrBefore(it) }.distinct()
+            assertTrue("$path: ${marks.size} places", marks.size >= 5)
+            for (mark in marks) {
+                val model = MonitorModel().apply { startFrom(timeline.stateAt(mark.monoNs - 1)) }
+                runBlocking { earlierLines(file, mark.offset, shiftNs = 0).toList() }.forEach(model::accept)
+                assertEquals("$path, from $mark", 2, model.snapshot().dropouts)
+            }
+        }
     }
 
     /** An earlier segment's dropouts are moved onto the clock it is read on, as its places are. */

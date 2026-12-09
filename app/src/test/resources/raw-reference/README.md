@@ -25,6 +25,7 @@ starting with its header (decision `0035`).
 | `1.2/20261127T131715Z-5794.jsonl`       | 1.2    | 0.3 * | The segment that resumed it, its header `continues` naming `3af1`; stopped by an update in turn     |
 | `1.2/20261127T152036Z-31fd.jsonl`       | 1.2    | 0.3.0 | A segment force-stopped, note `USER_REQUESTED`; it continues a segment not kept here                |
 | `1.2/20261128T121407Z-ea1f.jsonl`       | 1.2    | 0.8 * | A part: Bluetooth off for 6 s, ECG and motion failing first, a `gap` per stream                     |
+| `lost-frames/1.2/20261128T121407Z-ea1f.jsonl` | 1.2 | 0.8 * | Another part of it: ECG lost one frame and motion 11 while connected, nothing marking it   |
 | `2.0/20261128T140100Z-abc8.jsonl`       | 2.0    | 0.8 * | A segment an update stopped: no `end` record, and a 2.0 ending note, naming its `segment`           |
 | `2.0/20261128T151143Z-88c6.jsonl`       | 2.0    | 0.8 * | A part of a run: 40 s in which the sensor missed 5 beats, each an RR interval twice its neighbours  |
 | `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`       |
@@ -44,6 +45,14 @@ test phone's Bluetooth switched off for 6 s, kept as a 1.x file holding `gap` re
 reads as dropouts. As in it, ECG and motion failed before the disconnection was reported. The first
 line after its header is from 9 minutes after it, which a reader takes for a wait for the sensor, as
 with 2.0's part of a run.
+
+The part of the same recording in `lost-frames/1.2/` is its header and lines 11,170 to 11,272, about
+28 November 19:36:43 to 19:36:48 in Bangkok, in which, with the sensor connected throughout, the
+accelerometer lost 10 frames and then 1 and ECG lost 1, the frames after them on its lines 46, 60
+and 48 stamped by the SDK across the holes (decision `0126`;
+`docs/observations/the-h10s-ecg-loses-whole-frames-while-connected.md`). It is in a folder of its own
+since it has the other part's name, its segment's. Its first line after the header is from 22 minutes
+after it, a wait for the sensor to a reader.
 
 In 1.x the system id's event is `device_info`, not `sensor_info`.
 

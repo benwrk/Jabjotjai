@@ -1398,3 +1398,17 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     foreground. The template's bitmap icons, packaged but never drawn, are gone. Seen on an API 37
     emulator's Pixel Launcher in colour and themed, light and dark, cut as a circle, a square and a
     4-sided cookie; not yet on the test phone.
+98. **Frames the sensor lost while it stayed connected are a dropout** (decision `0126`), in place of
+    item 49's dropouts lost only to the connection or a stream failing. The ECG and accelerometer
+    streams sometimes lose whole frames while connected, with nothing in the file to say so; the app
+    finds each such hole from the frame after it, whose samples the SDK spread back over it. Holes in
+    either stream within 2 s of one another, or whose frames after them came within 2 s of each other,
+    count as one dropout, its time, from the first hole's start to the last one's end, in "not
+    recorded" (item 50) and drawn on the timeline. No dropout's time is counted twice where it meets
+    the one before. The monitor draws the frame after a hole as its samples were taken, contiguous up
+    to its own timestamp, and the hole as a break, where it drew that frame's samples stretched back
+    across the hole. Capture writes nothing new, so recordings already made count them too, each
+    counted again once. In the recordings kept, one dropout of 3.6 s on 28 November, one of 24.0 s on
+    1 December, and eight on 30 November, 198 s in all, where none was counted. Seen in tests on the
+    JVM, on a part of a real recording, and counted over every recording kept; not yet on the test
+    phone.

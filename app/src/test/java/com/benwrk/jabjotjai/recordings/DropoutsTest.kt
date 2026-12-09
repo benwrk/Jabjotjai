@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.capture.SegmentCapture
 import com.benwrk.jabjotjai.raw.DropoutRecord
+import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.RawCodec
@@ -12,6 +13,7 @@ import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RawWriter
 import com.benwrk.jabjotjai.raw.Samples
+import com.benwrk.jabjotjai.raw.SdkStamps
 import com.benwrk.jabjotjai.raw.Stamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,7 +89,16 @@ class DropoutsTest {
         assertEquals(setOf(RawStreams.ECG), after[257].out)
         assertEquals(setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR), after[259].out)
         assertEquals(setOf(RawStreams.ECG), after[289].out)
-        assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR), startNs = after[0].startNs), after[290])
+        // With the streams' periods as learned from their frames (decision `0126`), which this does not check.
+        assertEquals(
+            DropoutState(
+                count = 1,
+                delivered = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR),
+                startNs = after[0].startNs,
+                periodsNs = after[290].periodsNs,
+            ),
+            after[290],
+        )
         assertEquals(1, after[431].count)
         assertEquals(2, after[432].count)
         assertEquals(2, after.last().count)
@@ -202,8 +213,134 @@ class DropoutsTest {
         assertTrue(tracker.accept(event(3, RawEvents.STREAM_ERROR, RawStreams.ECG)))
         tracker.accept(hrAt(4))
         tracker.accept(DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2_000_000, toMonoNs = 9_000_000))
-        assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.HR, RawStreams.ECG)), tracker.state)
+        // ECG's period, learned from its one frame, by which a hole before its next would be told (decision `0126`).
+        assertEquals(DropoutState(count = 1, delivered = setOf(RawStreams.HR, RawStreams.ECG), periodsNs = mapOf(RawStreams.ECG to 7_692_307L)), tracker.state)
         assertEquals(7_000_000L, tracker.lostNs(untilNs = 100_000_000))
+    }
+
+    /**
+     * A part of a real recording in which ECG lost one frame and the accelerometer 10 and then 1 while
+     * the sensor stayed connected, nothing in the file marking it (`raw-reference/README.md`).
+     */
+    private val lostFrames = File(reference, "lost-frames/1.2/20261128T121407Z-ea1f.jsonl")
+
+    /**
+     * The part's three holes lie within 1.61 s of one another on the sensor's clock: one run, one
+     * dropout (decision `0126`), from the accelerometer's last sample before its first hole to its first
+     * after its last, where the count used to count none. The part also starts 22 minutes after its
+     * header, which a reader takes for a wait for the sensor, the other dropout.
+     */
+    @Test
+    fun wholeFramesLostWhileConnectedAreOneDropoutWithTheTimeTheyLost() {
+        // Up to the line before the first hole's frame: the wait alone.
+        val beforeTheHoles = File(folder.root, lostFrames.name).apply { writeText(lostFrames.readLines().take(45).joinToString("") { it + "\n" }) }
+        val waited = dropoutsIn(beforeTheHoles)
+        assertEquals(1, waited.count)
+        val all = dropoutsIn(lostFrames)
+        assertEquals(2, all.count)
+        // The accelerometer's last stamp before line 46, 599,623,520,736,411,520 ns, to line 60's first
+        // sample placed back from its own timestamp at its period, 599,623,524,329,716,480 ns: worked out
+        // from the file's stamps apart from this code, in `double`, so to within a few hundred ns.
+        assertEquals(3_593_304_960.0, (all.lostNs - waited.lostNs).toDouble(), 1_000.0)
+    }
+
+    /** ECG frames at about 130 Hz, stamped as the SDK stamps them, frame [lost] never reaching it, each received 1 s after its last sample. */
+    private fun ecgFrames(
+        vararg lost: Int,
+    ): List<EcgRecord> = SdkStamps.stream(sensorStart, ecgPeriodNs, count = 73, rateHz = 130, frames = 16, lost = lost.toSet())
+        .map { tNs -> EcgRecord(wallMs = 0, monoNs = tNs.last() - sensorStart + 1_000_000_000, tNs = tNs, uV = List(tNs.size) { 0 }) }
+
+    private val sensorStart = 599_623_520_000_000_000L
+
+    private val ecgPeriodNs = 7_689_950L
+
+    /**
+     * Holes more than [HOLES_JOIN_WITHIN_NS] apart on the sensor's clock, whose frames came as far apart,
+     * are two runs, two dropouts, and closer ones one run: frame 3 lost, then frames 10 and 13, 3.4 s
+     * after the first hole and 1.1 s apart, each frame received 1 s after its last sample. Each run lost
+     * from its first hole's start to its last one's end: 74 periods, and 5 frames of 73 less 72 periods.
+     * Before decision `0126` none was a dropout.
+     */
+    @Test
+    fun holesMoreThanTwoSecondsApartAreTwoDropoutsAndCloserOnesOne() {
+        val dropouts = counted(*ecgFrames(3, 10, 13).toTypedArray())
+        assertEquals(2, dropouts.count)
+        assertEquals((74 + 5 * 73 - 72) * ecgPeriodNs.toDouble(), dropouts.lostNs.toDouble(), 1_000.0)
+        assertEquals(Dropouts.NONE, counted(*ecgFrames().toTypedArray()))
+    }
+
+    /**
+     * Holes further apart than [HOLES_JOIN_WITHIN_NS] on the sensor's clock are still one run if the
+     * frames after them came within it of each other, as frames catching up after a stall do: frames 3
+     * and 10 lost, 3.4 s apart, every frame arriving 0.1 s after the one before. One dropout, from the
+     * first hole's start to the second's end: 9 frames of 73 less 72 periods. In a burst of 1 December,
+     * the accelerometer's hole that joined two of ECG's was found after the later of them.
+     */
+    @Test
+    fun holesWhoseFramesCameInOneBurstAreOneDropout() {
+        val burst = ecgFrames(3, 10).mapIndexed { i, frame -> frame.copy(monoNs = 1_000_000_000L + i * 100_000_000L) }
+        val dropouts = counted(*burst.toTypedArray())
+        assertEquals(1, dropouts.count)
+        assertEquals((9 * 73 - 72) * ecgPeriodNs.toDouble(), dropouts.lostNs.toDouble(), 1_000.0)
+    }
+
+    /** A hole while a dropout recorded is going on, here heart rate's, is part of that dropout. */
+    @Test
+    fun aHoleWhileADropoutRecordedIsGoingOnIsPartOfIt() {
+        val ecg = ecgFrames(5)
+        val dropouts = counted(
+            hrAt(500),
+            *ecg.take(2).toTypedArray(),
+            event(1_800, RawEvents.STREAM_ERROR, RawStreams.HR),
+            *ecg.drop(2).toTypedArray(),
+            DropoutRecord(RawStreams.HR, RawEvents.STREAM_ERROR, fromMonoNs = 500_000_000, toMonoNs = 9_500_000_000),
+            hrAt(9_500),
+        )
+        assertEquals(1, dropouts.count)
+        assertEquals(9_000_000_000L, dropouts.lostNs)
+    }
+
+    /**
+     * A stream that delivers again on the same connection after its `stream_error` (decision `0080`) can
+     * have its first frame spread back over the dropout by the SDK: that hole is the dropout recorded,
+     * not one of its own.
+     */
+    @Test
+    fun theFrameThatEndsADropoutRecordedIsNoHoleOfItsOwn() {
+        val ecg = ecgFrames(4, 5, 6, 7)
+        val (before, after) = ecg.take(4) to ecg[4]
+        val dropout = DropoutRecord(
+            RawStreams.ECG,
+            RawEvents.STREAM_ERROR,
+            fromMonoNs = before.last().monoNs,
+            toMonoNs = after.monoNs,
+            fromTNs = before.last().tNs.last(),
+            toTNs = after.tNs.first(),
+        )
+        val dropouts = counted(*before.toTypedArray(), event(4_000, RawEvents.STREAM_ERROR, RawStreams.ECG), dropout, after)
+        assertEquals(Dropouts(count = 1, lostNs = after.monoNs - before.last().monoNs), dropouts)
+    }
+
+    /**
+     * A reader starting part-way through a file, from the state noted just before where it starts, as
+     * the monitor's past reader does, counts what one reading the whole file counts, at every line of
+     * the reference part: the hole is told from its frame and the stream's period in the state, and a
+     * hole joins the run counted before it, on the sensor's clock. Only where a run is placed on the
+     * device's clock can differ: one starting between a hole and the frame before it has not read that
+     * frame, and places the run by the frame after the hole ([HoleRun]).
+     */
+    @Test
+    fun aReaderStartingAtAnyLineCountsTheHolesAsOneReadingTheWholeFile() {
+        val records = RawReader(lostFrames).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        val whole = DropoutTracker()
+        val states = records.map { whole.accept(it).let { whole.state } }
+        assertEquals(2, whole.state.count)
+        fun DropoutState.unplaced() = copy(holes = holes?.copy(offsetNs = 0))
+        for (start in 1 until records.size) {
+            val partWay = DropoutTracker().apply { startFrom(states[start - 1]) }
+            records.drop(start).forEach(partWay::accept)
+            assertEquals("from line ${start + 1}", whole.state.unplaced(), partWay.state.unplaced())
+        }
     }
 
     @Test

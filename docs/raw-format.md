@@ -88,6 +88,17 @@ version's meaning.
   periods early: its first nearly the hole's length early, its last on time.
   [The H10's ECG loses whole frames while connected](observations/the-h10s-ecg-loses-whole-frames-while-connected.md)
   shows this, and how to find such a frame from the file alone.
+- **Whole frames lost while connected are found by readers; no record marks them** (decision
+  `0126`), as schema 1.0's `gap` leaves "a jump in sensor timestamps while the stream stayed
+  connected" to analysis of the file. The frame after a hole tells it alone: its step between
+  samples, `(last t_ns - first t_ns) / (n - 1)`, is a whole number of the stream's sample periods, 2
+  or more, where every other frame's is one, to within 5 % (none between 1.05 and 1.95 periods among
+  the 572,108 ECG frames kept, read 2026-12-09). The hole runs from the stamp the frame was spread back
+  to, its first stamp less one step, which in every hole seen was the last stamp of the stream's frame
+  before it, to its first sample placed back from its own timestamp at its step divided by that whole
+  number. The app's readers (`FrameHoles` in the `raw` package) learn the period from the stream's first
+  frame in the segment, stamped at the rate it was started with, and count holes within 2 s of one
+  another, in either stream, or whose frames after them came within 2 s of each other, as one dropout.
 - **A frame's `wall_ms` and `mono_ns` are when the app was handed it, and up to app 0.8.0 may be
   later than that.** From app 0.9.0, `ecg`, `acc` and `hr` frames are stamped as the SDK hands each
   over, on a thread that does nothing else. Their time in the sensor, on the radio and in the SDK

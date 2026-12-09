@@ -160,6 +160,7 @@ previous frame's last sample to this frame's first sample placed back from its o
 local rate, and that frame's other stamps are the SDK's spreading, its first early by nearly the
 hole's length.
 Nothing in the files marks it: the format leaves "a jump in sensor timestamps while the stream stayed
-connected" to analysis of the raw file (`docs/raw-format.md`, schema 1.0, `gap`), decision `0064`
-leaves "samples lost while a stream stayed connected" out of the dropout count, and the monitor marks
-gaps only from `dropout` records (`SensorGaps` in `MonitorModel.kt`).
+connected" to analysis of the raw file (`docs/raw-format.md`, schema 1.0, `gap`). Decision `0126` has
+the app's readers find each hole so and count each run of them as a dropout; until then decision
+`0064` left "samples lost while a stream stayed connected" out of the dropout count, and the monitor
+marked gaps only from `dropout` records.

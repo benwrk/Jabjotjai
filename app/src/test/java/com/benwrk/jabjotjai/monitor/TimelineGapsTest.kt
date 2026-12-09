@@ -215,10 +215,14 @@ class TimelineGapsTest {
             readWhole = readWhole,
         )
 
-    /** Every reference recording as the viewer has it once its segments are read, each copied out first. */
+    /**
+     * Every reference recording in a folder named for its schema as the viewer has it once its segments
+     * are read, each copied out first. The part in `lost-frames/1.2` is left out: it is a recording of the
+     * same id as 1.2's other part of it, and `SegmentIndexTest` checks the dropouts its timeline draws.
+     */
     private fun referenceViewings(): List<Viewing> {
         val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
-        return reference.listFiles { file -> file.isDirectory }.orEmpty().sorted().flatMap { schema ->
+        return reference.listFiles { file -> file.isDirectory && file.name.first().isDigit() }.orEmpty().sorted().flatMap { schema ->
             val copy = File(folder.root, schema.name).apply { mkdirs() }
             schema.listFiles().orEmpty().forEach { it.copyTo(File(copy, it.name)) }
             RecordingIndex.read(copy).recordings.map(::viewed)

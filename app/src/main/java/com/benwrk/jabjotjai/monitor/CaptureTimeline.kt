@@ -5,6 +5,7 @@ import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.FrameStamps
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -102,12 +103,13 @@ class CaptureStateTracker(onDropoutEnded: (fromNs: Long, toNs: Long) -> Unit = {
     }
 
     /**
-     * A frame of [stream] received at [monoNs], for a reader that passes over waveform frames without
-     * decoding them, so that their part in counting dropouts is still taken. Returns whether the state
-     * changed.
+     * A frame of [stream] received at [monoNs], with its sensor timestamps, [stamps], for an ECG or
+     * accelerometer frame (see [DropoutTracker.frame]), for a reader that passes over waveform frames
+     * without decoding them, so that their part in counting dropouts is still taken. Returns whether
+     * the state changed.
      */
-    fun frame(stream: String, monoNs: Long): Boolean {
-        if (!dropouts.frame(stream, monoNs)) return false
+    fun frame(stream: String, monoNs: Long, stamps: FrameStamps? = null): Boolean {
+        if (!dropouts.frame(stream, monoNs, stamps)) return false
         state = state.copy(dropouts = dropouts.state)
         return true
     }

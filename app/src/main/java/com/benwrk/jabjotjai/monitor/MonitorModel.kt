@@ -5,18 +5,27 @@ import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.FrameHole
+import com.benwrk.jabjotjai.raw.FrameHoles
+import com.benwrk.jabjotjai.raw.FrameStamps
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.frameStampsOf
+import com.benwrk.jabjotjai.raw.monoNsOf
 import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.MISSING_AFTER_NS
 import java.util.Locale
 
-/** One channel's samples, oldest first: sensor timestamps and values as the file holds them. */
+/**
+ * One channel's samples, oldest first: sensor timestamps and values as the file holds them, but for a
+ * frame after a hole, whose samples are placed as they were taken ([FrameHoles.retimed]).
+ */
 class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
     val size: Int get() = tNs.size
 
@@ -28,7 +37,7 @@ class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
 /** When the latest frame of a stream was received, and the sensor time of its last sample. */
 data class FrameTiming(val lastSampleTNs: Long, val receivedMonoNs: Long)
 
-/** A recorded gap in a waveform stream, from its last sample before to its first after, on the sensor's clock. */
+/** A gap in a waveform stream, a dropout or a hole, from its last sample before to its first after, on the sensor's clock. */
 data class SensorGap(val fromTNs: Long, val toTNs: Long)
 
 /**
@@ -60,7 +69,7 @@ data class MonitorSnapshot(
     val accZ: TraceSnapshot,
     val ecgTiming: FrameTiming?,
     val accTiming: FrameTiming?,
-    /** The recorded gaps that reach into the ECG and accelerometer samples kept (see [SensorGaps]). */
+    /** The gaps that reach into the ECG and accelerometer samples kept (see [SensorGaps]). */
     val ecgGaps: List<SensorGap> = emptyList(),
     val accGaps: List<SensorGap> = emptyList(),
     /**
@@ -211,79 +220,97 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     fun accept(line: RawLine) {
         when (line) {
             is RawLine.Unknown -> Unit
-            is RawLine.Malformed -> malformedLines++
-            // The state and the history by the rules kept once for this segment's lines and earlier ones'.
-            is RawLine.Record -> when (val record = line.record.also(captureState::accept).also { acceptTrends(it, shiftNs = 0) }) {
-                is HeaderRecord -> {
-                    header = record
-                    streamFramesMonoNs.clear()
-                    startWavesAfresh()
-                }
-                is EcgRecord -> {
-                    received(RawStreams.ECG, record.monoNs)
-                    ecg.append(record.tNs, record.uV, keepNs)
-                    record.tNs.lastOrNull()?.let {
-                        ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
-                        ecgGaps.trim(it, keepNs)
-                    }
-                }
-
-                is AccRecord -> {
-                    received(RawStreams.ACC, record.monoNs)
-                    accX.append(record.tNs, record.xMg, keepNs)
-                    accY.append(record.tNs, record.yMg, keepNs)
-                    accZ.append(record.tNs, record.zMg, keepNs)
-                    record.tNs.lastOrNull()?.let {
-                        accTiming = accArrival.timing(accTiming, it, record.monoNs)
-                        accGaps.trim(it, keepNs)
-                    }
-                }
-
-                is HrRecord -> {
-                    received(RawStreams.HR, record.monoNs)
-                    noContactSinceMonoNs = if (record.withContact) null else noContactSinceMonoNs ?: record.monoNs
-                    record.rrMs.lastOrNull()?.let { lastRr = LastRr(it, record.monoNs) }
-                    heartRate = HeartRate(
-                        bpm = record.bpm,
-                        lastRrMs = lastRr?.takeIf { record.monoNs - it.receivedMonoNs < HR_STALE_NS }?.rrMs,
-                        contact = record.contact.takeIf { record.contactSupported },
-                        receivedMonoNs = record.monoNs,
-                    )
-                    if (record.withContact) {
-                        // The 1/1024 s values as sent, rather than the SDK's rounded milliseconds.
-                        if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
-                    } else {
-                        // What the sensor counts as beats without skin contact is not the heart's
-                        // (decision `0072`): no beat is signalled, and the first record with contact
-                        // again starts the beats and the last interval afresh, as after a gap.
-                        beats.restart()
-                        lastRr = null
-                    }
-                }
-
-                is EventRecord -> when (record.event) {
-                    RawEvents.DISCONNECTED -> {
-                        beats.restart()
-                        lastRr = null
-                    }
-
-                    else -> Unit
-                }
-
-                is DropoutRecord -> {
-                    when (record.stream) {
-                        RawStreams.HR -> {
-                            beats.restart()
-                            lastRr = null
-                        }
-
-                        RawStreams.ECG -> ecgGaps.add(record)
-                        RawStreams.ACC -> accGaps.add(record)
-                    }
-                }
-
-                is EndRecord -> ended = true
+            is RawLine.Malformed -> {
+                malformedLines++
+                // A waveform frame that does not decode still counts as its stream's, by what its
+                // text tells, as every reader takes it (see [SegmentIndex.accept]); nothing of it is drawn.
+                val stream = waveformOf(RecordType.of(line.text))
+                val monoNs = monoNsOf(line.text)
+                if (stream != null && monoNs != null) captureState.frame(stream, monoNs, frameStampsOf(line.text))
             }
+            is RawLine.Record -> accept(line.record)
+        }
+    }
+
+    private fun accept(record: RawRecord) {
+        // Found by the period the count knows before the frame, as the count finds it.
+        val hole = holeBefore(record)
+        // The state and the history by the rules kept once for this segment's lines and earlier ones'.
+        captureState.accept(record)
+        acceptTrends(record, shiftNs = 0)
+        when (record) {
+            is HeaderRecord -> {
+                header = record
+                streamFramesMonoNs.clear()
+                startWavesAfresh()
+            }
+            is EcgRecord -> {
+                received(RawStreams.ECG, record.monoNs)
+                hole?.let { ecgGaps.add(SensorGap(it.fromTNs, it.toTNs)) }
+                ecg.append(hole?.let { FrameHoles.retimed(record.tNs, it) } ?: record.tNs, record.uV, keepNs)
+                record.tNs.lastOrNull()?.let {
+                    ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
+                    ecgGaps.trim(it, keepNs)
+                }
+            }
+
+            is AccRecord -> {
+                received(RawStreams.ACC, record.monoNs)
+                hole?.let { accGaps.add(SensorGap(it.fromTNs, it.toTNs)) }
+                val tNs = hole?.let { FrameHoles.retimed(record.tNs, it) } ?: record.tNs
+                accX.append(tNs, record.xMg, keepNs)
+                accY.append(tNs, record.yMg, keepNs)
+                accZ.append(tNs, record.zMg, keepNs)
+                record.tNs.lastOrNull()?.let {
+                    accTiming = accArrival.timing(accTiming, it, record.monoNs)
+                    accGaps.trim(it, keepNs)
+                }
+            }
+
+            is HrRecord -> {
+                received(RawStreams.HR, record.monoNs)
+                noContactSinceMonoNs = if (record.withContact) null else noContactSinceMonoNs ?: record.monoNs
+                record.rrMs.lastOrNull()?.let { lastRr = LastRr(it, record.monoNs) }
+                heartRate = HeartRate(
+                    bpm = record.bpm,
+                    lastRrMs = lastRr?.takeIf { record.monoNs - it.receivedMonoNs < HR_STALE_NS }?.rrMs,
+                    contact = record.contact.takeIf { record.contactSupported },
+                    receivedMonoNs = record.monoNs,
+                )
+                if (record.withContact) {
+                    // The 1/1024 s values as sent, rather than the SDK's rounded milliseconds.
+                    if (record.rrAvailable) beats.accept(record.monoNs, record.rr1024.map { it * NS_PER_SECOND / 1024 })
+                } else {
+                    // What the sensor counts as beats without skin contact is not the heart's
+                    // (decision `0072`): no beat is signalled, and the first record with contact
+                    // again starts the beats and the last interval afresh, as after a gap.
+                    beats.restart()
+                    lastRr = null
+                }
+            }
+
+            is EventRecord -> when (record.event) {
+                RawEvents.DISCONNECTED -> {
+                    beats.restart()
+                    lastRr = null
+                }
+
+                else -> Unit
+            }
+
+            is DropoutRecord -> {
+                when (record.stream) {
+                    RawStreams.HR -> {
+                        beats.restart()
+                        lastRr = null
+                    }
+
+                    RawStreams.ECG -> ecgGaps.add(record)
+                    RawStreams.ACC -> accGaps.add(record)
+                }
+            }
+
+            is EndRecord -> ended = true
         }
     }
 
@@ -304,6 +331,22 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         accTiming = null
         ecgArrival.clear()
         accArrival.clear()
+    }
+
+    /**
+     * The hole before [record], an ECG or accelerometer frame that follows whole frames its stream lost
+     * while connected (decision `0126`), by its stream's period as the count knew it before the frame;
+     * null for any other record or a frame that follows none. Its samples are drawn as taken, contiguous
+     * up to its own timestamp ([FrameHoles.retimed]), not spread back over the hole as the SDK stamped
+     * them, and the hole as a gap, as a dropout's is.
+     */
+    private fun holeBefore(record: RawRecord): FrameHole? {
+        val (stream, tNs) = when (record) {
+            is EcgRecord -> RawStreams.ECG to record.tNs
+            is AccRecord -> RawStreams.ACC to record.tNs
+            else -> return null
+        }
+        return FrameHoles.holeBefore(FrameStamps.of(tNs), captureState.state.dropouts.periodsNs[stream])
     }
 
     /** Each stream's frames are written in order, but one stream's can be written after another's later ones. */
@@ -502,9 +545,10 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
 }
 
 /**
- * The recorded gaps of one waveform stream that reach into the samples kept, each from a `dropout`
- * record. One is written when its stream resumes, just before the first frame after it, so one still
- * under way is not here.
+ * The gaps of one waveform stream that reach into the samples kept: each from a `dropout` record, or a
+ * hole where the stream lost whole frames while connected, found from the frame after it (decision
+ * `0126`). A `dropout` record is written when its stream resumes, just before the first frame after
+ * it, so one still under way is not here.
  */
 internal class SensorGaps {
     private val gaps = ArrayList<SensorGap>()
@@ -517,7 +561,12 @@ internal class SensorGaps {
     fun add(record: DropoutRecord) {
         val from = record.fromTNs ?: return
         val to = record.toTNs ?: return
-        if (to > from) gaps += SensorGap(from, to)
+        add(SensorGap(from, to))
+    }
+
+    /** Keeps [gap], unless it ends before it starts, which places nothing. */
+    fun add(gap: SensorGap) {
+        if (gap.toTNs > gap.fromTNs) gaps += gap
     }
 
     /**
