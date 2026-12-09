@@ -10,6 +10,9 @@ import android.view.accessibility.AccessibilityNodeInfo
  * app through the accessibility tree as UI Automator does. The window is the active one, or failing
  * that another of the app's: on an API 36 emulator just booted, the dialog saying that System UI was
  * not responding was the active window over Main, and a walk of that window alone found no card.
+ * Another of the app's windows does not help there: with that dialog in front, UiAutomation reported
+ * only it, the navigation bar and a window with no title, none of the app's, on an API 36 emulator,
+ * so no walk found the card. CI closes such a dialog before the tests (`.github/workflows/ci.yml`).
  * UiAutomation reports the windows only once its service info has `FLAG_RETRIEVE_INTERACTIVE_WINDOWS`
  * (`UiAutomation.getWindows` in the API 37.0 sources, read 2026-12-09), and without it gave no active
  * window on an API 36 emulator, so a test sets it first.
