@@ -142,6 +142,19 @@ timed a write call at 10 to 30 ms on average and up to 185 ms in every run, the 
 monitor opened included, so on that emulator the storage, not the processor, sets how late a line is
 written.
 
+On the one thread the monitor's two reads as it opens no longer ran side by side, as they had on
+`Dispatchers.IO`. The reader suspends only once it has read to the file's end, so once the shorter
+read had been shown and was waiting to look at the file again, the whole one held the thread until it
+had read all it keeps, and until then the traces showed nothing newer than the file held as the
+monitor opened. Found by a review of the code, and shown on the JVM by `LiveWavesTest`, reading on a
+thread of its own: with 4,000 s of ECG kept and a second written once the shorter read had been
+shown, the whole read took 327 and 265 ms in two runs, and nothing was shown before it ended. The
+whole read now yields the thread after each line it takes in; in the same test it took 266 ms, and
+483 ms with the rest of a build running beside it, and the second written was shown before it ended
+in both. Not measured on an emulator: by the tables above the traces showed nothing new for about
+5 s on one core and under 1 s on four, which is inferred from the times to the first waveforms and to
+the whole sweep, not seen.
+
 ## Rejected
 
 **Reading on `Dispatchers.IO`**, the shared pool, as the first version of this change did. On four
@@ -175,6 +188,13 @@ draws faster than 60 Hz draws a moment twice, which costs a redraw but no copy. 
 runs a second behind the newest sample (`Sweep.DISPLAY_LATENCY_NS`), so a moment shown a frame late
 draws the same.
 
+**A second reading thread for the whole read as the monitor opens**, at the same priority, so that
+the shorter read keeps following the file. On one core the two reads would then share it from the
+start, and the shorter would fill the traces later; and while both read, the reading would take two
+shares of the core to the main thread's one, where every measurement above, capture's among them,
+was of one. Yielding the one thread after each line keeps the shorter read first and the reading's
+share as it was. Not measured.
+
 ## Open
 
 **Whether capture's own threads should run above the screen's.** The thread that stamps frames as
@@ -196,6 +216,10 @@ a change to capture, and capture's to decide.
   emulator.
 - Each `MonitorViewModel`, the running recording's and the viewer's, keeps a thread, idle while its
   monitor is not on screen, and closes it with itself.
+- As the monitor opens, the whole of what is kept is read a line at a time, yielding the thread after
+  each, so the shorter read goes on following the file meanwhile and the traces with it (Evidence).
+  The shorter read yields to nothing, so it is still read first, and there is still one reading
+  thread at the main thread's priority.
 - `RecordingPlayerTest` checks that a past whose lines come every 1.25 ms at 8× is shown at most once
   a frame and never more than a frame behind the playhead; without the limit it was shown 801 times
   in a second.
