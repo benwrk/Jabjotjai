@@ -9,6 +9,8 @@ date: 2026-12-09
 
 # 0104 — The build names its commit from git as it runs, counts untracked files as changes, and fails rather than leave a checkout unnamed
 
+Amends: `0079`
+
 ## Context
 
 Decision `0079` has each segment's header name the build that wrote it, in a field `build` beside
