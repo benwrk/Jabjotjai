@@ -232,46 +232,6 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Decide between decisions 0066 and 0105 on the notification's channel
-
-Two proposals for the running recording's notification, both Proposed. `0066` keeps it on the
-low-importance channel `capture`, as released (`docs/spec.md` 0.1 item 4). `0105` moves it to a new
-channel, `recording`, of default importance with no sound and no vibration, and colorizes it on
-Android 16 before QPR2 (`docs/spec.md` 0.13 item 95); it is built, with its tests, on the branch
-`worktree-agent-a44b37591d4b5c850`, not merged. Decision `0065`, which keeps the notification on
-Android's template so it can stay a Live Update, is accepted either way.
-
-Seen on 2026-12-09 on emulators of the API 36 image `BE2A.250530.026.D1` and the API 37 image
-`CE2A.260420.051.A3`, with silent notifications hidden from the status bar and the lock screen
-(`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`):
-
-- **`0066`**: the notices are heard. On API 36 the notification's icon goes; on both images it is
-  left off the lock screen, though on API 37 it is promoted and its chip shows.
-- **`0105`**: the notification never beeps, buzzes, blinks or peeks; its icon shows on both images,
-  as the Live Update's chip on API 37, where it stays promoted; it shows on the lock screen on both;
-  and the notices are heard, beep 1 and mute reason 0, though on API 37 the system groups them with it.
-- **The default channel without the colorizing silences the notices on API 36**, each one posted
-  while the notification shows: grouped with it, marked `SILENT`, beep 0 and mute reason 2048. The
-  mechanism is in AOSP's source: Android 16's first release marks every notification it groups so
-  (`NotificationManagerService.addAutogroupKeyLocked`, android16-release), which commit `831d5dc`
-  limits to notifications the app grouped, from android16-qpr1-release. A colorized foreground
-  service's notification is never grouped so. The first try, the default channel with AndroidX's
-  `setSilent`, or in a group of its own, failed the same way for the same reason, not for `setSilent`.
-- **The low channel colorized on API 36** keeps the icon but not the lock screen.
-
-On the test phone (One UI 9, Android 17), with the branch's build on 2026-12-09, the notification
-showed its heart in the status bar and on the lock screen and never popped up, sounded or vibrated, and
-the notice that nothing is received and the notice of no skin contact were heard while it showed,
-grouped with it by One UI (decision `0105`, Evidence). On emulators of API 33 to 35 the same held,
-except that on API 34 and 35 the status bar showed the app's plain icon in place of the heart while a
-notice showed.
-
-Recommended: accept `0105`. If the colorized look on Android 16, or a channel that the settings show
-as alerting with no sound, is not wanted, accept `0066` as it is.
-
-Done when the owner has accepted one of `0066` and `0105`, and the other says Superseded or has been
-dropped with its branch.
-
 ## Keep a notice heard on Android 16 while another of the app's notices shows
 
 On the API 36 emulator image (`BE2A.250530.026.D1`, Android 16's first release), a notice posted while
@@ -296,22 +256,6 @@ may have stopped, posted while the notice of no skin contact showed, logged beep
 2048.
 
 Done when one is chosen and a second notice is heard on the API 36 image.
-
-## Pick the notices' chime and see the notices pop up on the test phone
-
-Decision `0123`, proposed, moves the app's notices to a new channel, `notices`, of high importance with
-a chime of the app's own, so that they pop up while the screen is on and are told apart by ear
-(`docs/spec.md` 0.13 item 96). It is built on the branch `worktree-agent-a44b37591d4b5c850` and was
-seen on emulators of API 33 to 37: heard with the chime, popping up while the screen was on, not with
-it off, and held back by Do Not Disturb. Three chimes were synthesized for it; the first is in
-`app/src/main/res/raw/notice.ogg`, and another is put in by replacing that file under the same name.
-
-Still to see on the test phone: a notice popping up, unlocked and on the lock screen, and its chime,
-with the screen off and with Do Not Disturb on; and how One UI's own pop-up style and its grouping with
-the recording's notification treat it.
-
-Done when the chime is chosen, the notices have been seen and heard on the test phone, and `0123` says
-Accepted.
 
 ## Walk the user through exempting the app from battery management
 
@@ -615,7 +559,10 @@ to `monitor`; one class names the raw directory's files; the SDK is supplied fro
 service (a decision says how, under `AGENTS.md`'s rule against switches in shipped builds); and
 that main-thread and capture-thread work moves off them.
 
-## Decide how the monitor tells that the sensor's clock started again when its times run on
+## Place the monitor's trace afresh after every dropout, so a sensor clock that started again draws right
+
+Chosen: every dropout starts the least delay afresh, the second option below. To build once raw
+schema 4.0 has landed, as it changes how the monitor learns of its dropouts.
 
 The monitor tells a new run of the sensor's clock only by its times going back: then `SampleSeries`
 drops the samples before, `SensorGaps` keeps no gap across, and `ArrivalDelay` drops the delays
@@ -698,9 +645,9 @@ The options:
 Done when the owner has chosen and a decision records it, resolving `0126`'s Open, and what it
 chooses is built.
 
-## Choose the time base for derived output before the first detector
+## Build decision 0108's time base before the first detector
 
-Decision `0108`, proposed and not yet accepted, sets out the options: the sensor's clock per stretch
+Decision `0108`, accepted, sets out the options: the sensor's clock per stretch
 of it staying on, the device's monotonic clock per segment, the wall clock, or one timeline for the
 recording, each across every kind of break and at its cost to the beep and the monitor, and what one
 writer per segment needs. It recommends the segment's monotonic clock, with the sample's `t_ns` kept
