@@ -56,6 +56,14 @@ import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.dropoutsIn
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.polar.sdk.api.model.EcgSample
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -67,6 +75,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A recording fed by the fake sensor, checked by reading back the raw file the app wrote: what is
@@ -927,16 +937,45 @@ class RecordingWithFakeSensorTest {
         Capture.stop(context)
         Capture.appOnScreen(context)
         await("the segment to end") {
-            // Read in this order: the service stops itself only once it has published the ending.
+            // Read in this order: the service stops itself only once its segment's end record is written.
+            // It publishes the ending only after stopping, so that published could not stand for "ended"
+            // here: a service found stopped would always be read as stopped while still ending.
             val service = lastStartOfTheService()
-            val ended = Capture.state.value !is CaptureState.Running
-            assertTrue("the service was stopped while its segment was ending", ended || service != null)
-            ended.takeIf { it }
+            val endWritten = records(file).lastOrNull() is EndRecord
+            assertTrue("the service was stopped while its segment was ending", endWritten || service != null)
+            true.takeIf { Capture.state.value !is CaptureState.Running }
         }
 
         val written = records(file)
         assertEquals(listOf(CaptureService.STOP_BY_USER), written.filterIsInstance<EndRecord>().map { it.reason })
         assertTrue("no dropout while the sensor stayed connected", written.none { it is DropoutRecord })
+    }
+
+    /**
+     * A recording started the moment the last one is seen to have ended starts, and ends, as any other.
+     * The ending used to be published before the capture service stopped itself, so such a start reached
+     * the service as it stopped. Its stopping then took that start down with it, and the operating system
+     * crashed the app for a service started in the foreground that never got there
+     * (ForegroundServiceDidNotStartInTimeException, on CI's API 36 emulator on 2026-12-09, where a test
+     * started a recording as the one before it was seen to end); or the start ran first, and the stopping
+     * cut the new segment off after its first lines, never ended, while the app said it recorded (this
+     * test, on API 36 and 37 emulators, every run). The start is made here on the main thread the moment
+     * the ending is published, as a screen showing Start would be first to see it.
+     */
+    @Test
+    fun aRecordingStartedAsTheLastIsSeenToEndStartsAndEndsAsAnyOther() {
+        val first = startRecording()
+        await("a frame in the first") { records(first).firstOrNull { it is EcgRecord } }
+        startAsTheEndingIsPublished { Capture.start(context, sensor.deviceId, sensor.name, sensor.address) }
+        val second = await("the recording started as the first was seen to end") {
+            (Capture.state.value as? CaptureState.Running)?.file?.takeIf { it != first }
+        }
+        await("a frame in the second") { records(second).firstOrNull { it is EcgRecord } }
+        // Ended by Stop, which a service kept on from the first recording must still do.
+        stopAndWait(second)
+        assertEquals(listOf(CaptureService.STOP_BY_USER), records(first).filterIsInstance<EndRecord>().map { it.reason })
+        assertEquals(listOf(CaptureService.STOP_BY_USER), records(second).filterIsInstance<EndRecord>().map { it.reason })
+        await("no capture service running") { true.takeIf { lastStartOfTheService() == null } }
     }
 
     /**
@@ -1035,6 +1074,27 @@ class RecordingWithFakeSensorTest {
     @Suppress("DEPRECATION")
     private fun lastStartOfTheService(): Long? = context.getSystemService(ActivityManager::class.java).getRunningServices(Int.MAX_VALUE)
         .singleOrNull { it.service.className == CaptureService::class.java.name }?.lastActivityTime
+
+    /**
+     * Stops the running recording, and calls [start] on the main thread the moment its ending is published,
+     * in the same turn of the main thread that sees it, with nothing else let in between.
+     */
+    private fun startAsTheEndingIsPublished(start: () -> Unit) {
+        val subscribed = CountDownLatch(1)
+        val started = CompletableDeferred<Unit>()
+        val waiting = CoroutineScope(Dispatchers.Main).launch {
+            Capture.state.onSubscription { subscribed.countDown() }.first { it !is CaptureState.Running }
+            start()
+            started.complete(Unit)
+        }
+        try {
+            assertTrue("waiting for the ending", subscribed.await(WAIT_MS, TimeUnit.MILLISECONDS))
+            Capture.stop(context)
+            runBlocking { withTimeout(WAIT_MS) { started.await() } }
+        } finally {
+            waiting.cancel()
+        }
+    }
 
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)

@@ -68,6 +68,7 @@ import java.io.IOException
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -123,6 +124,22 @@ class CaptureService : Service() {
      * thread when a segment starts, and given up on the capture thread once it has ended.
      */
     private val holdingRecovery = AtomicBoolean(false)
+
+    /**
+     * How the segment ended, set on the capture thread once it has, and published on the main thread
+     * only once the service has stopped itself ([finish]) or been destroyed ([onDestroy]). A start made
+     * as the ending is seen, published any sooner, reached this service as it was stopping: its stopping
+     * then took that start down with it, and the operating system crashed the app for a service started
+     * in the foreground that never got there ("Bringing down service while still waiting for start
+     * foreground", then ForegroundServiceDidNotStartInTimeException, on CI's API 36 emulator on
+     * 2026-12-09); or the start ran first, and the stopping cut its segment off unended, the app still
+     * saying it recorded (API 36 and 37 emulators, 2026-12-09). [stopSelf] waits for the system's answer
+     * (`Service.stopSelfResult` returns it, SDK 37.0 source, read 2026-12-09), and a start made once it
+     * has returned reached a service of its own in every run of the test that tries this, where before it
+     * reached this one (two services started in the system's log against one, API 36 and 37 emulators,
+     * 2026-12-09). That the system always does so is not documented.
+     */
+    private val ended = AtomicReference<CaptureState?>(null)
 
     // Touched only on the capture thread.
 
@@ -433,9 +450,10 @@ class CaptureService : Service() {
                     // operating system's creating it again, does not say it again (decision `0045`).
                     notice.resume?.let { CaptureRecovery.stopSaid(this, it) }
                 }
-                // Published only now, so the screen that replaces the monitor, which looks for a
-                // segment to recover and lists the recordings, finds this one already ended.
-                Capture.publish(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
+                // Not published before now, so the screen that replaces the monitor, which looks for a
+                // segment to recover and lists the recordings, finds this one already ended; and not yet,
+                // but once the service has stopped itself (see [ended]).
+                ended.set(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
         }
     }
@@ -487,6 +505,12 @@ class CaptureService : Service() {
         letGo()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+        publishEnded()
+    }
+
+    /** Publishes how the segment ended, kept in [ended] until the service has stopped itself, once. */
+    private fun publishEnded() {
+        ended.getAndSet(null)?.let(Capture::publish)
     }
 
     /**
@@ -509,6 +533,9 @@ class CaptureService : Service() {
         // end the file properly, or let that ending finish, before the capture thread goes away. With
         // no segment, there is nothing to end and this returns at once.
         runBlocking(captureDispatcher) { endCapture(STOP_SERVICE_DESTROYED) }
+        // Already stopped: a Stop's ending, waited for here, is published here, its own finish being
+        // cancelled with [scope] below.
+        publishEnded()
         letGo()
         scope.cancel()
         captureExecutor.shutdown()
