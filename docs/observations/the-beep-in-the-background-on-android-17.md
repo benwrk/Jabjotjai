@@ -20,8 +20,9 @@ of 2026-12-08 look like too.
   37.2, "16 KB Page Size Google APIs" (`system-images;android-37.2;google_apis_ps16k;x86_64`, revision
   7), build `CP41.260831.015` (`sdk_gphone16k_x86_64-userdebug 17 CP41.260831.015 16516427
   dev-keys`). Each on an emulator of its own, cold-booted.
-- **The app.** The debug build of commit `1bf900f`, which targets API 37 (for the last try on API
-  37.0, with the change of decision `0110`), with `BLUETOOTH_SCAN`,
+- **The app.** The debug build of commit `1bf900f`, which targets API 37 (for the last two tries on API
+  37.0, with the change of decision `0110` as first written and as reworked, on `6c7feaf`), with
+  `BLUETOOTH_SCAN`,
   `BLUETOOTH_CONNECT` and `POST_NOTIFICATIONS` granted by `pm grant`, the beep on and set to go on in
   the background. A recording was seeded: the reference file
   `raw-reference/2.1/20261130T160236Z-f075.jsonl` without its `end` line, and the app's remembered
@@ -102,13 +103,29 @@ read 2026-12-09 (android17-release), though not confirmed step by step on the de
   started, is never told when it becomes allowed. `dumpsys appops` after the restart listed
   `CONTROL_AUDIO_PARTIAL` with its accesses and nothing for `CONTROL_AUDIO`.
 
-With the change decision `0110` proposes, the track opened again when the app comes on screen if it
-was opened off screen, on the same image: a recording resumed from Main, then `adb reboot` at
-09:02:00. Before the app was opened, `opControlAudio` and the same `muted … level: full, reason: 0`
-line. Opened at 09:03:25: `BeatBeep: opening the beep's track again, now that the app is on screen` at
-09:03:25.676, a new track at 09:03:25.738, and `mutedState:none` on screen, 20 s after Home and 15 s
-after the screen went off. Opening the app again did not open it again. The recording resumed from
-Main beforehand did not either.
+With the change decision `0110` first proposed, the track closed and another opened when the app comes
+on screen if it was opened off screen, on the same image: a recording resumed from Main, then `adb
+reboot` at 09:02:00. Before the app was opened, `opControlAudio` and the same `muted … level: full,
+reason: 0` line. Opened at 09:03:25: `BeatBeep: opening the beep's track again, now that the app is on
+screen` at 09:03:25.676, a new track at 09:03:25.738, and `mutedState:none` on screen, 20 s after Home
+and 15 s after the screen went off. Opening the app again did not open it again. The recording resumed
+from Main beforehand did not either.
+
+With `0110` as reworked, the beep moved onto a new track already playing, at a moment between beeps,
+the same image cold-booted, a recording resumed from Main and `adb reboot` at 14:22:16. Before the app
+was opened, piid 63 `mutedState:opControlAudio`. Opened at 14:23:06:
+
+- `BeatBeeper: opening the beep's track again` at 14:23:06.795, the new track made at .800 on its own
+  thread, `dumpsys audio` giving `new player piid:71` at .807 and `player piid:71 event:started` at .824,
+  then `player piid:63 event:stopped` at .829, and `BeatBeeper: the beep moved onto its track opened
+  again` at .850;
+- `dumpsys media.audio_flinger`: `AT::remove` of the old track at 14:23:07.005 with `FrmRdy` 0 and 0
+  underruns, and the new one active with `FrmRdy 2880`, as the old one held, and 0 underruns, still 0 at
+  14:24:15;
+- piid 71 `mutedState:none` on screen, 20 s after Home and 15 s after the screen went off; opening the
+  app again did not move it again, and the resume from Main had not.
+
+No beep was heard or timed there, with no sensor; `BeepWriterTest` checks the timing on the JVM.
 
 ## API 37.2, CP41.260831.015: never silenced
 
