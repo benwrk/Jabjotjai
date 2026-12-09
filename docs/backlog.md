@@ -514,19 +514,6 @@ rather than resuming it. Try both in the Dual Messenger copy, apart from the rec
 signed with the same key and not an older version, `adb uninstall` does not ask, and Clear data still
 deletes everything. Done when both have been seen there.
 
-## Replace the placeholder launcher icon with a designed one
-
-Since 0.10 the launcher icon is the app's own drawing, but a placeholder: a lowercase j drawn as a
-heartbeat, its dot the live mark (`ic_launcher_foreground.xml`, also its themed, single-colour
-layer). The adaptive icon in `mipmap-anydpi` is the app's only launcher icon: the template's bitmaps
-in `res/mipmap-*dpi` are gone, since `anydpi` "matches all screen densities and takes precedence
-over other qualifiers" (developer.android.com/guide/topics/resources/providing-resources, read
-2026-12-09), and `aapt2 dump badging` named the anydpi XML as the icon at every density before they
-went. Three candidates wait for a choice in `docs/launcher-icon-candidates/`, each with its
-foreground, background and themed layer named as they would be in `res/drawable`, and none of them
-used by the app. Done when the owner has chosen one, it is the app's icon and reads at the launcher's
-small sizes and in a themed launcher, and the folder of candidates is gone.
-
 ## Split CaptureService and narrow Capture
 
 `CaptureService` holds the service's life and wake lock, the header, the live reader and the
