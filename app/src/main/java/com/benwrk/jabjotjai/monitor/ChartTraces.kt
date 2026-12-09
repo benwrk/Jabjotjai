@@ -263,11 +263,12 @@ fun encodeChartTraces(traces: List<ChartTrace>): String = tracesJson.encodeToStr
 
 /**
  * The name [ChartTrace.baseline] is kept under, which also says which ladder a trace's fixed step is a
- * place on (decision `0128`). Every build with steps of about √2 writes it in every trace, since the
- * defaults are written too, and no build before them knows it: 0.9 to 0.12 read traces with
+ * place on (decision `0128`). Every release with steps of about √2 writes it in every trace, since the
+ * defaults are written too, and no release before them knows it: 0.9 to 0.12 read traces with
  * `ignoreUnknownKeys` as [tracesJson] does, passing it over, and keep them again from their own
- * [ChartTrace], which has no field for it. So a trace kept with it was kept by a build with these
- * ladders, and one kept without it by a build whose ladders only doubled, whatever else the settings hold.
+ * [ChartTrace], which has no field for it. So a trace kept with it was kept by a release with these
+ * ladders, and one kept without it by a release whose ladders only doubled, whatever else the settings
+ * hold. The one build between them, which had the new ladders but did not yet write this, reads wrongly.
  */
 private const val BASELINE = "baseline"
 
