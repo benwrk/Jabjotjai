@@ -1,14 +1,16 @@
 # Builds, unit-tests and lints every push to master and every pull request. A push to master checks
 # that both APKs are signed with the project's stable key (decision 0010) and keeps the debug APK as
 # a downloadable artifact; a pull request is signed with a key made for the run and keeps no APK
-# (decisions 0059 and 0073). A version tag (vMAJOR.MINOR.PATCH) on a commit already on master builds
-# as master does, then, once the emulator job has passed as well, attaches both APKs to a draft
-# GitHub Release with notes generated from the commit subjects (decision 0012), which the owner
-# publishes. Decision 0011 records the choices made here. Commit messages are checked by the
-# commit-msg hook only, not here (decision 0070).
+# past the day its release APK is held for the emulator job (decisions 0059, 0073 and 0115). A
+# version tag (vMAJOR.MINOR.PATCH) on a commit already on master builds as master does, then, once
+# the emulator job has passed as well, attaches both APKs to a draft GitHub Release with notes
+# generated from the commit subjects (decision 0012), which the owner publishes. Decision 0011
+# records the choices made here. Commit messages are checked by the commit-msg hook only, not here
+# (decision 0070).
 #
 # Beside the build, the emulator job runs the instrumented tests and scripts/interruptions.sh on an
-# Android emulator it starts itself (decisions 0021 and 0048).
+# Android emulator it starts itself (decisions 0021 and 0048), the script driving the release APK
+# the build job made, which every run hands on as an artifact kept for a day (decision 0115).
 #
 # Signing needs four repository secrets, under Settings > Secrets and variables > Actions:
 #   SIGNING_KEYSTORE        the keystore file, base64-encoded
@@ -17,7 +19,7 @@
 #   SIGNING_KEY_PASSWORD    the key's password
 # Only a push to master or a version tag reads them, and its run fails without them: the stable key
 # signs only the APKs that are kept. Every pull request, one whose run could read them included, is
-# signed with a key made for that run instead, and keeps no APK (decisions 0059 and 0073).
+# signed with a key made for that run instead (decisions 0059 and 0073).
 name: CI
 
 on:
@@ -302,6 +304,19 @@ jobs:
           - \`LICENSE\` is the licence they are used under, and \`THIRD_PARTY_NOTICES.md\` lists the third-party software they include, with its licences.
           EOF
 
+      # The release APK just checked, for the emulator job to drive through scripts/interruptions.sh,
+      # so that the APK driven is the one checked here and, on a tag, the one the release attaches
+      # (decision 0115). Every run hands it on, a pull request's signed with its run's key, and keeps
+      # it for a day, the least GitHub allows ("Minimum 1 day", actions/upload-artifact's README,
+      # read 2026-12-09), since nothing else reads it.
+      - name: Hand the release APK to the emulator job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+          if-no-files-found: error
+
       # Kept, as each release keeps its own for good (decisions 0068 and 0075): it is debuggable, so
       # `adb shell run-as` can read the app's files. Only master's: a pull request's is signed with a key made for the run, so it would not install
       # over the app (decision 0073).
@@ -325,11 +340,20 @@ jobs:
   # Runs the instrumented tests, with the fake sensor, and then scripts/interruptions.sh, which
   # drives a recording through the interruptions that end the app's process, on one emulator that
   # this job starts itself rather than through Gradle Managed Devices, so the script drives the same
-  # emulator the tests ran on (decisions 0021 and 0048). Independent of the build job, so the two
-  # run side by side; the release job waits for both (decision 0091).
+  # emulator the tests ran on (decisions 0021 and 0048). It starts with the build job rather than
+  # after it, so the two run side by side, and takes that job's release APK only once the script
+  # needs it (decision 0115); the release job waits for both (decision 0091).
   emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Reading the run's artifacts and jobs, to take the build job's release APK, needs `actions:
+    # read`. Naming one permission sets every other to none ("If you specify the access for any of
+    # these permissions, all of those that are not specified are set to none",
+    # docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read 2026-12-09),
+    # so the checkout's is named again.
+    permissions:
+      actions: read
+      contents: read
     env:
       # API 36, not the app's target of 37, until the API 37 image is fixed (decision 0048). On the
       # API 37.0 default image, reading a frame back aborted with "Assertion failed:
@@ -514,13 +538,13 @@ jobs:
             -no-boot-anim -no-snapshot -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/emulator.pid"
 
-      # The release APK is for the script below: this job's own build, signed with this run's key,
-      # not the APK a release attaches (see the release job). Building it also runs lint's check of
-      # the release build (lintVitalRelease, AGP 9.5.3, 2026-12-05), which the build job runs on the
-      # same commit, so it is left out here: it would only add time and lint's own downloads, which
-      # this job's saved entry may lack.
+      # The debug build only: the release APK the script drives is the build job's (decision 0115).
+      # The emulator boots beside this step and was ready before it ended in every run, so this step
+      # is what the instrumented tests wait for. Building the release APK here as well made it end
+      # 55 to 102 s after the debug APKs, 74 s in the middle of 12 runs on master (2026-12-08 and
+      # 09), while the emulator took 74 to 98 s to boot (its own log, kept by 7 failed runs).
       - name: Build the app and its instrumented tests
-        run: ./gradlew assembleDebug assembleDebugAndroidTest assembleRelease -x lintVitalRelease
+        run: ./gradlew assembleDebug assembleDebugAndroidTest
 
       # Waits up to 10 minutes for the emulator to say it has booted, and stops at once if its
       # process ends first. Then keeps its screen on for the rest of the job, and enlarges logcat's
@@ -582,14 +606,62 @@ jobs:
           ANDROID_SERIAL: ${{ env.SERIAL }}
         run: ./gradlew connectedDebugAndroidTest
 
+      # The build job's release APK, handed on once that job has checked it (decision 0115). That job
+      # runs beside this one, and had checked it 4.8 to 8.4 minutes after this job started, where the
+      # script began 11.4 to 23 minutes in, about a minute sooner now (20 runs on master, 2026-12-08
+      # and 09). So this waits only when the build job started late, and stops as soon as that job
+      # has ended without handing it on. An artifact is "immediately available to download from the
+      # API after being uploaded" (github.blog/changelog/2024-02-12-github-actions-artifacts-v4-is-
+      # now-generally-available, read 2026-12-09), and gh run download does not check that the run
+      # has ended (cli/cli's pkg/cmd/run/download/download.go, read 2026-12-09). A question GitHub's
+      # API fails to answer stops the step, so it is never read as "not yet".
+      - name: Take the release APK from the build job
+        id: release-apk
+        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          handed_on() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=release-apk" --jq .total_count; }
+          build_status() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "build") | .status'; }
+          while true; do
+            count=$(handed_on)
+            if (( count > 0 )); then break; fi
+            status=$(build_status)
+            if [[ "$status" == completed ]]; then
+              # It may have handed the APK on between the two questions.
+              count=$(handed_on)
+              if (( count > 0 )); then break; fi
+              echo "::error::The build job ended without handing on its release APK, so there is none to drive. Its log says why."
+              exit 1
+            fi
+            if (( SECONDS > 1200 )); then
+              echo "::error::The build job, '$status', had not handed on its release APK after 20 minutes."
+              exit 1
+            fi
+            echo "Waiting for the build job, '$status', to hand on its release APK."
+            sleep 15
+          done
+          gh run download "$GITHUB_RUN_ID" --name release-apk --dir "$RUNNER_TEMP/release-apk"
+          apk="$RUNNER_TEMP/release-apk/app-release.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::No APK at $apk after downloading the build job's."
+            ls -lR "$RUNNER_TEMP/release-apk" || true
+            exit 1
+          fi
+          echo "Taken after ${SECONDS}s: $(sha256sum "$apk")"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
       # The script runs InterruptedRecordingFilesTest itself, through Gradle, once the files are off
       # the emulator. It runs even when the instrumented tests failed, so each reports on its own.
       # A failure that ended the system left the package service unreachable ("cmd: Can't find
       # service: package", 2026-12-01), so the script first waits up to 5 minutes for it to answer.
-      # It drives the release build, the one users install, whose libraries R8 rewrites; the
-      # instrumented tests have run the debug build (decision 0060).
+      # It drives the release build, the one users install, whose libraries R8 rewrites, as the build
+      # job made it; the instrumented tests have run the debug build (decisions 0060 and 0115).
       - name: Drive a recording through its interruptions
-        if: ${{ !cancelled() && steps.boot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.release-apk.outcome == 'success' }}
+        env:
+          APK: ${{ steps.release-apk.outputs.apk }}
         run: |
           adb="$ANDROID_HOME/platform-tools/adb"
           until "$adb" -s "$SERIAL" shell pm path android > /dev/null 2>&1; do
@@ -599,7 +671,7 @@ jobs:
             fi
             sleep 5
           done
-          sh scripts/interruptions.sh "$SERIAL" app/build/outputs/apk/release/app-release.apk
+          sh scripts/interruptions.sh "$SERIAL" "$APK"
 
       # A test whose assumption fails is skipped and passes, so the tasks above can succeed without
       # having checked anything. This reads their JUnit results: the instrumented tests must have run
@@ -728,11 +800,8 @@ jobs:
   # unless you include one of these functions", docs.github.com/en/actions/reference/
   # workflows-and-actions/expressions, read 2026-12-08).
   #
-  # The release APK it attaches is the build job's, signed with the stable key. The one the emulator
-  # job drove is that job's own build of the same commit, signed with a key made for its run. That
-  # the APK attached is the one tested therefore assumes the two builds give the same code, R8's
-  # output included, from the same sources and dependency versions. Nothing here compares them
-  # (docs/backlog.md, "Decide how a release's APK is known to be the one the emulator job drove").
+  # The release APK it attaches is the build job's, signed with the stable key, which the emulator
+  # job took from the build job and drove (decision 0115).
   release:
     needs: [build, emulator]
     if: github.ref_type == 'tag'

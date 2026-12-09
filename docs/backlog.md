@@ -32,9 +32,10 @@ decision records it.
 ## See CI build a pull request with a key made for its run, on GitHub
 
 Every pull request, whether or not its run can read the signing secrets, is built, tested and
-linted with a key made for that run, keeps no APK, and fails if an APK carries the stable key
-(decisions `0059` and `0073`). Not yet run on GitHub. Done when a pull request, such as one of
-Dependabot's, has been built so there, its APKs checked and none kept.
+linted with a key made for that run, keeps no APK past the day its release APK is held for the
+emulator job, and fails if an APK carries the stable key (decisions `0059`, `0073` and `0115`). Not
+yet run on GitHub. Done when a pull request, such as one of Dependabot's, has been built so there,
+its APKs checked and none kept but that one.
 
 ## See R8's mapping attached to a release on GitHub
 
@@ -42,25 +43,6 @@ The release build's R8 mapping, compressed, is attached to the draft release at 
 tag; nothing has tagged since it was added. The other checks added with it ran green on GitHub on
 2026-12-08, the emulator job driving the release build through `scripts/interruptions.sh`, restart
 included, in 14 minutes (decision `0060`). Done when the next tag's draft release carries it.
-
-## Decide how a release's APK is known to be the one the emulator job drove
-
-A tag's draft release waits for the emulator job (decision `0091`), but the release APK it attaches is
-the build job's, signed with the stable key, while the one the emulator job drives through
-`scripts/interruptions.sh` is that job's own build of the same commit, signed with a key made for its
-run (`.github/workflows/ci.yml`, the release job). So the APK users install has been through the
-interruptions only if the two builds give the same code, R8's output included, which nothing checks;
-whether R8 gives the same output from the same inputs has not been looked into. The options:
-
-- **The emulator job drives the build job's release APK on a tag**, taking it from the build job
-  rather than building its own, so it waits for the build job there instead of running beside it
-  (decision `0048`).
-- **The release job compares the two**, the emulator job handing its APK on, and fails if they differ
-  in anything but their signatures.
-- **Leave it**, as a fault in `docs/wont-fix.md` with the reason.
-
-Done when one is chosen and either built and seen on a tag's run on GitHub, or written in
-`docs/wont-fix.md`.
 
 ## Get ready to release 0.13
 

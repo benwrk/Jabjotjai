@@ -10,6 +10,7 @@ date: 2026-12-08
 # 0073 — CI signs every pull request with a key made for its run, and the stable key signs only what is kept
 
 Amends: `0011`, `0059`, `0068`
+Amended by: `0115`
 
 ## Context
 
