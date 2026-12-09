@@ -67,8 +67,11 @@ back afterwards.
   opened, through the speaker and through Shokz OpenRun Pro 2 headphones. The beep's track read
   `mutedState:none` each time (`dumpsys audio`), while the audio service logged "AudioHardening
   background playback muted for com.benwrk.jabjotjai … level: partial" at the update and "would be
-  muted … level: full" after it and after the restart. What the levels mean is not documented;
-  mechanism unconfirmed.
+  muted … level: full" after it and after the restart. Full is a foreground service without the
+  while-in-use capabilities, partial none at all, and "would be" a silencing an exemption bypassed;
+  Android's source exempts an app holding Bluetooth from the full level, and Google's API 37.2 image
+  logged these same lines on 2026-12-09, with reason 2 for that exemption
+  (`the-beep-in-the-background-on-android-17.md`). The reason was not noted here.
 
 ## What did not
 
