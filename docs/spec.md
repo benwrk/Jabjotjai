@@ -42,10 +42,11 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    - the sweep speed: 6.25, 12.5, 25 or 50 mm/s (set for each row since 0.5 item 2);
    - the ECG gain, from ×0.25 to ×4 of 10 mm/mV, and the accelerometer scale, from 1.25 to
      40 mm/g, each either fixed or automatic. Automatic is the default: it picks one of the same
-     steps from the last few seconds of the trace, ignoring a second or two of outliers, and moves
-     the band to keep the trace in its middle. The label always states the step in use, and the
-     1 mV calibration pulse follows the gain and the speed, rising from the line where the trace
-     draws 0 mV over the left of the trace; it is shown by default and can be hidden;
+     steps from the last few seconds of the trace (as received by the moment shown, by the sensor's
+     clock, since 0.13 item 77), ignoring a second or two of outliers, and moves the band to keep
+     the trace in its middle. The label always states the step in use, and the 1 mV calibration
+     pulse follows the gain and the speed, rising from the line where the trace draws 0 mV over the
+     left of the trace; it is shown by default and can be hidden;
    - a beep at each beat the sensor reports, off by default (none while it reports no skin contact
      since 0.13 item 55). It sounds while the monitor is on
      screen and, if the user also turns that on, in the background until the recording stops
