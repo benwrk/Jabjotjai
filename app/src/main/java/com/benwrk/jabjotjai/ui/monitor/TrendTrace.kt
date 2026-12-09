@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.benwrk.jabjotjai.R
@@ -152,15 +153,9 @@ fun TrendTrace(
         // Smaller where the row is too low for one end above the other, so they never change places, and
         // where an end has more digits than the room kept for them, so it never stands into the trace.
         val margin = scaleMargin(size.height, SCALE_MARGIN.toPx())
-        val usualTop = textMeasurer.measure(high.toString(), SCALE_STYLE).size
-        val usualBottom = textMeasurer.measure(low.toString(), SCALE_STYLE).size
-        val shrink = scaleShrink(
-            size.height,
-            usualTop.height.toFloat(),
-            margin,
-            widestEnd = maxOf(usualTop.width, usualBottom.width).toFloat(),
-            room = scaleWidth - 2 * SCALE_MARGIN.toPx(),
-        )
+        val shrink = scaleEndsShrink(high.toString(), low.toString(), size.height, margin, room = scaleWidth - 2 * SCALE_MARGIN.toPx()) {
+            textMeasurer.measure(it, SCALE_STYLE).size
+        }
         val style = SCALE_STYLE.copy(fontSize = SCALE_STYLE.fontSize * shrink)
         val top = textMeasurer.measure(high.toString(), style)
         val bottom = textMeasurer.measure(low.toString(), style)
@@ -203,12 +198,23 @@ private fun rememberScaleWidth(signal: TraceSignal): Float {
 internal fun scaleMargin(height: Float, usual: Float): Float = minOf(usual, height / 10)
 
 /**
+ * What to multiply the size of a scale's ends [high] and [low] by in a row [height] px tall, as [measure]
+ * sizes each at its usual size (see [scaleShrink]): the top end's line height, and the wider end's width
+ * against the [room] px kept for them.
+ */
+internal fun scaleEndsShrink(high: String, low: String, height: Float, margin: Float, room: Float, measure: (String) -> IntSize): Float {
+    val usualTop = measure(high)
+    val usualBottom = measure(low)
+    return scaleShrink(height, usualTop.height.toFloat(), margin, widestEnd = maxOf(usualTop.width, usualBottom.width).toFloat(), room = room)
+}
+
+/**
  * What to multiply the size of a scale's ends by, so that two lines, each [lineHeight] px at their
  * usual size, stand one above the other within a row [height] px tall, [margin] from its edges, and
  * the wider end, [widestEnd] px at its usual size, within the [room] px kept for the ends beside the
- * trace (see [rememberScaleWidth]).
+ * trace (see [rememberScaleWidth]). Neither has a default: one left out would never shrink an end.
  */
-internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float, widestEnd: Float = 0f, room: Float = Float.POSITIVE_INFINITY): Float =
+internal fun scaleShrink(height: Float, lineHeight: Float, margin: Float, widestEnd: Float, room: Float): Float =
     minOf((height - 2 * margin) / (2 * lineHeight), room / widestEnd, 1f)
 
 /**

@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.monitor.elapsedText
 import org.junit.Assert.assertEquals
@@ -66,10 +67,13 @@ class MonitorTextTest {
 
     @Test
     fun theScalesEndsShrinkOnlyInARowTooLowForBoth() {
-        assertEquals(1f, scaleShrink(height = 100f, lineHeight = 30f, margin = 10f))
+        // Ends that fit the room kept for them, so only the row's height can shrink them.
+        val widestEnd = 18f
+        val room = 24f
+        assertEquals(1f, scaleShrink(height = 100f, lineHeight = 30f, margin = 10f, widestEnd = widestEnd, room = room))
         val low = 50f
         val margin = scaleMargin(low, usual = 10f)
-        val shrink = scaleShrink(low, lineHeight = 30f, margin = margin)
+        val shrink = scaleShrink(low, lineHeight = 30f, margin = margin, widestEnd = widestEnd, room = room)
         assertTrue("$shrink", shrink > 0f && shrink < 1f)
         // Both lines and the margins just fill the row, so the lower starts no higher than the upper ends.
         assertEquals(low, 2 * 30f * shrink + 2 * margin, 0.01f)
@@ -91,5 +95,19 @@ class MonitorTextTest {
         // In a row too low for both lines as well, whichever needs the smaller size sets it.
         assertEquals(16f / 28f, scaleShrink(height = 20f, lineHeight = 14f, margin = 2f, widestEnd = 5 * digit, room = room), 1e-6f)
         assertEquals(0.8f, scaleShrink(height = 40f, lineHeight = 14f, margin = 4f, widestEnd = 5 * digit, room = room), 1e-6f)
+    }
+
+    /**
+     * What a heart-rate or RR row draws its ends by: each measured, and the wider set against the room,
+     * so an end of five digits in a room of four is written smaller, at either end of the scale.
+     */
+    @Test
+    fun aRowsScaleEndsAreSizedByTheWiderOfThem() {
+        val digit = 6
+        val monospaced = { text: String -> IntSize(text.length * digit, 14) }
+        val room = 4f * digit
+        assertEquals(1f, scaleEndsShrink(high = "2000", low = "300", height = 100f, margin = 4f, room = room, measure = monospaced))
+        assertEquals(0.8f, scaleEndsShrink(high = "12000", low = "300", height = 100f, margin = 4f, room = room, measure = monospaced), 1e-6f)
+        assertEquals(0.8f, scaleEndsShrink(high = "300", low = "12000", height = 100f, margin = 4f, room = room, measure = monospaced), 1e-6f)
     }
 }
