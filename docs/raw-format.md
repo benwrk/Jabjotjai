@@ -61,6 +61,12 @@ says shutdown follows "within" a minute, so a short dropout may be enough. The r
 recordings agree (read 2026-12-01): each starts within hours of the default, and across the one
 reconnection among them the sensor's time ran on.
 
+Back to its default is not always back from the last sample before the dropout, though: a sensor
+that had been on for less time than it then takes to send again starts its new run later than the
+old one had got to, so its time runs on across the dropout, by less than `mono_ns` does, and nothing
+in it says that the sensor started again. That follows from the documentation and has not been
+seen on a sensor; the fake sensor of the instrumented tests does it (`FakeSensor.restartClock`).
+
 ## Notes for a reader
 
 What the files are seen to hold where a version's section below says less. These change no
