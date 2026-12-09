@@ -1,7 +1,7 @@
 ---
 number: 0121
 title: "Back on Main stays the operating system's, which closes the app unless the home screen opened it and last brought it to the front"
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-09
