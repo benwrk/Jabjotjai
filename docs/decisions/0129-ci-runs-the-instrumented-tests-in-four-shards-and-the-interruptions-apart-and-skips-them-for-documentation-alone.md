@@ -74,8 +74,12 @@ It is in `.github/workflows/ci.yml`.
   (`fail-fast: false`) and keeps a failed run's reports as `emulator-reports-<part>`.
 - **Four parts run the instrumented tests, a shard each**: `tests-K-of-4` runs
   `connectedDebugAndroidTest` with `numShards` 4 and `shardIndex` K - 1. Each builds its own debug
-  and test APKs while its emulator boots, as before. A part checks that the matrix holds as many
-  parts of tests as the number of shards its name gives.
+  and test APKs while its emulator boots, as before. Each part checks that its place in the matrix,
+  `strategy.job-index`, is the one its name gives, `tests-K-of-4` the Kth and the script's part the
+  last, of as many as the shards and that part, so every shard is run by exactly one part: a shard
+  listed twice and another left out fails. GitHub's docs give the index as the job's "in the matrix"
+  without saying it follows the order the values are listed in; if it did not, every run would
+  fail there rather than pass with a shard unrun.
 - **Each of them proves it ran its share.** After its tests it lists, with the runner in log-only
   mode on its own emulator, the whole suite and each of the four shards. Its check, besides the
   skips and failures checked before, fails unless every listing ran to its end with as many tests as
@@ -155,9 +159,21 @@ and what changes how the project is built or checked runs everything.
 - A run uses seven runners rather than two, and each emulator part restores the emulator's cache and
   an entry of Gradle's downloads.
 - A test that relied on running after another on the same emulator may now fail in its shard. The
-  four shards passed on a local emulator of CI's image, each alone (Evidence).
-- The script runs on an emulator with no test APK installed, where it used to follow the
-  instrumented tests; it already found Clear all past their task's card, and needs no card there.
+  four shards passed on a local emulator of CI's image, but one after another on one emulator booted
+  once, each leaving the app and its test APK installed for the next (Evidence), not as CI runs
+  them, each on a fresh emulator. The first run on GitHub is the real check.
+- The script now runs on a fresh emulator with nothing run on it before, where it used to follow the
+  instrumented tests on theirs, with the test APK installed and its task's card in recent apps. It
+  finds Clear all past such cards and should need none, but it has not yet run so, locally or on
+  GitHub; its first run there is the check.
+- A push or pull request that changes only documentation no longer restores the emulator job's
+  caches, the emulator and its image and the test parts' entry of Gradle's downloads, and GitHub
+  removes an entry not accessed in over 7 days (decision `0030`). So the first run that changes code
+  after more than a week of documentation alone starts without them: all five parts download the
+  emulator and its image afresh, which took 10 min 15 s in run 48088329223 (decision `0048`), and
+  the four test parts each download from Maven Central what the instrumented tests need beyond the
+  build job's entry, which they fall back to, at once, which is how runs met its 429 (decisions
+  `0030`, `0031`). Left until it is seen; a run that fails so is re-run later, as `0030` says.
 - After a docs-only push to master the newest commit has no emulator run of its own, so master's
   newest run reads green while a failure of the emulator job on the change before it stands on that
   run. A version tag always runs the job, so no release is drafted past it.
@@ -186,11 +202,13 @@ Run 48166189159 (2026-12-08) is the latest CI run at hand, from the reports a fa
 tests did not wait out System UI's error dialog (`docs/backlog.md` names the runs that did). One of
 its 119 tests failed, in under 2 s. Its JUnit results give each test's time. The
 local run, on 2026-12-10, used an API 36 `default` x86_64 emulator, revision 2 as CI's, made with
-CI's cores, memory and data partition, on Windows, with error dialogs hidden. It ran each of the four
-shards through `connectedDebugAndroidTest` with `ANDROID_SERIAL` naming it: each passed, the four
-Gradle runs taking 67, 152, 163 and 158 s for 31, 40, 34 and 39 tests, with ReadmeScreenshots,
-StrapStallTest and the Live Update test the only skips. The log-only listing of the suite took about
-2 s, and the listing step, both installs included, 9 s.
+CI's cores, memory and data partition, on Windows, with error dialogs hidden. It ran the four shards
+through `connectedDebugAndroidTest` with `ANDROID_SERIAL` naming it, one after another on that one
+emulator, booted once, each run leaving the app and its test APK installed for the next, as
+`gradle.properties` has a connected run do: each passed, the four Gradle runs taking 67, 152, 163
+and 158 s for 31, 40, 34 and 39 tests, with ReadmeScreenshots, StrapStallTest and the Live Update
+test the only skips. The log-only listing of the suite took about 2 s, and the listing step, both
+installs included, 9 s. `scripts/interruptions.sh` was not run.
 
 The new steps' scripts, as the workflow has them, were run under `bash --noprofile --norc -eo
 pipefail` on 2026-12-10:
@@ -200,6 +218,11 @@ pipefail` on 2026-12-10:
   file under `app/`, the notices, the workflow, a rename out of `app/`, a commit not found, an empty
   change, another event and a tag ran it. With `--no-renames` removed, the rename skipped it; with
   `app/` taken out of its first pattern, a Markdown file under `app/` did.
+- The first step for every part of 11 matrices, each part given its place as `strategy.job-index`:
+  the workflow's matrix, and one of three shards, passed; a shard listed twice with another left
+  out, shards out of order, the script's part not last, a shard missing or one too many, no
+  script's part, counts that disagree, a shard 0 and a misspelt part each failed in at least one
+  part. Without the check of the place, a shard listed twice and shards out of order passed.
 - The listing step against a stand-in `adb` answering with the local emulator's output, and on that
   emulator itself; it failed when no instrumentation, two, or a failing `pm` or `am` answered.
 - The check on the local run's results and listings, passing for each shard; and failing for a

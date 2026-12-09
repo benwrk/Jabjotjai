@@ -351,8 +351,9 @@ jobs:
   # tests ("GITHUB_SHA is the SHA of the merge commit on the merge branch"), with the commit it is to
   # be merged into (docs.github.com/en/webhooks/webhook-events-and-payloads, push, and
   # docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows,
-  # pull_request, each read 2026-12-10). A commit that is not named or cannot be found, such as
-  # master's before a force push, runs it, as do a change of no file and any event but those two.
+  # pull_request, each read 2026-12-10). A commit that is not named, or not in the checkout, as
+  # master's before a force push is not once no branch or tag reaches it, runs it, as do a change of
+  # no file and any event but those two. One still reached is compared with as any other.
   # Renames are listed as a deletion and an addition, so a file moved out of app/ into docs/ still
   # counts as a change to app/.
   changes:
@@ -432,8 +433,9 @@ jobs:
       # 2026-12-10).
       fail-fast: false
       matrix:
-        # tests-K-of-N runs shard K of the N the instrumented tests are split into, and the job has
-        # one part for each and the part that runs the script.
+        # tests-K-of-N runs shard K of the N the instrumented tests are split into. The parts are
+        # listed in order, one for each shard, then the part that runs the script, which the first
+        # step checks.
         part: [tests-1-of-4, tests-2-of-4, tests-3-of-4, tests-4-of-4, interruptions]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -467,23 +469,40 @@ jobs:
       # Which shard of the instrumented tests this part runs, as the test runner counts them, from
       # 0: "numShards is an integer greater than 0 and shardIndex is an integer between 0 (inclusive)
       # and numShards (exclusive)" (developer.android.com/reference/androidx/test/runner/
-      # AndroidJUnitRunner, read 2026-12-10). The matrix must hold a part for every shard, so its
-      # size is checked against the number of shards each part's name gives.
+      # AndroidJUnitRunner, read 2026-12-10).
+      #
+      # Every shard must be run by exactly one part, which a count of the parts alone would not show:
+      # tests-2-of-4 listed twice and tests-3-of-4 left out would leave shard 3 unrun, each part
+      # passing its own checks. So each part also checks that its place in the matrix is the one its
+      # name gives: tests-K-of-N the Kth, and interruptions the last. strategy.job-index is "The index
+      # of the current job in the matrix", from 0, of job-total jobs
+      # (docs.github.com/en/actions/reference/workflows-and-actions/contexts, read 2026-12-10), so no
+      # two parts share one, and every place is checked. That page does not say the index follows
+      # the order the values are listed in; the matrix page lists the jobs a matrix creates "in the
+      # following order", which is the order its values are given (docs.github.com/en/actions/how-tos/
+      # write-workflows/choose-what-workflows-do/run-job-variations, read 2026-12-10). Were the index
+      # to follow another order, every run would fail here, never pass with a shard unrun.
       - name: Tell which part of the job this is
         env:
+          JOB_INDEX: ${{ strategy.job-index }}
           JOB_TOTAL: ${{ strategy.job-total }}
         run: |
           if [[ "$PART" =~ ^tests-([0-9]+)-of-([0-9]+)$ ]]; then
             shard=${BASH_REMATCH[1]}
             shards=${BASH_REMATCH[2]}
-            if (( shard < 1 || shard > shards || JOB_TOTAL != shards + 1 )); then
-              echo "::error::Part $PART of $JOB_TOTAL: the matrix must hold tests-1-of-$shards to tests-$shards-of-$shards and interruptions."
+            if (( shard < 1 || shard > shards || JOB_TOTAL != shards + 1 || JOB_INDEX != shard - 1 )); then
+              echo "::error::Part $PART is job $JOB_INDEX, from 0, of $JOB_TOTAL: the matrix must list tests-1-of-$shards to tests-$shards-of-$shards in order, then interruptions."
               exit 1
             fi
             echo "Shard $shard of $shards of the instrumented tests: shardIndex $((shard - 1))."
             echo "SHARDS=$shards" >> "$GITHUB_ENV"
             echo "SHARD_INDEX=$((shard - 1))" >> "$GITHUB_ENV"
-          elif [[ "$PART" != interruptions ]]; then
+          elif [[ "$PART" == interruptions ]]; then
+            if (( JOB_INDEX != JOB_TOTAL - 1 )); then
+              echo "::error::Part $PART is job $JOB_INDEX, from 0, of $JOB_TOTAL: the matrix must list it last."
+              exit 1
+            fi
+          else
             echo "::error::No such part: $PART."
             exit 1
           fi
