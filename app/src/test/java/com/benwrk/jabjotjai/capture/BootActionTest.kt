@@ -115,6 +115,26 @@ class BootActionTest {
         assertEquals(BootAction.None, BootAction.of(cannotTell.copy(running = running(null, startUp = 12)), startUp, mayStart = true))
     }
 
+    /**
+     * A resume the restart cut short before its segment held its first line, of a stop noticed in the
+     * start-up before, which remembered that stop again: said as not resumed, with or without Bluetooth,
+     * as the watchdog and the re-created capture service say it. The restart took both, and nothing said
+     * it, as though the recording had resumed. With no start-up since the stop was noticed, as when the
+     * app is opened after a force-stop, it is left to the offer.
+     */
+    @Test
+    fun aResumeTheRestartCutShortIsSaidNotResumed() {
+        val hourBefore = deviceWallMs - 3_600_000
+        val failed = running(hourBefore, noticedStartUp = 11).copy(resumeFailed = true)
+        assertEquals(BootAction.NotResumed(failed.segment), action(stopped(hourBefore, failed)))
+        assertEquals(BootAction.NotResumed(failed.segment), action(stopped(hourBefore, failed), mayStart = false))
+        assertEquals(BootAction.NotResumed(failed.segment), BootAction.of(Recovery.Failed("No space left on device", failed), startUp, mayStart = true))
+        val noStartUpSince = running(startUp.nowWallMs - 60_000, startUp = 12, noticedStartUp = 12).copy(resumeFailed = true)
+        assertEquals(BootAction.None, action(stopped(startUp.nowWallMs - 60_000, noStartUpSince)))
+        // Said once: once said, it is no longer a failed resume.
+        assertEquals(BootAction.None, action(stopped(hourBefore, failed.copy(resumeFailed = false, stopSaid = true))))
+    }
+
     @Test
     fun whereStartUpsAreNotCountedTheDevicesClockTellsThem() {
         val uncounted = startUp.copy(count = null)

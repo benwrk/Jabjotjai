@@ -29,6 +29,16 @@ data class StartUp(val count: Int?, val deviceWallMs: Long, val nowWallMs: Long)
     }
 
     /**
+     * Whether it came since the app noticed that [running] had stopped, as any resume of it comes after.
+     * Of a start-up that is not counted, only the device's clock tells, as for [isNewTo].
+     */
+    fun cameSinceNoticed(running: RunningCapture): Boolean = if (count == null) {
+        (running.capturingWallMs ?: 0L) <= deviceWallMs
+    } else {
+        running.noticedStartUp != count
+    }
+
+    /**
      * Whether it is what stopped [unclean]: captured until at most [SHUTDOWN_MS] before, and with no
      * record kept of the process's exit, as none was for a restart on the test phone on 2026-12-01, nor
      * for one of only the system process on an emulator on 2026-12-05.
@@ -81,6 +91,9 @@ sealed interface BootAction {
     /** Say that a recording may have stopped, which recovery could not tell: [message] says why. */
     data class NotifyUnknown(val message: String) : BootAction
 
+    /** Say that the recording of [segment] could not be resumed, with Resume: a resume of it never made its segment. */
+    data class NotResumed(val segment: String) : BootAction
+
     companion object {
         /**
          * Nothing unless [startUp] is new to the segment ([StartUp.isNewTo]). A stop noticed in an
@@ -88,8 +101,14 @@ sealed interface BootAction {
          * the app after a force-stop (see [BootReceiver]), with no start-up since, where the offer to
          * resume says the stop. Nor is an end the app wrote itself said again. Any other stop is new, and
          * is said once, as is one that cannot be told; one the restart made is resumed where [mayStart].
+         *
+         * A resume that never made its segment ([RunningCapture.resumeFailed]), with a start-up since the
+         * stop it resumed was noticed, was cut short by that start-up, which also took the watchdog's alarm
+         * and the capture service that would otherwise say it: said as not resumed, as they say it, though
+         * the stop is not new to the start-up. It went unsaid, as though the recording had resumed.
          */
         fun of(recovery: Recovery, startUp: StartUp, mayStart: Boolean): BootAction {
+            recovery.running?.takeIf { it.resumeFailed && startUp.cameSinceNoticed(it) }?.let { return NotResumed(it.segment) }
             if (recovery.running?.let(startUp::isNewTo) != true) return None
             return when (recovery) {
                 Recovery.None -> None
@@ -144,6 +163,12 @@ class BootReceiver : BroadcastReceiver() {
             is BootAction.NotifyUnknown -> {
                 Log.w(TAG, "cannot tell how the last segment ended: ${action.message}")
                 StoppedNotification.unknown(context)
+            }
+            is BootAction.NotResumed -> {
+                Log.i(TAG, "the resume of ${action.segment} never made its segment before this start-up")
+                StoppedNotification.couldNotResume(context, action.segment)
+                // Said, which also lets the failed resume go, so that no later start-up says it again.
+                CaptureRecovery.stopSaid(context, action.segment)
             }
         }
     }
