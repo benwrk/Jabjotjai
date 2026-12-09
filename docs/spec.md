@@ -1297,8 +1297,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     the accelerometer 1.25, 1.8, 2.5, 3.5, 5, 7.1, 10, 14, 20, 28 and 40 mm/g, for automatic gain and
     the cog menu's fixed gain alike. In a short row, as on a phone held sideways with four rows, a
     trace one step too big for it now drops to about 70 % rather than half, so it seldom fills under
-    half its row. A fixed gain kept by an earlier version keeps its gain. Seen in tests on the JVM; not
-    yet on a device.
+    half its row. A fixed gain kept by an earlier version keeps its gain. Seen in tests on the JVM, and
+    on an API 37 emulator held sideways with four rows, with the fake sensor; not yet on the test phone.
 85. **A fixed gain's band follows the trace, unless its baseline is set at zero** (decision `0117`),
     in place of a fixed gain's band always having its middle at zero. Beside a waveform's fixed gain,
     the cog menu sets its baseline: Follows trace, the default, moves the band as an automatic gain
@@ -1306,7 +1306,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     band's middle at zero, as before. An accelerometer axis carrying gravity now stays on its row at a
     fixed gain. An automatic gain always follows the trace, so the choice is greyed while the gain is
     automatic and says so when tapped. A trace kept by an earlier version with a fixed gain follows the
-    trace until set at zero. Seen in tests on the JVM; not yet on a device.
+    trace until set at zero. Seen in tests on the JVM, and on an API 37 emulator with the fake sensor,
+    whose X axis reads about -1 g: at 7.1 mm/g, following, it stays mid-row; at zero it lies along the
+    row's edge; not yet on the test phone.
 86. **Whenever the view's content is replaced all at once, every automatic scale fits what the screen
     shows; otherwise it follows its own rule from the scale it has** (decision `0118`), in place of
     item 77's same gain at a moment landed on as at live. The content is replaced all at once when a
@@ -1320,4 +1322,5 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     and the band follows the trace. Heart-rate and RR rows let go of the scale they held and fit
     exactly the values in view. After a gap of more than 8 s at live, the gain carries on from the one
     it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
-    reads 9 s at least, where it read 17. Seen in tests on the JVM; not yet on a device.
+    reads 9 s at least, where it read 17. Seen in tests on the JVM, and after a jump back and going
+    back to live on an API 37 emulator with the fake sensor; not yet on the test phone.
