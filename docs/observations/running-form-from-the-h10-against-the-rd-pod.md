@@ -136,13 +136,15 @@ of mass systematically and 7 mm at random.
   treadmill than outdoors on average, the H10 2.7 mm.
 - **Which is right on the treadmill is not known.** A meta-analysis found the centre of mass or
   pelvis moving 1.5 cm less on a treadmill than overground at the same speed (95% interval 0.8 to
-  2.7 cm, low certainty; Van Hooren et al. 2020, Sports Med 50(4):785, abstract as a web search
-  quoted it, https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7069922/, read 2026-12-09), and the
-  treadmill runs here were also faster at a higher cadence. That makes the pod's drop the more
-  expected direction, but it does not explain its drift within a run, and the H10 measures the
-  chest, not the waist: Garmin's answer on the two says they "can be slightly different"
-  (https://support.garmin.com/en-US/?faq=0VPOMhzSIl0XZejlm0wYJA, as a web search read it on
-  2026-12-09).
+  2.7 cm, low certainty, in the abstract, where its results give 0.2 to 2.7 cm; Van Hooren et al.
+  2020, Sports Med 50(4):785, https://pmc.ncbi.nlm.nih.gov/articles/PMC7069922/, read 2026-12-09),
+  and the treadmill runs here were also faster at a higher cadence. That makes the pod's drop the
+  more expected direction, but it does not explain its drift within a run, and the H10 measures the
+  chest, not the waist: Garmin's manual has vertical oscillation's ranges "slightly different
+  depending on the sensor and whether it is positioned at the chest ... or at the waist" (Forerunner
+  945, "Vertical Oscillation and Vertical Ratio Data",
+  https://www8.garmin.com/manuals/webhelp/forerunner945/EN-US/GUID-E2728EFE-C7BC-418E-A31D-D44FD12D1A4C.html,
+  read 2026-12-09).
 - **The filter sets the level, not the agreement.** High-passed at 0.3 or 1.0 Hz instead, the run
   means move by 0.1 to 2.2 mm and the correlations by 0.03 at most; at 1.5 Hz, as Eriksson et al.
   used (ISBS 2011, full text, read 2026-12-09), they fall by 9 to 11 mm, since that cuts into the
@@ -169,8 +171,9 @@ were tried, all on the vertical force around each step's peak:
 | Low-passed at 20 Hz, above 1 g                                    | −82, −93, −96, −92         |
 
 The sine model takes contact as (π/2) × step time × 1 g over the peak vertical force, from Morin et
-al.'s relation of peak force to contact and flight time (J Appl Biomech 2005, as the search reported
-it, read 2026-12-09).
+al.'s relation of peak force to contact and flight time (J Appl Biomech 21(2):167, 2005). The relation
+is as a web search reported it on 2026-12-09; neither the paper nor its abstract was read, so it is a
+lead, not a receipt.
 
 So the level is whatever the definition makes it, between 125 and 217 ms, and any one could be
 offset to match the pod. The rough try of 28 November, the time not below 400 mG, gave 257 to
@@ -224,9 +227,10 @@ reference was found.
 
 - **The pod's step length is the watch's speed over cadence**: step length times cadence over speed
   has a median of 1.000 to 1.004 in every second of all four runs, 0.97 to 1.04 for nine in ten. It
-  adds nothing to speed. Garmin's "stride length" is from one footfall to the next, a step
-  (https://www8.garmin.com/manuals/webhelp/runningdynamicspod/EN-US/GUID-62A09512-518A-424A-8491-FE2B80CD2091.html,
-  as a web search read it on 2026-12-09).
+  adds nothing to speed. Garmin's "stride length" is a step: "Stride length is the length of your
+  stride from one footfall to the next" (the pod's manual, "Running Dynamics",
+  https://www8.garmin.com/manuals/webhelp/runningdynamicspod/EN-US/GUID-62A09512-518A-424A-8491-FE2B80CD2091.html,
+  read 2026-12-09).
 - **Outdoors**, step length is the watch's GPS distance over the H10's steps: 1.0859 m on
   4 December and 1.0822 m on 5 December. The watch's positions summed second by second come to
   0.56 to 0.58% more than its own distance, which smooths them. GPS is not exact either: watches
@@ -270,23 +274,28 @@ reference was found.
 
 ## What the pod is known to get wrong
 
-From published work, as read on 2026-12-09, found by a web search and read in full, as abstracts or
-through a summarising fetch, as marked; the papers' numbers are as the search reported them, not
-checked against their tables except where a link is given.
+From published work found by a web search on 2026-12-09. Read again that day, in the abstract or
+the text at the link given: Drobnič et al., Watari et al., Adams et al., Smith et al., and
+Yongpraderm et al.'s intraclass correlations. The rest are as the search reported them, leads rather
+than receipts: Yongpraderm et al.'s other values, and which device they tested, since the abstract
+names only "fitness watches synced with an accelerometer", and Gouttebarge et al. and Gindre et al.
 
-- **Ground contact time**: the RD Pod 81.5 ms short of a force plate, while running in place
-  (https://pmc.ncbi.nlm.nih.gov/articles/PMC10459607/, as cited in the 28 November note); 0.24
-  against 0.23 s on an instrumented treadmill (Yongpraderm et al. 2024, Thai J Phys Ther 46(2):64,
-  full text); within 6 ms at running speeds for Garmin's HRM-Run chest strap (Watari et al. 2016, J
-  Appl Biomech 32(3):306, abstract only); against motion capture, the weakest of a Fenix 2 with the
-  HRM-Run's measures, intraclass correlation 0.749 (Adams et al. 2016, J Orthop Sports Phys Ther
-  46(6):471, abstract only). Waist-worn accelerometers of other makes read contact time about a
-  third short (Gouttebarge et al. 2015; Gindre et al. 2016; abstracts only).
-- **Vertical oscillation**: 16 to 18 mm above the centre of mass from force plates (Watari et al.
-  2016); 3.2 cm above an instrumented treadmill's (Yongpraderm et al. 2024); 10.8 cm from the pod
-  and 11.0 cm from the HRM-Pro chest strap, not different from each other, against 9.5 cm from video
-  of the neck (Smith et al. 2022, PLoS One 17(11):e0277810, full text through a summarising fetch).
-  So Garmin's chest strap and pod agree with each other better than either agrees with a reference.
+- **Ground contact time**: the RD Pod 81.5 ms short of a force plate at the fastest step rate, and
+  about 120 ms at the slowest, while running in place (Drobnič et al. 2023, Sensors,
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC10459607/); 0.24 against 0.23 s on an instrumented
+  treadmill (Yongpraderm et al. 2024, Thai J Phys Ther 46(2):64); "less than 6 ms of mean bias at
+  higher speeds" on a treadmill for "a commercially-available, torso-mounted accelerometer", which
+  the abstract does not name (Watari et al. 2016, J Appl Biomech 32(3):306); against motion capture,
+  intraclass correlation 0.749, the weakest of "a fitness watch"'s three measures, which reports of
+  the study name as a Fenix 2 (Adams et al. 2016, J Orthop Sports Phys Ther 46(6):471). Waist-worn
+  accelerometers of other makes read contact time about a third short (Gouttebarge et al. 2015;
+  Gindre et al. 2016).
+- **Vertical oscillation**: 16.3 to 17.6 mm above that from force plates (Watari et al. 2016); 3.2 cm
+  above an instrumented treadmill's (Yongpraderm et al. 2024); on a treadmill, 10.7 cm from the pod
+  and 10.8 cm from the HRM-Pro chest strap, not different from each other, against 9.4 cm from video
+  of a marker at the base of the neck, C7 (Smith et al. 2022, PLoS One 17(11):e0277810,
+  https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0277810). So Garmin's chest strap
+  and pod agree with each other better than either agrees with a reference.
 - **Step length**: 1.10 m against 1.01 m on an instrumented treadmill (Yongpraderm et al. 2024).
   Here it is the watch's speed over cadence, so as good as the speed: GPS outdoors, and indoors an
   estimate that was 6.5% over on 28 November.
