@@ -9,7 +9,7 @@ date: 2026-12-05
 
 # 0064 — The gap count is the recording's dropouts, each counted once as it begins, and a recording says what they lost
 
-Amended by: `0078`
+Amended by: `0078`, `0126`
 Resolved by: `0078`, `0079`
 
 Settled as a backlog question with a clear winner, and noted down for review: `docs/backlog.md`,
