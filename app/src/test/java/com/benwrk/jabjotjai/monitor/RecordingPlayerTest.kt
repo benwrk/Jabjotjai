@@ -16,6 +16,7 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
+import com.benwrk.jabjotjai.raw.clockShiftNs
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job

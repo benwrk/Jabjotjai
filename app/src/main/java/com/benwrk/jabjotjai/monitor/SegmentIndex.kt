@@ -8,6 +8,7 @@ import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
 import com.benwrk.jabjotjai.raw.StreamDropout
 import com.benwrk.jabjotjai.raw.frameStampsOf
+import com.benwrk.jabjotjai.raw.timeMonoNs
 
 /**
  * Maps one segment's raw file as its lines are read in order from its first: where in the file each
@@ -30,7 +31,7 @@ import com.benwrk.jabjotjai.raw.frameStampsOf
  * ([RawLine.Retired]), holds no `mono_ns` and is not a place.
  *
  * @param shiftNs added to every time, placing an earlier segment on the clock it is read on (see
- *   [clockShiftNs])
+ *   [com.benwrk.jabjotjai.raw.clockShiftNs])
  * @param stepNs how far apart places are kept (see [CaptureTimeline])
  * @param onStreamBack told of each stream's dropout as the stream comes back, its times as the file has
  *   them, not moved by [shiftNs]
@@ -88,7 +89,7 @@ class SegmentIndex(
 
     /**
      * This state with its dropouts' times moved by [ns], as a reader starting from it reads the segment's
-     * lines moved onto the clock it plays them on ([shiftedBy], [DropoutState.shiftedBy]).
+     * lines moved onto the clock it plays them on ([com.benwrk.jabjotjai.raw.shiftedBy], [DropoutState.shiftedBy]).
      */
     private fun CaptureStateAt.shiftedBy(ns: Long): CaptureStateAt = if (ns == 0L) this else copy(dropouts = dropouts.shiftedBy(ns))
 

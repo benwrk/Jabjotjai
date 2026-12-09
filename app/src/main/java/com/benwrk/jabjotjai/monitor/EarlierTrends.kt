@@ -1,21 +1,16 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.AccRecord
-import com.benwrk.jabjotjai.raw.EcgRecord
-import com.benwrk.jabjotjai.raw.EndRecord
-import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
-import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RecordType
+import com.benwrk.jabjotjai.raw.clockShiftNs
 import com.benwrk.jabjotjai.raw.isWholeObject
+import com.benwrk.jabjotjai.raw.shiftedBy
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
-import kotlin.math.abs
 
 /**
  * How far back heart-rate and RR rows can look: six rows of an hour each. Reading that far back
@@ -24,22 +19,6 @@ import kotlin.math.abs
  * chain of six segments and 20 MB in 0.55 s, 2026-11-27), so six hours, about 220 MB, takes 3 to 4 s.
  */
 const val TREND_HISTORY_NS: Long = 6 * 60 * 60_000_000_000L
-
-/**
- * What to add to [earlier]'s monotonic times to place them on [current]'s clock. Within one run of
- * the device both segments share one monotonic clock, so nothing; a restart in between starts it
- * again from zero, which shows as the gap between wall-clock and monotonic time at each segment's
- * start differing, and that difference moves the earlier times across. Network time corrections
- * are assumed to move the wall clock by far less than [RESTART_THRESHOLD_NS], and so are not taken
- * for a restart; how far they move it has not been measured. Decision `0089` keeps the guess and its
- * 60 s, which `EarlierTrendsTest` pins.
- */
-fun clockShiftNs(earlier: HeaderRecord, current: HeaderRecord): Long {
-    val shift = (earlier.start.wallMs * 1_000_000 - earlier.start.monoNs) - (current.start.wallMs * 1_000_000 - current.start.monoNs)
-    return if (abs(shift) > RESTART_THRESHOLD_NS) shift else 0L
-}
-
-private const val RESTART_THRESHOLD_NS = 60_000_000_000L
 
 /**
  * The segments a recording continues, each as its file and header, oldest first, and [brokenAt],
@@ -271,24 +250,6 @@ sealed interface EarlierTrends {
         val segments: List<EarlierSegment> = emptyList(),
         val malformedLines: Int = 0,
     ) : EarlierTrends
-}
-
-/**
- * [this] with its times on the device's monotonic clock moved by [ns], placing a record of an
- * earlier segment on the current segment's clock (see [clockShiftNs]); the sensor's own sample
- * times stay as it sent them. Nothing is copied when there is nothing to move, the usual case.
- */
-internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
-    this
-} else {
-    when (this) {
-        is HeaderRecord -> copy(start = start.copy(monoNs = start.monoNs + ns))
-        is EventRecord -> copy(monoNs = monoNs + ns)
-        is EcgRecord -> copy(monoNs = monoNs + ns)
-        is AccRecord -> copy(monoNs = monoNs + ns)
-        is HrRecord -> copy(monoNs = monoNs + ns)
-        is EndRecord -> copy(monoNs = monoNs + ns)
-    }
 }
 
 /**

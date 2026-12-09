@@ -48,7 +48,7 @@ fun inGap(gaps: List<SensorGap>, tNs: Long): Boolean = gaps.any { tNs > it.fromT
 /**
  * The device's wall-clock time, in milliseconds, of [tNs] on the sensor's clock, for a segment whose
  * header was stamped at [start]: the sensor's clock is placed on the device's as [timing] places it
- * for the sweep, by the frame that arrived soonest after its last sample (see [ArrivalDelay]), and
+ * for the sweep, by the frame that arrived soonest after its last sample (see [com.benwrk.jabjotjai.raw.ArrivalDelay]), and
  * the device's monotonic clock on its wall clock as the header's stamp places it.
  */
 fun sensorWallMs(tNs: Long, timing: FrameTiming, start: Stamp): Long = start.wallMs + Math.floorDiv(sensorMonoNs(tNs, timing) - start.monoNs, 1_000_000L)

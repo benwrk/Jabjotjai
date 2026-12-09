@@ -248,7 +248,7 @@ class DropoutTracker(
             val started = DropoutState(startNs = record.start.monoNs)
             return (state != started).also { startFrom(started) }
         }
-        val waited = record.latestNs()?.let(::countWaitsBy) ?: false
+        val waited = countWaitsBy(record.timeMonoNs())
         val changed = when (record) {
             is EcgRecord -> frame(RawStreams.ECG, record.monoNs, FrameStamps.of(record.tNs))
 
@@ -413,6 +413,3 @@ fun streamDropoutsIn(records: Sequence<RawRecord>): StreamDropouts {
     records.forEach { tracker.accept(it) }
     return StreamDropouts(ended, tracker.state.open.values.toList())
 }
-
-/** The latest time this record holds on the device's monotonic clock: a header's start, or when it was received. */
-internal fun RawRecord.latestNs(): Long? = if (this is HeaderRecord) start.monoNs else receivedAt()?.monoNs

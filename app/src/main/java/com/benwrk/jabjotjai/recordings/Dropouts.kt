@@ -8,7 +8,7 @@ import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.RecordType
 import com.benwrk.jabjotjai.raw.frameStampsOf
-import com.benwrk.jabjotjai.raw.latestNs
+import com.benwrk.jabjotjai.raw.timeMonoNs
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -88,7 +88,7 @@ fun dropoutsIn(file: File, keepGoing: () -> Boolean = { true }): Dropouts {
             val timeNs = when (line.type) {
                 RecordType.ECG -> line.monoNs?.also { tracker.frame(RawStreams.ECG, it, frameStampsOf(line.text)) }
                 RecordType.ACC -> line.monoNs?.also { tracker.frame(RawStreams.ACC, it, frameStampsOf(line.text)) }
-                else -> (line.decoded as? RawLine.Record)?.record?.let { record -> record.also(tracker::accept).latestNs() }
+                else -> (line.decoded as? RawLine.Record)?.record?.let { record -> record.also(tracker::accept).timeMonoNs() }
             }
             if (timeNs != null) lastNs = maxOf(timeNs, lastNs ?: timeNs)
         }

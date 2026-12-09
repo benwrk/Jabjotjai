@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.monitor
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.timeMonoNs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -26,7 +27,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A segment of a recording, as [RecordingPlayer] reads it: [shiftNs] places its times on the
- * recording's clock (see [clockShiftNs]), on which it starts at [startNs]; [timeline] maps those
+ * recording's clock (see [com.benwrk.jabjotjai.raw.clockShiftNs]), on which it starts at [startNs]; [timeline] maps those
  * times to places in [file]; and [endNs] is its last line, on the same clock, or null while it is still
  * being written, as the running recording's last segment is. [dropoutsBefore] is how many dropouts the
  * recording's segments before it had, so the count shown runs across the whole recording (decision

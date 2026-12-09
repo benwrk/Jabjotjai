@@ -332,13 +332,3 @@ private class LineSplitter(private val access: RandomAccessFile, start: Long, bu
         const val NEWLINE = '\n'.code.toByte()
     }
 }
-
-/** When the device received this record, on both its clocks, or wrote it, for an end; null for a header, whose time is its `start`. */
-fun RawRecord.receivedAt(): Stamp? = when (this) {
-    is EventRecord -> Stamp(wallMs, monoNs)
-    is EcgRecord -> Stamp(wallMs, monoNs)
-    is AccRecord -> Stamp(wallMs, monoNs)
-    is HrRecord -> Stamp(wallMs, monoNs)
-    is EndRecord -> Stamp(wallMs, monoNs)
-    is HeaderRecord -> null
-}

@@ -9,9 +9,11 @@ date: 2026-12-09
 
 # 0108 — Derived output is stamped on its segment's monotonic clock and worked out once per segment by one writer
 
-Proposed, not accepted: written by an agent from the backlog's "Choose the time base for derived
-output before the first detector", with nothing in the app changed. What is still to be chosen is
-under Open. Accepted, it answers the question decision `0034` leaves open.
+Resolves: `0034`
+
+Written by an agent from the backlog's "Choose the time base for derived output before the first
+detector", with nothing in the app changed, and proposed until it was accepted. What is still to be
+chosen is under Open. Accepted, it answers the question decision `0034` leaves open.
 
 ## Context
 
@@ -214,6 +216,40 @@ across a dropout: it is stitching across a gap, which `AGENTS.md` forbids.
 - The sensor's clock running on across an interruption, as across the 1.2 pair's, could witness a
   restart's shift better than the wall clock does, where the sensor stayed on; under this proposal
   that changes `clockShiftNs` and no file.
+- **In place**: one module in `raw`, `TimeBase.kt`, holds three of the mappings listed under "The
+  mappings as built", and every reader uses it, with nothing any of them works out changed. A record to
+  the device's clocks: `timeMonoNs`, from `CaptureTimeline.kt`, which the dropout code's copy
+  (`latestNs`) gave way to, and `receivedAt`, from `RawReader.kt`. A segment's times onto another's
+  clock: `clockShiftNs` and `shiftedBy`, from `EarlierTrends.kt`. The sensor's clock onto the
+  monotonic one: `ArrivalDelay`, from `MonitorModel.kt`, which its reader starts afresh at a segment's
+  start and at every dropout of its stream (decision `0130`), so the map holds per stretch of the
+  sensor's clock as derived output's must; the sweep's `FrameTiming`, and `sensorMonoNs` and
+  `sensorWallMs` that apply it, stay in `monitor`. Monotonic to wall and the RR intervals to beat times
+  stay where they were (below). `TimeBaseTest` checks them on the reference recordings of
+  every schema: every record's times against its line, every record moved onto another clock, the 1.2
+  pair across its interruption and as if the device had restarted between, and each waveform's map
+  against the least delay worked out again over every frame of its stretch. A line's time read from its
+  text undecoded (`monoNsOf`) stays beside the other readings of a line's text in `RecordType.kt`;
+  `ReferenceRecordingsTest` checks it gives what `timeMonoNs` gives on every line kept.
+- **What the first detector must still do**, none of it built:
+  - The writer: one per segment, reading it from its first line, as a reader tailing the file in the
+    capture service off the raw write path while it is captured, and the same code run once in the
+    background for a finished segment or a detector's new version; its overlay as set out above, with
+    a header naming the detector and the map with their versions and how far it has got, a line at
+    every break, and the same answer after the process is killed part-way. Screens and the beep then
+    only read it.
+  - The map from the sensor's clock as derived output, worked out by that writer and versioned, so
+    every screen places sensor time by one map. Each `MonitorModel` still runs an `ArrivalDelay` of
+    its own, which starts empty where its reader starts, so what it places depends on where reading
+    started (Context).
+  - Monotonic to wall by the segment's header stamp, still written in three places: `wallMsAt` in
+    `ui/monitor/MonitorScreen.kt`, `NotificationContent.of`, and `sensorWallMs` in
+    `monitor/WaveReadout.kt`, with `CaptureService.sayWhenNothingIsReceived` mapping by the clocks as
+    they read now. The first two round a moment before the header's stamp toward zero and
+    `sensorWallMs` rounds it down, so one mapping for all three moves a time shown by up to 1 ms; it was
+    left out of the module rather than change what any screen shows.
+  - The questions under Open, among them whether the sensor's own beats (`BeatSchedule`, still in
+    `MonitorModel`, each reader placing them its own way) become the first overlay.
 
 ## Open
 

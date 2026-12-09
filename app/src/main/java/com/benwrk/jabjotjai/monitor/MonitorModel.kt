@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.ArrivalDelay
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
@@ -34,7 +35,11 @@ class TraceSnapshot(val tNs: LongArray, val values: IntArray) {
     }
 }
 
-/** When the latest frame of a stream was received, and the sensor time of its last sample. */
+/**
+ * The sensor time of a stream's newest sample, and when its frame is taken to have been received on the
+ * device's monotonic clock: as the stream's least arrival delay places that sample ([ArrivalDelay]), so
+ * no later than its frame was.
+ */
 data class FrameTiming(val lastSampleTNs: Long, val receivedMonoNs: Long)
 
 /** A gap in a waveform stream, a dropout or a hole, from its last sample before to its first after, on the sensor's clock. */
@@ -219,7 +224,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
     /**
      * Takes [line] in. [shiftNs] is how far its segment's times were moved onto the clock it is read on,
-     * as [earlierLines] moves every record's ([clockShiftNs]); a line that does not decode, whose time
+     * as [earlierLines] moves every record's ([com.benwrk.jabjotjai.raw.clockShiftNs]); a line that does not decode, whose time
      * only its text holds, as written, is moved by it here, so that its frame counts on the clock every
      * other line does. Counted on its own clock, one in a segment moved by an hour was a dropout of an
      * hour (decision `0127`).
@@ -256,7 +261,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 hole?.let { ecgGaps.add(SensorGap(it.fromTNs, it.toTNs)) }
                 ecg.append(hole?.let { FrameHoles.retimed(record.tNs, it) } ?: record.tNs, record.uV, keepNs)
                 record.tNs.lastOrNull()?.let {
-                    ecgTiming = ecgArrival.timing(ecgTiming, it, record.monoNs)
+                    ecgTiming = FrameTiming(it, it + ecgArrival.take(it, record.monoNs))
                     ecgGaps.trim(it, keepNs)
                 }
             }
@@ -269,7 +274,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 accY.append(tNs, record.yMg, keepNs)
                 accZ.append(tNs, record.zMg, keepNs)
                 record.tNs.lastOrNull()?.let {
-                    accTiming = accArrival.timing(accTiming, it, record.monoNs)
+                    accTiming = FrameTiming(it, it + accArrival.take(it, record.monoNs))
                     accGaps.trim(it, keepNs)
                 }
             }
@@ -330,12 +335,12 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
             RawStreams.ECG -> {
                 ecgGaps.add(dropout)
-                ecgArrival.clear()
+                ecgArrival.startAfresh()
             }
 
             RawStreams.ACC -> {
                 accGaps.add(dropout)
-                accArrival.clear()
+                accArrival.startAfresh()
             }
         }
         breakTrendsAt(dropout, shiftNs = 0)
@@ -356,8 +361,8 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
         accGaps.clear()
         ecgTiming = null
         accTiming = null
-        ecgArrival.clear()
-        accArrival.clear()
+        ecgArrival.startAfresh()
+        accArrival.startAfresh()
     }
 
     /**
@@ -384,7 +389,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
 
     /**
      * Takes [line] from a segment this one continues into the heart-rate and RR history only, its
-     * times moved by [shiftNs] onto this segment's clock (see [clockShiftNs]): nothing else of an
+     * times moved by [shiftNs] onto this segment's clock (see [com.benwrk.jabjotjai.raw.clockShiftNs]): nothing else of an
      * earlier segment is shown. Its disconnections break the history, as this segment's do, and so do
      * its heart-rate dropouts, which its reader finds ([acceptEarlierDropout]).
      */
@@ -626,43 +631,3 @@ internal class SensorGaps {
 
 /** [seconds] as `h:mm:ss`, in the digits 0 to 9 whatever the device's language. */
 fun elapsedText(seconds: Long): String = "%d:%02d:%02d".format(Locale.ROOT, seconds / 3600, seconds / 60 % 60, seconds % 60)
-
-/**
- * The least delay seen, over the last [WINDOW_NS] of frames, between a stream's last sample being
- * taken and its frame arriving. Frames are only ever delayed on the way, by amounts that vary from
- * frame to frame, so the least delay is the steadiest map from the sensor's clock to the device's.
- * The sweep's cursor, anchored to each frame's own arrival, jumped by that variation at every
- * frame; anchored to this, it moves at an even pace (decision `0034`). Its reader starts it afresh at
- * each dropout of its stream (decision `0130`) and at a segment's start; not at a run of frames lost
- * while connected, through which the sensor stays connected, so it does not shut down and its clock
- * runs on (`docs/raw-format.md`, "Three clocks").
- */
-internal class ArrivalDelay {
-    private val received = ArrayDeque<Long>()
-    private val delays = ArrayDeque<Long>()
-
-    /** The timing to draw [lastSampleTNs] with, its frame having arrived at [receivedMonoNs]. */
-    fun timing(previous: FrameTiming?, lastSampleTNs: Long, receivedMonoNs: Long): FrameTiming {
-        // The sensor's clock went back, as it does when the sensor shuts down (`docs/raw-format.md`,
-        // "Three clocks"): delays measured against it no longer hold.
-        if (previous != null && lastSampleTNs < previous.lastSampleTNs) clear()
-        received.addLast(receivedMonoNs)
-        delays.addLast(receivedMonoNs - lastSampleTNs)
-        while (received.first() < receivedMonoNs - WINDOW_NS) {
-            received.removeFirst()
-            delays.removeFirst()
-        }
-        return FrameTiming(lastSampleTNs, lastSampleTNs + delays.min())
-    }
-
-    /** Forgets every delay seen. */
-    fun clear() {
-        received.clear()
-        delays.clear()
-    }
-
-    private companion object {
-        /** Long enough to see a frame that came through quickly, short enough to follow clock drift. */
-        const val WINDOW_NS = 30_000_000_000L
-    }
-}

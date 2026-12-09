@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.timeMonoNs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

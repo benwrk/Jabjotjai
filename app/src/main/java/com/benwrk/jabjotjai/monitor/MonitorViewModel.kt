@@ -14,6 +14,7 @@ import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawReader
+import com.benwrk.jabjotjai.raw.clockShiftNs
 import com.benwrk.jabjotjai.recordings.Recording
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

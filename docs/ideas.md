@@ -21,13 +21,14 @@ noise, checked against the recordings in `docs/observations/`.
 
 **Settled**: kept output goes beside the segment it was worked out from, named
 `<segment>.<kind>.<ext>` (decision `0087`), and the beep and the heart's flash move to the R-peak
-detector once it exists (decision `0009`).
+detector once it exists (decision `0009`). It is stamped on its segment's monotonic clock, the
+sample's sensor time beside it, and each overlay is worked out once per segment, from its first line,
+by one writer (decision `0108`); the mappings between the clocks are in one module in `raw`, and
+`0108`'s Consequences say what the first detector must still build.
 
-**Open**: the clock derived output is stamped in, that each overlay is worked out once per segment,
-from its first line, by one writer, and how the live beep plays an R-peak found after a delay:
-decision `0108` proposes the first two and leaves the rest under its Open, and the backlog's "Choose
-the time base for derived output before the first detector" holds the work. Which detectors and
-measures come first: "What the app works out from the H10's own data first", below.
+**Open**: how the live beep plays an R-peak found after a delay, and the rest of decision `0108`'s
+Open. Which detectors and measures come first: "What the app works out from the H10's own data
+first", below.
 
 **Related**: `docs/observations/four-r-peak-detectors-on-the-h10s-ecg.md`, four standard detectors
 tried on the recordings, with Elgendi's two moving averages to try first;
@@ -50,8 +51,8 @@ and every measure below is built on beats:
 - **Time in heart-rate zones and a training load** for each recording; how the zones' bounds are set is
   open.
 
-**Open**: each needs the time base for derived output settled first (`docs/backlog.md`, "Choose the
-time base for derived output before the first detector", and decision `0108`). Done when the owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
+**Open**: each is derived output, worked out as decision `0108` sets out, by the writer its
+Consequences say the first detector must still build. Done when the owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
 
 **Related**: decision `0072`, by which analysis leaves out what the sensor reports without skin
 contact; "Detectors, as derived overlays", above.
@@ -62,7 +63,7 @@ Training measures from the beat-to-beat intervals, as derived overlays: DFA alph
 heart-rate recovery after stopping, and heart rate's drift against pace.
 
 **Open**: not discussed beyond that line, but for what it shares with the others. As derived
-overlays they wait on the time base for derived output, as the detectors do (above), and on whether
+overlays they wait on the writer of derived output, as the detectors do (above), and on whether
 they are worked out from the sensor's intervals or from beats found in the ECG, which "What the app
 works out from the H10's own data first" puts first (above). Drift against pace needs a pace: from a
 watch's record, the phone's satellite position or the chest's accelerometer (below).
@@ -116,9 +117,9 @@ derived overlay: pace, distance, laps and running dynamics.
 **Open**: not discussed beyond that line, but for the accuracy its distance must reach, which
 "Running dynamics from the sensor's accelerometer" asks (above); how a file brought in afterwards is
 kept and lined up with the recording, which "More sources than the H10" sketches (below); and the
-time base for derived output, as for the detectors (above).
+writer of derived output, as for the detectors (above).
 
-**Related**: decision `0108`, proposed, whose context finds a watch's FIT file lines up with a
+**Related**: decision `0108`, whose context finds a watch's FIT file lines up with a
 recording's wall clock to the second; `docs/observations/the-gym-session-of-8-december-against-the-watch.md`,
 where that was measured; `docs/observations/the-treadmill-run-of-28-november.md`, where the watch's
 distance and pace were not ground truth.

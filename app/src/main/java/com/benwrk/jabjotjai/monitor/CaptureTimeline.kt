@@ -1,28 +1,14 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.DropoutTracker
-import com.benwrk.jabjotjai.raw.EcgRecord
-import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.FrameStamps
 import com.benwrk.jabjotjai.raw.HeaderRecord
-import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.MISSING_AFTER_NS
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.StreamDropout
-
-/** When a record happened on the device's monotonic clock: its receive time, or a header's start. */
-fun RawRecord.timeMonoNs(): Long = when (this) {
-    is HeaderRecord -> start.monoNs
-    is EventRecord -> monoNs
-    is EcgRecord -> monoNs
-    is AccRecord -> monoNs
-    is HrRecord -> monoNs
-    is EndRecord -> monoNs
-}
 
 /**
  * The recording's connection, sensor battery and dropouts as they stood at some moment, and whether
