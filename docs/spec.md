@@ -1348,7 +1348,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     running on, so that after one Main said that battery optimisation may have stopped the app. The app
     keeps the count for each segment as it starts and as its stop is noted, apart from the recording's
     files, until nothing will ask for it. A stop in a segment started before this item is told by the
-    uptime, as before. Seen in tests on the JVM and on an API 37 emulator; not yet on the test phone.
+    uptime, as before. Seen on an API 37 emulator after a restart of only the system process made with
+    `am hang --allow-restart`, where a build with the uptime's rule made the suggestion and this one did
+    not, and in tests on the JVM; not yet on the test phone.
 91. **A stop noticed before a later restart of the device is still followed by the suggestion to run
     unrestricted** (decision `0120`), where the device's uptime took it for that restart's and nothing
     was suggested. Seen in tests on the JVM; not yet on a device.

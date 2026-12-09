@@ -93,3 +93,24 @@ remembered segment. It would still need to know which start-ups the boot receive
   unused puts an app to sleep.
 - A recording restored from the bin, or moved to another device, is told by the uptime again, as one
   made before this was built.
+
+## Evidence
+
+On an API 37 emulator (default image, no Play Store) on 2026-12-09, the app battery-optimised, its
+first-run suggestion answered Not now, and a recording started from Main, waiting for a sensor that was
+not there. The store held the segment's id with the count 1, as `settings get global boot_count` gave,
+and its header, schema 3.0, no count. A minute later `am hang --allow-restart` restarted the system
+process: the count went from 1 to 2 while `/proc/uptime` ran on, 196 s before and 295 s after, and
+`dumpsys activity exit-info` held no record of the app's exit. The boot receiver logged "resuming ...,
+stopped by a restart"; the ending note, in its usual form, had a last line about two minutes after the
+device had started, and the store held `1,2` for the segment.
+
+- **With the rule put back to the uptime alone**, Main showed "The app was stopped during a recording
+  today at 8:50 PM, which battery optimisation may have caused", above the recording it had resumed by
+  itself.
+- **The build with this change**, installed over it with its data kept, showed no suggestion for the
+  same files and store.
+
+`BatterySuggestionTest`'s tests of the counts failed with the uptime's rule put back, and pass with the
+counts. So did `StartUpCountTest`, on Gradle's managed API 37 emulator, at the offer's line about battery
+optimisation; its check that recovery keeps the noted count passed either way.
