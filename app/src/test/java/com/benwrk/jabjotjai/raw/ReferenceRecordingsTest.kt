@@ -55,18 +55,20 @@ class ReferenceRecordingsTest {
      * from a class, or renamed, would still decode and would silently go missing from what the app
      * reads. Writing each record back and comparing it with the line it came from finds that. The
      * comparison is of JSON values, not text, because the order of an object's fields means nothing;
-     * `RawCodecTest` pins the exact text the current schema writes. A 1.x line is compared as
-     * [Schema1] renames it, since that is the record the app reads it as.
+     * `RawCodecTest` pins the exact text the current schema writes. A line of an older major is
+     * compared as its upgrade renames it ([RawDecoders.upgradeFor]), since that is the record the app
+     * reads it as: a name the upgrade missed, such as a 2.x end's `open_gaps`, is then a field the
+     * record written back lacks.
      */
     @Test
     fun everyLineOfEveryRecordingWritesBackTheFieldsItWasReadFrom() {
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
-            val renamed = requireNotNull(RawDecoders.schemaOf(lines.first())).major == 1
+            val upgrade = requireNotNull(RawDecoders.schemaOf(lines.first())?.let(RawDecoders::upgradeFor))
             lines.forEachIndexed { index, line ->
                 val record = (decode(line) as RawLine.Record).record
-                val stored = Json.parseToJsonElement(line).jsonObject.let { if (renamed) Schema1.upgrade(it) else it }
+                val stored = upgrade(Json.parseToJsonElement(line).jsonObject)
                 assertEquals("${file.name} line ${index + 1}", stored, Json.parseToJsonElement(RawCodec.encode(record)))
             }
         }
@@ -86,7 +88,7 @@ class ReferenceRecordingsTest {
                     is EcgRecord -> RecordType.ECG
                     is AccRecord -> RecordType.ACC
                     is HrRecord -> RecordType.HR
-                    is GapRecord -> RecordType.GAP
+                    is DropoutRecord -> RecordType.DROPOUT
                     is EndRecord -> RecordType.END
                 }
                 val monoNs = if (record is HeaderRecord) record.start.monoNs else record.receivedAt()?.monoNs
@@ -152,6 +154,34 @@ class ReferenceRecordingsTest {
 
     /** The times of a trend's breaks, where no line is drawn across. */
     private fun TrendSnapshot.breaks(): List<Long> = (0 until size).filter { values[it] == TrendSnapshot.BREAK }.map { tNs[it] }
+
+    /**
+     * A 2.x file's `gap` records, and its `end`'s `open_gaps`, arrive as the dropouts schema 3.0 calls
+     * them (decision `0079`), read by the app's own reader, while the file on disk keeps its names.
+     */
+    @Test
+    fun aSchema2RecordingsGapsArriveAsDropouts() {
+        val records = RawReader(bluetoothOff).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301367521339193, toMonoNs = 301379522912730),
+                DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, 301367907046537, 301380668103824, 599618666361901980, 599618678997717504),
+                DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, 301367907781380, 301381084278980, 599618666366266076, 599618679007121408),
+            ),
+            records.filterIsInstance<DropoutRecord>(),
+        )
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301397520279807),
+                DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 301397777519442, fromTNs = 599618696230356880),
+                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 301397314265380, fromTNs = 599618695839207684),
+            ),
+            (records.last() as EndRecord).openDropouts,
+        )
+        val text = bluetoothOff.readText()
+        assertEquals(3, Regex("\\{\"type\":\"gap\"").findAll(text).count())
+        assertTrue("\"open_gaps\":[{" in text)
+    }
 
     @Test
     fun aRealDropoutIsShownWhereItsGapRecordsPutIt() {

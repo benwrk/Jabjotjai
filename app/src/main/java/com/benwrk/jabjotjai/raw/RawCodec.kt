@@ -21,7 +21,7 @@ object RawCodec {
 
     private val json = Json {
         classDiscriminator = "type"
-        // An empty list such as `open_gaps` is written as [] rather than left out.
+        // An empty list such as `open_dropouts` is written as [] rather than left out.
         encodeDefaults = true
         // A field that does not apply is left out rather than written as null.
         explicitNulls = false
@@ -30,19 +30,21 @@ object RawCodec {
     }
 
     /** The `type` values of this schema, one per [RawRecord] subtype. */
-    val knownTypes: Set<String> = setOf("header", "event", "ecg", "acc", "hr", "gap", "end")
+    val knownTypes: Set<String> = setOf("header", "event", "ecg", "acc", "hr", "dropout", "end")
 
     /** One line of JSON, without the trailing newline. */
     fun encode(record: RawRecord): String = json.encodeToString(RawRecord.serializer(), record)
 
     /** Decodes one line of the current schema, without its trailing newline. */
-    fun decode(line: String): RawLine = decode(line) { it }
+    fun decode(line: String): RawLine = decode(line, knownTypes) { it }
 
     /**
-     * Decodes one line, without its trailing newline, after [upgrade] has turned a record of an older
-     * schema into the current one (decision `0006`).
+     * Decodes one line, without its trailing newline, of a schema whose record types are [types],
+     * after [upgrade] has turned a record of an older schema into the current one (decision `0006`).
+     * A type is known or not by the line's own schema, before it is upgraded: a type an older schema
+     * did not have is one it would have skipped, even if a later schema gave a type that name.
      */
-    internal fun decode(line: String, upgrade: (JsonObject) -> JsonObject): RawLine {
+    internal fun decode(line: String, types: Set<String>, upgrade: (JsonObject) -> JsonObject): RawLine {
         val element = try {
             json.parseToJsonElement(line)
         } catch (e: SerializationException) {
@@ -52,7 +54,7 @@ object RawCodec {
             ?.takeIf { it.isString }
             ?.content
             ?: return RawLine.Malformed(line, "not an object with a string \"type\" field")
-        if (type !in knownTypes) return RawLine.Unknown(type)
+        if (type !in types) return RawLine.Unknown(type)
         return try {
             RawLine.Record(json.decodeFromJsonElement(RawRecord.serializer(), upgrade(element)))
         } catch (e: IllegalArgumentException) {
@@ -67,6 +69,7 @@ object RawCodec {
 
     /**
      * Reads an ending note's line, of whichever schema wrote it, or returns null if it is not one.
+     * Schema 3.0 changed nothing in the note, so only a 1.x note is renamed.
      */
     fun decodeEnding(line: String): EndingNote? = try {
         val note = json.parseToJsonElement(line) as? JsonObject ?: throw SerializationException("not an object")

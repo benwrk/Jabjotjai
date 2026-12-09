@@ -70,10 +70,11 @@ version's meaning.
   segment registers for the SDK's callbacks, and the SDK answers with the current state: the
   second line of every reference recording kept from its start is `ble_power` `on`, 3 to 39 ms
   after the header (read 2026-12-05). Each later `ble_power` is a switch.
-- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `gap` is
-  opened only for a stream that has delivered a frame in that segment, so the wait while a segment
-  connects to the sensor has no `gap` record and no entry in `open_gaps`, and neither has the whole
-  of a segment whose sensor never sent anything: the file holds only the connection's events there.
+- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `dropout`
+  (`gap` before schema 3.0) is opened only for a stream that has delivered a frame in that segment,
+  so the wait while a segment connects to the sensor has no `dropout` record and no entry in
+  `open_dropouts` (`open_gaps` before 3.0), and neither has the whole of a segment whose sensor never
+  sent anything: the file holds only the connection's events there.
   In the reference recordings kept from their start, the first frame, a heart rate each time, came
   4.7 to 6.8 s after the header (read 2026-12-05). The app counts a stream's wait from the header to
   its first frame, or to the segment's end, as a dropout of that stream once it has lasted a minute,
@@ -299,3 +300,30 @@ Neither is a gap: a silence can end with every sample arriving late. A disconnec
 stream is watched again from its next `stream_started`. From app 0.13 a stream can deliver again
 after its `stream_error` on the same connection, as one written as failing for its silence while
 another delivered can (decision `0080`); it is then watched again from that frame.
+
+## Schema 3.0
+
+First written by app 0.13.0. Everything in 2.1, with the `gap` record renamed `dropout` and the
+`end` record's `open_gaps` renamed `open_dropouts`, so that the format calls a stream lost while
+capturing what the screens call it, a dropout, and keeps "gap" for any time not recorded, a dropout
+or an interruption (decisions `0022` and `0079`). Their fields keep their names, meanings and units.
+
+| Schemas 1.x and 2.x | Schema 3.0              | Meaning                                                                                      |
+| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `gap` record        | `dropout` record        | A stretch in which a stream delivered nothing because the connection dropped or the stream failed, written when the stream resumes, with the fields of schema 1.0's `gap` |
+| `end.open_gaps`     | `end.open_dropouts`     | The dropouts of streams that had not resumed when the file was closed, each without its `to_` fields |
+
+A 3.0 file reads, for one stream's dropout and an `end` with one still open:
+
+```
+{"type":"dropout","stream":"ecg","reason":"disconnected","from_mono_ns":100,"to_mono_ns":900,"from_t_ns":849043934117459201,"to_t_ns":849043934917459201}
+{"type":"end","wall_ms":3,"mono_ns":4,"reason":"user_stop","open_dropouts":[{"stream":"hr","reason":"disconnected","from_mono_ns":100}]}
+```
+
+A 1.x or 2.x file keeps its schema: it is never rewritten, and a 3.0 reader renames its `gap` records
+and its `end`'s `open_gaps` as it reads it (decision `0006`), as a 2.0 reader renames 1.x's fields. A
+record type or a field is known by the names of the file's own schema: a `dropout` line in a 2.x
+file, or an `open_dropouts` in its `end`, is one that schema did not have and is skipped like any
+other unknown type or field, and so is a `gap` line, or an `open_gaps`, in a 3.0 file.
+
+The ending note is as in 2.0; a 3.0 app writes it with `schema` `"3.0"`.

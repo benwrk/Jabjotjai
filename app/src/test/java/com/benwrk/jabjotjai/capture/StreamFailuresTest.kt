@@ -41,7 +41,7 @@ class StreamFailuresTest {
         assertEquals(1 to listOf(ENDED_WITHOUT_ERROR), missingAfter { })
     }
 
-    /** As when capturing has stopped, or the link is disconnecting the sensor itself: the disconnection opens its gap. */
+    /** As when capturing has stopped, or the link is disconnecting the sensor itself: the disconnection opens its dropout. */
     @Test
     fun aStreamNoLongerWantedIsNotSaidMissing() {
         assertEquals(1 to emptyList<String>(), missingAfter(wanted = false) { throw IllegalStateException("boom") })

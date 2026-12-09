@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "2.1"
+const val RAW_SCHEMA: String = "3.0"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -121,7 +121,7 @@ object RawEvents {
 
     /**
      * A started stream has delivered nothing for [SILENCE_NS] while connected (decision `0028`).
-     * Not a gap: it may end with every sample arriving late. Schema 2.1.
+     * Not a dropout: it may end with every sample arriving late. Schema 2.1.
      */
     const val STREAM_SILENT = "stream_silent"
 
@@ -134,7 +134,7 @@ object RawEvents {
     const val BLE_POWER_OFF = "off"
 }
 
-/** The values of [EventRecord.stream] and [GapRecord.stream]. */
+/** The values of [EventRecord.stream] and [DropoutRecord.stream]. */
 object RawStreams {
     const val ECG = "ecg"
     const val ACC = "acc"
@@ -199,24 +199,25 @@ data class HrRecord(
 ) : RawRecord
 
 /**
- * A stretch in which a stream delivered nothing because something went wrong. It is written
- * when the stream resumes, so both ends are known. In [EndRecord.openGaps] the `to` fields are
- * absent because the stream never resumed.
+ * A dropout: a stretch in which a stream delivered nothing because something went wrong. It is
+ * written when the stream resumes, so both ends are known. In [EndRecord.openDropouts] the `to`
+ * fields are absent because the stream never resumed. Schemas 1.x and 2.x call it `gap`, and a
+ * reader renames it as it reads them (decision `0079`).
  */
 @Serializable
-@SerialName("gap")
-data class GapRecord(
+@SerialName("dropout")
+data class DropoutRecord(
     /** One of [RawStreams]. */
     val stream: String,
     /** Why the stream stopped: [RawEvents.DISCONNECTED] or [RawEvents.STREAM_ERROR]. */
     val reason: String,
-    /** Receive time of the last frame before the gap. */
+    /** Receive time of the last frame before the dropout. */
     @SerialName("from_mono_ns") val fromMonoNs: Long,
-    /** Receive time of the first frame after the gap. */
+    /** Receive time of the first frame after the dropout. */
     @SerialName("to_mono_ns") val toMonoNs: Long? = null,
-    /** Sensor time of the last sample before the gap. Absent for streams without sensor time. */
+    /** Sensor time of the last sample before the dropout. Absent for streams without sensor time. */
     @SerialName("from_t_ns") val fromTNs: Long? = null,
-    /** Sensor time of the first sample after the gap. */
+    /** Sensor time of the first sample after the dropout. */
     @SerialName("to_t_ns") val toTNs: Long? = null,
 ) : RawRecord
 
@@ -227,8 +228,8 @@ data class EndRecord(
     @SerialName("wall_ms") val wallMs: Long,
     @SerialName("mono_ns") val monoNs: Long,
     val reason: String,
-    /** Gaps still open when the file was closed. */
-    @SerialName("open_gaps") val openGaps: List<GapRecord> = emptyList(),
+    /** Dropouts still open when the file was closed; `open_gaps` in schemas 1.x and 2.x. */
+    @SerialName("open_dropouts") val openDropouts: List<DropoutRecord> = emptyList(),
 ) : RawRecord
 
 /**

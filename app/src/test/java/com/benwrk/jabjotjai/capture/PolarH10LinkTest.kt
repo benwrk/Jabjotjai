@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -323,7 +323,7 @@ class PolarH10LinkTest {
     /**
      * A stream that fails while the sensor stays connected is recorded, with why, and is not started
      * again on that connection: the sensor is disconnected, before any other stream is ended, and the
-     * next connection starts every stream, the failed one's gap written before its next frame (decision
+     * next connection starts every stream, the failed one's dropout written before its next frame (decision
      * `0080`).
      */
     @Test
@@ -357,22 +357,22 @@ class PolarH10LinkTest {
 
         val written = written(linked.file)
         val ofEcg = written.filter {
-            it is EcgRecord || it is GapRecord || (it as? EventRecord)?.stream == RawStreams.ECG ||
+            it is EcgRecord || it is DropoutRecord || (it as? EventRecord)?.stream == RawStreams.ECG ||
                 (it as? EventRecord)?.event == RawEvents.DISCONNECTED
         }
         assertEquals(
-            listOf("settings", "stream_started", "ecg [1]", "stream_error", "disconnected", "settings", "stream_started", "gap 1 to 7", "ecg [7]"),
+            listOf("settings", "stream_started", "ecg [1]", "stream_error", "disconnected", "settings", "stream_started", "dropout 1 to 7", "ecg [7]"),
             ofEcg.map {
                 when (it) {
                     is EcgRecord -> "ecg ${it.tNs}"
-                    is GapRecord -> "gap ${it.fromTNs} to ${it.toTNs}"
+                    is DropoutRecord -> "dropout ${it.fromTNs} to ${it.toTNs}"
                     else -> (it as EventRecord).event
                 }
             },
         )
         val message = ofEcg.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }.message.orEmpty()
         assertTrue("the file does not say why: $message", "Stop command from device" in message)
-        assertEquals(RawEvents.STREAM_ERROR, ofEcg.filterIsInstance<GapRecord>().single().reason)
+        assertEquals(RawEvents.STREAM_ERROR, ofEcg.filterIsInstance<DropoutRecord>().single().reason)
         assertEquals(
             "the heart rate, ended by the disconnection, is not recorded as failing",
             listOf(RawEvents.STREAM_STARTED, RawEvents.STREAM_STARTED),

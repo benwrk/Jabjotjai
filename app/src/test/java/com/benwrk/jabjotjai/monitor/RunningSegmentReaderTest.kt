@@ -78,7 +78,7 @@ class RunningSegmentReaderTest {
 
     @Test
     fun aFileOfASchemaItCannotReadFailsTheReadRatherThanReadingNothing() {
-        val file = write(listOf(RawCodec.encode(header.copy(schema = "3.0"))))
+        val file = write(listOf(RawCodec.encode(header.copy(schema = "4.0"))))
         assertThrows(UnreadableRawFileException::class.java) {
             runBlocking { withTimeout(5.seconds) { RunningSegmentReader(file, pollIntervalMs = 5).read {} } }
         }

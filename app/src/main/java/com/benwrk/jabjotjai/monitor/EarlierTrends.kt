@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawLine
@@ -283,7 +283,7 @@ internal fun RawRecord.shiftedBy(ns: Long): RawRecord = if (ns == 0L) {
         is EcgRecord -> copy(monoNs = monoNs + ns)
         is AccRecord -> copy(monoNs = monoNs + ns)
         is HrRecord -> copy(monoNs = monoNs + ns)
-        is GapRecord -> copy(fromMonoNs = fromMonoNs + ns, toMonoNs = toMonoNs?.plus(ns))
+        is DropoutRecord -> copy(fromMonoNs = fromMonoNs + ns, toMonoNs = toMonoNs?.plus(ns))
         is EndRecord -> copy(monoNs = monoNs + ns)
     }
 }

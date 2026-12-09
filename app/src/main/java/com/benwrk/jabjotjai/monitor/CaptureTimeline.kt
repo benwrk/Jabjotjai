@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -13,14 +13,14 @@ import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.DropoutTracker
 import com.benwrk.jabjotjai.recordings.MISSING_AFTER_NS
 
-/** When a record happened on the device's monotonic clock: its receive time, or a gap's end, else its start. */
+/** When a record happened on the device's monotonic clock: its receive time, or a dropout's end, else its start. */
 fun RawRecord.timeMonoNs(): Long = when (this) {
     is HeaderRecord -> start.monoNs
     is EventRecord -> monoNs
     is EcgRecord -> monoNs
     is AccRecord -> monoNs
     is HrRecord -> monoNs
-    is GapRecord -> toMonoNs ?: fromMonoNs
+    is DropoutRecord -> toMonoNs ?: fromMonoNs
     is EndRecord -> monoNs
 }
 
