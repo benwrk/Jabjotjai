@@ -211,28 +211,43 @@ class MonitorPlaybackTest {
         assertEquals(context.getString(R.string.tip_clock), clockBack.contentDescription.toString().substringBefore(':'))
     }
 
-    /** Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test]. */
+    /**
+     * Starts a recording, opens its monitor, waits until there is something to rewind, and runs [test].
+     * The recording is stopped whatever fails, so the tests after it start with nothing recording: a
+     * capture start while one runs is ignored, and on CI's emulator (run 48242651549) the first test's
+     * recording, left running when Main's card was not found, was the one the next two found running.
+     */
     private fun onTheMonitor(test: () -> Unit) {
         val sensor = (context.applicationContext as FakeSensorApplication).fakeSensor
         ActivityScenario.launch(MainActivity::class.java).use {
             upright()
             Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
-            await("the recording to start") { Capture.state.value as? CaptureState.Running }
-            click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
-            await("enough to rewind") {
-                val start = Capture.live.value.snapshot.header?.start?.monoNs ?: return@await null
-                (SystemClock.elapsedRealtimeNanos() - start).takeIf { it > REWINDABLE_NS }
-            }
             try {
+                await("the recording to start") { Capture.state.value as? CaptureState.Running }
+                click(await("the running recording's card") { find(context.getString(R.string.main_live_mark)) })
+                await("enough to rewind") {
+                    val start = Capture.live.value.snapshot.header?.start?.monoNs ?: return@await null
+                    (SystemClock.elapsedRealtimeNanos() - start).takeIf { it > REWINDABLE_NS }
+                }
                 test()
-            } finally {
-                // Closing the scenario waits for the app to be idle, which the monitor never is: the
-                // recording's end goes back to Main.
-                Capture.stop(context)
-                await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+            } catch (e: Throwable) {
+                // The failure that ended the test stays the one reported.
+                stopRecording()?.let(e::addSuppressed)
+                throw e
             }
+            stopRecording()?.let { throw it }
         }
     }
+
+    /**
+     * Stops the recording and waits for it to end, before the scenario closes: closing waits for the
+     * app to be idle, which the monitor never is, and the recording's end goes back to Main. Gives what
+     * failed, if anything did.
+     */
+    private fun stopRecording(): Throwable? = runCatching {
+        Capture.stop(context)
+        await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+    }.exceptionOrNull()
 
     /**
      * Freezes the screen upright once the activity has started, and waits for the activity to show so.
