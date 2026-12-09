@@ -80,8 +80,17 @@ object StartUpCounts {
         if (entries.size <= max) entries else entries.toSortedMap().entries.toList().takeLast(max).associate { it.key to it.value }
 
     /**
-     * Keeps [entries] in place of every entry, at once (commit, not apply). On a device too full for it the
-     * entries stay as they were, and a stop without its counts is told by the device's uptime, as before.
+     * Keeps [entries] in place of every entry, at once (commit, not apply).
+     *
+     * A write that fails, as on a device too full for it, still leaves [entries] in place until the process
+     * ends. `commit()` puts them in the map the preferences hold in memory before it writes their file, and
+     * a write that fails deletes what it wrote, leaving the backup it made of the file before, which is read
+     * in its place (AOSP's `SharedPreferencesImpl`, `commitToMemory`, `writeToFile` and `loadFromDisk`, the
+     * same on frameworks/base main and android-15.0.0_r1, read 2026-12-10; `Editor.commit()`'s documentation
+     * does not say what a failed write leaves). So this process reads them as kept, and keeps them with the
+     * next write that succeeds; the next process reads what the last one that succeeded wrote. There an
+     * entry written since is missing, or has no count for its stop, and a stop without both counts is told
+     * by the device's uptime, as before; an entry forgotten since is back, with the counts it had.
      */
     private fun write(context: Context, entries: Map<String, SegmentStartUps>) {
         val editor = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit().clear()
