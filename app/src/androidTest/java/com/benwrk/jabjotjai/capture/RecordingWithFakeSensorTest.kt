@@ -965,6 +965,38 @@ class RecordingWithFakeSensorTest {
     }
 
     /**
+     * A notice posted while the recording's notification shows is not grouped with it under a summary the
+     * system posts, so that the status bar keeps the heart (decision `0131`). The status bar shows a group's
+     * summary's icon in place of its notifications', and the summary Android 14 and 15 posted carried the
+     * notices' icon: on API 34 and 35 emulators the heart went while a notice showed, and on API 33 it
+     * stopped changing. So no summary of the app's may show; with the groups taken out it failed so on API 33
+     * to 35. Skipped from Android 16 QPR2 (API 36.1), where the app leaves the grouping to the system, as the
+     * notification is a Live Update there, and CI's emulator job allows the skip only there; on Android 16's
+     * first release the colorized notification is never grouped (decision `0105`), so there it passes either
+     * way.
+     */
+    @Test
+    fun aNoticePostedWhileTheNotificationShowsIsNotGroupedWithIt() {
+        assumeTrue(
+            "the app leaves the grouping to the system from Android 16 QPR2 (API 36.1)",
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1,
+        )
+        val file = startRecording()
+        await("the notification with the heart rate") { notificationTitle()?.takeIf { Regex("""\d+ bpm · .*""").matches(it) } }
+        StoppedNotification.nothingReceived(context, System.currentTimeMillis(), connected = true)
+        await("the notice") { notificationTitle(StoppedNotification.CHANNEL_ID) }
+        // The system groups on a thread of its own once the notice is posted, and Android 16 regroups after 3 s
+        // (`NotificationManagerService.DELAY_FORCE_REGROUP_TIME`, AOSP android16-release, read 2026-12-09).
+        Thread.sleep(NOTIFICATION_WAIT_MS + 1_000)
+        val summaries = context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+        assertEquals("grouped under a summary", emptyList<String>(), summaries.map { it.key })
+        StoppedNotification.cancelNothingReceived(context)
+        await("a frame") { records(file).firstOrNull { it is EcgRecord } }
+        stopAndWait(file)
+    }
+
+    /**
      * The notification as posted has what a Live Update needs, so it has no custom view (decision `0065`).
      * Whether it is then promoted is the operating system's and the user's choice, so only the
      * characteristics are asked for.

@@ -181,6 +181,9 @@ object StoppedNotification {
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
+            // So that the recording's heart stays in the status bar, and a notice posted beside another is
+            // heard (decision `0131`).
+            .inAGroupOfItsOwn(id)
         if (!heard) {
             // Active is "posted by the calling app" and "not yet been dismissed by the user" or cancelled by
             // the app (`NotificationManager.getActiveNotifications`, SDK 37 source, read 2026-12-08).

@@ -244,31 +244,6 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Keep a notice heard on Android 16 while another of the app's notices shows
-
-On the API 36 emulator image (`BE2A.250530.026.D1`, Android 16's first release), a notice posted while
-another of the app's notices still shows is grouped with it by the system and made silent: the notice
-that nothing is received, posted while the notice that a recording may have stopped showed, gained the
-flag `SILENT` and logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`, on 2026-12-09
-(`docs/observations/the-recordings-notification-channel-on-android-13-to-17-emulators.md`). It is the
-same grouping that decision `0105` keeps the recording's notification out of, and it happens on
-whichever channel the recording's notification is, as the notices share theirs. It can come in use: the
-notice that a recording resumed stays until it is tapped or swiped away, and the notice that nothing is
-received, coming later in the same night, would be silent. By AOSP's source it is fixed in Android 16
-QPR1 (commit `831d5dc`); which devices run the first release is not known.
-
-What could be done, none of it tried: take back the notice that shows before posting another, so that
-only one shows at a time, losing what the earlier one said; post the notices in a group of the app's
-own, with a summary of its own, which by the source read is not grouped again, though whether Android
-16 groups a group of one notice and its summary (`notification_force_group_singletons`, on in that
-image) was not read; or leave it to QPR1.
-
-Seen again on the high-importance channel of decision `0123` (its Evidence): the notice that a recording
-may have stopped, posted while the notice of no skin contact showed, logged beep 0 with mute reason
-2048.
-
-Done when one is chosen and a second notice is heard on the API 36 image.
-
 ## Walk the user through exempting the app from battery management
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so

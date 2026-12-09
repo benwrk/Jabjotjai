@@ -910,6 +910,8 @@ class CaptureService : Service() {
             .addAction(Notification.Action.Builder(null, beepLabel, setBeep).build())
             .apply { requestLiveUpdate(this, words) }
             .apply { keepOutOfAndroid16sGroups(this) }
+            // So that the status bar keeps the heart while a notice shows (decision `0131`).
+            .inAGroupOfItsOwn(NOTIFICATION_ID)
             .build()
     }
 

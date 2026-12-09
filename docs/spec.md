@@ -1388,9 +1388,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
     still never sounds, vibrates or pops up, and the app's notices, such as that nothing is received,
     are still heard while it shows. On Android 16 before QPR2 it is drawn filled
-    with a color, which keeps Android 16 from grouping the notices with it and silencing them. On
-    Android 14 and 15 the status bar shows the app's plain icon in place of the heart while a notice
-    shows. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09.
+    with a color, which keeps Android 16 from grouping the notices with it and silencing them. Before
+    Android 16 QPR2 each of the app's notifications is posted in a group of its own (decision `0131`),
+    so that the status bar keeps the heart beside the notices' icons while a notice shows, where on
+    Android 14 and 15 it showed the notices' icon in place of the heart, and on Android 13 a heart whose
+    number no longer changed. Seen on emulators (API 33 to 37) and on the test phone on 2026-12-09, and
+    the groups on emulators (API 33 to 37) on 2026-12-10.
 96. **The app's notices pop up, with a sound of their own** (decision `0123`). Every notice
     but the recording's own notification (that a recording stopped, could not be resumed or was
     resumed, that nothing is received, that the sensor reports no skin contact, or that streams are
@@ -1402,7 +1405,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     change in the system's settings. The channel the notices were on is deleted once none of them
     shows on it, and whatever the user set on it is not carried over. For a while after the device
     starts, Android 17 holds back the sound and the pop-up of a notice, on this channel as on the one
-    before. Seen on emulators (API 33 to 37) on 2026-12-09 and 2026-12-10; not yet on the test phone.
+    before. On Android 16's first release a notice posted while another shows is heard, where it was
+    silent, as each notice is posted in a group of its own (decision `0131`, item 95). Seen on emulators
+    (API 33 to 37) on 2026-12-09 and 2026-12-10; not yet on the test phone.
 97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
     in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
     from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red

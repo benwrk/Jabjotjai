@@ -1067,6 +1067,8 @@ jobs:
               sdk_full = tuple(int(part) for part in os.environ["EMULATOR_SDK_FULL"].split("."))
               if sdk_full < (36, 1):
                   may_skip.add("com.benwrk.jabjotjai.capture.RecordingWithFakeSensorTest.theNotificationCanBeALiveUpdate")
+              else:
+                  may_skip.add("com.benwrk.jabjotjai.capture.RecordingWithFakeSensorTest.aNoticePostedWhileTheNotificationShowsIsNotGroupedWithIt")
               passed, ran = check("Instrumented tests", "app/build/outputs/androidTest-results/connected/**/TEST-*.xml", may_skip)
               passed = check_shards(ran) and passed
           raise SystemExit(0 if passed else 1)
