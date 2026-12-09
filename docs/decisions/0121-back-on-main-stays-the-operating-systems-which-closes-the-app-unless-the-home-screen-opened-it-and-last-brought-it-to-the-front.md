@@ -93,8 +93,8 @@ not the home screen's, so Back would still close it.
 
 ## Open
 
-- Whether the test phone's One UI does as AOSP does, or sets `config_alwaysMoveTaskToBackOnBackPressed`:
-  `docs/backlog.md`.
+- Answered: the test phone's One UI does as AOSP does (Evidence); whether other device makers' builds
+  set `config_alwaysMoveTaskToBackOnBackPressed` is not known.
 
 ## Evidence
 
@@ -116,5 +116,18 @@ log, logcat and `dumpsys activity activities`. The rows tried on both came out t
 | `am start` with the launcher's intent, then Recents | as above | Moved to the back |
 
 The record's `launchedFromPackage` is the first launch's; the launch source the server compares is the
-latest one's, which `dumpsys` does not print. Not tried with a real notification, which the debug build
-cannot post without a recording, nor on a device.
+latest one's, which `dumpsys` does not print. Not tried on the emulators with a real notification,
+which the debug build cannot post without a recording.
+
+On the test phone on 2026-12-09, a Samsung SM-S931B on One UI 9 (Android 17, build CP2A.260605.016),
+with the debug build of commit `6741192` and a recording running, Back given as the Back key and the
+outcome read from the event log:
+
+| Opened by | Back |
+| --- | --- |
+| The app's icon in the launcher's app list | Moved to the back: `wm_focused_root_task … moveTaskToBackInner`, `wm_stop_activity`, no finish (19:47:08) |
+| The same, for the app's Dual Messenger copy (user 95) | Moved to the back (19:46:00) |
+| The recording's notification, tapped on its text | Finished: `wm_finish_activity … app-request`, then `wm_destroy_activity` (19:48:20) |
+
+The recording ran on throughout. So One UI 9 does not set `config_alwaysMoveTaskToBackOnBackPressed`
+on this phone, or does not act on it.

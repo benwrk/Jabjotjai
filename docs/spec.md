@@ -934,7 +934,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     it to the front, by the icon or Recents; otherwise, as when a notice opened it or brought it back,
     Back closes the screen, which the next opening builds afresh, a recording running on. That is the
     operating system's own Back from Android 14 on, kept so that the gesture still shows the home
-    screen (decision `0121`). Seen on emulators, API 36 and 37, on 2026-12-09; not on a device.)
+    screen (decision `0121`). Seen on emulators, API 36 and 37, and on the test phone, on
+    2026-12-09.)
 30. **The app shows the licences of the software it includes**: "Third-party licences", at the end
     of the display settings, opens the notices each release carries. They are packaged into the app
     from the same file, so the two cannot differ (decision `0015`). Seen on an emulator (API 37) on
