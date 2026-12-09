@@ -448,8 +448,12 @@ permission (decisions `0017` and `0040`). Play's policy and Android's documentat
 - **Play's own wording in the store description**: the disclaimer "not a medical device and does not
   diagnose, treat, cure, or prevent any medical condition", a reminder to consult a healthcare
   professional, and the sensor the app needs.
-- **The request replaced by the list and the permission dropped**, in a decision amending `0017`;
-  or kept, at the risk Play's review refuses it.
+- **The request submitted as it is, and replaced only if Play refuses it.** If Play's review refuses
+  the request, it is replaced by the list and the permission dropped, in a decision amending `0017`.
+  So that the fallback is ready, see beforehand on the test phone what the list shows on One UI 9 and
+  whether exempting the app there lifts Sleeping and Deep sleeping apps as the request did. Also
+  check beforehand what a refusal costs a developer account on Play, which the policy read did not
+  say.
 - **The manifest's and `BatteryOptimisation.kt`'s notes that the app is not on Google Play**, which
   would no longer be true.
 
