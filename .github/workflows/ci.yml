@@ -626,7 +626,9 @@ jobs:
           # that comes after the setting end System UI and see it started again before the tests,
           # rather than during the first of them.
           sleep 30
-          anr_dialogs() { "$adb" -s "$SERIAL" shell dumpsys window windows | grep -o 'Application Not Responding: [A-Za-z0-9._:]*' | sort -u; }
+          # The step runs with -e and pipefail, so a grep or pidof that finds nothing, the usual case,
+          # would end it as failed: each lookup succeeds with nothing instead.
+          anr_dialogs() { "$adb" -s "$SERIAL" shell dumpsys window windows | grep -o 'Application Not Responding: [A-Za-z0-9._:]*' | sort -u || true; }
           showing=$(anr_dialogs)
           if [[ -z "$showing" ]]; then
             echo "No error dialog was showing."
@@ -634,7 +636,7 @@ jobs:
           fi
           echo "::warning::Closing what the emulator showed while it booted: ${showing//$'\n'/, }"
           "$adb" -s "$SERIAL" logcat -d -b main,system | grep -A 2 'ANR in ' || true
-          system_ui() { "$adb" -s "$SERIAL" shell pidof com.android.systemui | tr -d '\r'; }
+          system_ui() { "$adb" -s "$SERIAL" shell pidof com.android.systemui | tr -d '\r' || true; }
           system_ui_before=$(system_ui)
           # Only root can end another app's process; su, which this image has, runs one command as
           # root and leaves adb as it was for the tests.
