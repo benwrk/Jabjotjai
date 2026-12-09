@@ -29,7 +29,9 @@ decision `0108` proposes the first two and leaves the rest under its Open, and t
 the time base for derived output before the first detector" holds the work. Which detectors and
 measures come first: "What the app works out from the H10's own data first", below.
 
-**Related**: `docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md` and
+**Related**: `docs/observations/four-r-peak-detectors-on-the-h10s-ecg.md`, four standard detectors
+tried on the recordings, with Elgendi's two moving averages to try first;
+`docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md` and
 `docs/observations/the-treadmill-run-of-28-november.md`, where the ECG shows each beat the sensor
 missed.
 
