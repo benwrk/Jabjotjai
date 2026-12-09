@@ -263,7 +263,7 @@ fun encodeChartTraces(traces: List<ChartTrace>): String = tracesJson.encodeToStr
 
 /**
  * The name [ChartTrace.baseline] is kept under, which also says which ladder a trace's fixed step is a
- * place on (decision `0127`). Every build with steps of about √2 writes it in every trace, since the
+ * place on (decision `0128`). Every build with steps of about √2 writes it in every trace, since the
  * defaults are written too, and no build before them knows it: 0.9 to 0.12 read traces with
  * `ignoreUnknownKeys` as [tracesJson] does, passing it over, and keep them again from their own
  * [ChartTrace], which has no field for it. So a trace kept with it was kept by a build with these

@@ -179,7 +179,7 @@ class DisplaySettingsTest {
      * ×2, step 3 of 2.5 to 40 mm/mV, and the Z axis at 40 mm/g, step 5 of 1.25 to 40, with nothing to
      * say which ladder. With steps of about √2 between those, each is the same gain at twice its place
      * (decision `0117`), and a trace kept since says it is a place on these by its baseline (decision
-     * `0127`). How many steps make a doubling is still written, for the builds between the two decisions,
+     * `0128`). How many steps make a doubling is still written, for the builds between the two decisions,
      * which read it.
      */
     @Test
@@ -206,7 +206,7 @@ class DisplaySettingsTest {
      * a debuggable build, keeps traces of its own without a baseline, and leaves
      * `gain_steps_per_doubling` in place, since it saves only the settings it knows. Its steps are places
      * on the ladders that only doubled whatever that says, so with this build installed again each gain
-     * is the one the earlier build drew, however many times the two are swapped (decision `0127`).
+     * is the one the earlier build drew, however many times the two are swapped (decision `0128`).
      */
     @Test
     fun aGainKeptByAnEarlierBuildInstalledOverThisOneIsTheGainThatBuildDrew() {

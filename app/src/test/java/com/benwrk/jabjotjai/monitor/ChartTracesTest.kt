@@ -47,7 +47,7 @@ class ChartTracesTest {
      * A trace kept before there was a choice of baseline was drawn at a fixed gain with its band's
      * middle at zero, which left an accelerometer axis, carrying gravity, far off its row. It reads as
      * following the trace, the default (decision `0117`). Kept without a baseline, its step is a place on
-     * the ladder that only doubled, 20 mm/g at step 4, which is step 8 of today's (decision `0127`).
+     * the ladder that only doubled, 20 mm/g at step 4, which is step 8 of today's (decision `0128`).
      */
     @Test
     fun aFixedGainKeptBeforeThereWasAChoiceOfBaselineFollowsTheTrace() {
@@ -64,7 +64,7 @@ class ChartTracesTest {
      * Which ladder a fixed step is a place on is said by the trace it is kept in, which an earlier build
      * keeping traces of its own replaces whole: one kept with a baseline, as every build with steps of
      * about √2 keeps it, is on those; one kept without, as 0.12 and earlier keep it, is on the ladder that
-     * only doubled, and is read at twice its place (decision `0127`).
+     * only doubled, and is read at twice its place (decision `0128`).
      */
     @Test
     fun aStepIsAPlaceOnTheLadderThatOnlyDoubledWhenItsTraceWasKeptWithoutABaseline() {

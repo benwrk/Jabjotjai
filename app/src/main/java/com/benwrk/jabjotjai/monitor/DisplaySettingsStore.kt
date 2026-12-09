@@ -89,7 +89,7 @@ object DisplaySettingsForm {
      * places on ([ScaleLadder.STEPS_PER_DOUBLING]), as decision `0117` had it say. Written, never read:
      * a build from before steps of about √2, installed over this one, keeps traces of its own without
      * removing it, so it cannot say what they were kept by, and the traces say it themselves (see
-     * [decodeChartTraces]). It is still written for the builds made between that decision and `0127`,
+     * [decodeChartTraces]). It is still written for the builds made between that decision and `0128`,
      * which read a step kept without it as a place on the ladders that only doubled.
      */
     private const val GAIN_STEPS_PER_DOUBLING = "gain_steps_per_doubling"

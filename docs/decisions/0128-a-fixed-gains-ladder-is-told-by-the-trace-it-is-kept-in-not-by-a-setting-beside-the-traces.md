@@ -1,5 +1,5 @@
 ---
-number: 0127
+number: 0128
 title: "A fixed gain's ladder is told by the trace it is kept in, not by a setting beside the traces"
 status: Accepted
 component: app
@@ -7,7 +7,7 @@ area: ui
 date: 2026-12-10
 ---
 
-# 0127 — A fixed gain's ladder is told by the trace it is kept in, not by a setting beside the traces
+# 0128 — A fixed gain's ladder is told by the trace it is kept in, not by a setting beside the traces
 
 Amends: `0117`
 
@@ -83,5 +83,5 @@ ladder, and that downgrade is the half `0117` foresaw and left as it is.
   released, are read at twice their steps' places: told apart from an earlier build's by nothing.
 - `0117`'s other half stands: an earlier build reading traces kept by a build with √2 steps takes each
   step for a place on its own ladder.
-- Decision `0117` gains `Amended by: 0127` and a correction; `docs/spec.md` 0.13 item 84 says a gain
+- Decision `0117` gains `Amended by: 0128` and a correction; `docs/spec.md` 0.13 item 84 says a gain
   kept by an earlier version installed over this one keeps that version's gain.

@@ -10,12 +10,12 @@ date: 2026-12-09
 # 0117 — A waveform's gain goes up in steps of about √2, and a fixed gain's band follows the trace unless set at zero
 
 Amends: `0023`
-Amended by: `0127`
+Amended by: `0128`
 
 Corrected: a setting beside the traces does not say what a mark in each trace would. A build of 0.12
 or earlier installed over this one keeps traces of its own and leaves the setting in place, since a
 build saves only the settings it knows (`DisplaySettingsStore.save`, 0.9.0 to 0.12.0), so it can name
-the wrong ladder. What that changes is in `0127`.
+the wrong ladder. What that changes is in `0128`.
 
 ## Context
 
