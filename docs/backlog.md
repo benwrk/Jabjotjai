@@ -44,6 +44,28 @@ tag; nothing has tagged since it was added. The other checks added with it ran g
 2026-12-08, the emulator job driving the release build through `scripts/interruptions.sh`, restart
 included, in 14 minutes (decision `0060`). Done when the next tag's draft release carries it.
 
+## Find why `MonitorPlaybackTest` misses Main's card on CI's emulator
+
+CI's emulator job failed all three of its tests with "waited 20000 ms for the running recording's
+card" in run 48242651549, as in run 48120781953, before the walk of the screen asked for a branch at a
+time (`ScreenNodes.kt`); run 48166189159 passed them. Ruled out for 48242651549, from its logcat:
+
+- **The commits before it, on counting dropouts and the bin.** The recording the tests found running
+  continued no segment, so the capture service's count of earlier segments returned before the code
+  they changed, and Main's count had finished before the recording started.
+- **The card not being there.** Main listed the recordings again as it saw the recording running
+  (`LaunchedEffect(running?.file)`; nothing else lists them then), and not again until the test
+  failed, so the card was composed and stayed.
+
+On a local API 36 emulator made as CI's (two cores, 2 GB), the class passed every time on 2026-12-09:
+as it was, held to one host processor, and held to one with a quarter of it kept busy. Held to one
+shared half and half with a busy loop, the app failed to start, or its window stopped responding,
+before any card was looked for. Mechanism unconfirmed.
+
+Since then a test that fails before its body stops its recording, which on CI had run on into the next
+two, and a failed wait says how many walks it made, the longest and the last, how many nodes the last
+found and which windows were on screen. Done when a failure on CI has said that and its cause is fixed.
+
 ## Get ready to release 0.13
 
 - **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
