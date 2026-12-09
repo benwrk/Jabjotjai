@@ -518,10 +518,12 @@ deletes everything. Done when both have been seen there.
 
 Since 0.10 the launcher icon is the app's own drawing, but a placeholder: a lowercase j drawn as a
 heartbeat, its dot the live mark (`ic_launcher_foreground.xml`, also its themed, single-colour
-layer). The template's bitmap icons are still in `res/mipmap-*dpi`, their licence not checked: with
-a minimum SDK of 33 the adaptive icon in `mipmap-anydpi` is the one drawn, so they look unused, but
-they are still packaged. Done when the owner has chosen a designed icon, it reads at the launcher's
-small sizes and in a themed launcher, and the template's bitmaps are gone.
+layer). The adaptive icon in `mipmap-anydpi` is the app's only launcher icon: the template's bitmaps
+in `res/mipmap-*dpi` are gone, since `anydpi` "matches all screen densities and takes precedence
+over other qualifiers" (developer.android.com/guide/topics/resources/providing-resources, read
+2026-12-09), and `aapt2 dump badging` named the anydpi XML as the icon at every density before they
+went. Done when the owner has chosen a designed icon and it reads at the launcher's small sizes and
+in a themed launcher.
 
 ## Split CaptureService and narrow Capture
 
