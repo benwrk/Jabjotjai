@@ -83,6 +83,16 @@ asks for a Live Update instead. The mute reasons are AOSP's `NotificationAttenti
   drive it.
 - **Moving to the new channel**: installed over A, B's first recording left `capture` marked
   `mDeleted=true` in `dumpsys notification`, and the new channel `recording` at importance 3.
+- **Two of the app's notices at once are silenced the same way on API 36, whatever the recording's
+  channel.** In a later run, with the recording stopped, the notice that nothing is received, posted
+  6 s after the notice that a recording may have stopped and while it still showed, was grouped with
+  it under the system's summary; both gained `SILENT`, and the later one logged beep 0 with mute
+  reason 2048. Both notices are on the channel `stopped`, so the recording's channel plays no part.
+  Not tried on API 37.
+- **The posting app is given the flag back**: on API 36, `NotificationManager.getActiveNotifications`
+  returned the silenced notice with `flags=AUTO_CANCEL|SILENT`, which is what the instrumented test
+  `aNoticePostedWhileTheNotificationShowsIsNotMadeSilent` reads. With the colorizing taken out it
+  failed so; with it, it passed on both images.
 
 The lock screen in B on API 36 was not seen, as the first runs had no lock screen; C differs from B
 there only in being colorized, which the lock screen's filter does not look at (below).
