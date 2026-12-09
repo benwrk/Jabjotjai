@@ -232,34 +232,62 @@ Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with
 Done when each case has been seen on the test phone, and what the screen says with notices off has
 been settled.
 
-## Decide whether to accept decision 0066 on the notification's channel
+## Decide between decisions 0066 and 0105 on the notification's channel
 
-Decision `0066` is Proposed: it keeps the notification's channel at low importance, with no sound
-(`docs/spec.md` 0.1 item 4), built, and seen in tests or on an emulator only. Still to see on a
-device that can hide silent notifications' icons, such as a Pixel: whether a promoted notification
-keeps its heart with them hidden, as AOSP's source reads, and whether an unpromoted one loses it.
-Decision `0065`, which keeps the notification on Android's template with no icons so it can stay a
-Live Update, is accepted; what promotion does on devices other than the test phone is still not
-known.
+Two proposals for the running recording's notification, both Proposed. `0066` keeps it on the
+low-importance channel `capture`, as released (`docs/spec.md` 0.1 item 4). `0105` moves it to a new
+channel, `recording`, of default importance with no sound and no vibration, and colorizes it on
+Android 16 before QPR2 (`docs/spec.md` 0.13 item 71); it is built, with its tests, on the branch
+`worktree-agent-a44b37591d4b5c850`, not merged. Decision `0065`, which keeps the notification on
+Android's template so it can stay a Live Update, is accepted either way.
 
-Tried and not committed: a new channel at `IMPORTANCE_DEFAULT` with no sound or vibration, each post
-silenced as AndroidX's `NotificationCompat.Builder.setSilent(true)` silences it (the group `silent`,
-alerting only through a summary). On emulators started for it on 2026-12-08, an API 37 image
-(`CE2A.260420.051.A3`) and an API 36 image (`BE2A.250530.026.D1`), the notification logged
-`notification_alert` with buzz, beep and blink 0, peeked on neither ("PEEK suppressed: importance <
-HIGH"), showed on the lock screen with silent notifications hidden, kept its icon with silent icons
-hidden, and stayed promoted on API 37; neither image can pulse. But on the API 36 image the notice
-that nothing is received, posted while it showed, was made silent: it gained the flag `SILENT`, which
-the app does not set, logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`
-(`NotificationAttentionHelper`, android16-release, read 2026-12-08), and was grouped with the
-recording's notification under `g:Aggregate_AlertingSection`. With the channel lowered to Silent in the
-settings, the same notice beeped, beep 1 and mute reason 0, and was not grouped; with the notification
-in a group of its own, `recording`, it was still silenced. On the API 37 image the notice beeped though
-grouped. Mechanism unconfirmed: Android 16 groups an app's notifications by section (`GroupHelper`), and
-where the notice's flag is set was not found in the source read.
+Seen on 2026-12-09 on emulators of the API 36 image `BE2A.250530.026.D1` and the API 37 image
+`CE2A.260420.051.A3`, with silent notifications hidden from the status bar and the lock screen
+(`docs/observations/the-recordings-notification-channel-on-android-16-and-17-emulators.md`):
 
-Done when the owner has accepted `0066` or chosen a way to keep the icon that leaves the notices
-heard on Android 16, and it says Accepted or a new entry replaces it.
+- **`0066`**: the notices are heard. On API 36 the notification's icon goes; on both images it is
+  left off the lock screen, though on API 37 it is promoted and its chip shows.
+- **`0105`**: the notification never beeps, buzzes, blinks or peeks; its icon shows on both images,
+  as the Live Update's chip on API 37, where it stays promoted; it shows on the lock screen on both;
+  and the notices are heard, beep 1 and mute reason 0, though on API 37 the system groups them with it.
+- **The default channel without the colorizing silences the notices on API 36**, each one posted
+  while the notification shows: grouped with it, marked `SILENT`, beep 0 and mute reason 2048. The
+  mechanism is in AOSP's source: Android 16's first release marks every notification it groups so
+  (`NotificationManagerService.addAutogroupKeyLocked`, android16-release), which commit `831d5dc`
+  limits to notifications the app grouped, from android16-qpr1-release. A colorized foreground
+  service's notification is never grouped so. The first try, the default channel with AndroidX's
+  `setSilent`, or in a group of its own, failed the same way for the same reason, not for `setSilent`.
+- **The low channel colorized on API 36** keeps the icon but not the lock screen.
+
+Recommended: accept `0105`, once it has been seen on the test phone, which no emulator stands for:
+install the branch's build when no recording is running, start one, take the strap off until the
+notice that nothing is received comes, and check that the notification made no sound and did not pop
+up, and that the notice sounded. If the colorized look on Android 16, or a channel that the settings
+show as alerting with no sound, is not wanted, accept `0066` as it is.
+
+Done when the owner has accepted one of `0066` and `0105`, and the other says Superseded or has been
+dropped with its branch.
+
+## Keep a notice heard on Android 16 while another of the app's notices shows
+
+On the API 36 emulator image (`BE2A.250530.026.D1`, Android 16's first release), a notice posted while
+another of the app's notices still shows is grouped with it by the system and made silent: the notice
+that nothing is received, posted while the notice that a recording may have stopped showed, gained the
+flag `SILENT` and logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`, on 2026-12-09
+(`docs/observations/the-recordings-notification-channel-on-android-16-and-17-emulators.md`). It is the
+same grouping that decision `0105` keeps the recording's notification out of, and it happens on
+whichever channel the recording's notification is, as the notices share theirs. It can come in use: the
+notice that a recording resumed stays until it is tapped or swiped away, and the notice that nothing is
+received, coming later in the same night, would be silent. By AOSP's source it is fixed in Android 16
+QPR1 (commit `831d5dc`); which devices run the first release is not known.
+
+What could be done, none of it tried: take back the notice that shows before posting another, so that
+only one shows at a time, losing what the earlier one said; post the notices in a group of the app's
+own, with a summary of its own, which by the source read is not grouped again, though whether Android
+16 groups a group of one notice and its summary (`notification_force_group_singletons`, on in that
+image) was not read; or leave it to QPR1.
+
+Done when one is chosen and a second notice is heard on the API 36 image.
 
 ## Walk the user through exempting the app from battery management
 
