@@ -276,6 +276,27 @@ class DropoutsTest {
     }
 
     /**
+     * One frame whose stamps were drawn together, as a digit changed in its first stamp by damage would
+     * leave it, makes no later frame a hole: it taught a period two thirds of ECG's, and every frame after
+     * it read as following one, a dropout of 30.0 s in 34.1 s of frames (found in a review of decision
+     * `0126`'s counting; decision `0127`).
+     */
+    @Test
+    fun oneFrameWithItsStampsDrawnTogetherMakesNoLaterFrameAHole() {
+        val frames = SdkStamps.stream(sensorStart, ecgPeriodNs, count = 73, rateHz = 130, frames = 60)
+            .map { tNs -> EcgRecord(wallMs = 0, monoNs = tNs.last() - sensorStart + 1_000_000_000, tNs = tNs, uV = List(tNs.size) { 0 }) }
+            .toMutableList()
+        val damaged = frames[5]
+        val span = damaged.tNs.last() - damaged.tNs.first()
+        frames[5] = damaged.copy(tNs = listOf(damaged.tNs.first() + span * 4 / 10) + damaged.tNs.drop(1))
+        val tracker = DropoutTracker()
+        tracker.accept(headerAt(0))
+        frames.forEach { tracker.accept(it) }
+        assertEquals(0, tracker.state.count)
+        assertEquals(0L, tracker.lostNs(untilNs = frames.last().monoNs))
+    }
+
+    /**
      * Holes further apart than [HOLES_JOIN_WITHIN_NS] on the sensor's clock are still one run if the
      * frames after them came within it of each other, as frames catching up after a stall do: frames 3
      * and 10 lost, 3.4 s apart, every frame arriving 0.1 s after the one before. One dropout, from the

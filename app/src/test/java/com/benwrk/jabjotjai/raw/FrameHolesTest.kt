@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.raw
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,7 +59,7 @@ class FrameHolesTest {
         val frames = SdkStamps.stream(start, ecgPeriodNs, count = 73, rateHz = 130, frames = 8, lost = setOf(5))
         var periodNs: Long? = null
         val holes = frames.map { tNs ->
-            FrameStamps.of(tNs).let { stamps -> FrameHoles.holeBefore(stamps, periodNs).also { periodNs = FrameHoles.periodAfter(periodNs, stamps) } }
+            FrameStamps.of(tNs).let { stamps -> FrameHoles.holeBefore(stamps, periodNs).also { periodNs = FrameHoles.periodAfter(periodNs, stamps, null) } }
         }
         // The first frame is stamped at the nominal rate, which the period is learned from, to within
         // the rounding of the SDK's stamps.
@@ -96,7 +97,7 @@ class FrameHolesTest {
         assertNull(FrameHoles.holeBefore(FrameStamps(0, 1_000_000, 73), null))
         assertNull(FrameHoles.holeBefore(FrameStamps(5, 5, 1), 10))
         assertNull(FrameHoles.holeBefore(null, 10))
-        assertEquals(null, FrameHoles.periodAfter(null, FrameStamps(5, 5, 1)))
+        assertEquals(null, FrameHoles.periodAfter(null, FrameStamps(5, 5, 1), lastTNs = null))
     }
 
     /**
@@ -107,10 +108,29 @@ class FrameHolesTest {
     @Test
     fun aPeriodLearnedFromTheFrameAfterAHoleIsLearnedAgainFromTheNext() {
         val frames = SdkStamps.stream(start, ecgPeriodNs, count = 73, rateHz = 130, frames = 4, lost = setOf(1))
-        val fromStretched = FrameHoles.periodAfter(null, FrameStamps.of(frames[1]))
+        val fromStretched = FrameHoles.periodAfter(null, FrameStamps.of(frames[1]), lastTNs = null)
         assertEquals(2.0 * ecgPeriodNs, fromStretched!!.toDouble(), 2.0)
-        assertEquals(ecgPeriodNs.toDouble(), FrameHoles.periodAfter(fromStretched, FrameStamps.of(frames[2]))!!.toDouble(), 2.0)
-        assertEquals(fromStretched, FrameHoles.periodAfter(fromStretched, FrameStamps.of(listOf(0L, 3 * ecgPeriodNs))))
+        assertEquals(ecgPeriodNs.toDouble(), FrameHoles.periodAfter(fromStretched, FrameStamps.of(frames[2]), frames[1].last())!!.toDouble(), 2.0)
+        assertEquals(fromStretched, FrameHoles.periodAfter(fromStretched, FrameStamps.of(listOf(0L, 3 * ecgPeriodNs)), lastTNs = -3 * ecgPeriodNs))
+    }
+
+    /**
+     * A frame whose stamps were drawn together without the SDK spreading it back to the frame before it,
+     * as a digit changed in its first stamp by damage would leave it, teaches no period: learned from it,
+     * two thirds of the stream's own or less, every frame after it would read as following a hole. Found
+     * in a review of decision `0126`'s counting (decision `0127`).
+     */
+    @Test
+    fun aFrameNotSpreadFromTheOneBeforeItTeachesNoPeriod() {
+        val frames = SdkStamps.stream(start, ecgPeriodNs, count = 73, rateHz = 130, frames = 2)
+        val period = requireNotNull(FrameHoles.periodAfter(null, FrameStamps.of(frames[0]), lastTNs = null))
+        val frame = requireNotNull(FrameStamps.of(frames[1]))
+        val drawnTogether = frame.copy(firstTNs = frame.firstTNs + (frame.lastTNs - frame.firstTNs) * 4 / 10)
+        assertTrue("${drawnTogether.stepNs} of $period", drawnTogether.stepNs * FrameHoles.HOLE_RATIO <= period)
+        assertEquals(period, FrameHoles.periodAfter(period, drawnTogether, frames[0].last()))
+        assertTrue(FrameHoles.spreadFrom(frame, frames[0].last()))
+        assertFalse(FrameHoles.spreadFrom(drawnTogether, frames[0].last()))
+        assertFalse(FrameHoles.spreadFrom(frame, lastTNs = null))
     }
 
     /**
@@ -138,7 +158,7 @@ class FrameHolesTest {
                 val retimed = FrameHoles.retimed(tNs, hole)
                 retimed.zipWithNext { a, b -> b - a }.forEach { assertEquals("line ${index + 1}", hole.periodNs, it.toDouble(), 1.0) }
             }
-            FrameHoles.periodAfter(periods[stream], stamps)?.let { periods[stream] = it }
+            FrameHoles.periodAfter(periods[stream], stamps, lastTNs[stream])?.let { periods[stream] = it }
             lastTNs[stream] = tNs.last()
         }
         // Lines 11,214, 11,216 and 11,228 of the whole recording.

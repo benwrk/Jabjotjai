@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.raw
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -86,20 +87,41 @@ object FrameHoles {
     const val HOLE_RATIO = 1.5
 
     /**
+     * How far the stamp a frame was spread back to may be from the last stamp of the frame before it,
+     * for the SDK to have spread it from that frame: the SDK rounds each stamp but a frame's last to
+     * the 128 ns a `double` holds near 6 × 10^17, and in every hole in the recordings kept the two were
+     * within that ([FrameHole.fromTNs]). A thousandth of the accelerometer's period, the shorter.
+     */
+    const val SPREAD_WITHIN_NS = 1_000L
+
+    /**
      * A stream's sample period once [stamps]' frame has been read, from [periodNs] before it, or null
      * for one with none yet: learned from the stream's first frame of two samples or more, which the
      * SDK stamps back from its own timestamp at the rate the stream was started with, and learned again
-     * from any frame whose step is below [periodNs] by [HOLE_RATIO] or more, as one learned from a frame
-     * after a hole would be. Otherwise it stays, so it changes only at those frames. A stream started
-     * again at a lower rate in the same segment would read as a hole before every frame; the app asks
-     * for the same settings at every start (`StreamSettings`).
+     * from a frame whose step is below [periodNs] by [HOLE_RATIO] or more, as one learned from a frame
+     * after a hole would be, but only if the SDK spread that frame back to [lastTNs], the last stamp of
+     * the stream's frame before it ([spreadFrom]). A frame whose stamps were drawn together otherwise,
+     * as a digit changed in one of them by damage would leave them, teaches nothing: learned from it,
+     * the period would make every frame after it read as following a hole. Otherwise the period stays,
+     * so it changes only at those frames. A stream started again at a lower rate in the same segment
+     * would read as a hole before every frame; the app asks for the same settings at every start
+     * (`StreamSettings`).
      */
-    fun periodAfter(periodNs: Long?, stamps: FrameStamps?): Long? {
+    fun periodAfter(periodNs: Long?, stamps: FrameStamps?, lastTNs: Long?): Long? {
         if (stamps == null || stamps.count < 2) return periodNs
         val step = stamps.stepNs
         if (step <= 0.0) return periodNs
-        return if (periodNs == null || step * HOLE_RATIO <= periodNs) step.roundToLong() else periodNs
+        if (periodNs == null) return step.roundToLong()
+        return if (step * HOLE_RATIO <= periodNs && spreadFrom(stamps, lastTNs)) step.roundToLong() else periodNs
     }
+
+    /**
+     * Whether the SDK spread the frame of [stamps] back to [lastTNs], as it stamps every frame but the
+     * first on a connection from the frame of its stream before it: its first stamp less one step is
+     * that stamp, to within [SPREAD_WITHIN_NS]. Not known, and so not, without [lastTNs].
+     */
+    fun spreadFrom(stamps: FrameStamps, lastTNs: Long?): Boolean =
+        lastTNs != null && abs(stamps.firstTNs - stamps.stepNs - lastTNs) <= SPREAD_WITHIN_NS
 
     /**
      * The hole before the frame of [stamps], if its step is [HOLE_RATIO] or more of [periodNs], its

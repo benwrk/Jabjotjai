@@ -464,8 +464,9 @@ does (decision `0080`).
 **Whole frames lost while connected** are a dropout too (decision `0126`), found from the frame after
 them as the notes for a reader above say, by `FrameHoles` in the app: a frame of `ecg` or `acc` whose
 step between samples is at least 1.5 times its stream's sample period follows a hole, the period learned
-from the stream's first frame in the segment and again from any frame whose step is under two thirds of
-it.
+from the stream's first frame in the segment, and again from a frame whose step is under two thirds of it
+if the SDK spread that frame back to the stream's frame before it: its first `t_ns` less one step is that
+frame's last, to within 1 µs.
 
 How the app counts them (`DropoutTracker`, decisions `0064`, `0078` and `0126`), which is not part of
 the format:

@@ -274,7 +274,7 @@ class DropoutTracker(
         dropout?.let { onStreamBack(it.copy(toMonoNs = monoNs, toTNs = stamps?.firstTNs)) }
         val periodNs = state.periodsNs[stream]
         val holed = stamps != null && !cameBack && hole(stream, monoNs, stamps, periodNs)
-        val learnedNs = FrameHoles.periodAfter(periodNs, stamps)?.takeIf { it != periodNs }
+        val learnedNs = FrameHoles.periodAfter(periodNs, stamps, lastFrames[stream]?.lastTNs)?.takeIf { it != periodNs }
         learnedNs?.let { state = state.copy(periodsNs = state.periodsNs + (stream to it)) }
         lastFrames[stream] = LastFrame(monoNs, stamps?.lastTNs)
         if (stream in state.delivered) return waited || cameBack || holed || learnedNs != null
