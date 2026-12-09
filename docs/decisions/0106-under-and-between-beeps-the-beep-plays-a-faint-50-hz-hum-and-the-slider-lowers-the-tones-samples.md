@@ -162,11 +162,10 @@ away is enough, since over the constant, with not one zero between beeps, it was
 
 ## Open
 
-- **Whether the beep is even, and the hum unheard, through headphones.** Through the test phone's
-  speaker it is: on 2026-12-10, with the build of commit `215a5a03`, the owner heard the beep even
-  with the slider low and did not hear the hum at all. Accepted on that, without the Sudio C8 or the
-  Shokz OpenRun Pro 2 tried; heard uneven through either, or a hum or a click when the beep is
-  turned off, reopens this.
+- **Headphones, not tried.** Through the test phone's speaker, on 2026-12-10 with the build of commit
+  `215a5a03`, the owner heard the beep even with the slider low and did not hear the hum at all. The
+  Sudio C8 and the Shokz OpenRun Pro 2 were not tried, and are not to be: the speaker's result is
+  taken for them. A beep heard uneven, a hum or a click through either would reopen this.
 - **What in the output path acts on a quiet signal**, and so whether the hum's level has any margin:
   at 30 dB down -60 dBFS worked and -70 did not, and nothing between, nor any beep lowered further,
   was tried.
