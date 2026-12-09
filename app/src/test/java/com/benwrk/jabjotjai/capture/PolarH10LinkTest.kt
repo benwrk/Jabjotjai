@@ -513,7 +513,7 @@ class PolarH10LinkTest {
         )
         heartRate.send(PolarHrData(listOf(PolarHrData.PolarHrSample(60, 60, 0, emptyList(), emptyList(), false, true, true))))
         assertTrue("the heart rate was never taken", clock.awaitIntakeStamps(2 * 25 + 1, timeoutMs = 5_000))
-        assertTrue("the sensor was disconnected", !sensor.disconnectAsked.await(8, TimeUnit.SECONDS))
+        assertTrue("the sensor was disconnected", !sensor.disconnectAsked.await(PAST_THE_FIRST_PAUSE_MS, TimeUnit.MILLISECONDS))
         linked.stop()
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
@@ -572,7 +572,10 @@ class PolarH10LinkTest {
         ecgAndMotionForSeconds(linked, linked.ecg, linked.acc, seconds = 25)
         heartRate.send(PolarHrData(listOf(PolarHrData.PolarHrSample(60, 60, 0, emptyList(), emptyList(), false, true, true))))
         assertTrue("the heart rate was never taken", clock.awaitIntakeStamps(2 * 25 + 1, timeoutMs = 5_000))
-        assertTrue("the sensor was disconnected though the heart rate came back", !sensor.disconnectAsked.await(8, TimeUnit.SECONDS))
+        assertTrue(
+            "the sensor was disconnected though the heart rate came back",
+            !sensor.disconnectAsked.await(PAST_THE_FIRST_PAUSE_MS, TimeUnit.MILLISECONDS),
+        )
         return linked to heartRate
     }
 
@@ -1011,6 +1014,13 @@ class PolarH10LinkTest {
         const val ECG_LINE = "{\"type\":\"ecg\""
         const val HR_LINE = "{\"type\":\"hr\""
         const val STREAM_ERROR_EVENT = "\"event\":\"stream_error\""
+
+        /**
+         * How long to wait for a disconnection that a stream delivering again should have called off: the
+         * first pause before one (decision `0098`), which started before the wait, and 3 s more for the
+         * disconnection to be asked for. Tied to the pause, so a longer pause cannot pass on silence.
+         */
+        const val PAST_THE_FIRST_PAUSE_MS = ReconnectPauses.FIRST_MS + 3_000
 
         val SENSOR = PolarDeviceInfo(
             DEVICE_ID,
