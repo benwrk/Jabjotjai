@@ -9,6 +9,7 @@ import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.raw.Samples
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -420,5 +421,38 @@ class MonitorModelTest {
         // on the old run, where the new run's times would reach it later and read a gap that is not there.
         model.feed(dropout(RawStreams.ECG, 610, 20), EcgRecord(0, 3, listOf(20, 30), listOf(5, 6)))
         assertEquals(emptyList<SensorGap>(), model.snapshot().ecgGaps)
+    }
+
+    /**
+     * Read on into the segment that continues it, as the past is, a segment's header starts the
+     * waveforms, their gaps and their timing afresh, as the live reading of that segment starts: the
+     * sensor's clock runs on across a short interruption, so nothing else would drop them.
+     */
+    @Test
+    fun aSegmentsHeaderStartsItsWaveformsAfresh() {
+        val model = MonitorModel()
+        model.feed(
+            EcgRecord(0, 100, listOf(10, 20), listOf(1, 2)),
+            AccRecord(0, 100, listOf(10, 20), listOf(1, 2), listOf(1, 2), listOf(1, 2)),
+            dropout(RawStreams.ECG, fromTNs = 20, toTNs = 50),
+            dropout(RawStreams.ACC, fromTNs = 20, toTNs = 50),
+            EcgRecord(0, 110, listOf(50, 60), listOf(3, 4)),
+            AccRecord(0, 110, listOf(50, 60), listOf(3, 4), listOf(3, 4), listOf(3, 4)),
+        )
+        model.feed(Samples.header.copy(continues = "a"))
+        val atHeader = model.snapshot()
+        assertEquals(0, atHeader.ecg.size + atHeader.accX.size + atHeader.accY.size + atHeader.accZ.size)
+        assertEquals(emptyList<SensorGap>(), atHeader.ecgGaps + atHeader.accGaps)
+        assertNull(atHeader.ecgTiming)
+        assertNull(atHeader.accTiming)
+
+        // Its first frames are timed by their own arrival, 200 after their last sample, not by the
+        // earlier segment's 40.
+        model.feed(EcgRecord(0, 280, listOf(70, 80), listOf(5, 6)), AccRecord(0, 280, listOf(70, 80), listOf(5, 6), listOf(5, 6), listOf(5, 6)))
+        val after = model.snapshot()
+        assertArrayEquals(longArrayOf(70, 80), after.ecg.tNs)
+        assertArrayEquals(intArrayOf(5, 6), after.accZ.values)
+        assertEquals(FrameTiming(80, 280), after.ecgTiming)
+        assertEquals(FrameTiming(80, 280), after.accTiming)
     }
 }

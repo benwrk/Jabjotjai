@@ -9,6 +9,8 @@ date: 2026-12-09
 
 # 0107 — An automatic gain follows from the samples received by the moment shown alone
 
+Amended by: `0114`
+
 ## Context
 
 A waveform's automatic gain (`AutoScale`, `docs/spec.md` 0.1 item 2) steps down as soon as the last

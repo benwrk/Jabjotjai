@@ -9,6 +9,7 @@ import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
@@ -640,5 +641,51 @@ class RecordingPlayerTest {
         settle()
         assertEquals(waiting, player.playback.value)
         assertEquals(MonitorSnapshot.EMPTY, player.past)
+    }
+
+    /**
+     * A moment just after a short interruption is drawn at the same automatic gain at live and played
+     * back (decision `0107`). Live, the monitor reads only the running segment's file; played back, the
+     * past reads on from the segment it continues, and the sensor's clock runs on across a short
+     * interruption, so the earlier segment's last samples stayed, and the gain was judged from them too:
+     * 5 mm/mV played back where live drew 10.
+     */
+    @Test
+    fun aMomentJustAfterAShortInterruptionIsDrawnAtTheSameGainLiveAndPlayedBack() = runTest {
+        // A frame a second of 100 samples, taken in that second and received at its end, with one beat's
+        // R and S waves of [peakUv] each.
+        fun ecg(seconds: LongRange, peakUv: Int): List<RawRecord> = seconds.map { second ->
+            val tNs = List(100) { second * s + it * (s / 100) }
+            val uV = List(100) {
+                when (it) {
+                    30 -> peakUv
+                    33 -> -peakUv
+                    else -> 0
+                }
+            }
+            EcgRecord(0, (second + 1) * s, tNs = tNs, uV = uV)
+        }
+        // Loud from 100 s to 160 s; resumed after 5 s of interruption, quiet.
+        write(header("a", startS = 100), ecg(100L..159, peakUv = 1_750))
+        val resumed = header("b", startS = 165, continues = "a")
+        val records = ecg(165L..198, peakUv = 400)
+        val running = Growing(resumed, records)
+        val rowMm = 25f
+
+        // Live at 168 s: the running segment's own lines, as the monitor reads its file.
+        val live = MonitorModel()
+        (listOf(resumed) + records.filter { (it as EcgRecord).monoNs <= 168 * s }).forEach { live.accept(RawLine.Record(it)) }
+        val liveStep = AutoScale(ScaleLadder.ECG).update(listOf(live.snapshot().ecg), rowMm).index
+
+        // The same moment dragged to in the running recording's past.
+        val player = player(nowS = 200, running::recording)
+        player.scrub(168 * s)
+        settle()
+        player.endScrub(168 * s)
+        settle()
+        val pastStep = AutoScale(ScaleLadder.ECG).update(listOf(player.past.ecg), rowMm).index
+        val mmPerMv = "${ScaleLadder.ECG.mmPerUnit(liveStep)} mm/mV live, ${ScaleLadder.ECG.mmPerUnit(pastStep)} played back"
+        assertEquals(mmPerMv, liveStep, pastStep)
+        assertEquals("only the resumed segment's samples", 165L, player.ecgFromS())
     }
 }

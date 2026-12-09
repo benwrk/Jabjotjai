@@ -217,6 +217,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 is HeaderRecord -> {
                     header = record
                     streamFramesMonoNs.clear()
+                    startWavesAfresh()
                 }
                 is EcgRecord -> {
                     received(RawStreams.ECG, record.monoNs)
@@ -284,6 +285,25 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                 is EndRecord -> ended = true
             }
         }
+    }
+
+    /**
+     * At a segment's header: its waveforms, their recorded gaps and their timing start with none, as at
+     * live, where the monitor reads only the running segment's file. The past reads on from one segment
+     * into the next across an interruption, and the sensor's clock runs on across a short one unless the
+     * sensor shut down (`docs/raw-format.md`, "Three clocks"), so the earlier segment's last samples
+     * stayed. For up to 16 s after a short interruption the automatic gain then judged samples the live
+     * reading never had, and a moment was drawn at another gain at live than played back (decisions
+     * `0107` and `0114`).
+     */
+    private fun startWavesAfresh() {
+        for (series in listOf(ecg, accX, accY, accZ)) series.clear()
+        ecgGaps.clear()
+        accGaps.clear()
+        ecgTiming = null
+        accTiming = null
+        ecgArrival.clear()
+        accArrival.clear()
     }
 
     /** Each stream's frames are written in order, but one stream's can be written after another's later ones. */
@@ -447,10 +467,7 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
      */
     fun append(frameTNs: List<Long>, frameValues: List<Int>, keepNs: Long) {
         if (frameTNs.isEmpty()) return
-        if (size > 0 && frameTNs.first() < tNs[end - 1]) {
-            start = 0
-            end = 0
-        }
+        if (size > 0 && frameTNs.first() < tNs[end - 1]) clear()
         ensureRoom(frameTNs.size)
         for (i in frameTNs.indices) {
             tNs[end] = frameTNs[i]
@@ -459,6 +476,12 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
         }
         val oldest = tNs[end - 1] - keepNs
         while (start < end && tNs[start] < oldest) start++
+    }
+
+    /** Drops every sample. */
+    fun clear() {
+        start = 0
+        end = 0
     }
 
     fun snapshot(): TraceSnapshot = TraceSnapshot(tNs.copyOfRange(start, end), values.copyOfRange(start, end))
@@ -507,6 +530,8 @@ internal class SensorGaps {
         gaps.removeAll { it.toTNs < newestTNs - keepNs || it.toTNs > newestTNs }
     }
 
+    fun clear() = gaps.clear()
+
     fun snapshot(): List<SensorGap> = gaps.toList()
 }
 
@@ -528,10 +553,7 @@ internal class ArrivalDelay {
     fun timing(previous: FrameTiming?, lastSampleTNs: Long, receivedMonoNs: Long): FrameTiming {
         // The sensor's clock went back, as it does when the sensor shuts down (`docs/raw-format.md`,
         // "Three clocks"): delays measured against it no longer hold.
-        if (previous != null && lastSampleTNs < previous.lastSampleTNs) {
-            received.clear()
-            delays.clear()
-        }
+        if (previous != null && lastSampleTNs < previous.lastSampleTNs) clear()
         received.addLast(receivedMonoNs)
         delays.addLast(receivedMonoNs - lastSampleTNs)
         while (received.first() < receivedMonoNs - WINDOW_NS) {
@@ -539,6 +561,12 @@ internal class ArrivalDelay {
             delays.removeFirst()
         }
         return FrameTiming(lastSampleTNs, lastSampleTNs + delays.min())
+    }
+
+    /** Forgets every delay seen. */
+    fun clear() {
+        received.clear()
+        delays.clear()
     }
 
     private companion object {

@@ -1250,8 +1250,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     last 8 seconds, by the sensor's clock, and no further than the standard step until a trace has
     that long behind it. A moment is drawn at the same gain at live, played back at any speed and
     jumped or dragged to, in rows of the same height, and a gap no longer changes it, where at live the
-    test phone drew one again at twice the gain 7 s into it. Seen in tests on the JVM; not yet on the
-    test phone.
+    test phone drew one again at twice the gain 7 s into it. Played back, a segment's waveforms start
+    afresh at its start (decision `0114`), as at live, where the monitor reads only the running
+    segment's file: the earlier segment's last seconds, which the sensor's clock running on across a
+    short interruption had kept, are no longer drawn beside the next segment's nor judged with them,
+    which for up to 16 s made the gain played back another than live's. Seen in tests on the JVM; not
+    yet on the test phone.
 78. **An RR scale end of five digits is written smaller to fit the room kept for the scale**, as item
     24's ends shrink in a row too low for both, in place of standing one digit into the trace. It takes
     an automatic range of 10,000 ms or more, as when the values fitted were sent without skin contact;
