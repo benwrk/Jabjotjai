@@ -112,7 +112,7 @@ let_go() { due=$(watchdog_due) && lock=$(wake_lock) && [ -z "$due" ] && [ -z "$l
 watchdog_moved_from() { due=$(watchdog_due) && [ -n "$due" ] && [ "$due" != "$1" ]; }
 # Whether a notice that a recording stopped is showing.
 says_it_stopped() {
-    notices=$(shell dumpsys notification) && printf '%s\n' "$notices" | grep "NotificationRecord(.* pkg=$package .*(channel=stopped " > /dev/null
+    notices=$(shell dumpsys notification) && printf '%s\n' "$notices" | grep "NotificationRecord(.* pkg=$package .*(channel=notices " > /dev/null
 }
 # Whether the device runs a later start-up than $1, as the kernel names each.
 restarted_since() { boot=$(shell cat /proc/sys/kernel/random/boot_id 2> /dev/null) && [ -n "$boot" ] && [ "$boot" != "$1" ]; }

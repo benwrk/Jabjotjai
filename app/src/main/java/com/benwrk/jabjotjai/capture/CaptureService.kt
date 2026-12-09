@@ -254,6 +254,8 @@ class CaptureService : Service() {
         val clock = SystemDeviceClock
         val start = clock.stamp()
         retireOldChannel()
+        // So that the settings show the notices' channel before the first notice comes (decision `0123`).
+        StoppedNotification.createChannel(this)
         try {
             startForeground(
                 NOTIFICATION_ID,

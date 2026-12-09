@@ -731,7 +731,8 @@ device:
    recording it stopped, whose stop left no record of the process's exit, is resumed once the
    device is unlocked, and any other stop found then is said once. The notice has a channel of its
    own, heard, though Do Not Disturb holds it back. (Extended by 0.13 items 9 and 12 to 15. Until
-   0.13 item 82, the notice's Resume could leave the recording stopped.)
+   0.13 item 82, the notice's Resume could leave the recording stopped. Since 0.13 item 96 it pops
+   up, with a sound of the app's own.)
 8. **A stop is named as Android names it**: Force stop and removing the app from recent apps are
    one stop, "force-stopped or removed from recent apps", and the reason taken since 0.3 for the
    task manager is a device user being stopped, on a device with several (`ApplicationExitInfo`,
@@ -1385,3 +1386,15 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     foreground. The template's bitmap icons, packaged but never drawn, are gone. Seen on an API 37
     emulator's Pixel Launcher in colour and themed, light and dark, cut as a circle, a square and a
     4-sided cookie; not yet on the test phone.
+96. **The app's notices pop up, with a sound of their own** (decision `0123`, proposed). Every notice
+    but the recording's own notification (that a recording stopped, could not be resumed or was
+    resumed, that nothing is received, that the sensor reports no skin contact, or that streams are
+    missing) goes on a new channel of high importance, still named "Recording stopped", with a short
+    chime of the app's own in place of the device's notification sound. While the screen is on, locked or not,
+    a notice pops up at the top of it as well as sounding; with the screen off it sounds and waits on
+    the lock screen, as before, without lighting the screen; and Do Not Disturb still holds back its
+    sound and its pop-up. The chime and the pop-up are the channel's defaults, which the user can
+    change in the system's settings. The channel the notices were on is deleted once none of them
+    shows on it, and whatever the user set on it is not carried over. For a while after the device
+    starts, Android 17 holds back the sound and the pop-up of a notice, on this channel as on the one
+    before. Seen on emulators (API 33 to 37) on 2026-12-09 and 2026-12-10; not yet on the test phone.

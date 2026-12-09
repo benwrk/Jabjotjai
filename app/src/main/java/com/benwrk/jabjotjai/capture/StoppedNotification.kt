@@ -4,8 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
@@ -17,8 +20,9 @@ import java.time.LocalDate
 /**
  * Says that a recording stopped by any way but Stop (`docs/spec.md` 0.12 item 7, decisions `0044`
  * and `0045`), on a channel of its own, apart from the running recording's quiet one, so that it is
- * heard. A tap opens the app; where the stopped recording can be resumed, Resume opens it and
- * resumes that recording, named by its segment, and no other. Starting a recording takes it away,
+ * heard, and pops up while the screen is on, with a sound of the app's own (decision `0123`). A tap
+ * opens the app; where the stopped recording can be resumed, Resume opens it and resumes that
+ * recording, named by its segment, and no other. Starting a recording takes it away,
  * unless the start is the resume it announces, which the capture service says once it has started.
  *
  * On the same channel, and beside it, a running recording that receives nothing is said (decision
@@ -163,9 +167,7 @@ object StoppedNotification {
         // Posted all the same, but said in the log: a notice the user has turned off is otherwise
         // silently not shown, which would read as nothing having stopped.
         if (!manager.areNotificationsEnabled()) Log.w(TAG, "notifications are off; not shown: $title")
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.stopped_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        createChannel(context)
         val open = PendingIntent.getActivity(
             context,
             OPEN_REQUEST_CODE,
@@ -210,8 +212,79 @@ object StoppedNotification {
         }
     }
 
-    /** The channel of the notices that a recording stopped, which Main says is off when it is. */
-    const val CHANNEL_ID = "stopped"
+    /**
+     * Creates the notices' channel, unless it is there already, and deletes the one they were posted on
+     * before, once nothing shows on it. Called before each notice is posted, and whenever a segment starts,
+     * so that the system's settings show the channel the next notice comes on.
+     *
+     * High importance, so that a notice pops up while the screen is on as well as sounding: "shows
+     * everywhere, makes noise and peeks", where default importance "does not visually intrude"
+     * (`NotificationManager.IMPORTANCE_HIGH`, `IMPORTANCE_DEFAULT`, SDK 37 source, read 2026-12-09). The
+     * sound is the app's own, so that the notices are told apart from other apps', with a notification's
+     * audio attributes. Of a channel that exists, Android takes only a new name, description or group, or
+     * a lower importance: "All other fields are ignored for channels that already exist"
+     * (`NotificationManager.createNotificationChannel`, same source). So what is set here is what a new
+     * channel starts with, what the user changes in the settings stays, and any other change here needs a
+     * new channel id (decision `0123`).
+     */
+    fun createChannel(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        retireOldChannel(manager)
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.stopped_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(sound(context), attributes)
+            },
+        )
+    }
+
+    /**
+     * The notices' sound, `res/raw/notice`, named by its type and name rather than by its id. A channel
+     * keeps its sound across the app's updates and is restored from a backup, and "resource ids can change
+     * on app upgrade" (`NotificationChannel.setSound`, SDK 37 source, read 2026-12-09), where
+     * `android.resource://package_name/type/name` is looked up by name (`ContentResolver
+     * .openAssetFileDescriptor`, same source). The name is looked up in the package the authority names,
+     * which is the app's own package and its resources' alike (`applicationId` and `namespace`,
+     * `app/build.gradle.kts`). Another sound is put in by replacing the file under the same name.
+     */
+    fun sound(context: Context): Uri {
+        val resources = context.resources
+        return Uri.Builder()
+            .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+            .authority(context.packageName)
+            .appendPath(resources.getResourceTypeName(R.raw.notice))
+            .appendPath(resources.getResourceEntryName(R.raw.notice))
+            .build()
+    }
+
+    /**
+     * Deletes the channel the notices were posted on until decision `0123`, at default importance and with
+     * the device's sound, once none of the app's notifications shows on it. Deleting a channel cancels
+     * what shows on it (`NotificationManagerService.deleteNotificationChannel`, AOSP android13-release and
+     * android16-release, read 2026-12-09), which would take a notice that a recording stopped, and its
+     * Resume, with it. A summary the system posts for a group it makes of the app's notifications is left
+     * out, as the app posts none of its own. Whatever the user set on the channel is not carried over.
+     *
+     * Android keeps a deleted channel, and "If you create a new channel with this same id, the deleted
+     * channel will be un-deleted with all of the same settings it had" (`NotificationManager
+     * .deleteNotificationChannel`, SDK 37 source, read 2026-12-09), so its id is never used again.
+     */
+    private fun retireOldChannel(manager: NotificationManager) {
+        if (manager.getNotificationChannel(RETIRED_CHANNEL_ID) == null) return
+        val showing = manager.activeNotifications.any {
+            it.notification.channelId == RETIRED_CHANNEL_ID && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0
+        }
+        if (!showing) manager.deleteNotificationChannel(RETIRED_CHANNEL_ID)
+    }
+
+    /** The channel of the app's notices, which Main says is off when it is. */
+    const val CHANNEL_ID = "notices"
+
+    /** The channel the notices were posted on until decision `0123`. */
+    const val RETIRED_CHANNEL_ID = "stopped"
     private const val NOTIFICATION_ID = 2
     private const val NOTHING_RECEIVED_ID = 3
     private const val OPEN_REQUEST_CODE = 10
