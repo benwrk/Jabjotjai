@@ -100,6 +100,7 @@ import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
 import com.benwrk.jabjotjai.ui.picker.ResumeOffer
+import com.benwrk.jabjotjai.ui.picker.freeSpaceFirst
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
@@ -325,7 +326,7 @@ fun MainScreen(
                             noSpace = noSpace,
                         )
 
-                        is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery, noSpace = tooFull)
+                        is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery, noSpace = freeSpaceFirst(offer, tooFull))
                         Recovery.None -> Unit
                     }
                     // While the offer shows, it is answered first (`docs/spec.md` 0.11 item 6): New

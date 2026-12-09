@@ -350,9 +350,10 @@ sealed interface Recovery {
 
     /**
      * Whether the remembered segment ended could not be told: [message] says what could not be read
-     * or written.
+     * or written, and [noteUnwritten] whether it was the note of how it ended that could not be
+     * written, as on a device too full for it, rather than its file or its note that could not be read.
      */
-    data class Failed(val message: String, override val running: RunningCapture) : Recovery
+    data class Failed(val message: String, override val running: RunningCapture, val noteUnwritten: Boolean = false) : Recovery
 }
 
 /**
@@ -480,7 +481,7 @@ object CaptureRecovery {
 
             is Inspection.Failed -> {
                 Log.w(TAG, "cannot tell how ${running.segment} ended: ${inspected.message}")
-                Recovery.Failed(inspected.message, running)
+                Recovery.Failed(inspected.message, running, inspected.noteUnwritten)
             }
         }
     }
@@ -512,7 +513,9 @@ object CaptureRecovery {
     internal sealed interface Inspection {
         data class Ended(val end: EndRecord) : Inspection
         data class Unclean(val note: EndingNote) : Inspection
-        data class Failed(val message: String) : Inspection
+
+        /** See [Recovery.Failed]. */
+        data class Failed(val message: String, val noteUnwritten: Boolean = false) : Inspection
     }
 
     /**
@@ -520,7 +523,8 @@ object CaptureRecovery {
      * already there, or a new one written now with [exitAfter]'s record of how the process ended
      * after the segment's start. The last lines are decoded as the file's header says (decision
      * `0006`). A header, file or note that cannot be read, or a note that cannot be written, is a
-     * failure, which leaves no note; an existing note is never written over.
+     * failure, which leaves no note, and only a note that cannot be written is marked
+     * [Inspection.Failed.noteUnwritten]; an existing note is never written over.
      */
     internal fun inspect(
         file: File,
@@ -548,13 +552,13 @@ object CaptureRecovery {
                 )
                 try {
                     write(noteFile, RawCodec.encode(note) + "\n")
+                    Inspection.Unclean(note)
                 } catch (e: IOException) {
                     // As on a full disk. Part of a note would be taken for one that cannot be read, and
                     // the recording would not be offered even once there is space again.
                     noteFile.delete()
-                    throw e
+                    Inspection.Failed(e.message ?: e.toString(), noteUnwritten = true)
                 }
-                Inspection.Unclean(note)
             }
         }
     } catch (e: IOException) {

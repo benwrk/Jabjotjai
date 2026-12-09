@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.ui.components.FilledActionButton
@@ -111,11 +112,19 @@ fun ResumeOffer(
 }
 
 /**
+ * Whether the card for [failed] says that space must be freed first: only where the note of how the
+ * recording ended could not be written, on a device [tooFull] to resume in (decision `0081`). A file or
+ * a note that could not be read is no matter of space: said whatever had failed, freeing space brought
+ * no offer, and the sentence went with it.
+ */
+fun freeSpaceFirst(failed: Recovery.Failed, tooFull: Boolean): Boolean = tooFull && failed.noteUnwritten
+
+/**
  * Says that whether the last recording ended could not be told, with [message] saying why: a
  * technical fault, titled in amber as the offer is (decision `0043`). Dismissing forgets its last
  * segment, as dismissing the offer to resume does; until then each opening looks again. With
- * [noSpace], as when the device is too full to write the note of how it ended, it says that space must
- * be freed first, after which the offer to resume can come (decision `0081`).
+ * [noSpace], as when the device is too full to write the note of how it ended ([freeSpaceFirst]), it
+ * says that space must be freed first, after which the offer to resume can come (decision `0081`).
  */
 @Composable
 fun RecoveryFailure(message: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, noSpace: Boolean = false) {

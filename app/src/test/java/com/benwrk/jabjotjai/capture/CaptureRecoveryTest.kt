@@ -61,7 +61,8 @@ class CaptureRecoveryTest {
                 throw IOException("No space left on device")
             },
         ) { updated }
-        assertEquals(Inspection.Failed("No space left on device"), full)
+        // Marked as the note that could not be written, which Main's card says space must be freed for.
+        assertEquals(Inspection.Failed("No space left on device", noteUnwritten = true), full)
         assertFalse(note(file).exists())
         assertTrue(inspect(file).first is Inspection.Unclean)
     }
@@ -91,14 +92,14 @@ class CaptureRecoveryTest {
     fun aNoteThatCannotBeReadIsAFailureAndIsLeftAsItIs() {
         val file = raw(Samples.header, Samples.ecg)
         note(file).writeText("not a note\n")
-        assertTrue(inspect(file).first is Inspection.Failed)
+        assertEquals("a note that could not be written", false, (inspect(file).first as Inspection.Failed).noteUnwritten)
         assertEquals("not a note\n", note(file).readText())
     }
 
     @Test
     fun aHeaderThatCannotBeReadIsAFailureAndNothingIsNoted() {
         val file = File(folder.root, "$segment.jsonl").apply { writeText("not a header\n" + RawCodec.encode(Samples.ecg) + "\n") }
-        assertTrue(inspect(file).first is Inspection.Failed)
+        assertEquals("a note that could not be written", false, (inspect(file).first as Inspection.Failed).noteUnwritten)
         assertFalse(note(file).exists())
     }
 
