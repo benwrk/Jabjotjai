@@ -525,7 +525,8 @@ recording (`docs/spec.md` 0.13 item 16, decision `0056`). Seen on 2026-12-09
 - **Google's API 37.0 image enforces it**: the beep of a recording resumed after an update or a
   restart was silenced until the app was opened, and after a restart even then, until its track was
   opened again. Decision `0110` proposes moving the beep onto a new track when the app comes on screen,
-  with nothing heard to change, tried there. The app cannot tell whether its track is silenced: no
+  tried there: nothing cut off and the hum unbroken, for a second track for under 0.2 s and, once, a
+  beep up to about 55 ms late (its Evidence). The app cannot tell whether its track is silenced: no
   public API says so, up to API 37.2.
 - **Its API 37.2 image and Android's released source exempt an app holding `BLUETOOTH_CONNECT`**, as
   this one does while recording, logging "would be muted … level: full, reason: 2" and playing on. The
