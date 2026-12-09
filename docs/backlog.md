@@ -137,8 +137,6 @@ app and README say when it does not.
 
 Each read from the code or reasoned out when resuming was reworked on 2026-12-05, not seen:
 
-- **A segment remembered by 0.12**, which has no start-up count, can be announced once more by the
-  broadcast that comes when the app is reopened after a force-stop, while the offer shows too.
 - **A device too full to save the app's preferences** cannot keep the mark that a recording that
   may have stopped was said, so the notice can repeat each time the app is reopened after a
   force-stop.

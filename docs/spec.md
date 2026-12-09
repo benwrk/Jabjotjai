@@ -1269,3 +1269,6 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
       is not said again** by a start that finds the service gone: the one the app sends on coming on
       screen (item 16), or the operating system creating it again. Each said it again, heard, as item 66
       had the watchdog and the service do before.
+    - **A stop remembered by 0.12 or earlier is not said again by the broadcast that comes as the app is
+      opened after a force-stop**, once the app has found it: the offer says it then. It was taken for a
+      stop new to the start-up, and said, heard, beside the offer.

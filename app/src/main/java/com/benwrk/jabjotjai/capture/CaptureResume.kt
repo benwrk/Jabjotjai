@@ -449,12 +449,19 @@ object CaptureRecovery {
         // left by a process killed while it showed, and would pass that recording off as still running.
         StoppedNotification.cancelNothingReceived(context)
         val remembered = segmentRemembered(context) ?: return Recovery.None
-        val running = if (remembered.noticedStartUp != null) {
-            remembered
-        } else {
+        val changed = when {
             // Found for the first time. It holds its first line, so nothing need be kept beside it any longer.
-            remembered.copy(noticedStartUp = StartUp.count(context), previous = null).also { RunningCaptureStore.save(context, it) }
+            remembered.noticedStartUp == null -> remembered.copy(noticedStartUp = StartUp.count(context), previous = null)
+            // Remembered by version 0.12 or earlier, which kept no start-up count, and found already. It
+            // stopped before this version was installed, so no start-up since made its stop, and it is
+            // taken as captured in the start-up it was first found in. Without that, the boot broadcast
+            // that comes as the app is opened after a force-stop took it for a stop new to that start-up,
+            // and said it again beside the offer.
+            remembered.startUp == null -> remembered.copy(startUp = remembered.noticedStartUp)
+            else -> null
         }
+        changed?.let { RunningCaptureStore.save(context, it) }
+        val running = changed ?: remembered
         return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
             is Inspection.Ended -> {
                 val unclean = UncleanEnd.of(running, inspected.end)

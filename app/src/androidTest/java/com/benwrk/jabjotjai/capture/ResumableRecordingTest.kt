@@ -218,6 +218,50 @@ class ResumableRecordingTest {
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
     }
 
+    /**
+     * A stop remembered by version 0.12 or earlier, which kept no start-up count, is not said by the boot
+     * broadcast that comes as the app is opened after a force-stop, once the app has found it already: the
+     * offer to resume says it then. It was taken for a stop new to the start-up, and said, heard, beside the
+     * offer. The broadcast is handed to the receiver directly, since only the system may send it.
+     */
+    @Test
+    fun aStopAnEarlierVersionRememberedIsNotSaidByTheBroadcastAfterAForceStopOnceFound() {
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_USER_REQUESTED)
+        // As Main finds it when the app is opened, or the receiver of the update to this version.
+        assertEquals(stopped, CaptureRecovery.find(context).running?.segment)
+        assertNoticeOfTheBroadcast(said = false)
+    }
+
+    /**
+     * Where the boot broadcast is the first to find such a stop, as after a restart of the device, it still
+     * says it, once: the start-up it has acted on is kept as for any segment.
+     */
+    @Test
+    fun aStopAnEarlierVersionRememberedIsSaidByTheBroadcastThatFindsItFirst() {
+        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_USER_REQUESTED)
+        assertNoticeOfTheBroadcast(said = true)
+        // Acted on, it is not said by the broadcast again.
+        assertNoticeOfTheBroadcast(said = false)
+    }
+
+    /** Hands the boot broadcast to its receiver, and checks that it was or was not [said]. */
+    private fun assertNoticeOfTheBroadcast(said: Boolean) {
+        StoppedNotification.cancel(context)
+        await("no notice") { true.takeIf { stoppedNotices().isEmpty() } }
+        val sinceWallMs = System.currentTimeMillis()
+        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+        if (said) {
+            await("a notice that it stopped") { stoppedNotices().singleOrNull() }
+        } else {
+            val saidNow = await("the receiver to find nothing new, or to say it") {
+                saidAgain().takeIf { it.isNotEmpty() || NOTHING_NEW in logged(BOOT_TAG, sinceWallMs) }
+            }
+            assertEquals(emptyList<String>(), saidNow)
+            SystemClock.sleep(SAID_AGAIN_WAIT_MS)
+            assertEquals(emptyList<String>(), saidAgain())
+        }
+    }
+
     /** What the notices that a recording stopped say, each its title and text, as a failure is best read. */
     private fun saidAgain(): List<String> = stoppedNotices().map {
         "said again: ${it.extras.getCharSequence(Notification.EXTRA_TITLE)}: ${it.extras.getCharSequence(Notification.EXTRA_TEXT)}"
@@ -346,5 +390,9 @@ class ResumableRecordingTest {
         const val SAID_ALREADY = "the stop found has been said already"
         const val SERVICE_TAG = "CaptureService"
         const val WATCHDOG_TAG = "CaptureWatchdog"
+
+        /** What the boot receiver logs, under its tag, when it finds nothing new to act on. */
+        const val NOTHING_NEW = "nothing new stopped before this start-up"
+        const val BOOT_TAG = "CaptureBoot"
     }
 }
