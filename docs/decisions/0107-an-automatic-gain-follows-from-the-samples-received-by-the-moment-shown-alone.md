@@ -93,5 +93,5 @@ hold carried from update to update, the step went up and down with the frames (a
 - **The REPLAY banner takes height from the rows** (`0062`, whose Open asks whether that height is worth
   what it takes), so in the running recording's past a moment near a step's edge is still drawn a step
   lower than at live. Choosing the step for the rows' height at live would clip the trace in the past,
-  where its rows are shorter; the banner over the chart would cover the top row's label. Left for the
-  owner, with `0062`'s question.
+  where its rows are shorter; the banner over the chart would cover the top row's label. Left open
+  with `0062`'s question.

@@ -18,7 +18,7 @@ level it is even. It was heard so on the test phone through its speaker and two 
 headphones, from the app and from WAV files alike (`docs/backlog.md`, "Find why a beep lowered by
 the slider sounds uneven"). Mechanism unconfirmed.
 
-The owner's lead: the beep's track plays digital silence between beeps (decision `0050`), and an
+The lead tried here: the beep's track plays digital silence between beeps (decision `0050`), and an
 output path can take exact zeros for nothing playing and turn its gain or power down and up around
 each beep, which a quiet beep would show most. Something far below hearing in place of the zeros
 would keep the path running.
@@ -34,8 +34,7 @@ zeros again there, as at most of the levels the beep was heard uneven at, 10 to 
 
 ## Decision
 
-Taken by an agent while the owner was away, to be heard on the test phone; so proposed, not
-accepted.
+Taken by an agent, to be heard on the test phone before it is accepted; so proposed, not accepted.
 
 - **Between beeps the track plays a constant two steps of 16-bit full scale, -84 dBFS**, in place of
   zeros (`ToneStream.KEEP_ALIVE`), and after a tone's end within its last chunk too. The tone's own

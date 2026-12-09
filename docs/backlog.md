@@ -488,7 +488,7 @@ samples since. Mechanism unconfirmed. To tell where it lies: record the phone's 
 level, through the speaker into a microphone or through a wired output, and look at the beeps'
 peaks; and try lowering the media volume instead of the tone.
 
-The owner's lead is being tried (decision `0106`, proposed): an output path may take the digital
+A lead is being tried (decision `0106`, proposed): an output path may take the digital
 silence between beeps for nothing playing and turn its gain or power down and up around each beep,
 which a quiet beep would show most. Built: between beeps the track plays a constant two steps of
 16-bit full scale, -84 dBFS, inaudible since a constant moves no air, in place of zeros; and the
