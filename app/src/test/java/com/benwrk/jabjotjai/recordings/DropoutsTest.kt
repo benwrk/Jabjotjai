@@ -2,9 +2,14 @@ package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.capture.SegmentCapture
 import com.benwrk.jabjotjai.raw.DropoutRecord
+import com.benwrk.jabjotjai.raw.DropoutState
+import com.benwrk.jabjotjai.raw.DropoutTracker
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
+import com.benwrk.jabjotjai.raw.HOLES_JOIN_WITHIN_NS
+import com.benwrk.jabjotjai.raw.HoleRun
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine

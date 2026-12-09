@@ -16,9 +16,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.raw.EndRecord
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
-import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import org.junit.After
 import org.junit.Assert.assertEquals

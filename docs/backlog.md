@@ -654,7 +654,7 @@ writer per segment needs. It recommends the segment's monotonic clock, with the 
 beside it, and what is left to choose is under its Open.
 
 The mapping from a record to a time (`timeMonoNs` in `CaptureTimeline.kt`, a copy of it in
-`Dropouts.kt`, and `receivedAt` in `RawReader.kt`), the shift
+`DropoutTracker.kt`, and `receivedAt` in `RawReader.kt`), the shift
 between segments (`clockShiftNs`) and the mapping from the sensor's clock to the device's
 (`ArrivalDelay` in `MonitorModel`) are each written where the monitor needed them. A detector
 works on the sensor's clock, while the beep and the heart's flash run on the device's

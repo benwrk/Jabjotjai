@@ -15,7 +15,7 @@ import com.benwrk.jabjotjai.raw.frameStampsOf
  * [readEarlierTrends] and [readRecordingTrends] map every other, so rewinding into any segment finds
  * the same places and the same state, and the timeline marks the same dropouts.
  *
- * Where the dropouts are is what [com.benwrk.jabjotjai.recordings.DropoutTracker] counts, so the
+ * Where the dropouts are is what [com.benwrk.jabjotjai.raw.DropoutTracker] counts, so the
  * timeline draws the dropouts the count counts and the time they lost (decisions `0064` and `0078`):
  * each that has ended where the tracker places it, and the one going on, or a wait for a stream's
  * first frame long enough to be one, as far as the timeline is drawn. An `end` record ends the one
@@ -50,7 +50,7 @@ class SegmentIndex(private val shiftNs: Long = 0L, stepNs: Long = CaptureTimelin
      * Notes [line], [decoded] being what it decodes to, or null for a line passed over undecoded. A
      * waveform frame passed over still counts towards the dropouts, as the stream it is of has
      * delivered, and by the hole before it, if it follows one, told from its text's first and last
-     * sensor timestamps (see [com.benwrk.jabjotjai.recordings.DropoutTracker]). So does a waveform
+     * sensor timestamps (see [com.benwrk.jabjotjai.raw.DropoutTracker]). So does a waveform
      * frame that does not decode, as storage could leave one damaged, by what its text tells: a reader
      * that passes frames over undecoded cannot tell it from one that decodes, so every reader takes it
      * alike ([MonitorModel.accept] too).

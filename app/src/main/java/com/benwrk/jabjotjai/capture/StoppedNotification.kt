@@ -12,7 +12,7 @@ import android.net.Uri
 import android.util.Log
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import java.time.LocalDate

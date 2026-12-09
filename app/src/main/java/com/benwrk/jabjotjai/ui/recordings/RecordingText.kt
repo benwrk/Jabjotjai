@@ -8,8 +8,8 @@ import androidx.annotation.StringRes
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.CaptureService
 import com.benwrk.jabjotjai.capture.StopCause
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawStreams
-import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import java.time.Instant
 import java.time.LocalDate

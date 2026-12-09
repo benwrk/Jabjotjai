@@ -12,7 +12,7 @@ import com.benwrk.jabjotjai.monitor.lineTimes
 import com.benwrk.jabjotjai.monitor.mappedAsRunning
 import com.benwrk.jabjotjai.monitor.readEarlierTrends
 import com.benwrk.jabjotjai.monitor.readRecordingTrends
-import com.benwrk.jabjotjai.recordings.DropoutState
+import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import kotlinx.serialization.json.Json

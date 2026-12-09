@@ -80,9 +80,9 @@ data class Recording(val segments: List<Segment>) {
      * The time not recorded between its segments, on the wall clock: from each segment's last line
      * to the next one's start, while the app was stopped. A resumed segment's wait for its sensor is
      * not part of it: the app was capturing then, and the wait counts as a dropout of that segment
-     * once it has lasted a minute, as at Start (decision `0078`, [DropoutTracker]). Dropouts within a
-     * segment are not counted here: finding them needs the whole file, which is read once and its
-     * count kept (see [DropoutCounts] and [RecordingDropouts]).
+     * once it has lasted a minute, as at Start (decision `0078`, [com.benwrk.jabjotjai.raw.DropoutTracker]).
+     * Dropouts within a segment are not counted here: finding them needs the whole file, which is read
+     * once and its count kept (see [DropoutCounts] and [RecordingDropouts]).
      */
     val interruptedMs: Long
         get() = segments.zipWithNext { earlier, later -> (later.header.start.wallMs - earlier.lastWallMs).coerceAtLeast(0L) }.sum()

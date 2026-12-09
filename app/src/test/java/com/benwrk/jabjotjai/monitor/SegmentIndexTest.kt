@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.monitor
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.DropoutRecord
+import com.benwrk.jabjotjai.raw.DropoutState
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
@@ -17,7 +18,6 @@ import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.raw.Stamp
-import com.benwrk.jabjotjai.recordings.DropoutState
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.dropoutsIn
 import kotlinx.coroutines.flow.toList

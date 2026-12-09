@@ -1,9 +1,9 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.monitor.missingAt
+import com.benwrk.jabjotjai.raw.MISSING_AFTER_NS
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawEvents
-import com.benwrk.jabjotjai.recordings.MISSING_AFTER_NS
-import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 
 /**
  * Notices a running recording that records nothing of the heart, or not all it should: as when the strap

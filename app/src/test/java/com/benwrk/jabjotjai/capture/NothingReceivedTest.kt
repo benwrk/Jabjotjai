@@ -1,11 +1,11 @@
 package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
+import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.raw.Samples
 import com.benwrk.jabjotjai.raw.Stamp
-import com.benwrk.jabjotjai.recordings.RECORDED_STREAMS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
