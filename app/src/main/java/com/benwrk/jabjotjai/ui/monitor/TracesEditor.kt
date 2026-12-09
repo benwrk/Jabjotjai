@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.monitor.Baseline
 import com.benwrk.jabjotjai.monitor.ChartTrace
 import com.benwrk.jabjotjai.monitor.MAX_CHART_ROWS
 import com.benwrk.jabjotjai.monitor.MAX_ROW_HEIGHT
@@ -57,7 +58,8 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 /**
  * The chart's traces, top to bottom (decision `0023`), each a titled panel whose line, with a swatch
  * in its signal's colour, opens its settings: what it shows, how many rows it is folded across, how
- * tall each row is, whether it sweeps or scrolls, its speed or span, and its gain or range. One
+ * tall each row is, whether it sweeps or scrolls, its speed or span, its gain or range, and where a
+ * waveform's band sits at a fixed gain. One
  * trace is open at a time, so the list stays short. A trace can be moved up or down or removed, and
  * one added at the bottom showing what the last one shows, until the chart holds [MAX_CHART_ROWS]
  * rows. What cannot be done is greyed, and says why through [explain] when tapped.
@@ -242,8 +244,29 @@ private fun TraceSettings(
             onSelect = { onChange(trace.copy(scale = it)) },
             shown = if (trace.scale == TraceScale.Auto) stringResource(R.string.display_gain_auto_at, step(inUse)) else step(inUse),
         )
+        BaselineSetting(trace, explain, onChange)
     }
     trace.signal.rangeSteps?.let { steps -> RangeSettings(trace, steps, rangeInUse, explain, onChange) }
+}
+
+/**
+ * Where a waveform's band sits at a fixed gain: following the trace, or fixed at zero (decision
+ * `0117`). An automatic gain always follows the trace, so while the gain is automatic the choice is
+ * greyed at following, and says why when tapped.
+ */
+@Composable
+private fun BaselineSetting(trace: ChartTrace, explain: (String) -> Unit, onChange: (ChartTrace) -> Unit) {
+    val auto = trace.scale == TraceScale.Auto
+    val followsWhileAuto = unavailableBecause(stringResource(R.string.display_unavailable_baseline_auto), explain)
+    Setting(stringResource(R.string.display_trace_baseline)) {
+        SegmentedChoices(
+            options = Baseline.entries,
+            selected = if (auto) Baseline.FOLLOWS else trace.baseline,
+            label = { stringResource(it.label) },
+            onSelect = { onChange(trace.copy(baseline = it)) },
+            unavailable = { if (auto) followsWhileAuto else null },
+        )
+    }
 }
 
 /**
@@ -360,6 +383,12 @@ private val TraceDisplay.label: Int
     get() = when (this) {
         TraceDisplay.SWEEP -> R.string.display_trace_sweep
         TraceDisplay.SCROLL -> R.string.display_trace_scroll
+    }
+
+private val Baseline.label: Int
+    get() = when (this) {
+        Baseline.FOLLOWS -> R.string.display_trace_baseline_follows
+        Baseline.ZERO -> R.string.display_trace_baseline_zero
     }
 
 /**

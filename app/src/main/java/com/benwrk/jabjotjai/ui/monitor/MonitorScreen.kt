@@ -231,7 +231,7 @@ private fun Monitor(
     // carried over to another signal's ladder; a single accelerometer axis is centred on its own level.
     val scales = traces.mapIndexed { index, trace ->
         key(index, trace.signal) {
-            trace.signal.ladder?.let { ladder -> rememberBandScale(waves, ladder, trace.scale, { bandMm[index] ?: 0f }, waveLines(trace.signal)) }
+            trace.signal.ladder?.let { ladder -> rememberBandScale(waves, ladder, trace, { bandMm[index] ?: 0f }, waveLines(trace.signal)) }
         }
     }
     var showDisplaySheet by rememberSaveable { mutableStateOf(false) }
@@ -848,10 +848,10 @@ private const val PULSE_SECONDS = 0.2f
 /**
  * The 1 mV calibration pulse, 0.2 s wide, at the trace's current [scale] and [speed], drawn over
  * the left of the trace. It rises from the line where the trace draws 0 mV, so a wave can be held
- * up against it: the band's middle at a fixed gain, and wherever automatic scaling has moved the
- * trace otherwise. If 0 mV is off the band it stands on the edge instead, and where 1 mV is taller
- * than the room under the label, which ends at [labelBottom], its top is cut there and marked as
- * clipped, like the trace. A row with no room under its label has no pulse.
+ * up against it: the band's middle at a fixed gain with its baseline at zero, and wherever the band
+ * has moved to follow the trace otherwise. If 0 mV is off the band it stands on the edge instead,
+ * and where 1 mV is taller than the room under the label, which ends at [labelBottom], its top is
+ * cut there and marked as clipped, like the trace. A row with no room under its label has no pulse.
  */
 @Composable
 private fun CalibrationPulse(bands: Bands, scale: State<BandScale>, speed: SweepSpeed, labelBottom: Float, modifier: Modifier) {
@@ -899,34 +899,41 @@ internal fun pulseRoom(height: Float, labelBottom: Float, gap: Float): ClosedFlo
     (labelBottom + gap..height - gap).takeIf { it.start < it.endInclusive }
 
 /**
- * A waveform trace's scale on [ladder]: fixed at a [TraceScale.Step] around zero, or chosen by
- * [AutoScale] from the trace's recent [traces] to fit a row [bandMm] tall, worked out again whenever
- * either changes. Saved across the activity being recreated, such as on rotation, so where the band
- * sits does not start over. Auto scaling runs only while the screen is showing.
+ * A waveform trace's scale on [ladder], as [trace] sets it: chosen by [AutoScale] from the trace's
+ * recent [lines] to fit a row [bandMm] tall; or fixed at a [TraceScale.Step], its band following the
+ * trace as an automatic one does or fixed at zero, as its [ChartTrace.baseline] says (decision `0117`).
+ * Worked out again whenever the lines or the row change. Saved across the activity being recreated,
+ * such as on rotation, so where the band sits does not start over. Auto scaling and a band following
+ * the trace run only while the screen is showing.
  */
 @Composable
 private fun rememberBandScale(
     snapshot: State<MonitorSnapshot>,
     ladder: ScaleLadder,
-    traceScale: TraceScale,
+    trace: ChartTrace,
     bandMm: () -> Float,
-    traces: (MonitorSnapshot) -> List<TraceSnapshot>,
+    lines: (MonitorSnapshot) -> List<TraceSnapshot>,
 ): State<BandScale> {
-    val fixedIndex = (traceScale as? TraceScale.Step)?.index ?: ladder.standardIndex
-    val auto = traceScale == TraceScale.Auto
+    val fixedIndex = (trace.scale as? TraceScale.Step)?.index ?: ladder.standardIndex
+    val auto = trace.scale == TraceScale.Auto
+    val follows = trace.bandFollowsTrace
     val scale = rememberSaveable(stateSaver = BandScaleSaver) { mutableStateOf(BandScale(fixedIndex, centre = 0)) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(auto, fixedIndex, lifecycleOwner) {
-        if (!auto) {
+    LaunchedEffect(auto, fixedIndex, follows, lifecycleOwner) {
+        if (!follows) {
             scale.value = BandScale(fixedIndex, centre = 0)
             return@LaunchedEffect
         }
+        // A fixed gain keeps its step and moves only the band, from where it was.
+        if (!auto) scale.value = scale.value.copy(index = fixedIndex)
         val autoScale = AutoScale(ladder, initial = scale.value)
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // snapshotFlow runs the block again whenever a state it read changes, here the samples read
             // and the row's height, and skips results equal to the last. The step follows from those
             // alone (see AutoScale), so the moment shown is drawn at it as soon as it is read.
-            snapshotFlow { traces(snapshot.value) to bandMm() }.collect { (lines, mm) -> scale.value = autoScale.update(lines, mm) }
+            snapshotFlow { lines(snapshot.value) to bandMm() }.collect { (read, mm) ->
+                scale.value = if (auto) autoScale.update(read, mm) else autoScale.follow(read, mm)
+            }
         }
     }
     return scale

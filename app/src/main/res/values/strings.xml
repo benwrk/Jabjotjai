@@ -238,6 +238,10 @@
     <string name="display_trace_gain">Gain</string>
     <string name="display_trace_mm_per_second">%1$s mm/s</string>
     <string name="display_trace_mm_per_g">%1$s mm/g</string>
+    <!-- Where a waveform's band sits at a fixed gain: following the trace's own level, or with its middle line at zero. -->
+    <string name="display_trace_baseline">Baseline</string>
+    <string name="display_trace_baseline_follows">Follows trace</string>
+    <string name="display_trace_baseline_zero">At zero</string>
     <string name="display_trace_range">Range</string>
     <string name="display_trace_fixed">Fixed</string>
     <string name="display_trace_low">Low</string>
@@ -266,6 +270,7 @@
     <string name="display_unavailable_low_high">The low end must stay below the high end.</string>
     <string name="display_unavailable_high_low">The high end must stay above the low end.</string>
     <string name="display_unavailable_high_ceiling">The high end cannot go above %1$d %2$s.</string>
+    <string name="display_unavailable_baseline_auto">An automatic gain always follows the trace. Choose a fixed gain to keep the baseline at zero.</string>
     <string name="display_unavailable_beep">The beep is off. Turn it on with the speaker on the playback bar.</string>
     <string name="signal_ecg">ECG</string>
     <string name="signal_acc">ACC XYZ</string>

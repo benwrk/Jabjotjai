@@ -27,19 +27,36 @@ class ChartTracesTest {
     @Test
     fun tracesAreKeptAsJsonAndReadBack() {
         val traces = listOf(
-            ChartTrace(ECG, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_12_5, scale = TraceScale.Step(4)),
+            ChartTrace(ECG, rows = 3, height = 2, TraceDisplay.SCROLL, SweepSpeed.MM_12_5, scale = TraceScale.Step(4), baseline = Baseline.ZERO),
             ChartTrace(ACC_X, height = 4, speed = SweepSpeed.MM_6_25),
             ChartTrace(HR, rows = 2, display = TraceDisplay.SCROLL, span = TrendSpan.MIN_60),
         )
         val text = encodeChartTraces(traces)
         // Every setting is written, the defaults too, so changing a default later changes no kept trace.
         assertEquals(
-            """[{"signal":"ECG","rows":3,"height":2,"display":"SCROLL","speed":"MM_12_5","span":"MIN_15","scale":{"type":"step","index":4}},""" +
-                """{"signal":"ACC_X","rows":1,"height":4,"display":"SWEEP","speed":"MM_6_25","span":"MIN_15","scale":{"type":"auto"}},""" +
-                """{"signal":"HR","rows":2,"height":1,"display":"SCROLL","speed":"MM_25","span":"MIN_60","scale":{"type":"auto"}}]""",
+            """[{"signal":"ECG","rows":3,"height":2,"display":"SCROLL","speed":"MM_12_5","span":"MIN_15",""" +
+                """"scale":{"type":"step","index":4},"baseline":"ZERO"},""" +
+                """{"signal":"ACC_X","rows":1,"height":4,"display":"SWEEP","speed":"MM_6_25","span":"MIN_15","scale":{"type":"auto"},"baseline":"FOLLOWS"},""" +
+                """{"signal":"HR","rows":2,"height":1,"display":"SCROLL","speed":"MM_25","span":"MIN_60","scale":{"type":"auto"},"baseline":"FOLLOWS"}]""",
             text,
         )
         assertEquals(traces, decodeChartTraces(text))
+    }
+
+    /**
+     * A trace kept before there was a choice of baseline was drawn at a fixed gain with its band's
+     * middle at zero, which left an accelerometer axis, carrying gravity, far off its row. It reads as
+     * following the trace, the default (decision `0117`).
+     */
+    @Test
+    fun aFixedGainKeptBeforeThereWasAChoiceOfBaselineFollowsTheTrace() {
+        val keptBy012 = """[{"signal":"ACC_Z","rows":1,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"step","index":4}}]"""
+        val read = decodeChartTraces(keptBy012)
+        assertEquals(listOf(ChartTrace(TraceSignal.ACC_Z, scale = TraceScale.Step(4), baseline = Baseline.FOLLOWS)), read)
+        assertEquals(true, read?.single()?.bandFollowsTrace)
+        // Set at zero, it does not; an automatic gain always does.
+        assertEquals(false, ChartTrace(ECG, scale = TraceScale.Step(4), baseline = Baseline.ZERO).bandFollowsTrace)
+        assertEquals(true, ChartTrace(ECG, baseline = Baseline.ZERO).bandFollowsTrace)
     }
 
     @Test

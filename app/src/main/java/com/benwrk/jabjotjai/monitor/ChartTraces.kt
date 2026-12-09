@@ -88,6 +88,22 @@ enum class TrendSpan(val minutes: Int) {
 enum class TraceDisplay { SWEEP, SCROLL }
 
 /**
+ * Where a waveform's band sits at a fixed gain (decision `0117`). An automatic gain always follows the
+ * trace, as [FOLLOWS] does.
+ */
+enum class Baseline {
+    /**
+     * The band follows the trace's own level, as an automatic gain moves it: only once the trace has
+     * drifted past [AutoScale.RECENTRE_FRACTION] of its row, so it stays still at rest. An accelerometer
+     * axis, which carries gravity, stays on its row.
+     */
+    FOLLOWS,
+
+    /** The band's middle line is zero, so the trace's level can be read against it. */
+    ZERO,
+}
+
+/**
  * How a trace is scaled. Kept as JSON, as an object whose `type` says which kind it is, such as
  * `{"type":"step","index":3}`.
  */
@@ -120,6 +136,11 @@ sealed interface TraceScale {
  *   so a trace changed to another signal and back has the speed it had
  * @param span the time across one row of heart rate or RR; kept for a waveform the same way
  * @param scale its own scale, never shared with another trace of its signal
+ * @param baseline where a waveform's band sits while its gain is fixed; kept while it is automatic, and
+ *   for heart rate and RR, which do not use it, the same way as [speed]. A trace kept before there was
+ *   this choice reads as following, the default, though its band was then fixed at zero: following is
+ *   what keeps an accelerometer axis, which carries gravity, on its row, where zero left it far off
+ *   (decision `0117`).
  */
 @Serializable
 data class ChartTrace(
@@ -130,7 +151,11 @@ data class ChartTrace(
     val speed: SweepSpeed = SweepSpeed.MM_25,
     val span: TrendSpan = TrendSpan.MIN_15,
     val scale: TraceScale = TraceScale.Auto,
+    val baseline: Baseline = Baseline.FOLLOWS,
 ) {
+    /** Whether its band follows the trace: always with an automatic gain, and with a fixed one unless set at zero. */
+    val bandFollowsTrace: Boolean get() = scale == TraceScale.Auto || baseline == Baseline.FOLLOWS
+
     /** Whether every setting is one the cog menu can set. */
     val isValid: Boolean
         get() = rows in 1..MAX_TRACE_ROWS && height in 1..MAX_ROW_HEIGHT && when (scale) {
@@ -227,7 +252,7 @@ private val tracesJson = Json {
 
 /**
  * The traces as kept in settings: a JSON array of them, top to bottom, such as
- * `[{"signal":"ECG","rows":2,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"auto"}}]`.
+ * `[{"signal":"ECG","rows":2,"height":1,"display":"SWEEP","speed":"MM_25","span":"MIN_15","scale":{"type":"auto"},"baseline":"FOLLOWS"}]`.
  */
 fun encodeChartTraces(traces: List<ChartTrace>): String = tracesJson.encodeToString(ListSerializer(ChartTrace.serializer()), traces)
 

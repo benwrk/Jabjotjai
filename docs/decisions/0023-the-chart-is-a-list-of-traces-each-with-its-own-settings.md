@@ -9,6 +9,8 @@ date: 2026-11-30
 
 # 0023 — The chart is a list of traces, each with its own settings
 
+Amended by: `0117`
+
 ## Context
 
 From 0.4 the chart was a column of rows, and what a row meant depended on the row above it: a row

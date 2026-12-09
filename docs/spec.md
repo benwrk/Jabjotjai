@@ -405,8 +405,9 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
    - **speed**: 6.25, 12.5, 25 or 50 mm/s for ECG and the accelerometer; the time across a row, 1, 5,
      15, 30 or 60 minutes, for heart rate and RR;
    - **gain**, never shared with another trace: ECG ×0.25 to ×4 of 10 mm/mV, the accelerometer 1.25
-     to 40 mm/g, each fixed or automatic as in 0.1 item 2; heart rate and RR automatic as in 0.7
-     item 5, or a fixed range, its low and high set in steps of 10 bpm or 100 ms.
+     to 40 mm/g, each fixed or automatic as in 0.1 item 2 (a fixed gain's band following the trace
+     or at zero, as set, since 0.13 item 85); heart rate and RR automatic as in 0.7 item 5, or a fixed
+     range, its low and high set in steps of 10 bpm or 100 ms.
 
    The chart holds at most 10 rows in all. Nothing the rows did before is lost: the automatic
    scales, the calibration pulse and its setting, 0.7 item 5's handling of values that are out of
@@ -1294,3 +1295,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     trace one step too big for it now drops to about 70 % rather than half, so it seldom fills under
     half its row. A fixed gain kept by an earlier version keeps its gain. Seen in tests on the JVM; not
     yet on a device.
+85. **A fixed gain's band follows the trace, unless its baseline is set at zero** (decision `0117`),
+    in place of a fixed gain's band always having its middle at zero. Beside a waveform's fixed gain,
+    the cog menu sets its baseline: Follows trace, the default, moves the band as an automatic gain
+    does, only once the trace has drifted past a tenth of its row, at the step set; At zero keeps the
+    band's middle at zero, as before. An accelerometer axis carrying gravity now stays on its row at a
+    fixed gain. An automatic gain always follows the trace, so the choice is greyed while the gain is
+    automatic and says so when tapped. A trace kept by an earlier version with a fixed gain follows the
+    trace until set at zero. Seen in tests on the JVM; not yet on a device.

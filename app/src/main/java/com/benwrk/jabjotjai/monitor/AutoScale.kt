@@ -21,7 +21,8 @@ import kotlin.math.abs
  * bin once past never changes: measured back from the newest sample instead, every bin moved with
  * each frame, and the step went up and down with them.
  *
- * Only where the band sits keeps a state of its own (see [update]). Not thread-safe.
+ * Only where the band sits keeps a state of its own (see [update]). A fixed gain whose band follows the
+ * trace moves its band the same way, at its own step ([follow]). Not thread-safe.
  */
 class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(ladder.standardIndex, centre = 0)) {
 
@@ -44,14 +45,28 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
             window?.let { ladder.largestFitting(maxOf(it.last - it.first, ladder.minSpanSamples), bandMm * FILL) } ?: ladder.standardIndex
         }
 
+        scale = BandScale(index, centred(range, index, bandMm))
+        return scale
+    }
+
+    /**
+     * Moves the band as [update] does, keeping the step it is at: a fixed gain whose band follows the
+     * trace (decision `0117`).
+     */
+    fun follow(traces: List<TraceSnapshot>, bandMm: Float): BandScale {
+        if (bandMm <= 0f) return scale
+        val range = robustRange(traces) ?: return scale
+        scale = scale.copy(centre = centred(range, scale.index, bandMm))
+        return scale
+    }
+
+    /** Where the band's middle line goes for a trace whose recent [range] is drawn at step [index] of a band [bandMm] tall. */
+    private fun centred(range: IntRange, index: Int, bandMm: Float): Int {
         // Moving the band only when the trace has drifted noticeably keeps it still at rest. With
         // the trace filling at most FILL of the band, a drift under RECENTRE_FRACTION cannot clip it.
         val target = range.first + (range.last - range.first) / 2
         val driftMm = abs(target - scale.centre) * ladder.mmPerSample(index)
-        val centre = if (driftMm > bandMm * RECENTRE_FRACTION) target else scale.centre
-
-        scale = BandScale(index, centre)
-        return scale
+        return if (driftMm > bandMm * RECENTRE_FRACTION) target else scale.centre
     }
 
     companion object {

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class AutoScaleTest {
 
@@ -239,6 +240,30 @@ class AutoScaleTest {
         // 6 in 9.7 minutes; without the hold, taking the step the last 8 s need at each moment, 92.
         val minutes = steps.size / 240
         assertTrue("$changes changes in $minutes minutes", changes <= minutes)
+    }
+
+    /**
+     * An accelerometer axis carries gravity: one along it reads about +1 g at rest. At a
+     * fixed 5 mm/g with its band's middle at zero, that is 5 mm above the middle of a row 8 mm tall,
+     * off its top. Following the trace, the band moves to it as an automatic gain's does, and keeps the
+     * step it was given (decision `0117`).
+     */
+    @Test
+    fun aFixedGainWhoseBandFollowsTheTraceKeepsAnAxisCarryingGravityOnItsRow() {
+        val fiveMmPerG = (0 until ScaleLadder.ACC.size).single { ScaleLadder.ACC.mmPerUnit(it) == 5f }
+        val lying = beats(8, baseline = 1_000, peak = 1_150, trough = 900)
+        val band = AutoScale(ScaleLadder.ACC, initial = BandScale(fiveMmPerG, centre = 0))
+        val scale = band.follow(listOf(lying), bandMm = 8f)
+        assertEquals(fiveMmPerG, scale.index)
+        assertEquals(1_025, scale.centre)
+        // Every value of it is on the row: within 4 mm of its middle.
+        for (value in lying.values) assertTrue("$value mg", abs(value - scale.centre) * ScaleLadder.ACC.mmPerSample(scale.index) <= 4f)
+
+        // It moves only once the trace has drifted past a tenth of the row, as an automatic gain's band does.
+        assertEquals(1_025, band.follow(listOf(beats(8, baseline = 1_100, peak = 1_250, trough = 1_000)), bandMm = 8f).centre)
+        assertEquals(1_225, band.follow(listOf(beats(8, baseline = 1_200, peak = 1_350, trough = 1_100)), bandMm = 8f).centre)
+        // A trace too big for the step it was given is not drawn smaller.
+        assertEquals(fiveMmPerG, band.follow(listOf(beats(8, peak = 8_000, trough = -8_000)), bandMm = 8f).index)
     }
 
     /** The step of the ECG ladder at [mmPerMv]. */
