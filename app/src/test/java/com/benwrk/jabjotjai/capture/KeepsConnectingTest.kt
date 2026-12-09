@@ -571,10 +571,10 @@ class KeepsConnectingTest {
         const val LOOK_EVERY_MS = 100L
 
         /**
-         * How soon after the SDK closes its session the app must ask again: the app's 1 s, with room to
-         * spare, and well short of the 30 s that asking every 60 s would leave after a close at 30 s.
+         * How soon after the SDK closes its session the app must ask again: the app's 1 s, and no more,
+         * since time is simulated and nothing can stretch it, so a pause that grew fails this.
          */
-        const val ASKED_AGAIN_WITHIN_MS = 15_000L
+        const val ASKED_AGAIN_WITHIN_MS = 1_000L
         const val DEVICE_ID = "0FA4E001"
         const val ADDRESS = "02:00:00:00:00:01"
 
