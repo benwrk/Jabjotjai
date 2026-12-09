@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Launcher icon candidate 1's themed layer: the foreground's j and dot in one colour. A themed
+  launcher keeps only this layer's shape and paints it in the theme's colour.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M26,58 H41 L44.5,63.5 L60,41 L60,70 C60,78.5 55.5,82 49.5,82 C44.5,82 41,79.5 39.5,76"
+        android:strokeWidth="7.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M60,27.5m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+</vector>
