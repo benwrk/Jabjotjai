@@ -114,6 +114,9 @@ sealed interface WatchdogAction {
     /** Say that the recording of [segment] may have stopped, which recovery could not tell: [message] says why. */
     data class NotifyUnknown(val message: String, val segment: String) : WatchdogAction
 
+    /** Say that the recording of [segment] could not be resumed, with Resume: a resume of it never made its segment. */
+    data class NotResumed(val segment: String) : WatchdogAction
+
     companion object {
         /**
          * Resumes only a stop the app would resume by itself (`StopCause.resumesByItself`: the
@@ -121,16 +124,24 @@ sealed interface WatchdogAction {
          * background; anything else is said, never resumed, since a crash resumed could crash again
          * and Force stop or removing the app from Recents was usually meant. A stop already said
          * ([RunningCapture.stopSaid]) is not said again: the watchdog and the capture service the
-         * operating system re-created can each find it, minutes apart.
+         * operating system re-created can each find it, minutes apart. A resume of it that never made its
+         * segment ([RunningCapture.resumeFailed]) is said, said or not, as a resume whose file cannot be
+         * made is: where the stop was said, nothing was said of it, as though it had resumed, and where
+         * it was not, the earlier stop's why and when were said as though new.
          */
         fun of(recovery: Recovery, mayStart: Boolean): WatchdogAction = when (recovery) {
             Recovery.None -> None
             is Recovery.Found -> when {
                 recovery.unclean.resumesByItself && mayStart -> Resume(recovery.unclean)
+                recovery.unclean.running.resumeFailed -> NotResumed(recovery.unclean.running.segment)
                 recovery.unclean.running.stopSaid -> Said
                 else -> Notify(recovery.unclean)
             }
-            is Recovery.Failed -> if (recovery.running.stopSaid) Said else NotifyUnknown(recovery.message, recovery.running.segment)
+            is Recovery.Failed -> when {
+                recovery.running.resumeFailed -> NotResumed(recovery.running.segment)
+                recovery.running.stopSaid -> Said
+                else -> NotifyUnknown(recovery.message, recovery.running.segment)
+            }
         }
     }
 }
@@ -161,6 +172,11 @@ class WatchdogReceiver : BroadcastReceiver() {
             is WatchdogAction.NotifyUnknown -> {
                 Log.w(TAG, "cannot tell how the last segment ended: ${action.message}")
                 StoppedNotification.unknown(context)
+                CaptureRecovery.stopSaid(context, action.segment)
+            }
+            is WatchdogAction.NotResumed -> {
+                Log.i(TAG, "a resume of ${action.segment} never made its segment")
+                StoppedNotification.couldNotResume(context, action.segment)
                 CaptureRecovery.stopSaid(context, action.segment)
             }
         }

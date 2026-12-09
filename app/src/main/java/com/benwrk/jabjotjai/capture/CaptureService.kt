@@ -195,6 +195,10 @@ class CaptureService : Service() {
                 StoppedNotification.unknown(this)
                 CaptureRecovery.stopSaid(this, action.segment)
             }
+            is WatchdogAction.NotResumed -> {
+                StoppedNotification.couldNotResume(this, action.segment)
+                CaptureRecovery.stopSaid(this, action.segment)
+            }
         }
         // Said, so the watchdog need not say it again.
         Watchdog.disarm(this)
@@ -282,6 +286,7 @@ class CaptureService : Service() {
                 capturingWallMs = start.wallMs,
                 startUp = StartUp.count(this),
             ),
+            continues = continues,
         )
         // Kept ahead while this segment is captured, moved on by the capture loop below, so that its
         // stopping with nothing of the app left to notice is noticed (decision `0044`).

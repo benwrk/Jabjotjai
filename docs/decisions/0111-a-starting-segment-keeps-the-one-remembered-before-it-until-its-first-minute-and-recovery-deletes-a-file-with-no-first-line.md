@@ -11,6 +11,13 @@ date: 2026-12-09
 
 Amends: `0058`
 
+Corrected: a segment remembered again so cannot be looked at as any other where a resume of it was what
+was killed. The capture service the operating system re-created and the watchdog then said nothing,
+where its stop had been said, as though it had resumed, or said that earlier stop again as though new.
+It is marked when the resume starts, and said as a resume whose file cannot be made is: "It could not
+be resumed" (`docs/spec.md` 0.13 item 79). Found by a review, and seen in a test on an API 37 emulator
+on 2026-12-09.
+
 ## Context
 
 Decision `0058` remembers a new segment before its file is made, so that a kill between the file's

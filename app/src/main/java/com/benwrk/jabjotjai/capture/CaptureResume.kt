@@ -39,6 +39,10 @@ import java.io.IOException
  * @param previous the segment remembered before this one, kept beside it from its start until its first
  *   minute or its end, so that a process killed before its file holds its first line leaves that one
  *   remembered, and offered, as a start that cannot make its file does (decision `0111`)
+ * @param resumeFailed whether a resume of it was started and never made its segment, so that what is said
+ *   of it next is that it could not be resumed, whether or not its stop had been said. Set on the copy kept
+ *   beside the resuming segment as its [previous], so that it holds once recovery remembers that copy
+ *   again, and cleared once said ([CaptureRecovery.stopSaid]).
  */
 data class RunningCapture(
     val segment: String,
@@ -53,6 +57,7 @@ data class RunningCapture(
     val noticedStartUp: Int? = null,
     val stopSaid: Boolean = false,
     val previous: RunningCapture? = null,
+    val resumeFailed: Boolean = false,
 )
 
 /** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
@@ -78,11 +83,25 @@ object RunningCaptureStore {
     private const val START_UP = "start_up"
     private const val NOTICED_START_UP = "noticed_start_up"
     private const val STOP_SAID = "stop_said"
+    private const val RESUME_FAILED = "resume_failed"
 
     /** Before each key of the segment kept as [RunningCapture.previous]. */
     private const val PREVIOUS = "previous_"
 
-    private val KEYS = listOf(SEGMENT, FILE, SENSOR_ID, SENSOR_NAME, SENSOR_ADDRESS, PID, END_REASON, CAPTURING_WALL_MS, START_UP, NOTICED_START_UP, STOP_SAID)
+    private val KEYS = listOf(
+        SEGMENT,
+        FILE,
+        SENSOR_ID,
+        SENSOR_NAME,
+        SENSOR_ADDRESS,
+        PID,
+        END_REASON,
+        CAPTURING_WALL_MS,
+        START_UP,
+        NOTICED_START_UP,
+        STOP_SAID,
+        RESUME_FAILED,
+    )
 
     fun save(context: Context, running: RunningCapture) {
         // Written at once (commit, not apply): the process may be killed a moment later, which is
@@ -109,15 +128,18 @@ object RunningCaptureStore {
         running.startUp?.let { putInt(prefix + START_UP, it) }
         running.noticedStartUp?.let { putInt(prefix + NOTICED_START_UP, it) }
         if (running.stopSaid) putBoolean(prefix + STOP_SAID, true)
+        if (running.resumeFailed) putBoolean(prefix + RESUME_FAILED, true)
     }
 
     /**
      * Remembers [running], a segment starting, with the segment remembered until now kept beside it as its
      * [RunningCapture.previous], in the one commit, so that no moment has the one remembered without the
-     * other.
+     * other. Where [running] resumes that segment ([continues] it), the copy kept is marked
+     * [RunningCapture.resumeFailed]: remembered again, it is a resume that did not happen.
      */
-    fun starting(context: Context, running: RunningCapture) {
-        save(context, running.copy(previous = load(context)?.copy(previous = null)))
+    fun starting(context: Context, running: RunningCapture, continues: String?) {
+        val kept = load(context)?.let { it.copy(previous = null, resumeFailed = it.segment == continues) }
+        save(context, running.copy(previous = kept))
     }
 
     /**
@@ -150,6 +172,7 @@ object RunningCaptureStore {
         startUp = intOrNull(prefix + START_UP),
         noticedStartUp = intOrNull(prefix + NOTICED_START_UP),
         stopSaid = getBoolean(prefix + STOP_SAID, false),
+        resumeFailed = getBoolean(prefix + RESUME_FAILED, false),
     )
 
     private fun SharedPreferences.intOrNull(key: String): Int? = if (contains(key)) getInt(key, 0) else null
@@ -433,11 +456,14 @@ object CaptureRecovery {
     /**
      * The stop of [segment] has been said, by the watchdog or by the capture service the operating system
      * re-created ([RunningCapture.stopSaid]), if it is still the segment remembered. Both run on the main
-     * thread of the one process, so one has said it before the other looks.
+     * thread of the one process, so one has said it before the other looks. A resume of it that did not
+     * happen ([RunningCapture.resumeFailed]) has been said with it.
      */
     fun stopSaid(context: Context, segment: String) {
         guard.unlessHeld {
-            RunningCaptureStore.load(context)?.takeIf { it.segment == segment }?.let { RunningCaptureStore.save(context, it.copy(stopSaid = true)) }
+            RunningCaptureStore.load(context)?.takeIf { it.segment == segment }?.let {
+                RunningCaptureStore.save(context, it.copy(stopSaid = true, resumeFailed = false))
+            }
         }
     }
 
@@ -491,8 +517,9 @@ object CaptureRecovery {
      * line holds nothing recorded: it stopped before its header was written, its process killed or its
      * start failed, or its file has gone since. A file left with no complete first line is deleted, as a
      * start that cannot write its header deletes it (`SegmentCapture.startIn`), and the segment kept beside
-     * it ([RunningCapture.previous]) is remembered again and looked at in its place; with none kept,
-     * nothing is remembered (decision `0111`).
+     * it ([RunningCapture.previous]) is remembered again and looked at in its place, as a resume that did
+     * not happen where the start was its resume ([RunningCapture.resumeFailed]); with none kept, nothing is
+     * remembered (decision `0111`).
      */
     private fun segmentRemembered(context: Context): RunningCapture? {
         val remembered = RunningCaptureStore.load(context) ?: return null
@@ -503,7 +530,7 @@ object CaptureRecovery {
             RunningCaptureStore.clear(context)
             return null
         }
-        Log.i(TAG, "${remembered.segment} stopped before its first line; ${previous.segment} is remembered again")
+        Log.i(TAG, "${remembered.segment} stopped before its first line; ${previous.segment} is remembered again, its resume failed: ${previous.resumeFailed}")
         RunningCaptureStore.save(context, previous)
         // Kept with nothing beside it, so this looks once more at most.
         return segmentRemembered(context)

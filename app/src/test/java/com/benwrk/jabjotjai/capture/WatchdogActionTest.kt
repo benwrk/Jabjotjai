@@ -60,6 +60,26 @@ class WatchdogActionTest {
         assertEquals(WatchdogAction.Said, WatchdogAction.of(Recovery.Failed("the note cannot be read", running.copy(stopSaid = true)), mayStart = true))
     }
 
+    /**
+     * A resume that never made its segment is said as not resumed, whether or not the stop it was to resume
+     * had been said: said, it was taken for said and nothing was said, as though it had resumed; not said,
+     * the earlier stop was said as though new. One the app may resume by itself is resumed again.
+     */
+    @Test
+    fun aResumeThatNeverMadeItsSegmentIsSaidAsNotResumed() {
+        fun failed(reasonCode: Int, stopSaid: Boolean) =
+            stopped(reasonCode).let { it.copy(running = it.running.copy(stopSaid = stopSaid, resumeFailed = true)) }
+        for (stopSaid in listOf(true, false)) {
+            val forceStopped = failed(ApplicationExitInfo.REASON_USER_REQUESTED, stopSaid)
+            assertEquals(WatchdogAction.NotResumed(running.segment), WatchdogAction.of(Recovery.Found(forceStopped), mayStart = true))
+            val freed = failed(ApplicationExitInfo.REASON_LOW_MEMORY, stopSaid)
+            assertEquals(WatchdogAction.NotResumed(running.segment), WatchdogAction.of(Recovery.Found(freed), mayStart = false))
+            assertEquals(WatchdogAction.Resume(freed), WatchdogAction.of(Recovery.Found(freed), mayStart = true))
+            val cannotTell = Recovery.Failed("the note cannot be read", running.copy(stopSaid = stopSaid, resumeFailed = true))
+            assertEquals(WatchdogAction.NotResumed(running.segment), WatchdogAction.of(cannotTell, mayStart = true))
+        }
+    }
+
     /** A stop said already that the app may resume is resumed all the same, and its resume is to be said. */
     @Test
     fun aStopSaidAlreadyIsResumedAndItsResumeIsToBeSaid() {

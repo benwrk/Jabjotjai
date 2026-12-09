@@ -134,6 +134,7 @@ class ResumableRecordingTest {
                     capturingWallMs = startWallMs,
                     startUp = StartUp.count(context),
                 ),
+                continues = stopped,
             )
             // Made and still empty, as RawWriter.create leaves it until the header is written.
             if (made) assertTrue("the file made", file.createNewFile())
@@ -202,20 +203,50 @@ class ResumableRecordingTest {
             "by the operating system with no intent" to { val _ = context.startService(Intent(context, CaptureService::class.java)) },
         )
         for ((how, start) in starts) {
-            // As the user's swipe takes it away.
-            StoppedNotification.cancel(context)
-            await("the notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
-            val sinceWallMs = System.currentTimeMillis()
-            start()
-            val said = await("the service, started $how, to find the stop said, or to say it") {
-                saidAgain().takeIf { it.isNotEmpty() || SAID_ALREADY in logged(SERVICE_TAG, sinceWallMs) }
-            }
-            assertEquals("started $how", emptyList<String>(), said)
-            // A notice posted after all would still take a moment to be listed.
-            SystemClock.sleep(SAID_AGAIN_WAIT_MS)
-            assertEquals("started $how", emptyList<String>(), saidAgain())
+            assertEquals("started $how", emptyList<String>(), whatIsSaid(SERVICE_TAG, SAID_ALREADY, start))
         }
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
+    }
+
+    /**
+     * A resume killed once the capture service has remembered its new segment, and before that segment's
+     * file holds its first line, is said as one that could not be made, as a resume whose file cannot be
+     * made is: by the service the operating system creates again, and then not again by the watchdog the
+     * start armed. Where the earlier stop had been said, nothing was said, so the recording seemed to have
+     * resumed while nothing recorded; where it had not, its why and when were said again as though new.
+     * Both are tried before either is checked, so each is seen.
+     */
+    @Test
+    fun aResumeKilledBeforeItsFileHoldsItsFirstLineIsSaidAsNotResumed() {
+        val notResumed = "${context.getString(R.string.stopped_title)}: ${context.getString(R.string.stopped_not_resumed_text)}"
+        val said = listOf(true, false).associateWith { stopSaid ->
+            val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_USER_REQUESTED, startedAgoMs = HOUR_MS)
+            // Found, as Main finds it to offer it, and said already, as the watchdog says it, or not.
+            assertEquals(stopped, CaptureRecovery.find(context).running?.segment)
+            if (stopSaid) CaptureRecovery.stopSaid(context, stopped)
+            val startWallMs = System.currentTimeMillis()
+            val segment = SegmentNames.newId(startWallMs)
+            // Its Resume, remembered as the capture service remembers the segment it starts; the process is
+            // then killed before the segment's file is made.
+            RunningCaptureStore.starting(
+                context,
+                RunningCapture(
+                    segment,
+                    SegmentNames.rawFile(rawDirectory, segment),
+                    sensor.deviceId,
+                    sensor.name,
+                    sensor.address,
+                    pid = Process.myPid(),
+                    capturingWallMs = startWallMs,
+                    startUp = StartUp.count(context),
+                ),
+                continues = stopped,
+            )
+            val byService = whatIsSaid(SERVICE_TAG, SAID_ALREADY) { val _ = context.startService(Intent(context, CaptureService::class.java)) }
+            val byWatchdog = whatIsSaid(WATCHDOG_TAG, SAID_ALREADY) { context.sendBroadcast(Intent(context, WatchdogReceiver::class.java)) }
+            byService to byWatchdog
+        }
+        assertEquals(mapOf(true to (listOf(notResumed) to emptyList<String>()), false to (listOf(notResumed) to emptyList())), said)
     }
 
     /**
@@ -246,25 +277,39 @@ class ResumableRecordingTest {
 
     /** Hands the boot broadcast to its receiver, and checks that it was or was not [said]. */
     private fun assertNoticeOfTheBroadcast(said: Boolean) {
-        StoppedNotification.cancel(context)
-        await("no notice") { true.takeIf { stoppedNotices().isEmpty() } }
-        val sinceWallMs = System.currentTimeMillis()
-        BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
         if (said) {
+            StoppedNotification.cancel(context)
+            await("no notice") { true.takeIf { stoppedNotices().isEmpty() } }
+            BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
             await("a notice that it stopped") { stoppedNotices().singleOrNull() }
         } else {
-            val saidNow = await("the receiver to find nothing new, or to say it") {
-                saidAgain().takeIf { it.isNotEmpty() || NOTHING_NEW in logged(BOOT_TAG, sinceWallMs) }
-            }
-            assertEquals(emptyList<String>(), saidNow)
-            SystemClock.sleep(SAID_AGAIN_WAIT_MS)
-            assertEquals(emptyList<String>(), saidAgain())
+            assertEquals(emptyList<String>(), whatIsSaid(BOOT_TAG, NOTHING_NEW) { BootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED)) })
         }
     }
 
+    /**
+     * What is said, with no notice left on the channel first, once [start] has set something looking for a
+     * stopped recording: the notices on the channel, each its title and text; or none, once it has logged
+     * [foundNothingToSay] under [tag] and a notice posted after all would have been listed. A wait alone
+     * would pass as well with nothing having looked.
+     */
+    private fun whatIsSaid(tag: String, foundNothingToSay: String, start: () -> Unit): List<String> {
+        // As the user's swipe takes it away.
+        StoppedNotification.cancel(context)
+        await("no notice") { true.takeIf { stoppedNotices().isEmpty() } }
+        val sinceWallMs = System.currentTimeMillis()
+        start()
+        val said = await("$tag to say something, or to log \"$foundNothingToSay\"") {
+            noticesSaid().takeIf { it.isNotEmpty() || foundNothingToSay in logged(tag, sinceWallMs) }
+        }
+        if (said.isNotEmpty()) return said
+        SystemClock.sleep(SAID_AGAIN_WAIT_MS)
+        return noticesSaid()
+    }
+
     /** What the notices that a recording stopped say, each its title and text, as a failure is best read. */
-    private fun saidAgain(): List<String> = stoppedNotices().map {
-        "said again: ${it.extras.getCharSequence(Notification.EXTRA_TITLE)}: ${it.extras.getCharSequence(Notification.EXTRA_TEXT)}"
+    private fun noticesSaid(): List<String> = stoppedNotices().map {
+        "${it.extras.getCharSequence(Notification.EXTRA_TITLE)}: ${it.extras.getCharSequence(Notification.EXTRA_TEXT)}"
     }
 
     /**
@@ -385,6 +430,9 @@ class ResumableRecordingTest {
 
         /** How long to wait for a notice that must not come, once what would post it has run, before taking it that none does. */
         const val SAID_AGAIN_WAIT_MS = 3_000L
+
+        /** How long before a resume the recording it resumes began: long enough that its stop is old news. */
+        const val HOUR_MS = 3_600_000L
 
         /** What the capture service and the watchdog's receiver each log on finding a stop already said, under their tags. */
         const val SAID_ALREADY = "the stop found has been said already"

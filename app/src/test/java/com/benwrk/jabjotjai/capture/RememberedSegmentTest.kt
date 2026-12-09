@@ -64,10 +64,29 @@ class RememberedSegmentTest {
         assertEquals(ended.copy(endReason = "service_destroyed"), RunningCaptureStore.load(context))
     }
 
-    /** Remembers [segment] as the capture service remembers a segment it starts. */
-    private fun starting(segment: String): RunningCapture {
+    /**
+     * Kept beside the segment that resumes it, the segment is marked as a resume that did not happen, which
+     * holds once it is remembered again, whether or not its stop had been said, until that is said; kept
+     * beside a segment that does not continue it, as New recording's, it is not.
+     */
+    @Test
+    fun theSegmentKeptBesideItsResumeIsMarkedAsOneThatDidNotHappenUntilThatIsSaid() {
+        val stopped = remember("stopped").copy(stopSaid = true).also { RunningCaptureStore.save(context, it) }
+        val resumed = starting("resumed", continues = "stopped")
+        assertEquals(resumed.copy(previous = stopped.copy(resumeFailed = true)), RunningCaptureStore.load(context))
+        // As recovery remembers it again once the resume is found never to have made its segment.
+        RunningCaptureStore.save(context, stopped.copy(resumeFailed = true))
+        CaptureRecovery.stopSaid(context, "stopped")
+        assertEquals(stopped, RunningCaptureStore.load(context))
+
+        val other = starting("other", continues = null)
+        assertEquals(other.copy(previous = stopped), RunningCaptureStore.load(context))
+    }
+
+    /** Remembers [segment] as the capture service remembers a segment it starts, continuing [continues]. */
+    private fun starting(segment: String, continues: String? = null): RunningCapture {
         val running = RunningCapture(segment, File("$segment.jsonl"), "A1B2C3D4", "Polar H10 A1B2C3D4", "00:11:22:33:44:55", pid = 7, startUp = 12)
-        RunningCaptureStore.starting(context, running)
+        RunningCaptureStore.starting(context, running, continues)
         return running
     }
 
