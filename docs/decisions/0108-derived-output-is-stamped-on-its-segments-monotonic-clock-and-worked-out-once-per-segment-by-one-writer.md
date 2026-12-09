@@ -1,7 +1,7 @@
 ---
 number: 0108
 title: "Derived output is stamped on its segment's monotonic clock and worked out once per segment by one writer"
-status: Proposed
+status: Accepted
 component: app
 area: storage
 date: 2026-12-09
