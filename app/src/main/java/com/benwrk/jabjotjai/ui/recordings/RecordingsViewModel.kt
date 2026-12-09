@@ -20,6 +20,8 @@ import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingList
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.recordings.SegmentCount
+import com.benwrk.jabjotjai.recordings.SegmentStartUps
+import com.benwrk.jabjotjai.recordings.StartUpCounts
 import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.idsWithNothingRecorded
 import kotlinx.coroutines.Dispatchers
@@ -110,12 +112,28 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     )
     val batteryAnsweredWallMs: StateFlow<Long?> = mutableBatteryAnsweredWallMs.asStateFlow()
 
-    /** Answers the suggestion now, by the request or Not now: it shows again only after a later stop. */
+    /**
+     * Answers the suggestion now, by the request or Not now: it shows again only after a later stop. The
+     * counts of start-ups kept for the stops noted until now go with it, as nothing asks about those again.
+     */
     fun answerBatterySuggestion() {
         val now = System.currentTimeMillis()
         batteryPreferences.edit(commit = true) { putLong(KEY_ANSWERED_WALL_MS, now) }
         mutableBatteryAnsweredWallMs.value = now
+        launchIo {
+            StartUpCounts.answered(getApplication())
+            mutableStartUps.value = StartUpCounts.all(getApplication())
+        }
     }
+
+    private val mutableStartUps = MutableStateFlow<Map<String, SegmentStartUps>>(emptyMap())
+
+    /**
+     * Android's count of start-ups as each segment started and as its stop was noted, by the segment's id,
+     * as far as the app kept them (decision `0120`): what the battery suggestion and the offer to resume
+     * tell a restart by.
+     */
+    val startUps: StateFlow<Map<String, SegmentStartUps>> = mutableStartUps.asStateFlow()
 
     private val mutableLoaded = MutableStateFlow(false)
 
@@ -178,7 +196,10 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     /** Reads the recordings and the bin again, and looks for a recording to offer to resume. */
     fun refresh() = launchIo {
         // Before the list, so the ending note it may write is listed with its recording.
-        mutableRecovery.value = CaptureRecovery.find(getApplication())
+        val found = CaptureRecovery.find(getApplication())
+        // Before the offer, so the count kept as its stop was noted is there when the offer shows.
+        mutableStartUps.value = StartUpCounts.all(getApplication())
+        mutableRecovery.value = found
         readAll()
     }
 
@@ -267,6 +288,9 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         val started = SystemClock.elapsedRealtime()
         // Looked at before reading: a recording that ends during the read may be read without its end.
         val runningAtRead = (Capture.state.value as? CaptureState.Running)?.file
+        // Before the list, so that a stop it lists comes with the counts kept for it, and the battery
+        // suggestion never reads it without them.
+        mutableStartUps.value = StartUpCounts.all(getApplication())
         // With why the app ended a segment whose `end` record a full device kept out (decision `0081`).
         val read = RecordingIndex.read(rawDirectory, UnwrittenEnds.all(getApplication()))
         Log.i(

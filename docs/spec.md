@@ -656,10 +656,10 @@ why when tapped (item 6). Not seen on a device:
    suggests letting the app run unrestricted, with the operating system's request (decision
    `0017`) or Not now, the first time it opens, after this version is installed too. It suggests
    it again, saying when, after the operating system stops the app during a recording, or the app
-   is stopped for a cause unknown (but for a restart of the device, 0.13 item 3), whether or not the
-   app resumed the recording by itself. The
-   offer to resume (0.3 item 3), for such a stop, says it in place of the panel. Nothing shows once
-   the app runs unrestricted.
+   is stopped for a cause unknown (but for a restart of the device, 0.13 item 3, or of only its
+   system process, 0.13 item 90), whether or not the app resumed the recording by itself. The offer
+   to resume (0.3 item 3), for such a stop, says it in place of the panel. Nothing shows once the
+   app runs unrestricted.
 6. **The offer to resume is answered before a new recording starts**: while it shows, New
    recording is shown unavailable, and a tap on it says to resume or dismiss the stopped recording
    first. Before, it started a new recording and withdrew the offer without saying so. Use another
@@ -803,7 +803,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
 3. **A restart of the device is not blamed on battery optimisation**: the suggestion to run
    unrestricted (0.11 item 5) no longer follows a stop that left no record of the process's exit
    when the device has started up since. A stop of unknown cause is worded "cause unknown" in the
-   offer to resume, as in its notice and on its row.
+   offer to resume, as in its notice and on its row. (A start-up is told by Android's count of them
+   since item 90, so a restart of only the system process counts too.)
 4. **A recording keeps trying to connect for as long as it runs** (decision `0057`), in place of
    asking Polar's SDK once, which on some phones gave up for good on a sensor that took more than
    30 s to appear, and on any phone after a reconnection that failed at the edge of reach. Tested
@@ -1340,6 +1341,17 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
     reads 9 s at least, where it read 17. Seen in tests on the JVM, and after a jump back and going
     back to live on an API 37 emulator with the fake sensor; not yet on the test phone.
+90. **A restart of only Android's system process is not blamed on battery optimisation** (decision
+    `0120`), as a restart of the device is not (item 3). The suggestion to run unrestricted (0.11 item
+    5) and the offer's line about battery optimisation tell a start-up by Android's count of them, as
+    resuming does (item 9), where they told it by the device's uptime, which such a restart leaves
+    running on, so that after one Main said that battery optimisation may have stopped the app. The app
+    keeps the count for each segment as it starts and as its stop is noted, apart from the recording's
+    files, until nothing will ask for it. A stop in a segment started before this item is told by the
+    uptime, as before. Seen in tests on the JVM and on an API 37 emulator; not yet on the test phone.
+91. **A stop noticed before a later restart of the device is still followed by the suggestion to run
+    unrestricted** (decision `0120`), where the device's uptime took it for that restart's and nothing
+    was suggested. Seen in tests on the JVM; not yet on a device.
 97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
     in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
     from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red

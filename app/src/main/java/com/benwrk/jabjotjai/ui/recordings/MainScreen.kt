@@ -187,10 +187,13 @@ fun MainScreen(
     val batterySaid = rememberBatteryOptimised() && !backgroundRestricted
     val batteryAnsweredWallMs by viewModel.batteryAnsweredWallMs.collectAsState()
     val offered = (recovery as? Recovery.Found)?.takeIf { running == null }
+    // A restart is told by the counts of start-ups the app kept for each segment (decision `0120`), and
+    // by the device's start only for a segment it kept none for.
+    val startUps by viewModel.startUps.collectAsState()
     val bootWallMs = remember { SystemDeviceClock.bootWallMs() }
-    val batteryInOffer = offered != null && batterySaid && offered.unclean.batteryMayBeWhy(bootWallMs)
+    val batteryInOffer = offered != null && batterySaid && offered.unclean.batteryMayBeWhy(startUps[offered.unclean.running.segment], bootWallMs)
     val batterySuggestion =
-        if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs) else null
+        if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs, startUps) else null
     // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
     // with nothing recording, as the list is read again, and on coming back to the front, as from
     // freeing space. During a recording the card says it, from what the capture service looks at.

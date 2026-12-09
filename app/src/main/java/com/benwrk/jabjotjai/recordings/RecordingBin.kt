@@ -41,7 +41,8 @@ data class DeletedRecording(val directory: File, val deletedWallMs: Long, val co
  * recording goes to `<bin>/<id>/` whole, every file of each of its segments moved there unchanged,
  * so its bytes and checksums stay as they were; restoring moves them back. Deleting it permanently
  * deletes what [dropoutCounts] keeps of its segments too. [endedByApp] gives why the app ended each
- * segment whose `end` record it could not write (see [RecordingIndex.read]).
+ * segment whose `end` record it could not write (see [RecordingIndex.read]). [binned] is told the
+ * segments of each recording moved to the bin whole.
  */
 class RecordingBin(
     private val rawDirectory: File,
@@ -49,6 +50,7 @@ class RecordingBin(
     private val dropoutCounts: DropoutCounts,
     private val keepMs: Long = KEEP.inWholeMilliseconds,
     private val endedByApp: () -> Map<String, String> = { emptyMap() },
+    private val binned: (segments: List<String>) -> Unit = {},
     private val nowWallMs: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -69,9 +71,11 @@ class RecordingBin(
         if (!note.isFile) {
             note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = deletedWallMs)) + "\n")
         }
-        for (segment in recording.segments.map { it.id }) {
+        val segments = recording.segments.map { it.id }
+        for (segment in segments) {
             for (file in filesOf(rawDirectory, segment)) move(file, File(directory, file.name))
         }
+        binned(segments)
         return read(directory)
     }
 

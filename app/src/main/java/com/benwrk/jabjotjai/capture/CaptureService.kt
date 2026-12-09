@@ -43,6 +43,7 @@ import com.benwrk.jabjotjai.recordings.DropoutCounts
 import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.recordings.RecordingStorage
+import com.benwrk.jabjotjai.recordings.StartUpCounts
 import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.nothingRecorded
 import kotlinx.coroutines.CancellationException
@@ -287,6 +288,11 @@ class CaptureService : Service() {
         val segmentId = SegmentNames.newId(start.wallMs)
         val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(this), segmentId)
         val header = header(segmentId, start, Sensor(id = sensorId, name = sensorName, address = sensorAddress), continues)
+        // Read once, so that what is remembered of the segment and the count kept for it name the same start-up.
+        val startUp = StartUp.count(this)
+        // Kept apart from what is remembered, which the next resume replaces, for the battery suggestion
+        // and the offer to resume to tell a restart by (decision `0120`).
+        startUp?.let { StartUpCounts.started(this, segmentId, it) }
         // Remembered before its file is made, with the segment remembered until now kept beside it, so
         // that whether its process is killed or its file cannot be made before the header is written,
         // recovery remembers that one again, such as the stopped segment this one was to continue, and
@@ -301,7 +307,7 @@ class CaptureService : Service() {
                 sensorAddress,
                 pid = Process.myPid(),
                 capturingWallMs = start.wallMs,
-                startUp = StartUp.count(this),
+                startUp = startUp,
             ),
             continues = continues,
         )
@@ -436,6 +442,10 @@ class CaptureService : Service() {
                         else -> CaptureRecovery.release()
                     }
                 }
+                // An end this process saw, Stop's or the app's own, is never put down to battery
+                // optimisation, so the count kept for that (decision `0120`) goes. One Stop could not write
+                // stays, for recovery to note.
+                if (currentFile != null && (written || reason != STOP_BY_USER)) StartUpCounts.forget(this, listOf(currentFile.nameWithoutExtension))
                 // Kept beside what is remembered, for the recording's row (decision `0081`).
                 if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile.nameWithoutExtension, reason)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said

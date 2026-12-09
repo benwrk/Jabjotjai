@@ -74,6 +74,25 @@ class RecordingBinTest {
         assertEquals(listOf(first), bin.list().map { it.id })
     }
 
+    /** So that what the app keeps of its segments, such as their counts of start-ups (decision `0120`), goes with it. */
+    @Test
+    fun aRecordingMovedToTheBinIsReportedWithEverySegmentOnceMoved() {
+        val reported = mutableListOf<List<String>>()
+        val reporting = RecordingBin(
+            raw,
+            binDirectory,
+            counts,
+            keepMs,
+            binned = { segments ->
+                assertFalse("reported only once its files have moved", File(raw, "$second.jsonl").exists())
+                reported += segments
+            },
+            nowWallMs = { now },
+        )
+        reporting.delete(recording(first))
+        assertEquals(listOf(listOf(first, second)), reported)
+    }
+
     @Test
     fun aRestoredRecordingIsBackAsItWasAndLeavesNothingInTheBin() {
         val before = contents(raw)

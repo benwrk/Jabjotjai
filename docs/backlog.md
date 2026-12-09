@@ -233,18 +233,14 @@ naming a stop deep sleep made (`docs/spec.md` 0.12 item 11, decision `0047`). Wh
 9's battery settings did to a recording on the test phone, where each is and the ways out of each
 are in decision `0047`'s Evidence.
 
-Still open:
+Still open: **how long unused puts an app to sleep or deep sleep by itself** has not been tried.
 
-- **How long unused puts an app to sleep or deep sleep by itself** has not been tried.
-- **A restart of only Android's system process is still put down to battery optimisation**, read
-  from the code when the two changes were put together on 2026-12-05, not tried. Main's suggestion
-  and the offer to resume tell a restart by the device's uptime (`EndingNote.batteryMayBeWhy`),
-  which such a restart leaves running on, while resuming tells it by Android's count of start-ups
-  (`StartUp`, decision `0058`). Its stop leaves no record of the process's exit, so it counts as one
-  of unknown cause, which the suggestion follows.
+A restart of only Android's system process, which was put down to battery optimisation, no longer is:
+Main's suggestion and the offer to resume tell a start-up by Android's count of them, which the app
+keeps for each segment, as resuming does (`docs/spec.md` 0.13 item 90, decision `0120`). Seen on an
+emulator only.
 
-Done when the first has been tried on the test phone, and the second is told apart as resuming
-tells it.
+Done when how long unused puts an app to sleep has been tried on the test phone.
 
 ## Fit the monitor at the default text size and larger
 

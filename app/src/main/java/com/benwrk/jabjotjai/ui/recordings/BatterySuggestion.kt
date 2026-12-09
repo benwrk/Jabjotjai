@@ -17,6 +17,7 @@ import com.benwrk.jabjotjai.capture.UncleanEnd
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.recordings.SegmentStartUps
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
@@ -40,15 +41,24 @@ sealed interface BatterySuggestion {
         /**
          * What to suggest, if anything: nothing while battery optimisation is off ([optimised] false);
          * [FirstRun] until the user has answered once, at [answeredWallMs]; then [AfterStop] for the
-         * latest segment of [recordings] that battery optimisation may have ended, on a device that
-         * last started up at [bootWallMs] (see [batteryMayBeWhy]), noted after that answer.
+         * latest segment of [recordings] that battery optimisation may have ended, noted after that
+         * answer, as its note and the counts of start-ups kept for it in [startUps] tell, on a device that
+         * last started up at [bootWallMs] (see [batteryMayBeWhy]).
          */
-        fun of(recordings: List<Recording>, optimised: Boolean, answeredWallMs: Long?, bootWallMs: Long): BatterySuggestion? {
+        fun of(
+            recordings: List<Recording>,
+            optimised: Boolean,
+            answeredWallMs: Long?,
+            bootWallMs: Long,
+            startUps: Map<String, SegmentStartUps>,
+        ): BatterySuggestion? {
             if (!optimised) return null
             if (answeredWallMs == null) return FirstRun
             val stopped = recordings.asSequence().flatMap { it.segments }.filter { segment ->
                 val ending = segment.ending
-                ending is SegmentEnding.Noted && ending.note.notedWallMs > answeredWallMs && ending.note.batteryMayBeWhy(bootWallMs)
+                ending is SegmentEnding.Noted &&
+                    ending.note.notedWallMs > answeredWallMs &&
+                    ending.note.batteryMayBeWhy(startUps[segment.id], bootWallMs)
             }.maxOfOrNull { it.lastWallMs } ?: return null
             return AfterStop(stopped)
         }
@@ -56,27 +66,41 @@ sealed interface BatterySuggestion {
 }
 
 /**
- * Whether battery optimisation may be why the app was stopped, as this note has it, on a device that
- * last started up at [bootWallMs] on the wall clock: the operating system stopped it, or the cause is
- * not known. Not when it was force-stopped or removed from Recents, its device user was stopped, it
- * was updated or it crashed.
+ * Whether battery optimisation may be why the app was stopped, as this note has it, with the counts of
+ * start-ups kept for its segment, [startUps], on a device that last started up at [bootWallMs] on the
+ * wall clock: the operating system stopped it, or the cause is not known. Not when it was force-stopped
+ * or removed from Recents, its device user was stopped, it was updated or it crashed.
  *
- * Nor when the device restarted. A restart leaves no record of the process's exit, as seen on the test
- * phone on 2026-12-01, so a stop without one, on a device that has started up since the segment's last
- * line, is taken for the restart's, however many times it has started up since.
+ * Nor when the device, or only its system process, restarted. Neither leaves a record of the process's
+ * exit, as seen for the device on the test phone on 2026-12-01 and for the system process on an API 37
+ * emulator on 2026-12-05 (decision `0058`), so a stop without one, with a start-up since the segment
+ * started ([startedUpSince]), is taken for the restart's, however many there have been since.
  */
-fun EndingNote.batteryMayBeWhy(bootWallMs: Long): Boolean = when (StopCause.of(exit)) {
+fun EndingNote.batteryMayBeWhy(startUps: SegmentStartUps?, bootWallMs: Long): Boolean = when (StopCause.of(exit)) {
     StopCause.OPERATING_SYSTEM -> true
-    StopCause.UNKNOWN -> exit != null || lastLine == null || lastLine.wallMs >= bootWallMs
+    StopCause.UNKNOWN -> exit != null || !startedUpSince(startUps, bootWallMs)
     else -> false
 }
 
 /**
- * Whether battery optimisation may be why this recording stopped, as its note has it
- * ([EndingNote.batteryMayBeWhy]). Never for one the app ended itself, which says why: its note is only
- * made from its `end` record, with no exit in it, so it would read as a stop of unknown cause.
+ * Whether the device, or only its system process, started up between the segment's start and this note.
+ * Told as resuming tells it, by Android's count of start-ups (decision `0058`), where the app kept the
+ * count as the segment started and as its stop was noted ([startUps], decision `0120`). Without both, as
+ * for a segment started before the app kept them, by the device's uptime: whether the segment's last line
+ * came before the device last started up, at [bootWallMs], which a restart of only the system process
+ * leaves as it was, so that such a restart is missed.
  */
-fun UncleanEnd.batteryMayBeWhy(bootWallMs: Long): Boolean = running.endReason == null && note.batteryMayBeWhy(bootWallMs)
+private fun EndingNote.startedUpSince(startUps: SegmentStartUps?, bootWallMs: Long): Boolean =
+    startUps?.startedUpSince ?: (lastLine != null && lastLine.wallMs < bootWallMs)
+
+/**
+ * Whether battery optimisation may be why this recording stopped, as its note has it, with the counts of
+ * start-ups kept for its segment, [startUps] ([EndingNote.batteryMayBeWhy]). Never for one the app ended
+ * itself, which says why: its note is only made from its `end` record, with no exit in it, so it would
+ * read as a stop of unknown cause.
+ */
+fun UncleanEnd.batteryMayBeWhy(startUps: SegmentStartUps?, bootWallMs: Long): Boolean =
+    running.endReason == null && note.batteryMayBeWhy(startUps, bootWallMs)
 
 /**
  * The suggestion in a panel above Main's start or running recording: what battery optimisation may

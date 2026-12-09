@@ -17,6 +17,7 @@ import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.raw.receivedAt
 import com.benwrk.jabjotjai.recordings.SegmentEnding
+import com.benwrk.jabjotjai.recordings.StartUpCounts
 import java.io.File
 import java.io.IOException
 
@@ -479,9 +480,10 @@ object CaptureRecovery {
         // left by a process killed while it showed, and would pass that recording off as still running.
         StoppedNotification.cancelNothingReceived(context)
         val remembered = segmentRemembered(context) ?: return Recovery.None
+        val startUp = StartUp.count(context)
         val changed = when {
             // Found for the first time. It holds its first line, so nothing need be kept beside it any longer.
-            remembered.noticedStartUp == null -> remembered.copy(noticedStartUp = StartUp.count(context), previous = null)
+            remembered.noticedStartUp == null -> remembered.copy(noticedStartUp = startUp, previous = null)
             // Remembered by version 0.12 or earlier, which kept no start-up count, and found already. It
             // stopped before this version was installed, so no start-up since made its stop, and it is
             // taken as captured in the start-up it was first found in. Without that, the boot broadcast
@@ -492,7 +494,13 @@ object CaptureRecovery {
         }
         changed?.let { RunningCaptureStore.save(context, it) }
         val running = changed ?: remembered
-        return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis()) { lastExit(context, it, running.pid) }) {
+        // The start-up a new note is written in is kept beside the segment's start-up, not in the note
+        // (decision `0120`), once the note is whole.
+        val writeNote: (File, String) -> Unit = { note, text ->
+            note.writeText(text)
+            if (startUp != null) StartUpCounts.noted(context, running.segment, startUp)
+        }
+        return when (val inspected = inspect(running.file, running.segment, System.currentTimeMillis(), writeNote) { lastExit(context, it, running.pid) }) {
             is Inspection.Ended -> {
                 val unclean = UncleanEnd.of(running, inspected.end)
                 // Stop ended it after all, and only forgetting it was cut short.
