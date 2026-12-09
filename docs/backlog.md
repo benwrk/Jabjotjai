@@ -237,7 +237,7 @@ been settled.
 Two proposals for the running recording's notification, both Proposed. `0066` keeps it on the
 low-importance channel `capture`, as released (`docs/spec.md` 0.1 item 4). `0105` moves it to a new
 channel, `recording`, of default importance with no sound and no vibration, and colorizes it on
-Android 16 before QPR2 (`docs/spec.md` 0.13 item 71); it is built, with its tests, on the branch
+Android 16 before QPR2 (`docs/spec.md` 0.13 item 95); it is built, with its tests, on the branch
 `worktree-agent-a44b37591d4b5c850`, not merged. Decision `0065`, which keeps the notification on
 Android's template so it can stay a Live Update, is accepted either way.
 

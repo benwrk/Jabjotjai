@@ -75,7 +75,7 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    `0066`), so on a device that lets the user hide silent notifications' icons, hiding them can hide
    this one too. It asks to be shown as a Live Update, with the heart rate as the status-bar chip
    where the device draws one. (The time since the start was left out by 0.3 item 9's lines, and is
-   written in the second line again since 0.13 item 61. Since 0.13 item 71 its channel is no longer a
+   written in the second line again since 0.13 item 61. Since 0.13 item 95 its channel is no longer a
    silent one, so hiding silent notifications does not hide it.)
 5. **The layout adapts to orientation.** Landscape is the monitor layout, with waveforms on the
    left and numerics on the right; portrait stacks the numerics above the waveforms. 0.3 replaces
@@ -1342,7 +1342,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     it had, where item 77 drew it no larger than the standard step until 8 s of trace had come. A drag
     reads 9 s at least, where it read 17. Seen in tests on the JVM, and after a jump back and going
     back to live on an API 37 emulator with the fake sensor; not yet on the test phone.
-87. **The recording's notification keeps its status-bar icon and its place on the lock screen where
+95. **The recording's notification keeps its status-bar icon and its place on the lock screen where
     silent notifications are hidden** (decision `0105`, proposed). It is posted on a new channel,
     still named "Recording", of default importance but with no sound and no vibration, in place of
     item 4's silent one, which is deleted; whatever the user set on that one is not carried over. It
