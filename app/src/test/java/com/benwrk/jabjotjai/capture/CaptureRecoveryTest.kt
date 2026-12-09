@@ -92,14 +92,14 @@ class CaptureRecoveryTest {
     fun aNoteThatCannotBeReadIsAFailureAndIsLeftAsItIs() {
         val file = raw(Samples.header, Samples.ecg)
         note(file).writeText("not a note\n")
-        assertEquals("a note that could not be written", false, (inspect(file).first as Inspection.Failed).noteUnwritten)
+        assertFalse("marked as a note that could not be written", (inspect(file).first as Inspection.Failed).noteUnwritten)
         assertEquals("not a note\n", note(file).readText())
     }
 
     @Test
     fun aHeaderThatCannotBeReadIsAFailureAndNothingIsNoted() {
         val file = File(folder.root, "$segment.jsonl").apply { writeText("not a header\n" + RawCodec.encode(Samples.ecg) + "\n") }
-        assertEquals("a note that could not be written", false, (inspect(file).first as Inspection.Failed).noteUnwritten)
+        assertFalse("marked as a note that could not be written", (inspect(file).first as Inspection.Failed).noteUnwritten)
         assertFalse(note(file).exists())
     }
 
