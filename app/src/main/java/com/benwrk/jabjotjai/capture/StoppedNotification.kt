@@ -224,14 +224,19 @@ object StoppedNotification {
  * and `0058`), decided apart from Android so it can be tested.
  */
 sealed interface EndedNotice {
+    /** The segment whose recording the notice's Resume resumes, which is the stop it says; null for no Resume. */
+    val resume: String?
+
     /** That [unclean] stopped, with why, when and Resume, as recovery offers it. */
-    data class Stopped(val unclean: UncleanEnd) : EndedNotice
+    data class Stopped(val unclean: UncleanEnd) : EndedNotice {
+        override val resume: String get() = unclean.running.segment
+    }
 
     /** That the recording ended, with Resume for the recording of [resume] if it is not null. */
-    data class Ended(val resume: String?) : EndedNotice
+    data class Ended(override val resume: String?) : EndedNotice
 
     /** That the recording of [resume] could not be resumed, with Resume, as a resume refused at its start is said. */
-    data class NotResumed(val resume: String) : EndedNotice
+    data class NotResumed(override val resume: String) : EndedNotice
 
     companion object {
         /**

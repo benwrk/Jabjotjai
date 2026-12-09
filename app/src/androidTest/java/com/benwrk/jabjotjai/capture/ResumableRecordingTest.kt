@@ -146,14 +146,11 @@ class ResumableRecordingTest {
     /**
      * The operating system re-creates the service seconds after a crash, with no intent; an intent with no
      * action is taken the same way. What stopped must be said then, not once the watchdog's alarm goes off.
+     * The stop is one nothing has said, as a crash leaves it: one the service ended, it has said itself.
      */
     @Test
     fun oneThatDoesNotResumeByItselfIsSaidAsSoonAsTheServiceIsCreatedAgain() {
-        startRecording()
-        stopService()
-        StoppedNotification.cancel(context)
-        await("the first notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
-
+        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
         context.startService(Intent(context, CaptureService::class.java))
         await("a notice that it stopped") { stoppedNotices().singleOrNull() }
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
@@ -167,10 +164,8 @@ class ResumableRecordingTest {
      */
     @Test
     fun aStopSaidByTheReCreatedServiceIsNotSaidAgain() {
-        startRecording()
-        stopService()
-        StoppedNotification.cancel(context)
-        await("the first notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+        // As a crash leaves it: nothing has said it.
+        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
         context.startService(Intent(context, CaptureService::class.java))
         await("a notice that it stopped") { stoppedNotices().singleOrNull() }
         // The service posts the notice, then marks the stop said (`CaptureService.resumeAfterRestart`),
@@ -189,6 +184,43 @@ class ResumableRecordingTest {
         SystemClock.sleep(SAID_AGAIN_WAIT_MS)
         assertEquals("said again", emptyList<Notification>(), stoppedNotices())
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
+    }
+
+    /**
+     * A stop the capture service said as it ended the recording, here as the operating system stopped its
+     * service, is not said again by a start that reaches the service once it has gone: the one the app sends
+     * as it comes on screen (decision `0056`), or the operating system creating the service again with no
+     * intent. Either said it again, heard. An error's end is said by the same step.
+     */
+    @Test
+    fun aStopTheServiceSaidAsItEndedIsNotSaidAgainByALaterStart() {
+        startRecording()
+        stopService()
+        await("the notice that it stopped") { stoppedNotices().singleOrNull() }
+        val starts: List<Pair<String, () -> Unit>> = listOf(
+            "as the app comes on screen" to { Capture.appOnScreen(context) },
+            "by the operating system with no intent" to { val _ = context.startService(Intent(context, CaptureService::class.java)) },
+        )
+        for ((how, start) in starts) {
+            // As the user's swipe takes it away.
+            StoppedNotification.cancel(context)
+            await("the notice to go") { true.takeIf { stoppedNotices().isEmpty() } }
+            val sinceWallMs = System.currentTimeMillis()
+            start()
+            val said = await("the service, started $how, to find the stop said, or to say it") {
+                saidAgain().takeIf { it.isNotEmpty() || SAID_ALREADY in logged(SERVICE_TAG, sinceWallMs) }
+            }
+            assertEquals("started $how", emptyList<String>(), said)
+            // A notice posted after all would still take a moment to be listed.
+            SystemClock.sleep(SAID_AGAIN_WAIT_MS)
+            assertEquals("started $how", emptyList<String>(), saidAgain())
+        }
+        assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
+    }
+
+    /** What the notices that a recording stopped say, each its title and text, as a failure is best read. */
+    private fun saidAgain(): List<String> = stoppedNotices().map {
+        "said again: ${it.extras.getCharSequence(Notification.EXTRA_TITLE)}: ${it.extras.getCharSequence(Notification.EXTRA_TEXT)}"
     }
 
     /**

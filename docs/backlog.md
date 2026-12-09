@@ -142,9 +142,6 @@ Each read from the code or reasoned out when resuming was reworked on 2026-12-05
 - **A device too full to save the app's preferences** cannot keep the mark that a recording that
   may have stopped was said, so the notice can repeat each time the app is reopened after a
   force-stop.
-- **The start sent as the app comes on screen** (decision `0056`) can reach a service already
-  destroyed in the same process just after a recording an error ended, and then says that stop
-  again, as the operating system re-creating the service would.
 
 Done when each is fixed or shown not to matter.
 

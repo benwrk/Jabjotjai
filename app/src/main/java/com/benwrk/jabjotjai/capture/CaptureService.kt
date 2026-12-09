@@ -413,7 +413,12 @@ class CaptureService : Service() {
                 // among them (decision `0045`).
                 Watchdog.disarm(this)
                 if (reason != STOP_BY_USER) {
-                    StoppedNotification.ended(this, reason, EndedNotice.of(CaptureRecovery.find(this), startFailed = currentSegment == null, continues))
+                    val notice = EndedNotice.of(CaptureRecovery.find(this), startFailed = currentSegment == null, continues)
+                    StoppedNotification.ended(this, reason, notice)
+                    // Marked said, as the watchdog and the re-created service mark what they say, so that a
+                    // later start that finds the service gone, the app's on coming on screen or the
+                    // operating system's creating it again, does not say it again (decision `0045`).
+                    notice.resume?.let { CaptureRecovery.stopSaid(this, it) }
                 }
                 // Published only now, so the screen that replaces the monitor, which looks for a
                 // segment to recover and lists the recordings, finds this one already ended.

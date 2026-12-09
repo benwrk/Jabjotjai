@@ -1265,3 +1265,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     - **A resume that cannot make its file is said as not resumed**: "It could not be resumed. Open the
       app to resume it.", with Resume, as a resume refused at its start is said, where the notice gave
       the earlier stop's why and when again.
+    - **A stop said as the app ended the recording itself, after an error or with its service stopped,
+      is not said again** by a start that finds the service gone: the one the app sends on coming on
+      screen (item 16), or the operating system creating it again. Each said it again, heard, as item 66
+      had the watchdog and the service do before.
