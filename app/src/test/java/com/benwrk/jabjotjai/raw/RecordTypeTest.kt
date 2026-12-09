@@ -40,10 +40,18 @@ class RecordTypeTest {
     }
 
     @Test
-    fun aGapIsToldButHasNoMonoField() = assertTold(Samples.gap, RecordType.GAP, null)
+    fun aDropoutIsToldButHasNoMonoField() = assertTold(Samples.dropout, RecordType.DROPOUT, null)
+
+    /** Schemas 1.x and 2.x call it `gap` (decision `0079`); a line of the 2.1 reference recording, word for word. */
+    @Test
+    fun anOlderSchemasGapIsToldAsADropout() {
+        val line = """{"type":"gap","stream":"hr","reason":"disconnected","from_mono_ns":301367521339193,"to_mono_ns":301379522912730}"""
+        assertEquals(RecordType.DROPOUT, RecordType.of(line))
+        assertNull(monoNsOf(line))
+    }
 
     @Test
-    fun anEndIsToldWithItsReceiveTimeNotItsOpenGaps() = assertTold(Samples.end, RecordType.END, Samples.end.monoNs)
+    fun anEndIsToldWithItsReceiveTimeNotItsOpenDropouts() = assertTold(Samples.end, RecordType.END, Samples.end.monoNs)
 
     /** An ending note is a file of its own, never a raw line, but its type starts as an end's does. */
     @Test
@@ -59,7 +67,17 @@ class RecordTypeTest {
 
     @Test
     fun aLineThatOpensAnyOtherWayIsToldAsNone() {
-        for (line in listOf("", "not json", "{ \"type\": \"hr\"}", "{\"wall_ms\":1,\"type\":\"hr\"}", "{\"type\":\"annotation\"}", "{\"type\":\"hrv\"}")) {
+        val others =
+            listOf(
+                "",
+                "not json",
+                "{ \"type\": \"hr\"}",
+                "{\"wall_ms\":1,\"type\":\"hr\"}",
+                "{\"type\":\"annotation\"}",
+                "{\"type\":\"hrv\"}",
+                "{\"type\":\"gaps\"}",
+            )
+        for (line in others) {
             assertNull(line, RecordType.of(line))
         }
     }
@@ -68,7 +86,7 @@ class RecordTypeTest {
     @Test
     fun everyLineTheCodecWritesIsOneWholeObject() {
         val noted = EventRecord(wallMs = 5, monoNs = 6, event = RawEvents.DISCONNECTED, reason = "said \"lost\" \\ {here}, [then] gone")
-        for (record in listOf(Samples.header, Samples.ecg, Samples.acc, Samples.hr, Samples.disconnected, Samples.gap, Samples.end, noted)) {
+        for (record in listOf(Samples.header, Samples.ecg, Samples.acc, Samples.hr, Samples.disconnected, Samples.dropout, Samples.end, noted)) {
             val line = RawCodec.encode(record)
             assertTrue(line, isWholeObject(line))
         }

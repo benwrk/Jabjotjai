@@ -1,8 +1,8 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -52,14 +52,14 @@ class EarlierDropoutsTest {
     /** One dropout, still open at its end: 9 s from heart rate's last frame to the end record. */
     private val inFirst = Dropouts(count = 1, lostNs = 9 * s)
 
-    /** Two: one of 4 s that ended with its gap record, and one of 5 s open at its end. */
+    /** Two: one of 4 s that ended with its `dropout` record, and one of 5 s open at its end. */
     private val inSecond = Dropouts(count = 2, lostNs = 9 * s)
 
     private fun writeBoth(): Pair<File, File> = write(first, hrAt(1), disconnectedAt(2), endAt(10)) to write(
         second,
         hrAt(101),
         disconnectedAt(102),
-        GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+        DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
         hrAt(105),
         disconnectedAt(106),
         endAt(110),

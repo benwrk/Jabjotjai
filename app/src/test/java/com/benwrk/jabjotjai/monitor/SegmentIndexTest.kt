@@ -2,10 +2,10 @@ package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
@@ -105,13 +105,13 @@ class SegmentIndexTest {
             )
         for (i in 0 until 40) {
             val at = 101 * s + i * 250_000_000L
-            // A dropout from 104 s to 106 s: nothing arrives, then the gaps and the reconnection.
+            // A dropout from 104 s to 106 s: nothing arrives, then the `dropout` records and the reconnection.
             if (at in 104 * s until 106 * s) continue
             if (at == 106 * s) {
                 lines += encode(
                     event(at - 2, RawEvents.CONNECTED),
-                    GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 104 * s - 250_000_000L, toMonoNs = at, fromTNs = 1, toTNs = 2),
-                    GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 103 * s, toMonoNs = at),
+                    DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 104 * s - 250_000_000L, toMonoNs = at, fromTNs = 1, toTNs = 2),
+                    DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 103 * s, toMonoNs = at),
                 )
             }
             lines += encode(EcgRecord(0, at, listOf(at), listOf(i)), AccRecord(0, at + 1, listOf(at), listOf(1), listOf(2), listOf(3)))
@@ -136,7 +136,7 @@ class SegmentIndexTest {
         assertEquals(running.endNs, finished.endNs)
         // Not two empty maps: a place for most seconds, and the dropout's state.
         assertTrue(times.map { finished.timeline.markAtOrBefore(it) }.distinct().size >= 10)
-        // The dropout is counted from the disconnection, while every stream is out, and once: the gap
+        // The dropout is counted from the disconnection, while every stream is out, and once: the `dropout`
         // records used to be counted as they came, 0 during the dropout and 2 after it.
         val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
         val during = DropoutState(count = 1, delivered = streams, out = streams, startNs = header.start.monoNs)
@@ -145,38 +145,45 @@ class SegmentIndexTest {
     }
 
     /**
-     * A gap's line holds no `mono_ns`, and the frame after it was received when the gap ended. Were
-     * the gap's line not a place of its own, the frame's would be the place for that moment, and a
-     * reader starting there, from the state just before it, would never read the gap and count one
-     * gap too few.
+     * A dropout's line holds no `mono_ns`, and the frame after it was received when the dropout ended.
+     * Were the dropout's line not a place of its own, the frame's would be the place for that moment, and a
+     * reader starting there, from the state just before it, would never read the dropout and count
+     * one too few.
      */
     @Test
-    fun aGapIsAPlaceToStartFromSoAReaderStartingThereCountsIt() {
+    fun aDropoutIsAPlaceToStartFromSoAReaderStartingThereCountsIt() {
         val lines = encode(
             header,
             hr(101 * s),
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
             hr(105 * s),
             EndRecord(0, 106 * s, "user_stop"),
         )
         val file = write(lines)
-        val gapOffset = lines.take(2).sumOf { it.length + 1 }.toLong()
-        assertDropoutsAfterRewind(file, toNs = 105 * s, expectedMark = CaptureTimeline.Mark(105 * s, gapOffset), expectedDropouts = 1)
+        val dropoutOffset = lines.take(2).sumOf { it.length + 1 }.toLong()
+        assertDropoutsAfterRewind(file, toNs = 105 * s, expectedMark = CaptureTimeline.Mark(105 * s, dropoutOffset), expectedDropouts = 1)
     }
 
     /**
      * Each stream's frames wait in a buffer of their own before they are written, so an
-     * accelerometer gap that ended at 100.990 s can be written after an ECG frame received at
-     * 101.000 s, which is a place to start. A reader starting there counts the gap once: it is not
+     * accelerometer dropout that ended at 100.990 s can be written after an ECG frame received at
+     * 101.000 s, which is a place to start. A reader starting there counts the dropout once: it is not
      * in the state just before the place, and the reader then reads its line.
      */
     @Test
-    fun aGapWrittenAfterALaterPlaceIsCountedOnceByAReaderStartingThere() {
+    fun aDropoutWrittenAfterALaterPlaceIsCountedOnceByAReaderStartingThere() {
         val lines = encode(
             header,
             EcgRecord(0, 100 * s + 500_000_000L, listOf(1), listOf(10)),
             EcgRecord(0, 101 * s, listOf(2), listOf(20)),
-            GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 100 * s + 200_000_000L, toMonoNs = 100 * s + 990_000_000L, fromTNs = 1, toTNs = 2),
+            DropoutRecord(
+                RawStreams.ACC,
+                RawEvents.DISCONNECTED,
+                fromMonoNs = 100 * s + 200_000_000L,
+                toMonoNs = 100 * s + 990_000_000L,
+                fromTNs = 1,
+                toTNs = 2,
+            ),
             AccRecord(0, 100 * s + 990_000_000L, listOf(3), listOf(1), listOf(2), listOf(3)),
             EcgRecord(0, 101 * s + 500_000_000L, listOf(4), listOf(40)),
             EndRecord(0, 102 * s, "user_stop"),
@@ -250,12 +257,12 @@ class SegmentIndexTest {
     private val ms = 1_000_000L
 
     /**
-     * A disconnection writes one gap for each stream as it resumes, each from that stream's last frame
+     * A disconnection writes one `dropout` record for each stream as it resumes, each from that stream's last frame
      * to its first after. They overlap, so the timeline marks them as one dropout, from the earliest
      * last frame to the latest first, whichever path reads the segment.
      */
     @Test
-    fun aDisconnectionsGapsAreOneDropoutWhicheverPathReadsThem() {
+    fun aDisconnectionsDropoutRecordsAreOneDropoutWhicheverPathReadsThem() {
         val file = write(
             encode(
                 header,
@@ -266,11 +273,11 @@ class SegmentIndexTest {
                 ecg(102 * s),
                 event(103 * s, RawEvents.DISCONNECTED),
                 event(106 * s, RawEvents.CONNECTED),
-                GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 102 * s, toMonoNs = 107 * s, fromTNs = 1, toTNs = 2),
+                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 102 * s, toMonoNs = 107 * s, fromTNs = 1, toTNs = 2),
                 ecg(107 * s),
-                GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 200 * ms, toMonoNs = 107 * s + 100 * ms, fromTNs = 1, toTNs = 2),
+                DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 200 * ms, toMonoNs = 107 * s + 100 * ms, fromTNs = 1, toTNs = 2),
                 acc(107 * s + 100 * ms),
-                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 500 * ms, toMonoNs = 108 * s),
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s + 500 * ms, toMonoNs = 108 * s),
                 hr(108 * s),
                 ecg(109 * s),
                 EndRecord(0, 110 * s, "user_stop"),
@@ -283,7 +290,7 @@ class SegmentIndexTest {
     }
 
     /**
-     * A gap is written only once its stream resumes, so a disconnection under way has no gap record
+     * A `dropout` record is written only once its stream resumes, so a disconnection under way has none
      * yet. It is read as the writer opens one: every stream that has delivered is lost from its last
      * frame, to now for the running segment.
      */
@@ -296,9 +303,9 @@ class SegmentIndexTest {
         assertEquals(listOf(TimelineGap(101 * s + 500 * ms, 120 * s)), mappedSoFar(file).timeline.dropouts(openUntilNs = 120 * s))
     }
 
-    /** A stream error loses its own stream alone, while the others go on, until its gap is written. */
+    /** A stream error loses its own stream alone, while the others go on, until its `dropout` record is written. */
     @Test
-    fun aStreamErrorIsADropoutOfItsStreamUntilItsGapIsWritten() {
+    fun aStreamErrorIsADropoutOfItsStreamUntilItsDropoutRecordIsWritten() {
         val lines = encode(
             header,
             ecg(101 * s),
@@ -311,7 +318,8 @@ class SegmentIndexTest {
         assertEquals(listOf(TimelineGap(101 * s, 120 * s)), underWay)
 
         val resumed =
-            lines + encode(GapRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 101 * s, toMonoNs = 110 * s, fromTNs = 1, toTNs = 2), ecg(110 * s))
+            lines +
+                encode(DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 101 * s, toMonoNs = 110 * s, fromTNs = 1, toTNs = 2), ecg(110 * s))
         assertEquals(listOf(TimelineGap(101 * s, 110 * s)), mappedSoFar(write(resumed)).timeline.dropouts(openUntilNs = 120 * s))
     }
 
@@ -323,7 +331,12 @@ class SegmentIndexTest {
                 header,
                 ecg(101 * s),
                 event(103 * s, RawEvents.DISCONNECTED),
-                EndRecord(0, 105 * s, "user_stop", openGaps = listOf(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, fromTNs = 1))),
+                EndRecord(
+                    0,
+                    105 * s,
+                    "user_stop",
+                    openDropouts = listOf(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, fromTNs = 1)),
+                ),
             ),
         )
 
@@ -353,7 +366,7 @@ class SegmentIndexTest {
     /**
      * The timeline draws the dropouts the count counts (decisions `0077` and `0078`): in every reference
      * recording, as many stretches as dropouts, as long in all as the time they lost. Until decision
-     * `0078` the timeline followed the gap records by a copy of the count's rules, which nothing checked.
+     * `0078` the timeline followed the `dropout` records by a copy of the count's rules, which nothing checked.
      */
     @Test
     fun theTimelineDrawsTheDropoutsTheCountCountsInEveryReferenceRecording() {
@@ -368,9 +381,11 @@ class SegmentIndexTest {
             assertEquals(file.name, counted.lostNs, drawn.sumOf { it.toNs - it.fromNs })
             dropouts += counted.count
         }
-        // Not a vacuous agreement: 2.1's two Bluetooth dropouts, and the waits of 1.0 and of 2.0's part of a run.
-        assertEquals(8, files.size)
-        assertEquals(4, dropouts)
+        // Not a vacuous agreement: the two Bluetooth dropouts of 2.1 and of 3.0, the one of 1.2's part of
+        // 20261128T121407Z-ea1f, and the waits of 1.0 and of the parts of 1.2 and 2.0, each cut from its
+        // header to lines minutes later.
+        assertEquals(10, files.size)
+        assertEquals(8, dropouts)
     }
 
     /** An earlier segment's dropouts are moved onto the clock it is read on, as its places are. */
@@ -381,7 +396,7 @@ class SegmentIndexTest {
             encode(
                 header,
                 hr(101 * s),
-                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 101 * s, toMonoNs = 105 * s),
                 hr(105 * s),
                 hr(106 * s),
                 event(107 * s, RawEvents.DISCONNECTED),

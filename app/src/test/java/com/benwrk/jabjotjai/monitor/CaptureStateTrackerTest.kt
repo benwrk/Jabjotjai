@@ -1,7 +1,7 @@
 package com.benwrk.jabjotjai.monitor
 
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
@@ -59,7 +59,7 @@ class CaptureStateTrackerTest {
     }
 
     /**
-     * Counted when the connection is lost, not when the streams come back with their gap records,
+     * Counted when the connection is lost, not when the streams come back with their `dropout` records,
      * which each used to count one: a disconnection of three streams read as three, and only once it
      * was over.
      */
@@ -70,8 +70,8 @@ class CaptureStateTrackerTest {
         tracker.accept(Samples.ecg.copy(monoNs = 0))
         assertTrue(tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 1)))
         assertEquals(1, tracker.state.dropoutCount)
-        tracker.accept(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
-        tracker.accept(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
+        tracker.accept(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
+        tracker.accept(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 5))
         assertEquals(1, tracker.state.dropoutCount)
         assertEquals(emptySet<String>(), tracker.state.dropouts.out)
     }
@@ -125,7 +125,7 @@ class CaptureStateTrackerTest {
         val partWay = DropoutState(count = 3, delivered = setOf(RawStreams.HR, RawStreams.ACC), out = setOf(RawStreams.ACC))
         tracker.startFrom(CaptureStateAt(RawEvents.CONNECTED, batteryPercentage = 50, dropouts = partWay, dropoutsBefore = 2, bluetoothOff = true))
         // The dropout going on ends, and the next is a fourth.
-        tracker.accept(GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2))
+        tracker.accept(DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2))
         assertEquals(5, tracker.state.dropoutCount)
         tracker.accept(event(RawEvents.DISCONNECTED, monoNs = 3))
         assertEquals(

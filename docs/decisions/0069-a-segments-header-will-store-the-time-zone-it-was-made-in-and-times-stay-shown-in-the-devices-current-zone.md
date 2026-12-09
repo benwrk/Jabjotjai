@@ -10,7 +10,7 @@ date: 2026-12-08
 # 0069 — A segment's header will store the time zone it was made in, and times stay shown in the device's current zone
 
 Amended by: `0079`
-Resolved by: `0079`
+Resolved by: `0079`, `0103`
 
 ## Context
 

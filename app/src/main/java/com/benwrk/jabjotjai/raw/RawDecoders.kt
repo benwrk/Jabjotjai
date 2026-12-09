@@ -44,9 +44,25 @@ object RawDecoders {
      * minor versions only add fields and record types, which a decoder skips or reports as
      * [RawLine.Unknown].
      */
-    fun forSchema(schema: RawSchema): ((String) -> RawLine)? = when (schema.major) {
-        1 -> Schema1::decode
-        2 -> RawCodec::decode
+    fun forSchema(schema: RawSchema): ((String) -> RawLine)? = decodingOf(schema.major)?.let { (types, upgrade) ->
+        { line: String -> RawCodec.decode(line, types, upgrade) }
+    }
+
+    /**
+     * How a record of [schema], as it is stored, is renamed into the current model before it is
+     * decoded, or null if this build cannot read that major: what [forSchema]'s decoder does to each
+     * line, for a test that compares a stored line with the record read from it.
+     */
+    internal fun upgradeFor(schema: RawSchema): ((JsonObject) -> JsonObject)? = decodingOf(schema.major)?.second
+
+    /**
+     * Every major this build reads, each with its own record types and the upgrade of its records into
+     * the current model. A major's upgrade renames into the next major and then upgrades on from there.
+     */
+    private fun decodingOf(major: Int): Pair<Set<String>, (JsonObject) -> JsonObject>? = when (major) {
+        1 -> Schema1.TYPES to { record -> Schema2.upgrade(Schema1.upgrade(record)) }
+        2 -> Schema2.TYPES to Schema2::upgrade
+        3 -> RawCodec.knownTypes to { record -> record }
         else -> null
     }
 

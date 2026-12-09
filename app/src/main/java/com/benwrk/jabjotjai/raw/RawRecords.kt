@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "2.1"
+const val RAW_SCHEMA: String = "3.0"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -43,6 +43,26 @@ data class Sensor(
     val address: String? = null,
 )
 
+/**
+ * The build of the app that wrote a segment, as git told the build when the app was built (decisions
+ * `0079` and `0104`). Schema 3.0.
+ */
+@Serializable
+data class AppBuild(
+    /** The full hash of the commit the app was built from. */
+    val commit: String,
+    /** Whether the tree it was built from had changes not committed, files git does not track and does not ignore among them. */
+    @SerialName("uncommitted_changes") val uncommittedChanges: Boolean,
+) {
+    companion object {
+        /**
+         * The build as the app's `BuildConfig` gives it, whose [commit] is empty for a build made
+         * outside a git checkout, which has no commit to name and so no build to write.
+         */
+        fun of(commit: String, uncommittedChanges: Boolean): AppBuild? = if (commit.isEmpty()) null else AppBuild(commit, uncommittedChanges)
+    }
+}
+
 /** The first line of every raw file. */
 @Serializable
 @SerialName("header")
@@ -50,10 +70,19 @@ data class HeaderRecord(
     val schema: String,
     /** This segment's id: its start time and a random suffix, which names its file (decision `0022`). */
     val segment: String,
+    /** The app's version name and code; [build] says which build of it, as the version moves only before a release. */
     val app: String,
+    /** The build that wrote the segment; absent for one made outside a git checkout. Schema 3.0, absent before. */
+    val build: AppBuild? = null,
     val sdk: String,
     val device: Device,
     val start: Stamp,
+    /**
+     * The id of the time zone the device was in as the segment started, such as `Asia/Bangkok`, and no
+     * offset: every time in the file is UTC whatever it says, and a change of zone during the segment is
+     * not recorded (decisions `0069` and `0103`). Schema 3.0, absent before.
+     */
+    @SerialName("time_zone") val timeZone: String? = null,
     val sensor: Sensor,
     /** The date sensor timestamps count from, at midnight UTC (`docs/raw-format.md`, "Three clocks"). */
     @SerialName("sensor_epoch") val sensorEpoch: String,
@@ -121,7 +150,7 @@ object RawEvents {
 
     /**
      * A started stream has delivered nothing for [SILENCE_NS] while connected (decision `0028`).
-     * Not a gap: it may end with every sample arriving late. Schema 2.1.
+     * Not a dropout: it may end with every sample arriving late. Schema 2.1.
      */
     const val STREAM_SILENT = "stream_silent"
 
@@ -134,7 +163,7 @@ object RawEvents {
     const val BLE_POWER_OFF = "off"
 }
 
-/** The values of [EventRecord.stream] and [GapRecord.stream]. */
+/** The values of [EventRecord.stream] and [DropoutRecord.stream]. */
 object RawStreams {
     const val ECG = "ecg"
     const val ACC = "acc"
@@ -199,24 +228,25 @@ data class HrRecord(
 ) : RawRecord
 
 /**
- * A stretch in which a stream delivered nothing because something went wrong. It is written
- * when the stream resumes, so both ends are known. In [EndRecord.openGaps] the `to` fields are
- * absent because the stream never resumed.
+ * A dropout: a stretch in which a stream delivered nothing because something went wrong. It is
+ * written when the stream resumes, so both ends are known. In [EndRecord.openDropouts] the `to`
+ * fields are absent because the stream never resumed. Schemas 1.x and 2.x call it `gap`, and a
+ * reader renames it as it reads them (decision `0079`).
  */
 @Serializable
-@SerialName("gap")
-data class GapRecord(
+@SerialName("dropout")
+data class DropoutRecord(
     /** One of [RawStreams]. */
     val stream: String,
     /** Why the stream stopped: [RawEvents.DISCONNECTED] or [RawEvents.STREAM_ERROR]. */
     val reason: String,
-    /** Receive time of the last frame before the gap. */
+    /** Receive time of the last frame before the dropout. */
     @SerialName("from_mono_ns") val fromMonoNs: Long,
-    /** Receive time of the first frame after the gap. */
+    /** Receive time of the first frame after the dropout. */
     @SerialName("to_mono_ns") val toMonoNs: Long? = null,
-    /** Sensor time of the last sample before the gap. Absent for streams without sensor time. */
+    /** Sensor time of the last sample before the dropout. Absent for streams without sensor time. */
     @SerialName("from_t_ns") val fromTNs: Long? = null,
-    /** Sensor time of the first sample after the gap. */
+    /** Sensor time of the first sample after the dropout. */
     @SerialName("to_t_ns") val toTNs: Long? = null,
 ) : RawRecord
 
@@ -227,8 +257,8 @@ data class EndRecord(
     @SerialName("wall_ms") val wallMs: Long,
     @SerialName("mono_ns") val monoNs: Long,
     val reason: String,
-    /** Gaps still open when the file was closed. */
-    @SerialName("open_gaps") val openGaps: List<GapRecord> = emptyList(),
+    /** Dropouts still open when the file was closed; `open_gaps` in schemas 1.x and 2.x. */
+    @SerialName("open_dropouts") val openDropouts: List<DropoutRecord> = emptyList(),
 ) : RawRecord
 
 /**

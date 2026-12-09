@@ -2,8 +2,8 @@ package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
@@ -498,7 +498,7 @@ class RecordingPlayerTest {
     @Test
     fun theDropoutCountIsTheSameWhetherPlayedIntoASegmentOrJumpedTo() = runTest {
         fun gapEndingAt(second: Long): RawRecord =
-            GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
+            DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = (second - 1) * s, toMonoNs = second * s)
         write(header("a", startS = 100), receivedOfEveryStream(101L..120) + gapEndingAt(120) + gapEndingAt(140) + receivedOfEveryStream(141L..160))
         write(header("b", startS = 200, continues = "a"), receivedOfEveryStream(201L..210) + gapEndingAt(210) + receivedOfEveryStream(211L..260))
         val recording = finishedRecording()

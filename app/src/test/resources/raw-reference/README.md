@@ -1,7 +1,8 @@
 # Reference recordings
 
 Real recordings, kept so every later reader is tested against the files earlier versions actually
-wrote. Raw files are kept for good, so the app has to read every schema it has ever written
+wrote, and, until the test phone records in schema 3.0, one the app wrote on an emulator (see
+below). Raw files are kept for good, so the app has to read every schema it has ever written
 (`docs/raw-format.md`, `docs/rules/raw-format.md`).
 
 Each is the whole file as the app wrote it, with one change: the sensor's identifiers are replaced
@@ -23,18 +24,37 @@ starting with its header (decision `0035`).
 | `1.2/20261127T131351Z-3af1.jsonl`       | 1.2    | 0.3 * | A segment an update stopped: no `end` record, and an ending note with `PACKAGE_UPDATED`             |
 | `1.2/20261127T131715Z-5794.jsonl`       | 1.2    | 0.3 * | The segment that resumed it, its header `continues` naming `3af1`; stopped by an update in turn     |
 | `1.2/20261127T152036Z-31fd.jsonl`       | 1.2    | 0.3.0 | A segment force-stopped, note `USER_REQUESTED`; it continues a segment not kept here                |
+| `1.2/20261128T121407Z-ea1f.jsonl`       | 1.2    | 0.8 * | A part: Bluetooth off for 6 s, ECG and motion failing first, a `gap` per stream                     |
 | `2.0/20261128T140100Z-abc8.jsonl`       | 2.0    | 0.8 * | A segment an update stopped: no `end` record, and a 2.0 ending note, naming its `segment`           |
 | `2.0/20261128T151143Z-88c6.jsonl`       | 2.0    | 0.8 * | A part of a run: 40 s in which the sensor missed 5 beats, each an RR interval twice its neighbours  |
 | `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`       |
+| `3.0/20261209T012900Z-4171.jsonl`       | 3.0    | 0.13 *| On an emulator, the fake sensor: the header's `time_zone` and `build`; Bluetooth off for 3 s, a `dropout` per stream; off again at Stop, an open dropout per stream in `end` |
 
 * Written while that version was being built, before the version moved on, so their headers name
-the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8.
+the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8, `0.12.0 (12000)` for 0.13, whose
+header's `build` names the commit as well.
 
 The 2.1 recording's gaps were made by switching the phone's Bluetooth off and on over `adb`
 (`cmd bluetooth_manager disable` and `enable`), and tapping Stop while it was off. The first time, ECG and motion failed before the disconnection was
 reported, so their gaps give `stream_error` and heart rate's `disconnected`; the second time the
 disconnection came first, and every open gap gives `disconnected`.
 
+The 1.2 part of `20261128T121407Z-ea1f` is its header and lines 4,620 to 4,700 of 15,917, around the
+test phone's Bluetooth switched off for 6 s, kept as a 1.x file holding `gap` records, which schema 3.0
+reads as dropouts. As in it, ECG and motion failed before the disconnection was reported. The first
+line after its header is from 9 minutes after it, which a reader takes for a wait for the sensor, as
+with 2.0's part of a run.
+
 In 1.x the system id's event is `device_info`, not `sensor_info`.
+
+The 3.0 recording is not of a sensor: the test phone was recording a night when 3.0 was built. The
+app wrote it on an emulator (API 37, its zone `Asia/Bangkok`) in the instrumented test
+`RecordingWithFakeSensorTest.theHeaderNamesTheZoneAndTheBuildAndBluetoothOffIsWrittenAsDropouts`, run
+on its own from a tree with nothing not committed at commit `762c3d1`, which its header's `build`
+names; the file was copied off with `adb exec-out run-as` and checked by its SHA-256. Its frames are
+the fake sensor's replay of `1.2/20261127T131715Z-5794.jsonl`, Bluetooth switched off and on as the
+fake reports it to the app rather than by the emulator's radio, and its sensor is the fake's, id
+`0FA4E001` and address `02:00:00:00:00:01`, which name no real sensor, so nothing in it is replaced. It
+shows the format as the app writes it, not what a sensor sends.
 
 Add a recording here for every new schema version, from the first app version that writes it.

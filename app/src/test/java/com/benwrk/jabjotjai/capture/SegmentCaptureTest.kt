@@ -2,10 +2,10 @@ package com.benwrk.jabjotjai.capture
 
 import com.benwrk.jabjotjai.raw.AccRecord
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
@@ -127,7 +127,7 @@ class SegmentCaptureTest {
     }
 
     @Test
-    fun aDisconnectBecomesAGapWrittenWithBothEndsBeforeTheNextFrame() {
+    fun aDisconnectBecomesADropoutWrittenWithBothEndsBeforeTheNextFrame() {
         segment.start(header)
         segment.frame(ecg(1_000, 10, 20))
         segment.disconnected(disconnect(2_000))
@@ -139,7 +139,7 @@ class SegmentCaptureTest {
                 header,
                 ecg(1_000, 10, 20),
                 disconnect(2_000),
-                GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 9_000, fromTNs = 20, toTNs = 900),
+                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 9_000, fromTNs = 20, toTNs = 900),
                 ecg(9_000, 900, 910),
                 EndRecord(10, 10_000, "user_stop", emptyList()),
             ),
@@ -148,7 +148,7 @@ class SegmentCaptureTest {
     }
 
     @Test
-    fun everyStreamThatWasDeliveringGetsItsOwnGap() {
+    fun everyStreamThatWasDeliveringGetsItsOwnDropout() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.frame(acc(1_100, 11))
@@ -159,25 +159,25 @@ class SegmentCaptureTest {
         segment.frame(ecg(8_200, 812))
         segment.end(Stamp(10, 10_000), "user_stop")
 
-        val gaps = written().filterIsInstance<GapRecord>()
+        val dropouts = written().filterIsInstance<DropoutRecord>()
         assertEquals(
             listOf(
-                // Heart rate has no sensor time, so its gap has none either.
-                GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_200, toMonoNs = 8_000),
-                GapRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1_100, toMonoNs = 8_100, fromTNs = 11, toTNs = 811),
-                GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 8_200, fromTNs = 10, toTNs = 812),
+                // Heart rate has no sensor time, so its dropout has none either.
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_200, toMonoNs = 8_000),
+                DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 1_100, toMonoNs = 8_100, fromTNs = 11, toTNs = 811),
+                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, toMonoNs = 8_200, fromTNs = 10, toTNs = 812),
             ),
-            gaps,
+            dropouts,
         )
     }
 
     @Test
-    fun aGapWhoseRecordCannotBeWrittenIsStillListedOpenAtTheEnd() {
-        var failGap = true
+    fun aDropoutWhoseRecordCannotBeWrittenIsStillListedOpenAtTheEnd() {
+        var failDropout = true
         val failing = SegmentCapture(
             RawWriter.createWithSync(file, monoNs = { 0L }, syncIntervalNs = 0, writeBytes = { out, bytes ->
-                if (failGap && bytes.decodeToString().contains("\"type\":\"gap\"")) {
-                    failGap = false
+                if (failDropout && bytes.decodeToString().contains("\"type\":\"dropout\"")) {
+                    failDropout = false
                     throw IOException("no space left")
                 }
                 out.write(bytes)
@@ -190,15 +190,15 @@ class SegmentCaptureTest {
         failing.end(Stamp(10, 10_000), "write_failed")
 
         val records = written()
-        assertTrue(records.none { it is GapRecord })
+        assertTrue(records.none { it is DropoutRecord })
         assertEquals(
-            listOf(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)),
-            (records.last() as EndRecord).openGaps,
+            listOf(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)),
+            (records.last() as EndRecord).openDropouts,
         )
     }
 
     @Test
-    fun aStreamErrorDuringAnOpenGapDoesNotOpenASecondOneOrChangeTheReason() {
+    fun aStreamErrorDuringAnOpenDropoutDoesNotOpenASecondOneOrChangeTheReason() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.disconnected(disconnect(2_000))
@@ -206,13 +206,13 @@ class SegmentCaptureTest {
         segment.frame(ecg(9_000, 900))
         segment.end(Stamp(10, 10_000), "user_stop")
 
-        val gaps = written().filterIsInstance<GapRecord>()
-        assertEquals(1, gaps.size)
-        assertEquals(RawEvents.DISCONNECTED, gaps.single().reason)
+        val dropouts = written().filterIsInstance<DropoutRecord>()
+        assertEquals(1, dropouts.size)
+        assertEquals(RawEvents.DISCONNECTED, dropouts.single().reason)
     }
 
     @Test
-    fun aStreamErrorWhileConnectedOpensAGapForThatStreamOnly() {
+    fun aStreamErrorWhileConnectedOpensADropoutForThatStreamOnly() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.frame(acc(1_100, 11))
@@ -222,13 +222,13 @@ class SegmentCaptureTest {
         segment.end(Stamp(10, 10_000), "user_stop")
 
         assertEquals(
-            listOf(GapRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, fromMonoNs = 1_100, toMonoNs = 5_000, fromTNs = 11, toTNs = 500)),
-            written().filterIsInstance<GapRecord>(),
+            listOf(DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, fromMonoNs = 1_100, toMonoNs = 5_000, fromTNs = 11, toTNs = 500)),
+            written().filterIsInstance<DropoutRecord>(),
         )
     }
 
     @Test
-    fun aStreamThatNeverDeliveredGetsNoGap() {
+    fun aStreamThatNeverDeliveredGetsNoDropout() {
         segment.start(header)
         segment.frame(ecg(1_000, 10))
         segment.disconnected(disconnect(2_000))
@@ -236,9 +236,9 @@ class SegmentCaptureTest {
         segment.end(Stamp(10, 10_000), "user_stop")
 
         val end = written().last() as EndRecord
-        assertTrue(written().none { it is GapRecord && it.stream == RawStreams.ACC })
-        // ECG never resumed, so its gap is still open at the end, with no "to" side.
-        assertEquals(listOf(GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)), end.openGaps)
+        assertTrue(written().none { it is DropoutRecord && it.stream == RawStreams.ACC })
+        // ECG never resumed, so its dropout is still open at the end, with no "to" side.
+        assertEquals(listOf(DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10)), end.openDropouts)
     }
 
     @Test
@@ -339,7 +339,7 @@ class SegmentCaptureTest {
     }
 
     @Test
-    fun aDisconnectionLeavesItsGapToSayWhatHappenedUntilTheStreamStartsAgain() {
+    fun aDisconnectionLeavesItsDropoutToSayWhatHappenedUntilTheStreamStartsAgain() {
         segment.start(header)
         segment.event(started(0, RawStreams.HR))
         segment.frame(hr(1 * second))
@@ -357,7 +357,7 @@ class SegmentCaptureTest {
                 disconnect(2 * second),
                 started(31 * second, RawStreams.HR),
                 silentSince(41 * second, RawStreams.HR, sinceMonoNs = 31 * second),
-                EndRecord(42_000, 42 * second, "user_stop", listOf(GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1 * second))),
+                EndRecord(42_000, 42 * second, "user_stop", listOf(DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1 * second))),
             ),
             written(),
         )

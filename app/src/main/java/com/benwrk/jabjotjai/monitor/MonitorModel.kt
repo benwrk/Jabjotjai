@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -269,7 +269,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
                     else -> Unit
                 }
 
-                is GapRecord -> {
+                is DropoutRecord -> {
                     when (record.stream) {
                         RawStreams.HR -> {
                             beats.restart()
@@ -309,7 +309,7 @@ class MonitorModel(private val keepNs: Long = DEFAULT_KEEP_NS) {
     private fun acceptTrends(record: RawRecord, shiftNs: Long) {
         when (record) {
             is HrRecord -> appendTrends(record, shiftNs)
-            is GapRecord -> if (record.stream == RawStreams.HR) breakTrends(record.fromMonoNs + shiftNs)
+            is DropoutRecord -> if (record.stream == RawStreams.HR) breakTrends(record.fromMonoNs + shiftNs)
             is EventRecord -> if (record.event == RawEvents.DISCONNECTED) breakTrends(record.monoNs + shiftNs)
             else -> Unit
         }
@@ -479,8 +479,9 @@ internal class SampleSeries(initialCapacity: Int = 1024) {
 }
 
 /**
- * The recorded gaps of one waveform stream that reach into the samples kept. A gap is written when
- * its stream resumes, just before the first frame after it, so one still under way is not here.
+ * The recorded gaps of one waveform stream that reach into the samples kept, each from a `dropout`
+ * record. One is written when its stream resumes, just before the first frame after it, so one still
+ * under way is not here.
  */
 internal class SensorGaps {
     private val gaps = ArrayList<SensorGap>()
@@ -490,7 +491,7 @@ internal class SensorGaps {
      * (`docs/raw-format.md`, "Three clocks"), gives a gap that ends before it starts, on two different
      * runs of its clock, which places nothing, so it is not kept.
      */
-    fun add(record: GapRecord) {
+    fun add(record: DropoutRecord) {
         val from = record.fromTNs ?: return
         val to = record.toTNs ?: return
         if (to > from) gaps += SensorGap(from, to)

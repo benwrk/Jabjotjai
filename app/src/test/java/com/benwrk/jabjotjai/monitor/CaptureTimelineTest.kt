@@ -1,6 +1,6 @@
 package com.benwrk.jabjotjai.monitor
 
-import com.benwrk.jabjotjai.raw.GapRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.recordings.DropoutState
@@ -56,7 +56,7 @@ class CaptureTimelineTest {
     }
 
     /**
-     * A line written after a mark stamped later than itself, as a gap of one stream can follow a
+     * A line written after a mark stamped later than itself, as a dropout of one stream can follow a
      * frame of another: its state is noted at the mark, so the state just before the mark, which a
      * reader starting there begins from, does not already hold what that reader is about to read.
      */
@@ -74,8 +74,8 @@ class CaptureTimelineTest {
     }
 
     @Test
-    fun aGapIsPlacedAtItsEndOnceClosedAndAtItsStartWhileOpen() {
-        val open = GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 3 * s)
+    fun aDropoutIsPlacedAtItsEndOnceClosedAndAtItsStartWhileOpen() {
+        val open = DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 3 * s)
         assertEquals(3 * s, open.timeMonoNs())
         assertEquals(7 * s, open.copy(toMonoNs = 7 * s).timeMonoNs())
     }

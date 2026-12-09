@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
@@ -118,16 +118,17 @@ data class DropoutState(
  * or a stream failed, while the app went on capturing. The one place they are worked out, for the
  * count the monitor, the notification and Main's card show, and for what a finished recording lost.
  *
- * It follows the gaps [com.benwrk.jabjotjai.capture.SegmentCapture] writes, from the events that open
- * them: a `disconnected` event puts out every stream that has delivered a frame in the segment, a
- * `stream_error` its own stream if that has, and the stream's `gap` record, written just before its
- * next frame, or that frame, brings it back. A dropout begins as the first stream goes out and ends as
- * the last comes back, so one disconnection is one dropout however many streams it took and in
- * whichever order the SDK reported them: in `raw-reference/2.1/20261130T160236Z-f075.jsonl` ECG and
- * motion failed 23 ms before the disconnection the first time and after it the second. A dropout is
- * counted as it begins, so the count moves at the disconnection rather than once the streams resume,
- * and one still going on is in it. A `gap` record for a stream not seen to go out, as where the event
- * that opened it cannot be read, is a dropout all the same, counted when that record is read.
+ * It follows the `dropout` records [com.benwrk.jabjotjai.capture.SegmentCapture] writes, one per
+ * stream, from the events that open them: a `disconnected` event puts out every stream that has
+ * delivered a frame in the segment, a `stream_error` its own stream if that has, and the stream's
+ * `dropout` record, written just before its next frame, or that frame, brings it back. A dropout
+ * begins as the first stream goes out and ends as the last comes back, so one disconnection is one
+ * dropout however many streams it took and in whichever order the SDK reported them: in
+ * `raw-reference/2.1/20261130T160236Z-f075.jsonl` ECG and motion failed 23 ms before the
+ * disconnection the first time and after it the second. A dropout is counted as it begins, so the
+ * count moves at the disconnection rather than once the streams resume, and one still going on is in
+ * it. A `dropout` record for a stream not seen to go out, as where the event that opened it cannot be
+ * read, is a dropout all the same, counted when that record is read.
  *
  * A stream that has not delivered in the segment is waited for from the segment's start, its header,
  * and once that wait has lasted [MISSING_AFTER_NS] the stream is out from the start (decision
@@ -138,10 +139,10 @@ data class DropoutState(
  * The time a dropout lost runs from the last frame before it of the first stream to go out, or the
  * segment's start for a stream waited for, to the first frame after it of the last to come back, so
  * streams out together are counted once, and one still going on runs to whatever time [lostNs] is
- * asked for. A stream that falls silent while connected is not a gap (decision `0028`) until it is
- * taken for missing and the sensor is connected again for it (decisions `0057` and `0080`), whose
- * `stream_error` opens a gap from its last frame, so that silence is part of the dropout it begins. A
- * silence that ends by itself is not counted here.
+ * asked for. A stream that falls silent while connected is not a dropout (decision `0028`) until it
+ * is taken for missing and the sensor is connected again for it (decisions `0057` and `0080`), whose
+ * `stream_error` opens a dropout from its last frame, so that silence is part of the dropout it
+ * begins. A silence that ends by itself is not counted here.
  *
  * Not thread-safe: one reader feeds it.
  *
@@ -160,7 +161,7 @@ class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = {
     /**
      * When the dropout going on began, on the device's monotonic clock: the last frame before it of
      * the first stream to go out. Null while none is going on, and for one going on where reading
-     * started, until a stream's `gap` record says when.
+     * started, until a stream's `dropout` record says when.
      */
     var outSinceNs: Long? = null
         private set
@@ -215,7 +216,7 @@ class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = {
                 else -> false
             }
 
-            is GapRecord -> {
+            is DropoutRecord -> {
                 val toNs = record.toMonoNs ?: record.fromMonoNs
                 comeBack(record.stream, record.fromMonoNs, toNs) || unannounced(record.fromMonoNs, toNs)
             }
@@ -274,9 +275,9 @@ class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = {
     }
 
     /**
-     * A gap record for a stream this did not see go out, as where the event that opened it could not
-     * be read: a gap is a dropout's own record, so it is part of the dropout going on, or else one of
-     * its own, begun and ended. Returns whether [state] changed.
+     * A `dropout` record for a stream this did not see go out, as where the event that opened it could
+     * not be read: such a record is part of the dropout going on, or else one of its own, begun and
+     * ended. Returns whether [state] changed.
      */
     private fun unannounced(fromNs: Long, toNs: Long): Boolean {
         val since = outSinceNs
@@ -294,7 +295,7 @@ class DropoutTracker(private val onEnded: (fromNs: Long, toNs: Long) -> Unit = {
     private fun comeBack(stream: String, fromNs: Long?, toNs: Long): Boolean {
         if (stream !in state.out) return false
         state = state.copy(out = state.out - stream)
-        // A gap record's own start is the stream's last frame before it, as the writer saw it.
+        // A `dropout` record's own start is the stream's last frame before it, as the writer saw it.
         fromNs?.let { outSinceNs = minOf(outSinceNs ?: it, it) }
         val backNs = maxOf(backByNs ?: toNs, toNs)
         backByNs = backNs
@@ -334,9 +335,9 @@ fun dropoutsIn(file: File): Dropouts {
     return Dropouts(tracker.state.countAt(endNs), tracker.lostNs(endNs))
 }
 
-/** The latest time this record holds on the device's monotonic clock: a gap's end, a header's start, or when it was received. */
+/** The latest time this record holds on the device's monotonic clock: a dropout's end, a header's start, or when it was received. */
 private fun RawRecord.latestNs(): Long? = when (this) {
-    is GapRecord -> toMonoNs ?: fromMonoNs
+    is DropoutRecord -> toMonoNs ?: fromMonoNs
     is HeaderRecord -> start.monoNs
     else -> receivedAt()?.monoNs
 }

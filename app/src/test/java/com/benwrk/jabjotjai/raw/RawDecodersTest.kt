@@ -34,13 +34,15 @@ class RawDecodersTest {
         assertNotNull(RawDecoders.forSchema(RawSchema(1, 7)))
         assertNull(RawDecoders.forSchema(RawSchema(0, 9)))
         assertNotNull(RawDecoders.forSchema(RawSchema(2, 0)))
-        assertNull(RawDecoders.forSchema(RawSchema(3, 0)))
+        assertNotNull(RawDecoders.forSchema(RawSchema(3, 0)))
+        assertNotNull(RawDecoders.forSchema(RawSchema(3, 4)))
+        assertNull(RawDecoders.forSchema(RawSchema(4, 0)))
     }
 
     @Test
     fun readsTheSchemaWithoutDecodingTheRestOfTheHeader() {
         // A header from a future major may have changed every other field; its schema is still readable.
-        assertEquals(RawSchema(3, 1), RawDecoders.schemaOf("""{"type":"header","schema":"3.1","renamed":true}"""))
+        assertEquals(RawSchema(4, 1), RawDecoders.schemaOf("""{"type":"header","schema":"4.1","renamed":true}"""))
     }
 
     @Test
@@ -59,7 +61,7 @@ class RawDecodersTest {
     @Test
     fun forHeaderLineRefusesWhatItCannotRead() {
         assertThrows(UnreadableRawFileException::class.java) {
-            RawDecoders.forHeaderLine("""{"type":"header","schema":"3.0"}""", "test file")
+            RawDecoders.forHeaderLine("""{"type":"header","schema":"4.0"}""", "test file")
         }
         assertThrows(UnreadableRawFileException::class.java) {
             RawDecoders.forHeaderLine(RawCodec.encode(Samples.ecg), "test file")

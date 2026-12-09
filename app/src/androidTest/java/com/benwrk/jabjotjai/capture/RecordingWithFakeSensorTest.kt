@@ -17,18 +17,20 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.BuildConfig
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.AppBuild
 import com.benwrk.jabjotjai.raw.Device
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EndingNote
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.ProcessExit
@@ -58,6 +60,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.ZoneId
 
 /**
  * A recording fed by the fake sensor, checked by reading back the raw file the app wrote: what is
@@ -142,7 +145,7 @@ class RecordingWithFakeSensorTest {
         assertEquals(mapOf("rate_hz" to 200, "bits" to 16, "range_g" to 8), selected[RawStreams.ACC])
 
         assertTrue("at least three ECG frames", ecg.size >= 3)
-        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+        assertTrue("no dropout while the sensor stayed connected", written.none { it is DropoutRecord })
         assertEquals(CaptureService.STOP_BY_USER, (written.last() as EndRecord).reason)
     }
 
@@ -183,7 +186,7 @@ class RecordingWithFakeSensorTest {
     }
 
     @Test
-    fun aDropoutIsWrittenAsAGapInEachStreamSpanningTheTimeLost() {
+    fun aDropoutIsWrittenAsADropoutRecordInEachStreamSpanningTheTimeLost() {
         val file = startRecording()
         await("frames before the dropout") {
             records(file).takeIf { written ->
@@ -193,56 +196,100 @@ class RecordingWithFakeSensorTest {
         sensor.dropOut()
         Thread.sleep(DROPOUT_MS)
         sensor.comeBack()
-        await("a gap in every stream") {
-            records(file).filterIsInstance<GapRecord>().map { it.stream }.toSet().takeIf { it == STREAMS }
+        await("a dropout record in every stream") {
+            records(file).filterIsInstance<DropoutRecord>().map { it.stream }.toSet().takeIf { it == STREAMS }
         }
         stopAndWait(file)
 
         val written = records(file)
-        val gaps = written.filterIsInstance<GapRecord>()
-        assertEquals(STREAMS, gaps.map { it.stream }.toSet())
-        assertEquals("one gap per stream", STREAMS.size, gaps.size)
-        assertTrue(gaps.all { it.reason == RawEvents.DISCONNECTED })
+        val dropouts = written.filterIsInstance<DropoutRecord>()
+        assertEquals(STREAMS, dropouts.map { it.stream }.toSet())
+        assertEquals("one dropout record per stream", STREAMS.size, dropouts.size)
+        assertTrue(dropouts.all { it.reason == RawEvents.DISCONNECTED })
         assertTrue(written.any { it is EventRecord && it.event == RawEvents.DISCONNECTED && it.reason == "CONNECTION_LOST" })
 
-        // The ECG gap runs from the last sample written before it to the first written after it.
-        val ecgGap = gaps.single { it.stream == RawStreams.ECG }
-        val at = written.indexOf(ecgGap)
+        // The ECG dropout runs from the last sample written before it to the first written after it.
+        val ecgDropout = dropouts.single { it.stream == RawStreams.ECG }
+        val at = written.indexOf(ecgDropout)
         val lastBefore = written.subList(0, at).filterIsInstance<EcgRecord>().last().tNs.last()
         val frameAfter = written.subList(at, written.size).filterIsInstance<EcgRecord>().first()
-        assertEquals(lastBefore, ecgGap.fromTNs)
-        assertEquals(frameAfter.tNs.first(), ecgGap.toTNs)
+        assertEquals(lastBefore, ecgDropout.fromTNs)
+        assertEquals(frameAfter.tNs.first(), ecgDropout.toTNs)
 
-        // The sensor's clock ran on while it was away, so the gap spans the time lost, less at most
+        // The sensor's clock ran on while it was away, so the dropout spans the time lost, less at most
         // the first frame back, whose samples were measured before it arrived. A clock that had
-        // stopped would leave a gap of about one sample.
-        val gapNs = ecgGap.toTNs!! - ecgGap.fromTNs!!
+        // stopped would leave a dropout of about one sample.
+        val dropoutNs = ecgDropout.toTNs!! - ecgDropout.fromTNs!!
         val frameAfterSpanNs = frameAfter.tNs.last() - frameAfter.tNs.first()
         assertTrue(
-            "the ECG gap spans ${gapNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
-            gapNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
+            "the ECG dropout spans ${dropoutNs / 1_000_000} ms; the sensor was away $DROPOUT_MS ms and the first frame back spans ${frameAfterSpanNs / 1_000_000} ms",
+            dropoutNs >= DROPOUT_MS * 1_000_000 - frameAfterSpanNs,
         )
     }
 
     /**
-     * A stream that fails while the sensor stays connected is not started again on that connection: the
-     * sensor is disconnected and connected again, and every stream starts again after a gap, the failed
-     * one's for its failure and the others' for the disconnection (decision `0080`). One that fails just
-     * before the sensor disconnects, as ECG and the accelerometer did in a real dropout (see
-     * `FakeSensor.fail`), has one gap for the two.
+     * A segment's header names the device's time zone and the build that wrote it, and the device's
+     * Bluetooth switched off writes a `dropout` record for each stream once it is back on, and lists
+     * each stream still out in the `end` when it is off at Stop (decisions `0079` and `0103`), by the
+     * names of schema 3.0. The reference recording of schema 3.0 was left by this test
+     * (`raw-reference/README.md`).
      */
     @Test
-    fun aStreamThatFailsHasTheSensorConnectedAgainAndOneGapWhetherOrNotADisconnectionFollows() {
+    fun theHeaderNamesTheZoneAndTheBuildAndBluetoothOffIsWrittenAsDropouts() {
         val file = startRecording()
         await("frames of every stream") {
             records(file).takeIf { written -> written.any { it is EcgRecord } && written.any { it is AccRecord } && written.any { it is HrRecord } }
         }
-        fun gaps() = records(file).filterIsInstance<GapRecord>().map { it.stream to it.reason }
+        sensor.bluetoothOff()
+        Thread.sleep(DROPOUT_MS)
+        sensor.bluetoothOn()
+        await("a dropout record in every stream") {
+            records(file).filterIsInstance<DropoutRecord>().map { it.stream }.toSet().takeIf { it == STREAMS }
+        }
+        Thread.sleep(DROPOUT_MS)
+        fun disconnections() = records(file).count { it is EventRecord && it.event == RawEvents.DISCONNECTED }
+        val disconnectionsBefore = disconnections()
+        sensor.bluetoothOff()
+        await("the second disconnection written") { disconnections().takeIf { it > disconnectionsBefore } }
+        stopAndWait(file)
+
+        val written = records(file)
+        val header = written.first() as HeaderRecord
+        assertEquals(RAW_SCHEMA, header.schema)
+        assertEquals(ZoneId.systemDefault().id, header.timeZone)
+        assertEquals(AppBuild.of(BuildConfig.COMMIT, BuildConfig.UNCOMMITTED_CHANGES), header.build)
+        val dropouts = written.filterIsInstance<DropoutRecord>()
+        assertEquals("one dropout record per stream", STREAMS, dropouts.map { it.stream }.toSet())
+        assertEquals(STREAMS.size, dropouts.size)
+        val end = written.last() as EndRecord
+        assertEquals(STREAMS, end.openDropouts.map { it.stream }.toSet())
+        assertTrue("${end.openDropouts}", end.openDropouts.all { it.reason == RawEvents.DISCONNECTED && it.toMonoNs == null })
+        // As the file holds them, by the names of schema 3.0.
+        val lines = file.readLines()
+        assertTrue(lines.first(), lines.first().contains(""""time_zone":"${ZoneId.systemDefault().id}""""))
+        assertEquals(STREAMS.size, lines.count { it.startsWith("""{"type":"dropout",""") })
+        assertTrue(lines.last(), lines.last().contains(""""open_dropouts":[{"""))
+    }
+
+    /**
+     * A stream that fails while the sensor stays connected is not started again on that connection: the
+     * sensor is disconnected and connected again, and every stream starts again after a `dropout`
+     * record, the failed one's for its failure and the others' for the disconnection (decision `0080`).
+     * One that fails just before the sensor disconnects, as ECG and the accelerometer did in a real
+     * dropout (see `FakeSensor.fail`), has one `dropout` record for the two.
+     */
+    @Test
+    fun aStreamThatFailsHasTheSensorConnectedAgainAndOneDropoutRecordWhetherOrNotADisconnectionFollows() {
+        val file = startRecording()
+        await("frames of every stream") {
+            records(file).takeIf { written -> written.any { it is EcgRecord } && written.any { it is AccRecord } && written.any { it is HrRecord } }
+        }
+        fun dropouts() = records(file).filterIsInstance<DropoutRecord>().map { it.stream to it.reason }
         sensor.fail(RawStreams.ECG)
-        await("every stream to start again on the next connection") { gaps().takeIf { first -> first.map { it.first }.toSet() == STREAMS } }
+        await("every stream to start again on the next connection") { dropouts().takeIf { first -> first.map { it.first }.toSet() == STREAMS } }
         assertEquals(
             setOf(RawStreams.ECG to RawEvents.STREAM_ERROR, RawStreams.ACC to RawEvents.DISCONNECTED, RawStreams.HR to RawEvents.DISCONNECTED),
-            gaps().toSet(),
+            dropouts().toSet(),
         )
         val events = records(file).filterIsInstance<EventRecord>()
         val disconnection = events.indexOfFirst { it.event == RawEvents.DISCONNECTED }
@@ -255,7 +302,7 @@ class RecordingWithFakeSensorTest {
             1,
             events.subList(0, disconnection).count { it.event == RawEvents.STREAM_STARTED && it.stream == RawStreams.ECG },
         )
-        val firstGaps = gaps().size
+        val firstDropouts = dropouts().size
 
         // Held as well, so that the two cannot deliver again between failing and the dropout: in the
         // real one the disconnection came 23 ms after the failures, too soon for either to start again.
@@ -270,13 +317,13 @@ class RecordingWithFakeSensorTest {
         Thread.sleep(DROPOUT_MS)
         for (stream in listOf(RawStreams.ECG, RawStreams.ACC)) sensor.release(stream)
         sensor.comeBack()
-        await("a gap in every stream") { gaps().drop(firstGaps).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
+        await("a dropout record in every stream") { dropouts().drop(firstDropouts).takeIf { later -> later.map { it.first }.toSet() == STREAMS } }
         stopAndWait(file)
         assertEquals(
             setOf(RawStreams.ECG to RawEvents.STREAM_ERROR, RawStreams.ACC to RawEvents.STREAM_ERROR, RawStreams.HR to RawEvents.DISCONNECTED),
-            gaps().drop(firstGaps).toSet(),
+            dropouts().drop(firstDropouts).toSet(),
         )
-        assertEquals("one gap per stream", STREAMS.size, gaps().drop(firstGaps).size)
+        assertEquals("one dropout record per stream", STREAMS.size, dropouts().drop(firstDropouts).size)
     }
 
     /**
@@ -294,7 +341,7 @@ class RecordingWithFakeSensorTest {
             records(file).filterIsInstance<EventRecord>().firstOrNull { it.event == RawEvents.DISCONNECTED }
         }
         sensor.release(RawStreams.ACC)
-        await("motion back after the gap") { records(file).filterIsInstance<GapRecord>().firstOrNull { it.stream == RawStreams.ACC } }
+        await("motion back after the dropout") { records(file).filterIsInstance<DropoutRecord>().firstOrNull { it.stream == RawStreams.ACC } }
         stopAndWait(file)
 
         val written = records(file)
@@ -306,12 +353,12 @@ class RecordingWithFakeSensorTest {
         val missing = written.filterIsInstance<EventRecord>().single { it.event == RawEvents.STREAM_ERROR }
         val missingAfterNs = missing.monoNs - checkNotNull(silent.sinceMonoNs)
         assertTrue("taken for missing after ${missingAfterNs / 1_000_000} ms of silence", missingAfterNs in MISSING_NS..MISSING_NS + CHECK_SLACK_NS)
-        assertEquals(RawEvents.STREAM_ERROR, written.filterIsInstance<GapRecord>().single { it.stream == RawStreams.ACC }.reason)
+        assertEquals(RawEvents.STREAM_ERROR, written.filterIsInstance<DropoutRecord>().single { it.stream == RawStreams.ACC }.reason)
     }
 
     /**
      * A stream that stops delivering while the sensor stays connected is written as silent once
-     * 10 s run out, and as heard again just before its next frame; it is not a gap (decision `0028`).
+     * 10 s run out, and as heard again just before its next frame; it is not a dropout (decision `0028`).
      */
     @Test
     fun aStreamThatFallsSilentWhileConnectedIsWrittenSilentThenHeardAgain() {
@@ -341,7 +388,7 @@ class RecordingWithFakeSensorTest {
         assertEquals((next as HrRecord).monoNs, heard.monoNs)
         assertEquals(RawStreams.HR, heard.stream)
 
-        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+        assertTrue("no dropout while the sensor stayed connected", written.none { it is DropoutRecord })
     }
 
     /**
@@ -662,7 +709,7 @@ class RecordingWithFakeSensorTest {
 
         val written = records(file)
         assertEquals(listOf(CaptureService.STOP_BY_USER), written.filterIsInstance<EndRecord>().map { it.reason })
-        assertTrue("no gap while the sensor stayed connected", written.none { it is GapRecord })
+        assertTrue("no dropout while the sensor stayed connected", written.none { it is DropoutRecord })
     }
 
     /**

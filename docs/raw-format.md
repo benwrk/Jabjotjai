@@ -70,10 +70,11 @@ version's meaning.
   segment registers for the SDK's callbacks, and the SDK answers with the current state: the
   second line of every reference recording kept from its start is `ble_power` `on`, 3 to 39 ms
   after the header (read 2026-12-05). Each later `ble_power` is a switch.
-- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `gap` is
-  opened only for a stream that has delivered a frame in that segment, so the wait while a segment
-  connects to the sensor has no `gap` record and no entry in `open_gaps`, and neither has the whole
-  of a segment whose sensor never sent anything: the file holds only the connection's events there.
+- **Nothing marks the time from a segment's header to its first frame as not recorded.** A `dropout`
+  (`gap` before schema 3.0) is opened only for a stream that has delivered a frame in that segment,
+  so the wait while a segment connects to the sensor has no `dropout` record and no entry in
+  `open_dropouts` (`open_gaps` before 3.0), and neither has the whole of a segment whose sensor never
+  sent anything: the file holds only the connection's events there.
   In the reference recordings kept from their start, the first frame, a heart rate each time, came
   4.7 to 6.8 s after the header (read 2026-12-05). The app counts a stream's wait from the header to
   its first frame, or to the segment's end, as a dropout of that stream once it has lasted a minute,
@@ -299,3 +300,60 @@ Neither is a gap: a silence can end with every sample arriving late. A disconnec
 stream is watched again from its next `stream_started`. From app 0.13 a stream can deliver again
 after its `stream_error` on the same connection, as one written as failing for its silence while
 another delivered can (decision `0080`); it is then watched again from that frame.
+
+## Schema 3.0
+
+First written by app 0.13.0. Everything in 2.1, with two fields added to the `header`, and the `gap`
+record renamed `dropout` and the `end` record's `open_gaps` renamed `open_dropouts` (decision `0079`).
+
+### `header`
+
+Two fields are added: `build` after `app`, and `time_zone` after `start`.
+
+| Field       | Type   | Meaning                                                                                                    |
+| ----------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `build`     | object | The build of the app that wrote the segment, as git described the tree it was built from (decision `0104`): `commit`, the full hash of the commit, and `uncommitted_changes`, `true` when the tree had changes not committed, files git does not track and does not ignore among them, and `false` otherwise. Absent for a build made outside a git checkout |
+| `time_zone` | string | The id of the time zone the device was in when the segment started, such as `"Asia/Bangkok"`, as `java.time.ZoneId.systemDefault()` gave it: the id only, with no offset (decisions `0069` and `0103`) |
+
+`app` goes on naming the version, which moves only just before a release, so a segment written by a
+build made between two releases names the earlier one there; `build` says which build it was.
+
+Every time in the file stays UTC. With a time zone database, `time_zone` gives the offset from UTC at
+any instant of the segment, across a switch to or from summer time too, as the reader's database has
+it. A change of the device's zone during the segment is not recorded: the zone at its start stands for
+all of it (decision `0103`).
+
+A 3.0 header reads:
+
+```
+{"type":"header","schema":"3.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)","build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":false},"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},"time_zone":"Asia/Bangkok","sensor":{"id":"A1B2C3D4","name":"Polar H10 A1B2C3D4","address":"00:11:22:33:44:55"},"sensor_epoch":"2000-01-01"}
+```
+
+A 1.x or 2.x header has neither field; in one, a field of either name is one that schema did not have,
+and is skipped like any other unknown field.
+
+### `dropout`, and the `end` record's `open_dropouts`
+
+Renamed so that the format calls a stream lost while capturing what the screens call it, a dropout,
+and keeps "gap" for any time not recorded, a dropout or an interruption (decisions `0022` and `0079`).
+Their fields keep their names, meanings and units.
+
+| Schemas 1.x and 2.x | Schema 3.0              | Meaning                                                                                      |
+| ------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `gap` record        | `dropout` record        | A stretch in which a stream delivered nothing because the connection dropped or the stream failed, written when the stream resumes, with the fields of schema 1.0's `gap` |
+| `end.open_gaps`     | `end.open_dropouts`     | The dropouts of streams that had not resumed when the file was closed, each without its `to_` fields |
+
+A 3.0 file reads, for one stream's dropout and an `end` with one still open:
+
+```
+{"type":"dropout","stream":"ecg","reason":"disconnected","from_mono_ns":100,"to_mono_ns":900,"from_t_ns":849043934117459201,"to_t_ns":849043934917459201}
+{"type":"end","wall_ms":3,"mono_ns":4,"reason":"user_stop","open_dropouts":[{"stream":"hr","reason":"disconnected","from_mono_ns":100}]}
+```
+
+A 1.x or 2.x file keeps its schema: it is never rewritten, and a 3.0 reader renames its `gap` records
+and its `end`'s `open_gaps` as it reads it (decision `0006`), as a 2.0 reader renames 1.x's fields. A
+record type or a field is known by the names of the file's own schema: a `dropout` line in a 2.x
+file, or an `open_dropouts` in its `end`, is one that schema did not have and is skipped like any
+other unknown type or field, and so is a `gap` line, or an `open_gaps`, in a 3.0 file.
+
+The ending note is as in 2.0; a 3.0 app writes it with `schema` `"3.0"`.

@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.recordings
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawLine
@@ -15,7 +15,7 @@ import java.io.IOException
 /**
  * Whether nothing was recorded in [recording]: none of its segments holds an ECG, accelerometer or
  * heart-rate frame (`docs/spec.md` 0.8 item 8). Only a segment whose file is read to its end with
- * nothing but its header, events, gaps and its end counts as empty; a line that cannot be read, or
+ * nothing but its header, events, dropouts and its end counts as empty; a line that cannot be read, or
  * of a type this build does not know, counts as something recorded, so a recording is never taken
  * for empty because a line could not be read. Each file is read only as far as its first frame,
  * which comes early in any segment that has one.
@@ -47,7 +47,7 @@ private fun holdsNoFrame(file: File): Boolean = RawReader(file).lines().use { li
     lines.asSequence().none { line ->
         when (val decoded = line.decoded) {
             is RawLine.Record -> when (decoded.record) {
-                is HeaderRecord, is EventRecord, is GapRecord, is EndRecord -> false
+                is HeaderRecord, is EventRecord, is DropoutRecord, is EndRecord -> false
                 is EcgRecord, is AccRecord, is HrRecord -> true
             }
 

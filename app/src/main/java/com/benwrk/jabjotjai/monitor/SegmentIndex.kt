@@ -23,9 +23,9 @@ import com.benwrk.jabjotjai.raw.RecordType
  * A line's time is its record's ([timeMonoNs]) if it was decoded, and otherwise the `mono_ns` its
  * text holds ([RawReader.Line.monoNs]). The two agree on every line [com.benwrk.jabjotjai.raw.RawCodec]
  * writes (`RecordTypeTest`), so a reader that passes over waveform frames undecoded maps a file as
- * one that decodes every line does. A gap's line has no `mono_ns` and is placed at the gap's end, so
- * it is a place to start reading from like any other, and a reader starting there reads it again
- * rather than missing it.
+ * one that decodes every line does. A dropout's line has no `mono_ns` and is placed at the dropout's
+ * end, so it is a place to start reading from like any other, and a reader starting there reads it
+ * again rather than missing it.
  *
  * @param shiftNs added to every time, placing an earlier segment on the clock it is read on (see
  *   [clockShiftNs])

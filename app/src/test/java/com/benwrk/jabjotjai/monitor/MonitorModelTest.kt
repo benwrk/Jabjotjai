@@ -1,10 +1,10 @@
 package com.benwrk.jabjotjai.monitor
 
 import com.benwrk.jabjotjai.raw.AccRecord
+import com.benwrk.jabjotjai.raw.DropoutRecord
 import com.benwrk.jabjotjai.raw.EcgRecord
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.EventRecord
-import com.benwrk.jabjotjai.raw.GapRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
@@ -104,9 +104,9 @@ class MonitorModelTest {
     }
 
     @Test
-    fun aHeartRateGapOrADisconnectionForgetsTheLastRrInterval() {
+    fun aHeartRateDropoutOrADisconnectionForgetsTheLastRrInterval() {
         for (lost in listOf(
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_000_000_000L, toMonoNs = 2_000_000_000L),
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1_000_000_000L, toMonoNs = 2_000_000_000L),
             EventRecord(0, 1_500_000_000L, RawEvents.DISCONNECTED, reason = "CONNECTION_LOST"),
         )) {
             val model = MonitorModel()
@@ -132,14 +132,14 @@ class MonitorModelTest {
             EventRecord(0, 1, RawEvents.CONNECTED),
             EventRecord(0, 2, RawEvents.BATTERY, levelPct = 87),
             EventRecord(0, 3, RawEvents.DISCONNECTED, reason = "CONNECTION_LOST"),
-            GapRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 4),
+            DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 4),
         )
         model.accept(RawLine.Unknown("annotation"))
         model.accept(RawLine.Malformed("{", "bad"))
         val snapshot = model.snapshot()
         assertEquals(RawEvents.DISCONNECTED, snapshot.connection)
         assertEquals(87, snapshot.batteryPercentage)
-        // Nothing had delivered when the connection was lost, so the gap record alone says there was a dropout.
+        // Nothing had delivered when the connection was lost, so the `dropout` record alone says there was one.
         assertEquals(1, snapshot.dropouts)
         assertEquals(1, snapshot.malformedLines)
     }
@@ -261,14 +261,14 @@ class MonitorModelTest {
     }
 
     @Test
-    fun aDisconnectionOrAHeartRateGapRestartsTheBeatsButAnEcgGapDoesNot() {
+    fun aDisconnectionOrAHeartRateDropoutRestartsTheBeatsButAnEcgDropoutDoesNot() {
         // Continuing the sequence across the break gives 5, 6 and 7 s; restarting it gives 5 and 6.
         val continued = listOf(5_000_000_000L, 6_000_000_000L, 7_000_000_000L)
         val restarted = listOf(5_000_000_000L, 6_000_000_000L)
         val breaks = listOf(
             EventRecord(0, 5_500_000_000L, RawEvents.DISCONNECTED) to restarted,
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 5_000_000_000L) to restarted,
-            GapRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 5_000_000_000L) to continued,
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 5_000_000_000L) to restarted,
+            DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 5_000_000_000L) to continued,
         )
         for ((brk, expected) in breaks) {
             val model = MonitorModel()
@@ -311,13 +311,13 @@ class MonitorModelTest {
     }
 
     @Test
-    fun aHeartRateGapBreaksTheTrendsOnceAndAnEcgGapDoesNot() {
+    fun aHeartRateDropoutBreaksTheTrendsOnceAndAnEcgDropoutDoesNot() {
         val s = 1_000_000_000L
         val model = MonitorModel()
-        model.feed(hr(1 * s, 1024), GapRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2 * s), hr(3 * s, 1024))
+        model.feed(hr(1 * s, 1024), DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, fromMonoNs = 2 * s), hr(3 * s, 1024))
         model.feed(
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 4 * s),
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 4 * s),
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 4 * s),
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 4 * s),
             hr(6 * s, 1024),
         )
         val trend = model.snapshot().heartRateTrend
@@ -380,9 +380,9 @@ class MonitorModelTest {
         assertArrayEquals(intArrayOf(2, 3, 4, 5, 6), grown.values)
     }
 
-    // A gap as SegmentCapture writes it: just before the first frame after it, with both ends' sensor times.
-    private fun gap(stream: String, fromTNs: Long, toTNs: Long) =
-        GapRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
+    // A dropout as SegmentCapture writes it: just before the first frame after it, with both ends' sensor times.
+    private fun dropout(stream: String, fromTNs: Long, toTNs: Long) =
+        DropoutRecord(stream, RawEvents.DISCONNECTED, fromMonoNs = 0, toMonoNs = 0, fromTNs = fromTNs, toTNs = toTNs)
 
     @Test
     fun keepsEachWaveformsRecordedGapsOnTheSensorsClock() {
@@ -390,11 +390,11 @@ class MonitorModelTest {
         model.feed(
             EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)),
             AccRecord(0, 1, listOf(10, 20), listOf(0, 0), listOf(0, 0), listOf(0, 0)),
-            gap(RawStreams.ECG, fromTNs = 20, toTNs = 50),
+            dropout(RawStreams.ECG, fromTNs = 20, toTNs = 50),
             EcgRecord(0, 2, listOf(50, 60), listOf(3, 4)),
-            gap(RawStreams.ACC, fromTNs = 20, toTNs = 70),
+            dropout(RawStreams.ACC, fromTNs = 20, toTNs = 70),
             AccRecord(0, 2, listOf(70, 80), listOf(0, 0), listOf(0, 0), listOf(0, 0)),
-            GapRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2),
+            DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 1, toMonoNs = 2),
         )
         val snapshot = model.snapshot()
         assertEquals(listOf(SensorGap(20, 50)), snapshot.ecgGaps)
@@ -404,7 +404,7 @@ class MonitorModelTest {
     @Test
     fun aGapIsKeptAsLongAsTheSamplesAroundIt() {
         val model = MonitorModel(keepNs = 100)
-        model.feed(EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)), gap(RawStreams.ECG, 20, 50), EcgRecord(0, 2, listOf(50, 60), listOf(3, 4)))
+        model.feed(EcgRecord(0, 1, listOf(10, 20), listOf(1, 2)), dropout(RawStreams.ECG, 20, 50), EcgRecord(0, 2, listOf(50, 60), listOf(3, 4)))
         assertEquals(listOf(SensorGap(20, 50)), model.snapshot().ecgGaps)
         // 210 - 100 = 110: the gap ended before anything still kept.
         model.feed(EcgRecord(0, 3, listOf(200, 210), listOf(5, 6)))
@@ -414,11 +414,11 @@ class MonitorModelTest {
     @Test
     fun aSensorClockGoingBackLeavesNoGapToMisplace() {
         val model = MonitorModel(keepNs = 1_000)
-        model.feed(EcgRecord(0, 1, listOf(500, 510), listOf(1, 2)), gap(RawStreams.ECG, 510, 600), EcgRecord(0, 2, listOf(600, 610), listOf(3, 4)))
+        model.feed(EcgRecord(0, 1, listOf(500, 510), listOf(1, 2)), dropout(RawStreams.ECG, 510, 600), EcgRecord(0, 2, listOf(600, 610), listOf(3, 4)))
         assertEquals(listOf(SensorGap(510, 600)), model.snapshot().ecgGaps)
         // Reconnected on a new run of the clock: this gap ends before it starts, and the one before is
         // on the old run, where the new run's times would reach it later and read a gap that is not there.
-        model.feed(gap(RawStreams.ECG, 610, 20), EcgRecord(0, 3, listOf(20, 30), listOf(5, 6)))
+        model.feed(dropout(RawStreams.ECG, 610, 20), EcgRecord(0, 3, listOf(20, 30), listOf(5, 6)))
         assertEquals(emptyList<SensorGap>(), model.snapshot().ecgGaps)
     }
 }

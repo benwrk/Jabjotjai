@@ -193,11 +193,11 @@ The direction so far:
   would break at each, a running recording's timeline would reach back only 200 files, each new
   running file would put a rewinding monitor back to live, and each new file's reader would read
   every earlier one again. A connection dropped in a new file before its first frame would get no
-  gap record; one already open at a boundary is listed in the old file's `end` record, `open_gaps`,
-  but its closing `gap` record would be missing. The past reader does follow chained files, so a
-  finished recording would play through. So a chunk would first need to be its own thing: the
-  segment's id with a chunk number rather than `continues`, one reader that walks a segment's files
-  as one, and gap state carried across the boundary. The other way is to keep one `.jsonl` per
+  `dropout` record; one already open at a boundary is listed in the old file's `end` record,
+  `open_dropouts`, but its closing `dropout` record would be missing. The past reader does follow
+  chained files, so a finished recording would play through. So a chunk would first need to be its
+  own thing: the segment's id with a chunk number rather than `continues`, one reader that walks a
+  segment's files as one, and the dropouts open carried across the boundary. The other way is to keep one `.jsonl` per
   segment and compress and upload closed ranges of it, which needs no change to the readers.
 - **Each closed chunk is compressed** with zstd -19, checked to decompress to the same bytes, and
   only then is its `.jsonl` deleted.

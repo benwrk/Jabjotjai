@@ -185,14 +185,14 @@ class RawReaderTest {
 
     @Test
     fun readsANewerMinorSkippingWhatItDoesNotKnow() = runBlocking {
-        val newerHeader = RawCodec.encode(Samples.header.copy(schema = "1.7"))
-            .replace("\"sensor_epoch\"", "\"added_in_1_7\":true,\"sensor_epoch\"")
+        val newerHeader = RawCodec.encode(Samples.header.copy(schema = "3.7"))
+            .replace("\"sensor_epoch\"", "\"added_in_3_7\":true,\"sensor_epoch\"")
         val file = newFile().apply {
             writeText(newerHeader + "\n" + """{"type":"annotation","text":"x"}""" + "\n" + line(Samples.hr) + line(Samples.end))
         }
         assertEquals(
             listOf(
-                RawLine.Record(Samples.header.copy(schema = "1.7")),
+                RawLine.Record(Samples.header.copy(schema = "3.7")),
                 RawLine.Unknown("annotation"),
                 RawLine.Record(Samples.hr),
                 RawLine.Record(Samples.end),
@@ -203,7 +203,7 @@ class RawReaderTest {
 
     @Test
     fun refusesAFileWhoseSchemaMajorItCannotRead() = runBlocking {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "3.0")) + line(Samples.end)) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "4.0")) + line(Samples.end)) }
         val failure = failureOf(file)
         assertTrue("expected UnreadableRawFileException, got $failure", failure is UnreadableRawFileException)
     }
@@ -286,7 +286,7 @@ class RawReaderTest {
 
     @Test
     fun theHeaderOfAnUnknownMajorIsRefused() {
-        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "3.0"))) }
+        val file = newFile().apply { writeText(line(Samples.header.copy(schema = "4.0"))) }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).header() }
     }
 
@@ -345,7 +345,7 @@ class RawReaderTest {
             val all = lines.asSequence().toList()
             assertEquals(listOf(RecordType.HEADER, RecordType.EVENT, RecordType.ECG), all.map { it.type })
             assertTrue("nothing is decoded until asked for", all.none { it.isDecoded() })
-            assertEquals(RawLine.Record(Samples.header.copy(schema = "1.2")), all[0].decoded)
+            assertEquals(RawLine.Record(Samples.header.copy(schema = "1.2", build = null, timeZone = null)), all[0].decoded)
             assertEquals(RawLine.Record(EventRecord(wallMs = 1, monoNs = 2, event = RawEvents.SENSOR_INFO, key = "model", value = "H10")), all[1].decoded)
             assertFalse("a line not asked for stays undecoded", all[2].isDecoded())
         }
@@ -353,7 +353,7 @@ class RawReaderTest {
 
     @Test
     fun aFileOfASchemaItCannotReadIsRefusedBeforeAnyLine() {
-        val file = file(line(Samples.header.copy(schema = "3.0")) + line(Samples.hr))
+        val file = file(line(Samples.header.copy(schema = "4.0")) + line(Samples.hr))
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lines() }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lines(from = 50) }
         assertThrows(UnreadableRawFileException::class.java) { RawReader(file).lastLines() }

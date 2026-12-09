@@ -46,17 +46,19 @@ class RecordingIndexTest {
 
     @Test
     fun aResumedCaptureIsOneRecordingAndAFileWhoseStartIsGoneIsAnother() {
-        // 5794 continues 3af1; 31fd continues 250d, which is not among the references.
+        // 5794 continues 3af1; 31fd continues 250d, and the part of ea1f continues a992, neither of which is
+        // among the references.
         val list = RecordingIndex.read(File(reference, "1.2"))
         assertEquals(emptyList<UnreadableFile>(), list.unreadable)
         assertEquals(
-            listOf(listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")),
+            listOf(listOf("20261128T121407Z-ea1f"), listOf("20261127T152036Z-31fd"), listOf("20261127T131351Z-3af1", "20261127T131715Z-5794")),
             list.recordings.map { r ->
                 r.segments.map { it.id }
             },
         )
 
-        val (forceStopped, updated) = list.recordings
+        val (part, forceStopped, updated) = list.recordings
+        assertTrue(part.beginningMissing)
         assertTrue(forceStopped.beginningMissing)
         assertEquals(StopCause.FORCE_STOPPED, StopCause.of((forceStopped.ending as SegmentEnding.Noted).note.exit))
 

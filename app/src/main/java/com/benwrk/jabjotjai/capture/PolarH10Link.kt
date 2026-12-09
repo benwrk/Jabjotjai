@@ -463,7 +463,7 @@ class PolarH10Link(
      * again on that connection: the sensor is connected again, which starts every stream, each writing
      * its `settings` and `stream_started` again (see [reconnectFor], decision `0080`). A stream that fails
      * once the link has begun disconnecting the sensor itself is not recorded as failing: the
-     * disconnection that follows opens its gap.
+     * disconnection that follows opens its dropout.
      */
     private fun startStream(stream: String) {
         val running = streams[stream]

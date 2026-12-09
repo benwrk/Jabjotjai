@@ -340,5 +340,5 @@ fun RawRecord.receivedAt(): Stamp? = when (this) {
     is AccRecord -> Stamp(wallMs, monoNs)
     is HrRecord -> Stamp(wallMs, monoNs)
     is EndRecord -> Stamp(wallMs, monoNs)
-    is HeaderRecord, is GapRecord -> null
+    is HeaderRecord, is DropoutRecord -> null
 }

@@ -38,7 +38,7 @@ class ReferenceRecordingsTest {
 
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(8, recordings.size)
+        assertEquals(10, recordings.size)
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
@@ -55,18 +55,20 @@ class ReferenceRecordingsTest {
      * from a class, or renamed, would still decode and would silently go missing from what the app
      * reads. Writing each record back and comparing it with the line it came from finds that. The
      * comparison is of JSON values, not text, because the order of an object's fields means nothing;
-     * `RawCodecTest` pins the exact text the current schema writes. A 1.x line is compared as
-     * [Schema1] renames it, since that is the record the app reads it as.
+     * `RawCodecTest` pins the exact text the current schema writes. A line of an older major is
+     * compared as its upgrade renames it ([RawDecoders.upgradeFor]), since that is the record the app
+     * reads it as: a name the upgrade missed, such as a 2.x end's `open_gaps`, is then a field the
+     * record written back lacks.
      */
     @Test
     fun everyLineOfEveryRecordingWritesBackTheFieldsItWasReadFrom() {
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }
             val decode = RawDecoders.forHeaderLine(lines.first(), file)
-            val renamed = requireNotNull(RawDecoders.schemaOf(lines.first())).major == 1
+            val upgrade = requireNotNull(RawDecoders.schemaOf(lines.first())?.let(RawDecoders::upgradeFor))
             lines.forEachIndexed { index, line ->
                 val record = (decode(line) as RawLine.Record).record
-                val stored = Json.parseToJsonElement(line).jsonObject.let { if (renamed) Schema1.upgrade(it) else it }
+                val stored = upgrade(Json.parseToJsonElement(line).jsonObject)
                 assertEquals("${file.name} line ${index + 1}", stored, Json.parseToJsonElement(RawCodec.encode(record)))
             }
         }
@@ -86,7 +88,7 @@ class ReferenceRecordingsTest {
                     is EcgRecord -> RecordType.ECG
                     is AccRecord -> RecordType.ACC
                     is HrRecord -> RecordType.HR
-                    is GapRecord -> RecordType.GAP
+                    is DropoutRecord -> RecordType.DROPOUT
                     is EndRecord -> RecordType.END
                 }
                 val monoNs = if (record is HeaderRecord) record.start.monoNs else record.receivedAt()?.monoNs
@@ -152,6 +154,70 @@ class ReferenceRecordingsTest {
 
     /** The times of a trend's breaks, where no line is drawn across. */
     private fun TrendSnapshot.breaks(): List<Long> = (0 until size).filter { values[it] == TrendSnapshot.BREAK }.map { tNs[it] }
+
+    /**
+     * A 2.x file's `gap` records, and its `end`'s `open_gaps`, arrive as the dropouts schema 3.0 calls
+     * them (decision `0079`), read by the app's own reader, while the file on disk keeps its names.
+     */
+    @Test
+    fun aSchema2RecordingsGapsArriveAsDropouts() {
+        val records = RawReader(bluetoothOff).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301367521339193, toMonoNs = 301379522912730),
+                DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, 301367907046537, 301380668103824, 599618666361901980, 599618678997717504),
+                DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, 301367907781380, 301381084278980, 599618666366266076, 599618679007121408),
+            ),
+            records.filterIsInstance<DropoutRecord>(),
+        )
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 301397520279807),
+                DropoutRecord(RawStreams.ACC, RawEvents.DISCONNECTED, fromMonoNs = 301397777519442, fromTNs = 599618696230356880),
+                DropoutRecord(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 301397314265380, fromTNs = 599618695839207684),
+            ),
+            (records.last() as EndRecord).openDropouts,
+        )
+        val text = bluetoothOff.readText()
+        assertEquals(3, Regex("\\{\"type\":\"gap\"").findAll(text).count())
+        assertTrue("\"open_gaps\":[{" in text)
+    }
+
+    /** As [aSchema2RecordingsGapsArriveAsDropouts], for a 1.x file, which schema 2.0 renamed too. */
+    @Test
+    fun aSchema1RecordingsGapsArriveAsDropouts() {
+        val file = File(root, "1.2/20261128T121407Z-ea1f.jsonl")
+        val records = RawReader(file).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        assertEquals(
+            listOf(
+                DropoutRecord(RawStreams.HR, RawEvents.DISCONNECTED, fromMonoNs = 115381415381057, toMonoNs = 115393401211574),
+                DropoutRecord(RawStreams.ACC, RawEvents.STREAM_ERROR, 115381971088297, 115394307044073, 599622726645966372, 599622738806647040),
+                DropoutRecord(RawStreams.ECG, RawEvents.STREAM_ERROR, 115381971246734, 115394757789698, 599622726585906960, 599622738818950272),
+            ),
+            records.filterIsInstance<DropoutRecord>(),
+        )
+        assertEquals("1.2", (records.first() as HeaderRecord).schema)
+        assertEquals(3, Regex("\\{\"type\":\"gap\"").findAll(file.readText()).count())
+    }
+
+    /**
+     * The recording of schema 3.0, made on an emulator with the fake sensor (see the README): its header
+     * names the zone and the build, and its dropouts are written by their 3.0 names.
+     */
+    @Test
+    fun theSchema3RecordingNamesItsZoneAndBuildAndItsDropouts() {
+        val file = File(root, "3.0/20261209T012900Z-4171.jsonl")
+        val records = RawReader(file).lines().use { lines -> lines.asSequence().map { (it.decoded as RawLine.Record).record }.toList() }
+        val header = records.first() as HeaderRecord
+        assertEquals("Asia/Bangkok", header.timeZone)
+        assertEquals(AppBuild(commit = "762c3d1637f107c70bdab1cbd62f291f97cb3336", uncommittedChanges = false), header.build)
+        val streams = setOf(RawStreams.ECG, RawStreams.ACC, RawStreams.HR)
+        assertEquals(streams, records.filterIsInstance<DropoutRecord>().map { it.stream }.toSet())
+        assertEquals(streams, (records.last() as EndRecord).openDropouts.map { it.stream }.toSet())
+        val text = file.readText()
+        assertEquals(3, Regex("\\{\"type\":\"dropout\"").findAll(text).count())
+        assertTrue("\"open_dropouts\":[{" in text)
+    }
 
     @Test
     fun aRealDropoutIsShownWhereItsGapRecordsPutIt() {
