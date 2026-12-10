@@ -204,7 +204,8 @@ credited in the third-party notices, as every icon is.
   and the banner, across the resizes, each of which recreates the activity by default (above). Resized
   the same way to 220 by 220 dp, the smallest a resizable window can be, the app stopped: the timeline's
   target, laid out 24 dp shorter than it is (`reachingUp`), was given less height than that and asked
-  for a negative one, "Size(578 x -63) is out of range".
+  for a negative one, "Size(578 x -63) is out of range". Since fixed: given less height than that, the
+  target takes none (`PlaybackBarWithoutRoomTest`).
 - A drag of the knob from the past to the timeline's end, sent to that emulator as separate motion
   events ending at the line's end, went live at both text sizes and either way up, before the change
   below and after it. Sent with `input swipe`, it often stayed in the past a little behind live, the
@@ -279,9 +280,6 @@ all three states, and a rename would touch most of the monitor for no change in 
 
 ## Open
 
-- The playback bar stops the app in a window too low for it, as in the smallest a resizable window can be
-  (above). It was found before this decision and is left as it was, since nothing here changes that part
-  of the bar.
 - Whether Go to live's skip icon stays, or the dot and LIVE alone say enough.
 - The live mark on the banner's button and in the playback bar's time is 6 dp, the monitor's own size
   since 0.13, while the theme's `LiveStyle.markSize`, which Main's panel draws, is 10 dp and says it is
