@@ -109,8 +109,8 @@ start waited does not let the next go ahead early. Started at once, it would tak
 ending for its own, mark what is remembered of it as ended, and let recovery look at it while it is
 captured. A start that waits is put in the foreground at once, saying the recording is starting, as the
 operating system requires of a service started with `startForegroundService`. Destroyed before it runs,
-it is said not to have gone ahead: Main says "the operating system stopped the app's service before the
-recording started", and a resume the watchdog or the restart of the device made says it could not be
+it is said not to have gone ahead: Main says "the operating system stopped the app's service before
+it could start", and a resume the watchdog or the restart of the device made says it could not be
 resumed.
 
 ## Rejected
