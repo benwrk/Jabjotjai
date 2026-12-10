@@ -376,12 +376,8 @@ Done when one is chosen, with a decision.
 ## Tidy the capture service's endings where a review found them wanting
 
 A review of the service's half-second wait for a destroyed service's ending and its chain of endings
-(decision `0119`) found things left for after 0.13, none of which loses data. These remain:
+(decision `0119`) found things left for after 0.13, none of which loses data. This remains:
 
-- **A service destroyed before it began holds the main thread the whole half-second.** Its ending
-  first waits for the earlier one, whose last step needs the main thread, which the wait in
-  `onDestroy` holds; it has no segment, so the wait buys nothing. Bounded, since each `onDestroy` is a
-  message of its own with one wait. Skip the wait for a service that never began.
 - **In Doze the wait may not keep the wake lock.** `PowerManagerService.setWakeLockDisabledStateLocked`
   in a copy of Android's source whose branch was not recorded disables a wake lock in Doze for a
   process less protected than a bound foreground service, which one in `onDestroy` is; the wait still

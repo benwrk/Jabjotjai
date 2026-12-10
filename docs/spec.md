@@ -1622,3 +1622,9 @@ The current scope.
    the Stop, finding nothing running, stopped the service, and the resume began its segment in it.
    The Stop now stops the service only if nothing has been asked of it since. Seen in a test on an
    API 37 emulator with the fake sensor; not yet on the test phone.
+7. **A start the operating system stops before it began no longer holds the screens for half a
+   second** (decision `0119`). A start that came while the operating system's stop of a recording was
+   still ending waits for that ending; destroyed meanwhile, its service has no segment to end, but it
+   waited for one on the thread the screens draw on, as 0.13 item 87 has a destroyed service wait, and
+   that wait could only run out: 501 ms on an emulator. It now does not wait. Seen in a test on an
+   API 37 emulator with the fake sensor; not yet on the test phone.

@@ -211,6 +211,35 @@ class CaptureOffTheMainThreadTest {
     }
 
     /**
+     * A service destroyed before it began has no segment to end, so its stop does not hold the main thread
+     * for the wait a segment's ending is given. Its ending first waits for the earlier one, whose last step
+     * needs the main thread: such a wait could only run out, holding every screen for the whole of it.
+     */
+    @Test
+    fun aServiceDestroyedBeforeItBeganDoesNotHoldTheMainThread() {
+        val first = startRecording()
+        await("heart rate in the file") { records(first).count { it is HrRecord }.takeIf { it >= 1 } }
+        sensor.disconnectMs = ENDING_MS
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        startWhileItWaits()
+        val watch = MainThreadWatch()
+        val stop = try {
+            assertTrue("the waiting service was running", context.stopService(Intent(context, CaptureService::class.java)))
+            // Said only once the first segment's ending is over, which is when the destroyed service's ending is.
+            await("the start said not to have gone ahead") { Capture.state.value as? CaptureState.Failed }
+            Log.i(TAG, watch.summary())
+            watch.handled().lastOrNull { it.what == STOP_SERVICE }
+                ?: throw AssertionError("the service's stop never reached the main thread: ${watch.summary()}")
+        } finally {
+            watch.close()
+        }
+        sensor.disconnectMs = 0L
+        assertTrue("the first segment ended", records(first).last() is EndRecord)
+        val stopMs = stop.ns / 1_000_000
+        assertTrue("the stop of a service that never began held the main thread $stopMs ms", stopMs < ENDING_WAIT_MS / 2)
+    }
+
+    /**
      * A Stop and then a start, both asked while a destroyed service's segment is still ending, as when Stop
      * is tapped then Resume on the notice that the recording stopped before that ending is over: the Stop
      * finds nothing running, and the start goes ahead as asked. Had the Stop stopped the service outright,
@@ -247,6 +276,15 @@ class CaptureOffTheMainThreadTest {
      * ending, has put the service in the foreground, and destroys it then.
      */
     private fun startAndDestroyWhileItWaits() {
+        startWhileItWaits()
+        assertTrue("the waiting service was running", context.stopService(Intent(context, CaptureService::class.java)))
+    }
+
+    /**
+     * Starts the service while a destroyed one's segment is ending, and waits until the start, waiting for
+     * that ending, has put the service in the foreground.
+     */
+    private fun startWhileItWaits() {
         val starting = NotificationContent.STARTING.words(context).text
         // The destroyed service's notification first goes, so that it, saying the same while the recording
         // was starting, is not taken for this one's: a service stopped before it is in the foreground has
@@ -254,7 +292,6 @@ class CaptureOffTheMainThreadTest {
         await("the destroyed service's notification gone") { true.takeIf { notificationText() == null } }
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
         await("the waiting start in the foreground, saying it is starting") { notificationText()?.takeIf { it == starting } }
-        assertTrue("the waiting service was running", context.stopService(Intent(context, CaptureService::class.java)))
     }
 
     /** The raw files there are now. */

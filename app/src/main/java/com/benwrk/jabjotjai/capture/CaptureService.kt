@@ -125,7 +125,10 @@ class CaptureService : Service() {
 
     // Touched only on the main thread.
 
-    /** Whether this service has begun a segment. One that has stops itself once the segment has ended. */
+    /**
+     * Whether this service has begun a segment. One that has stops itself once the segment has ended, and,
+     * destroyed, waits a while for its ending ([onDestroy]).
+     */
     private var begun = false
 
     /** Whether a Stop is under way: from when it is asked for until the segment has ended. */
@@ -693,7 +696,11 @@ class CaptureService : Service() {
         // once it has returned a process with nothing on screen may be cached and its partial wake lock
         // disabled, so the device could sleep part-way through the ending (decision `0119`). An ending is
         // usually over within the wait; one that takes longer carries on as before.
-        runBlocking { withTimeoutOrNull(ENDING_WAIT_MS.milliseconds) { segmentEnded.await() } }
+        //
+        // Not for a service that never began a segment, which has nothing to end: its ending waits first for
+        // any earlier one, whose last step needs the main thread this wait holds, so the wait could only run
+        // out, holding every screen for nothing.
+        if (begun) runBlocking { withTimeoutOrNull(ENDING_WAIT_MS.milliseconds) { segmentEnded.await() } }
         super.onDestroy()
     }
 
