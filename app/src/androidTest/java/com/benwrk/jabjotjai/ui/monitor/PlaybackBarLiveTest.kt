@@ -126,8 +126,8 @@ class PlaybackBarLiveTest {
     }
 
     /**
-     * Upright on a phone the controls take two rows, and the time stands at the end of the upper, its right
-     * edge over the cog's; on its side they take one, and the time stays beside the transport.
+     * Upright on a phone the controls take two rows, and the time stands at the end of the upper, its digits
+     * ending over the cog's icon; on its side they take one, and the time stays beside the transport.
      */
     @Test
     fun onTwoRowsTheTimeIsAtTheUpperRowsEndAndOnOneBesideTheTransport() {
@@ -139,7 +139,9 @@ class PlaybackBarLiveTest {
             val time = timeBounds(null)
             val cog = bounds(rule.onNodeWithContentDescription("Display settings").fetchSemanticsNode())
             val forward = bounds(rule.onNodeWithContentDescription("Forward 15 seconds").fetchSemanticsNode())
-            assertEquals("$shown: the time's right edge at ${time.right}, the cog's at ${cog.right}", cog.right, time.right, 1f)
+            // Its digits end where the cog's icon does: 14 dp in from the cog's target, 8 dp in from the time's.
+            val digitsEnd = cog.right - with(rule.density) { 6.dp.toPx() }
+            assertEquals("$shown: the time's right edge at ${time.right}, the cog's at ${cog.right}", digitsEnd, time.right, 1f)
             assertTrue("$shown: the time at $time is not above the cog at $cog", time.bottom <= cog.top + 1)
             assertTrue("$shown: the time at $time is not right of the transport", time.left > forward.right + 1)
 

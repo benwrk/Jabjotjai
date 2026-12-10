@@ -258,7 +258,7 @@ fun PlaybackBar(
                     switch
                         .semantics(mergeDescendants = true) { contentDescription = spokenTime }
                         .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = TIME_PADDING),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     // Said in words by the description, so a screen reader is not given the digits too.
@@ -346,6 +346,7 @@ private fun PlaybackControls(
             time = timePart.naturalWidth(),
             sound = (TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH).roundToPx(),
             end = endPart.naturalWidth(),
+            inset = ((TARGET_SIZE - SMALL_ICON) / 2 - TIME_PADDING).roundToPx(),
         )
         fun Measurable.within(room: Int) = measure(Constraints(maxWidth = room.coerceAtLeast(0)))
         val transportPlaceable = transportPart.within(width)
@@ -390,15 +391,16 @@ internal data class PlaybackPlan(val rows: Int, val timeLeft: Int)
 /**
  * How the playback bar's controls fit in [width], from the widths its parts need, in px: on one row where
  * they all fit, the time beside the transport; and otherwise on two, the sound and the end on the lower,
- * and the time at the end of the upper, its right edge over the cog's (decision `0133`). There it stands
- * under the timeline's end, so at live its LIVE is under the knob, and balances the transport at the
- * row's start. Where the row is too narrow for the transport and the time, the time stays right after the
- * transport, in what is left. The window's width could not choose the rows, since what they need changes
- * with the text size, nor could the device or which way it is held.
+ * and the time at the end of the upper, [inset] in from it, so that its digits end where the cog's icon
+ * does below (decision `0133`). There it stands under the timeline's end, so at live its LIVE is under
+ * the knob, and balances the transport at the row's start. Where the row is too narrow for the transport
+ * and the time, the time stays right after the transport, in what is left. The window's width could not
+ * choose the rows, since what they need changes with the text size, nor could the device or which way it
+ * is held.
  */
-internal fun planPlayback(width: Int, transport: Int, time: Int, sound: Int, end: Int): PlaybackPlan = when {
+internal fun planPlayback(width: Int, transport: Int, time: Int, sound: Int, end: Int, inset: Int): PlaybackPlan = when {
     transport + time + sound + end <= width -> PlaybackPlan(rows = 1, timeLeft = transport)
-    else -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time))
+    else -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time - inset))
 }
 
 /** The least width and height of what takes a tap on the monitor's bars (`docs/rules/ui.md`). */
@@ -680,9 +682,15 @@ private fun Modifier.reachingUp(by: Dp): Modifier = layout { measurable, constra
 private fun SmallIconButton(icon: Int, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     val tint = if (enabled) MonitorColors.Secondary else MonitorColors.Secondary.copy(alpha = 0.38f)
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(TARGET_SIZE)) {
-        Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(painterResource(icon), contentDescription = description, tint = tint, modifier = Modifier.size(SMALL_ICON))
     }
 }
+
+/** How big a small icon button's icon is, in its [TARGET_SIZE] target. */
+private val SMALL_ICON = 20.dp
+
+/** Either side of the playhead's time and the recording's length, within their target. */
+private val TIME_PADDING = 8.dp
 
 /**
  * Left clear at each end of the volume slider: Material's slider reaches that far past itself for a

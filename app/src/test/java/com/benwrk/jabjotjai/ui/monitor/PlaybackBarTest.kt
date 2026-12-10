@@ -33,7 +33,8 @@ class PlaybackBarTest {
 
     // The playback bar's plan (decision 0133), in dp: the three transport buttons 144, the time 81 at the
     // default text size and 146 at the largest, the speaker and the narrowest volume 116, and the speed
-    // and the cog 97. LIVE used to be a button of its own beside the time, with plans for it above or below;
+    // and the cog 97; and 6 between the time's right edge and the row's end on two rows, where the cog's
+    // icon ends 14 in from its target's edge and the time's digits 8 in from its own. LIVE used to be a button of its own beside the time, with plans for it above or below;
     // it is now the time's at live, so the plan has only the time to place.
 
     /**
@@ -42,28 +43,31 @@ class PlaybackBarTest {
      */
     @Test
     fun onOneRowTheTimeIsBesideTheTransport() {
-        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 847, transport = 144, time = 81, sound = 116, end = 97))
-        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 1230, transport = 144, time = 81, sound = 116, end = 97))
-        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 438, transport = 144, time = 81, sound = 116, end = 97))
+        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 847, transport = 144, time = 81, sound = 116, end = 97, inset = 6))
+        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 1230, transport = 144, time = 81, sound = 116, end = 97, inset = 6))
+        assertEquals(PlaybackPlan(rows = 1, timeLeft = 144), planPlayback(width = 438, transport = 144, time = 81, sound = 116, end = 97, inset = 6))
     }
 
     /**
      * Where it does not, as on the test phone upright, 403 wide, or a foldable's cover screen, the time goes
-     * to the end of the upper row, its right edge over the cog's, under the timeline's live end.
+     * to the end of the upper row, its digits ending over the cog's icon, under the timeline's live end.
      */
     @Test
     fun onTwoRowsTheTimeIsAtTheEndOfTheUpperRow() {
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 437 - 81), planPlayback(width = 437, transport = 144, time = 81, sound = 116, end = 97))
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 403 - 81), planPlayback(width = 403, transport = 144, time = 81, sound = 116, end = 97))
+        assertEquals(PlaybackPlan(rows = 2, timeLeft = 437 - 81 - 6), planPlayback(width = 437, transport = 144, time = 81, sound = 116, end = 97, inset = 6))
+        assertEquals(PlaybackPlan(rows = 2, timeLeft = 403 - 81 - 6), planPlayback(width = 403, transport = 144, time = 81, sound = 116, end = 97, inset = 6))
         // At the largest text size on a narrow phone.
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 352 - 146), planPlayback(width = 352, transport = 144, time = 146, sound = 116, end = 126))
+        assertEquals(
+            PlaybackPlan(rows = 2, timeLeft = 352 - 146 - 6),
+            planPlayback(width = 352, transport = 144, time = 146, sound = 116, end = 126, inset = 6),
+        )
     }
 
     /** In a window too narrow for the transport and the time side by side, the time stays right after the transport. */
     @Test
     fun tooNarrowForBothTheTimeFollowsTheTransport() {
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 290, transport = 144, time = 146, sound = 116, end = 126))
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 212, transport = 144, time = 146, sound = 116, end = 126))
+        assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 290, transport = 144, time = 146, sound = 116, end = 126, inset = 6))
+        assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 212, transport = 144, time = 146, sound = 116, end = 126, inset = 6))
     }
 
     @Test
