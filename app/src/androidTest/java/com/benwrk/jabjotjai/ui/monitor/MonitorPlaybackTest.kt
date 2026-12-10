@@ -129,7 +129,8 @@ class MonitorPlaybackTest {
             val latest = shown.past?.ecgTiming?.receivedMonoNs ?: return@await null
             (shown.playback.positionNs(SystemClock.elapsedRealtimeNanos()) - latest).takeIf { it in 0..2_000_000_000L }
         }
-        click(await("LIVE") { find("LIVE") })
+        // Live by the REPLAY banner, since decision 0133 the one way back but a drag to the timeline's end.
+        click(await("the REPLAY banner") { find(context.getString(R.string.spoken_replay)) })
         assertEquals(Playback.Live, await("live") { playback() as? Playback.Live })
     }
 

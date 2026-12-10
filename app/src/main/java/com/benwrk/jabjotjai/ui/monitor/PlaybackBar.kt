@@ -95,13 +95,16 @@ import kotlin.math.roundToInt
  * to now, over a row of small grey controls.
  *
  * Dragging the line shows the moment under the finger, paused; letting go jumps there and plays on
- * as before the drag. The arrows either side of play jump 15 seconds back or forward. The time
- * counts back from live, or from the recording's start, and a tap switches between the two. The
- * speaker mutes or unmutes the beat beep, and the slider beside it sets its volume; dragging that
- * to nothing mutes it. The cog opens the display settings.
+ * as before the drag, and letting go at its very end goes live. The arrows either side of play jump
+ * 15 seconds back or forward. At live the time is the live mark and LIVE, and takes no tap, since there
+ * is nothing to switch; in the past it counts back from live, or from the recording's start, and a tap
+ * switches between the two. Going live from the past is the replay banner's ([ReplayBanner]), or a drag
+ * to the line's end (decision `0133`). The speaker mutes or unmutes the beat beep, and the slider beside
+ * it sets its volume; dragging that to nothing mutes it. The cog opens the display settings.
  *
- * A [finished] recording's line runs from its start to its last line. It has no LIVE; its time counts
- * from its start; and at its end, play and the forward jump are off, since there is nothing after it.
+ * A [finished] recording's line runs from its start to its last line. It has no live; its time counts
+ * from its start and is no control; and at its end, play and the forward jump are off, since there is
+ * nothing after it.
  * Its speaker and volume are the same beep's, which follows it (decision `0096`). It plays on for a
  * second past its last line, to [endNs], so the waveforms draw the last of it; the knob then stays at
  * the line's end and the time at the recording's length, which is counted to its last line, as Main
@@ -133,7 +136,6 @@ fun PlaybackBar(
     onScrub: (Long) -> Unit,
     onSeek: (Long) -> Unit,
     onSpeed: (Float) -> Unit,
-    onLive: () -> Unit,
     onJump: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -231,16 +233,21 @@ fun PlaybackBar(
                 ) {
                     onJump(JUMP_NS)
                 }
+            },
+            time = {
+                // At live the live mark, but for a drag from it, which shows the moment under the finger.
+                val atLive = live && draggedToNs == null
                 val countsFromStart = settings.timeFromStart || finished
                 val time = if (countsFromStart) elapsedText(fromStart) else stringResource(R.string.playback_behind, elapsedText(behind))
-                val spokenTime = if (countsFromStart) {
-                    stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
-                } else {
-                    stringResource(R.string.spoken_time_behind, Durations.spoken(resources, behind * 1_000), spokenLength)
+                val spokenTime = when {
+                    atLive -> stringResource(R.string.spoken_time_live, spokenLength)
+                    countsFromStart -> stringResource(R.string.spoken_timeline_at, spokenFromStart, spokenLength)
+                    else -> stringResource(R.string.spoken_time_behind, Durations.spoken(resources, behind * 1_000), spokenLength)
                 }
-                // The playhead's time, and under it how long the recording has run. A finished
-                // recording has no live to count back from, so its time is no control.
-                val switch = if (finished) {
+                // The playhead's time, and under it how long the recording has run. In the past a tap
+                // switches the time between behind live and from the start. At live it would change nothing
+                // shown, and a finished recording has no live to count back from, so there it is no control.
+                val switch = if (finished || atLive) {
                     Modifier
                 } else {
                     Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.playback_time_switch)) {
@@ -258,10 +265,30 @@ fun PlaybackBar(
                     // Cleared around them, not on each, so a test still finds them where they are drawn.
                     Column(
                         Modifier.clearAndSetSemantics { },
-                        // Right-aligned, so the digits line up when the time above has a minus.
+                        // Right-aligned, so the digits line up when the time above has a minus, and LIVE
+                        // stands over the length's end. The length, always as wide as the time, keeps the
+                        // column as wide at live as in the past.
                         horizontalAlignment = Alignment.End,
                     ) {
-                        Text(time.inCells(TIME_CELLS), color = MonitorColors.Secondary, fontFamily = MonitorMono, style = MaterialTheme.typography.labelMedium)
+                        if (atLive) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LiveDot()
+                                Text(
+                                    stringResource(R.string.playback_live),
+                                    color = MonitorColors.Text,
+                                    fontFamily = MonitorMono,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                        } else {
+                            Text(
+                                time.inCells(TIME_CELLS),
+                                color = MonitorColors.Secondary,
+                                fontFamily = MonitorMono,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                         Text(
                             elapsedText(recordingSeconds).inCells(TIME_CELLS),
                             color = MonitorColors.Faint,
@@ -271,7 +298,6 @@ fun PlaybackBar(
                     }
                 }
             },
-            live = if (finished) null else ({ LiveButton(live, onLive) }),
             sound = { sliderWidth -> BeepVolume(settings, onSettings, sliderWidth) },
             end = {
                 SpeedButton(playback, onSpeed)
@@ -284,27 +310,26 @@ fun PlaybackBar(
 
 /**
  * The playback bar's controls, each with its full [TARGET_SIZE] target, on one row where they all fit
- * and otherwise on two (see [planPlayback]): [transport] and [live] above, [sound] and [end] below. In
- * portrait a phone has room for five such targets and the time, not for all nine controls. The credit
- * stands in whatever the row with [sound] has left.
+ * and otherwise on two, as [planPlayback] lays them out: [transport] and [time] above, [sound] and [end]
+ * below. Held upright a phone has room for five such targets and the time, not for all seven controls
+ * and the time. The credit stands in whatever the row with [sound] has left.
  *
- * @param live LIVE, or null for a finished recording
  * @param sound the beep's speaker and its volume slider, given the slider's width; on a screen too
  *   narrow for both, the slider gives way
  */
 @Composable
 private fun PlaybackControls(
     transport: @Composable () -> Unit,
-    live: (@Composable () -> Unit)?,
+    time: @Composable () -> Unit,
     sound: @Composable (sliderWidth: Dp?) -> Unit,
     end: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Each part is one node, though it holds nothing, so the layout finds them in this order.
+    // Each part is one node, so the layout finds them in this order.
     Layout(
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) { transport() }
-            Box { live?.invoke() }
+            Box { time() }
             Row(verticalAlignment = Alignment.CenterVertically) { end() }
             BoxWithConstraints {
                 val sliderWidth = volumeSliderWidth(maxWidth)
@@ -313,48 +338,39 @@ private fun PlaybackControls(
             Credit()
         },
         modifier = modifier,
-    ) { (transportPart, livePart, endPart, soundPart, creditPart), constraints ->
+    ) { (transportPart, timePart, endPart, soundPart, creditPart), constraints ->
         val width = constraints.maxWidth
-        val rows = planPlayback(
+        val plan = planPlayback(
             width = width,
             transport = transportPart.naturalWidth(),
-            live = livePart.naturalWidth(),
+            time = timePart.naturalWidth(),
             sound = (TARGET_SIZE + MIN_VOLUME_SLIDER_WIDTH).roundToPx(),
             end = endPart.naturalWidth(),
         )
         fun Measurable.within(room: Int) = measure(Constraints(maxWidth = room.coerceAtLeast(0)))
         val transportPlaceable = transportPart.within(width)
-        val livePlaceable = livePart.within(width)
+        val timePlaceable = timePart.within(width - transportPlaceable.width)
         val endPlaceable = endPart.within(width)
-        // What stands beside the sound, whose slider and the credit share what that leaves.
-        val before = when (rows) {
-            PlaybackRows.ONE -> transportPlaceable.width + livePlaceable.width
-            PlaybackRows.LIVE_ABOVE -> 0
-            PlaybackRows.LIVE_BELOW -> livePlaceable.width
-        }
+        // What stands before the sound on its row, whose slider and the credit share what that and the end leave.
+        val before = if (plan.rows == 1) transportPlaceable.width + timePlaceable.width else 0
         val soundPlaceable = soundPart.within(width - before - endPlaceable.width)
         val creditPlaceable = creditPart.measure(Constraints.fixedWidth((width - before - endPlaceable.width - soundPlaceable.width).coerceAtLeast(0)))
 
-        val above = when (rows) {
-            PlaybackRows.ONE -> emptyList()
-            PlaybackRows.LIVE_ABOVE -> listOf(transportPlaceable, livePlaceable)
-            PlaybackRows.LIVE_BELOW -> listOf(transportPlaceable)
+        fun Placeable.PlacementScope.placeRow(parts: List<Pair<Placeable, Int>>, top: Int, height: Int) {
+            for ((part, left) in parts) part.placeRelative(left, top + (height - part.height) / 2)
         }
-        val below = when (rows) {
-            // The credit before the sound, so that it stands between LIVE and the volume.
-            PlaybackRows.ONE -> listOf(transportPlaceable, livePlaceable, creditPlaceable, soundPlaceable, endPlaceable)
-            PlaybackRows.LIVE_ABOVE -> listOf(soundPlaceable, creditPlaceable, endPlaceable)
-            PlaybackRows.LIVE_BELOW -> listOf(livePlaceable, soundPlaceable, creditPlaceable, endPlaceable)
+
+        // One after another from the row's start.
+        fun inTurn(vararg parts: Placeable): List<Pair<Placeable, Int>> = parts.toList().zip(parts.toList().runningFold(0) { left, part -> left + part.width })
+        val above = if (plan.rows == 1) emptyList() else listOf(transportPlaceable to 0, timePlaceable to plan.timeLeft)
+        val below = if (plan.rows == 1) {
+            // The credit before the sound, so that it stands between the time and the volume.
+            inTurn(transportPlaceable, timePlaceable, creditPlaceable, soundPlaceable, endPlaceable)
+        } else {
+            inTurn(soundPlaceable, creditPlaceable, endPlaceable)
         }
-        fun Placeable.PlacementScope.placeRow(parts: List<Placeable>, top: Int, height: Int) {
-            var left = 0
-            for (part in parts) {
-                part.placeRelative(left, top + (height - part.height) / 2)
-                left += part.width
-            }
-        }
-        val aboveHeight = above.maxOfOrNull { it.height } ?: 0
-        val belowHeight = below.maxOf { it.height }
+        val aboveHeight = above.maxOfOrNull { it.first.height } ?: 0
+        val belowHeight = below.maxOf { it.first.height }
         layout(width, constraints.constrainHeight(aboveHeight + belowHeight)) {
             placeRow(above, top = 0, height = aboveHeight)
             placeRow(below, top = aboveHeight, height = belowHeight)
@@ -365,17 +381,24 @@ private fun PlaybackControls(
 /** The width this takes on one line, asked without measuring it, since a part can be measured only once. */
 internal fun Measurable.naturalWidth(): Int = maxIntrinsicWidth(Constraints.Infinity)
 
-/** How the playback bar's controls are laid out: on one row, or on two with LIVE on the upper or the lower. */
-internal enum class PlaybackRows { ONE, LIVE_ABOVE, LIVE_BELOW }
+/**
+ * How the playback bar's controls are laid out: on [rows], one or two, and where the time's left edge is
+ * across its row, [timeLeft] px.
+ */
+internal data class PlaybackPlan(val rows: Int, val timeLeft: Int)
 
 /**
- * How the playback bar's controls fit in [width], from the widths its parts need, in px. A screen
- * width could not choose the rows, since what they need changes with the text size.
+ * How the playback bar's controls fit in [width], from the widths its parts need, in px: on one row where
+ * they all fit, the time beside the transport; and otherwise on two, the sound and the end on the lower,
+ * and the time at the end of the upper, its right edge over the cog's (decision `0133`). There it stands
+ * under the timeline's end, so at live its LIVE is under the knob, and balances the transport at the
+ * row's start. Where the row is too narrow for the transport and the time, the time stays right after the
+ * transport, in what is left. The window's width could not choose the rows, since what they need changes
+ * with the text size, nor could the device or which way it is held.
  */
-internal fun planPlayback(width: Int, transport: Int, live: Int, sound: Int, end: Int): PlaybackRows = when {
-    transport + live + sound + end <= width -> PlaybackRows.ONE
-    transport + live <= width -> PlaybackRows.LIVE_ABOVE
-    else -> PlaybackRows.LIVE_BELOW
+internal fun planPlayback(width: Int, transport: Int, time: Int, sound: Int, end: Int): PlaybackPlan = when {
+    transport + time + sound + end <= width -> PlaybackPlan(rows = 1, timeLeft = transport)
+    else -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time))
 }
 
 /** The least width and height of what takes a tap on the monitor's bars (`docs/rules/ui.md`). */
@@ -741,27 +764,6 @@ private fun SpeedButton(playback: Playback, onSpeed: (Float) -> Unit) {
     }
 }
 
-/** A red dot at live, as on a live video stream; grey behind it, where a tap goes back to live. */
-@Composable
-private fun LiveButton(live: Boolean, onLive: () -> Unit) {
-    Row(
-        Modifier
-            .clickable(enabled = !live, role = Role.Button, onClickLabel = stringResource(R.string.playback_go_live), onClick = onLive)
-            .sizeIn(minWidth = TARGET_SIZE, minHeight = TARGET_SIZE)
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(6.dp).background(if (live) MonitorColors.Alarm else MonitorColors.Secondary, CircleShape))
-        Text(
-            stringResource(R.string.playback_live),
-            color = if (live) MonitorColors.Text else MonitorColors.Secondary,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(start = 6.dp),
-        )
-    }
-}
-
 /** The jump buttons' seconds, drawn inside their arrows. */
 private const val JUMP_SECONDS = (JUMP_NS / 1_000_000_000L).toInt()
 
@@ -793,8 +795,9 @@ private const val SPEED_CELLS = 4
 
 /**
  * The credit, as one line: the app's name, its version and its author, then where it was made
- * (decision 0018). It is small and very faint, in the space between LIVE and the volume, and only
- * where it fits whole with room either side; otherwise the space stays empty. The version is read
+ * (decision 0018). It is small and very faint, in the space the controls leave: between the time and the
+ * volume where they take one row, and between the volume and the speed on the lower of two; and only where
+ * it fits whole with room either side; otherwise the space stays empty. The version is read
  * from the installed app, so it is the one running.
  */
 @Composable

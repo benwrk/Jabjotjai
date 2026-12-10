@@ -72,7 +72,6 @@ class TimelineTest {
                     onScrub = { scrubs += it },
                     onSeek = {},
                     onSpeed = {},
-                    onLive = {},
                     onJump = {},
                     onOpenSettings = {},
                     finished = true,

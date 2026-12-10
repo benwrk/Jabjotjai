@@ -1,0 +1,189 @@
+package com.benwrk.jabjotjai.ui.monitor
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.benwrk.jabjotjai.monitor.DisplaySettings
+import com.benwrk.jabjotjai.monitor.Playback
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The running recording's playback bar has no LIVE button (decision `0133`): going live from the past is
+ * the REPLAY banner's, or a drag of the timeline to its end. At live its time shows the live mark and LIVE
+ * and takes no tap; in the past it shows the time and switches between behind live and from the start.
+ * Where its controls take two rows, the time stands at the end of the upper row, under the timeline's end.
+ */
+@RunWith(AndroidJUnit4::class)
+class PlaybackBarLiveTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private var width by mutableStateOf(411.dp)
+    private var playback by mutableStateOf<Playback>(Playback.Live)
+    private var settings by mutableStateOf(DisplaySettings())
+    private val seeks = mutableListOf<Long>()
+
+    private fun show() {
+        rule.setContent {
+            // Room above for the part of the timeline's target that is over the chart.
+            Box(Modifier.padding(top = 48.dp).requiredWidth(width).testTag(BAR)) {
+                PlaybackBar(
+                    playback = playback,
+                    startNs = 0L,
+                    nowNs = 2 * MINUTE_NS,
+                    endNs = 2 * MINUTE_NS,
+                    settings = settings,
+                    onSettings = { change -> settings = change(settings) },
+                    onTogglePause = {},
+                    onScrub = {},
+                    onSeek = { seeks += it },
+                    onSpeed = {},
+                    onJump = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+    }
+
+    private fun texts(): List<String> = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        .fetchSemanticsNodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text.trim() }
+
+    @Test
+    fun thereIsNoLiveButtonAtLiveOrInThePast() {
+        show()
+        for (shown in listOf(Playback.Live, Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true))) {
+            playback = shown
+            rule.waitForIdle()
+            val controls = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
+            for (control in controls) {
+                val says =
+                    control.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                        control.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                assertFalse("$shown: a control says $says", says.any { it.equals("LIVE", ignoreCase = true) })
+                assertFalse("$shown: ${control.config} goes live", control.config[SemanticsActions.OnClick].label == "Go to live")
+            }
+        }
+    }
+
+    @Test
+    fun atLiveTheTimeIsLiveAndInThePastItIsATime() {
+        show()
+        rule.waitForIdle()
+        assertTrue("${texts()}", "LIVE" in texts())
+        assertFalse("${texts()}", texts().any { it.startsWith("−") })
+        // How long the recording has run, under it as before.
+        assertTrue("${texts()}", "0:02:00" in texts())
+        val atLive = timeBounds("Live, in a recording of 2 minutes")
+
+        playback = Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true)
+        rule.waitForIdle()
+        assertTrue("${texts()}", "−0:01:00" in texts())
+        assertFalse("${texts()}", "LIVE" in texts())
+        // As wide at live as in the past, so nothing beside it moves.
+        val inThePast = timeBounds("1 minute behind live, in a recording of 2 minutes")
+        assertEquals(atLive.width, inThePast.width, 1f)
+        assertEquals(atLive.left, inThePast.left, 1f)
+    }
+
+    /** A tap on the time at live does nothing; in the past it switches the time to from the start, as before. */
+    @Test
+    fun atLiveTheTimeTakesNoTap() {
+        show()
+        rule.onNodeWithContentDescription("Live, in a recording of 2 minutes").performTouchInput { click() }
+        rule.waitForIdle()
+        assertFalse("a tap at live switched the time", settings.timeFromStart)
+
+        playback = Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true)
+        rule.onNodeWithContentDescription("1 minute behind live, in a recording of 2 minutes").performTouchInput { click() }
+        rule.waitForIdle()
+        assertTrue("a tap in the past did not switch the time", settings.timeFromStart)
+    }
+
+    /**
+     * Upright on a phone the controls take two rows, and the time stands at the end of the upper, its right
+     * edge over the cog's; on its side they take one, and the time stays beside the transport.
+     */
+    @Test
+    fun onTwoRowsTheTimeIsAtTheUpperRowsEndAndOnOneBesideTheTransport() {
+        show()
+        for (shown in listOf(Playback.Live, Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true))) {
+            playback = shown
+            width = 411.dp
+            rule.waitForIdle()
+            val time = timeBounds(null)
+            val cog = bounds(rule.onNodeWithContentDescription("Display settings").fetchSemanticsNode())
+            val forward = bounds(rule.onNodeWithContentDescription("Forward 15 seconds").fetchSemanticsNode())
+            assertEquals("$shown: the time's right edge at ${time.right}, the cog's at ${cog.right}", cog.right, time.right, 1f)
+            assertTrue("$shown: the time at $time is not above the cog at $cog", time.bottom <= cog.top + 1)
+            assertTrue("$shown: the time at $time is not right of the transport", time.left > forward.right + 1)
+
+            width = 891.dp
+            rule.waitForIdle()
+            val oneRow = timeBounds(null)
+            val forwardOnOne = bounds(rule.onNodeWithContentDescription("Forward 15 seconds").fetchSemanticsNode())
+            assertEquals("$shown: on one row the time at $oneRow is not beside the transport", forwardOnOne.right, oneRow.left, 1f)
+            assertEquals(forwardOnOne.center.y, oneRow.center.y, 1f)
+        }
+    }
+
+    /** Dragging the knob from the past to the timeline's very end seeks to its end, which is live. */
+    @Test
+    fun draggingTheKnobToTheEndGoesLive() {
+        show()
+        playback = Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true)
+        rule.waitForIdle()
+        val bar = rule.onNodeWithTag(BAR).fetchSemanticsNode()
+        // The line is centred 12 dp below the bar's top, the rest of the timeline's target over the chart.
+        val lineY = bar.positionInRoot.y + with(rule.density) { 12.dp.toPx() }
+        val middle = Offset(bar.positionInRoot.x + bar.size.width / 2f, lineY)
+        rule.onRoot().performTouchInput {
+            down(middle)
+            repeat(20) { moveBy(Offset(bar.size.width / 20f, 0f)) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf(2 * MINUTE_NS), seeks)
+    }
+
+    /** The time's bounds, the node a screen reader hears as [described], or whichever it is where null. */
+    private fun timeBounds(described: String?): Rect {
+        val node = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).fetchSemanticsNodes().single { node ->
+            val says = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+            if (described != null) says == listOf(described) else says.any { "in a recording of" in it }
+        }
+        return bounds(node)
+    }
+
+    private fun bounds(node: SemanticsNode): Rect = node.boundsInRoot
+
+    private companion object {
+        const val BAR = "bar"
+        const val MINUTE_NS = 60_000_000_000L
+    }
+}

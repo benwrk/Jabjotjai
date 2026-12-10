@@ -185,6 +185,8 @@
     <!-- The same, where nothing was recorded: a dropout, or an interruption between two segments. -->
     <string name="spoken_timeline_in_gap">%1$s into %2$s, in a gap</string>
     <string name="spoken_time_behind">%1$s behind live, in a recording of %2$s</string>
+    <!-- The playback bar's time at live, which shows LIVE over how long the recording has run. -->
+    <string name="spoken_time_live">Live, in a recording of %1$s</string>
     <!-- How fast the timeline's knob follows the finger while it is dragged, by how far up from the
          timeline the finger is, in Apple's words for its own scrubbing, "full" for its "hi-speed". -->
     <string name="scrub_speed_full">Full-speed scrubbing</string>

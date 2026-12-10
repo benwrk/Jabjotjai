@@ -113,10 +113,11 @@ private fun BarWarning(note: String) {
 /**
  * Across the very top of the running recording's monitor while it shows the past, so the past is never
  * taken for live (decisions `0062` and `0133`): REPLAY, and a button that goes live, [onLive], as a tap
- * anywhere on the banner does too. The button shows the playback bar's red dot and LIVE, where it goes,
- * and the skip-to-end icon. It says nothing of the moment shown, which the top bar's clock gives, nor of
- * how far behind live it is, which the playback bar's time gives (decision `0076`). A screen reader hears
- * the whole banner as one button, "Replay", that goes to live. [cutout] is where the camera reaches into it.
+ * anywhere on the banner does too, the one way back to live but dragging the timeline to its end. The
+ * button shows the live mark and LIVE, where it goes, and the skip-to-end icon. It says nothing of the
+ * moment shown, which the top bar's clock gives, nor of how far behind live it is, which the playback
+ * bar's time gives (decision `0076`). A screen reader hears the whole banner as one button, "Replay",
+ * that goes to live. [cutout] is where the camera reaches into it.
  */
 @Composable
 internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier, cutout: CutoutAtTop? = null) {
@@ -230,7 +231,7 @@ private class DayAndTimePolicy(private val space: Int) : MeasurePolicy {
     }
 }
 
-/** The live mark: a small red dot, as on a live video stream, on the replay banner's button. */
+/** The live mark: a small red dot, as on a live video stream, on the replay banner's button and in the playback bar's time at live. */
 @Composable
 internal fun LiveDot() {
     Box(Modifier.size(LIVE_DOT).background(MonitorColors.Alarm, CircleShape))

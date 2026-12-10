@@ -150,7 +150,7 @@ class ReadmeScreenshots {
             showTraces(HERO_TRACES)
             // Back to live from where the rewinding clip left the timeline, then long enough for
             // the sweeps to fill again before the time locking and its reveal take.
-            find("LIVE")?.let(::click)
+            find(context.getString(R.string.spoken_replay))?.let(::click)
             SystemClock.sleep(REFILL_MS)
             awaitClearOfLoopPause(sweepSeconds = 12.0, thenSeconds = 7.0)
             click(await("Lock") { find("Lock the screen against stray touches") })

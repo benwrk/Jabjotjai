@@ -90,7 +90,6 @@ class MonitorLanguageTest {
                             onScrub = {},
                             onSeek = {},
                             onSpeed = {},
-                            onLive = {},
                             onJump = {},
                             onOpenSettings = {},
                         )
