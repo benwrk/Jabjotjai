@@ -411,6 +411,28 @@ The options:
 
 Done when one is chosen, with a decision.
 
+## Tidy the capture service's endings where a review found them wanting
+
+A review of the service's half-second wait for a destroyed service's ending and its chain of endings
+(decision `0119`) found three things left for after 0.13, none of which loses data:
+
+- **A service destroyed before it began holds the main thread the whole half-second.** Its ending
+  first waits for the earlier one, whose last step needs the main thread, which the wait in
+  `onDestroy` holds; it has no segment, so the wait buys nothing. Bounded, since each `onDestroy` is a
+  message of its own with one wait. Skip the wait for a service that never began.
+- **A Stop queued ahead of a start, both waiting on an ending, ends the new recording at once and
+  blames the operating system.** The Stop finds nothing running and calls `stopSelf()` with no start
+  id, which stops the service; the start then begins a segment in it, ended as `service_destroyed`.
+  Before the chain this crashed the app. Reached only by tapping Stop while a destroyed service is
+  still ending, then Resume on the stop notice before it ends.
+- **In Doze the wait may not keep the wake lock.** `PowerManagerService.setWakeLockDisabledStateLocked`
+  in a copy of Android's source whose branch was not recorded disables a wake lock in Doze for a
+  process less protected than a bound foreground service, which one in `onDestroy` is; the wait still
+  helps outside Doze, in decision `0047`'s case. Read from source, not seen on a device.
+
+Done when each is fixed with a test that fails without it, or left with its reason in
+`docs/wont-fix.md`.
+
 ## Keep the fake sensor from filling the app's heap in a test longer than about five hours
 
 The fake sensor (decision `0021`) keeps every frame it sends, in `sentEcg`, `sentAcc` and `sentHr`, so
