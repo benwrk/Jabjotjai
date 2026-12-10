@@ -170,11 +170,19 @@ not known.
 
 - The status bar shows the heart beside the notices' icons on Android 13 to 15, where it showed the
   notices' icon alone, and on Android 13 the heart's number goes on changing.
-- On Android 16 before QPR2 a notice posted beside another is heard, and pops up when the screen is on,
-  where it did neither, but only for the 3 s until the system groups the two under a summary of its own
-  and marks both `SILENT`, as `getActiveNotifications` shows, after they have sounded. An update of a
-  notice beside another, heard before this decision too, also pops up for 3 s where it did for about
-  6 s: the one thing that got worse. A notice alone pops up for about 6 s, as before.
+- On Android 16's first release a notice posted beside another is heard, and pops up when the screen is
+  on, where it did neither, but only for the 3 s until the system groups the two under a summary of its
+  own and marks both `SILENT`, as `getActiveNotifications` shows, after they have sounded. An update of
+  a notice beside another, heard before this decision too, also pops up for 3 s where it did for about
+  6 s. A notice alone pops up for about 6 s, as before.
+- On Android 16 QPR1, which reports API 36.0 too, the groups gain nothing and cost one thing, by the
+  API 36.1 image standing in for it (Open): a notice posted or updated beside another is heard either
+  way, and pops up for 3 s where in no group it would for about 6 s. The cost is kept rather than
+  telling QPR1 apart from the first release by the branch its build ID names (`BP3A` against `BP2A`,
+  Evidence): no published image could test such a check, and taking a first-release build for QPR1
+  would make a second notice silent again, worse than the shorter pop-up. One UI keeps Google's form
+  there (`ro.build.id` `CP2A.260605.016` on the test phone, One UI 9, Android 17, read 2026-12-10);
+  other makers' builds were not looked at.
 - The notices no longer share one entry in the shade and on the lock screen with the recording's
   notification on Android 13 to 15: each is a notification of its own, as they were before Android
   grouped them.
