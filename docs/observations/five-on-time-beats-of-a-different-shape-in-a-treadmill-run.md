@@ -221,12 +221,25 @@ Not run:
 - **Kachuee 2018 and Hannun 2019**: no weights published.
 - **ECG-FM and HuBERT-ECG**: 12-lead only.
 
-## Pending: how the beat's shape changes across all recordings
+## How the beat's shape changes across the recordings, around the five
 
-> **Pending.** This analysis is still running. Its results go here when it finishes.
+How much the beat's shape varies across the recordings, with heart rate, posture and skin contact and
+from day to day, was measured on 2026-12-11 on the median beat of each minute. It is set out in
+`the-h10s-ecg-shrinks-to-a-third-to-a-half-early-in-exercise.md`. What bears on the five:
 
-It looks at how much the beat's shape varies across all the recordings: with heart rate, posture
-and skin contact, and from day to day.
+- **The per-minute median beats around the five show nothing that sets those minutes apart.** The
+  five fall in four minutes, two of them in the same minute. For each minute, the largest robust
+  z-score across eight features of its median beat was 3.2, 3.5, 4.4 and 3.1. Among the run's 58
+  steady minutes within 4 bpm, those rank 20th, 17th, 12th and 21st. The steady minutes' median is 2.2
+  and their 90th percentile 5.0.
+- **The beats around them hold steady.** The normal beats within 60 s either side of each stay at 95
+  to 105% of their median R and S.
+- **When they fall against the run's drop in amplitude.** In this run, as in every run measured, R
+  and S fell to under half their height early on. Here the fall began about 9 minutes in. The first
+  four of the five fall 1 to 4 minutes after it began, and the fifth, at 25.8, well after it. Whether
+  that timing is related is not known.
+- **The run after its fall.** Taken as a whole, the run has T at 300 to 400 µV after its fall. The
+  other runs' median is 254 µV. It also has a level 60 ms after S of up to 100 µV, against 32 µV.
 
 ## What is uncertain
 
