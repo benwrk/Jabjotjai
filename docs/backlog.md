@@ -95,18 +95,6 @@ UI made not to respond was killed and started again with no dialog. Not yet run 
 a dialog showed in 3 of the 8 runs whose logcat was kept. Done when a run there has closed one in that
 step, saying so in a warning, and passed `MonitorPlaybackTest`.
 
-## Record briefly on the test phone with the 0.13 release build
-
-Record briefly on the test phone with the release build, the sensor worn. No sensor sends frames on
-the emulator, so nothing else shows what R8's rewritten libraries do with real frames. Installing the
-release build over the debug one stops `adb run-as` working until the debug build goes back on. Keep
-the recording, its identifiers replaced, among the reference recordings: the ones of schemas 3.0 and
-4.0 there were written on an emulator with the fake sensor, so none yet holds what a sensor sent in
-either (`app/src/test/resources/raw-reference/README.md`).
-
-Done when a recording made with the 0.13 release build, the sensor worn, is kept among the reference
-recordings with its identifiers replaced.
-
 ## Measure how long a write and a sync take on the test phone
 
 Up to app 0.8.0 a frame was stamped only when the capture thread took it, after any write or sync

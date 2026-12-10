@@ -162,7 +162,7 @@ class ChartTracesTest {
         val reference = File(requireNotNull(javaClass.classLoader?.getResource("raw-reference")) { "reference recordings missing" }.toURI())
         // Those recorded at the settings the app still asks for; the earliest hold a few seconds of ECG or none.
         val files = reference.walk().filter { it.name.endsWith(".jsonl") && it.length() > 200_000 }.toList()
-        assertEquals(6, files.size)
+        assertEquals(7, files.size)
         for (file in files) {
             val times = lineTimes(file)
             val bytesPerSecond = file.length() * 1_000_000_000L / (times.max() - times.min())

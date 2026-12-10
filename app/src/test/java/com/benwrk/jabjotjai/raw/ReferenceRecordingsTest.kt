@@ -43,7 +43,7 @@ class ReferenceRecordingsTest {
      */
     @Test
     fun everyLineOfEveryRecordingReadsAsARecordOfTheSchemaItsFolderNames() {
-        assertEquals(12, recordings.size)
+        assertEquals(13, recordings.size)
         var retired = 0
         for (file in recordings) {
             val lines = file.readLines().filter { it.isNotEmpty() }

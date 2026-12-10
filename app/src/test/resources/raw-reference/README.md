@@ -1,8 +1,7 @@
 # Reference recordings
 
 Real recordings, kept so every later reader is tested against the files earlier versions actually
-wrote, and, until the test phone records in schemas 3.0 and 4.0, those the app wrote on an emulator
-(see below). Raw files are kept for good, so the app has to read every schema it has ever written
+wrote, and two the app wrote on an emulator, in schemas 3.0 and 4.0 (see below). Raw files are kept for good, so the app has to read every schema it has ever written
 (`docs/raw-format.md`, `docs/rules/raw-format.md`).
 
 Each is the whole file as the app wrote it, with one change: the sensor's identifiers are replaced
@@ -31,6 +30,7 @@ starting with its header (decision `0035`).
 | `2.1/20261130T160236Z-f075.jsonl`       | 2.1    | 0.9.0 | Bluetooth off for 6 s, a `gap` per stream; off again at Stop, an open gap per stream in `end`       |
 | `3.0/20261209T012900Z-4171.jsonl`       | 3.0    | 0.13 *| On an emulator, the fake sensor: the header's `time_zone` and `build`; Bluetooth off for 3 s, a `dropout` per stream; off again at Stop, an open dropout per stream in `end` |
 | `4.0/20261209T221503Z-9008.jsonl`       | 4.0    | 0.13 *| On an emulator, the fake sensor, as 3.0's: Bluetooth off for 3 s and off again at Stop, with no record of either dropout, which a reader finds from the events and frames |
+| `4.0/20261210T092504Z-1ef0.jsonl`       | 4.0    | 0.13.0 | A part: the release build on the test phone, the sensor worn, from connecting to 23 s of every stream's frames |
 
 * Written while that version was being built, before the version moved on, so their headers name
 the one before: `0.2.0 (2000)` for 0.3, `0.7.0 (7000)` for 0.8, `0.12.0 (12000)` for 0.13, whose
@@ -81,5 +81,14 @@ before Stop, a dropout of every stream each time, which a reader finds from the 
 and the frames, as the test checks against the rule a 3.0 build wrote its records by. Its first
 `ble_power` is a switch, line 21's `off`; it connects 0.2 s after it is asked to, and its first frame
 came 1.6 s after the header.
+
+The other 4.0 recording is the first kept here that a sensor sent in 4.0: the release APK of 0.13.0
+from GitHub (tag `v0.13.0`, built by CI, its libraries rewritten by R8), on the test phone (One UI 9,
+Android 17), the H10 worn, on 2026-12-10. Its header's `build` names the tagged commit. The part is its
+header and the 223 lines after it, its first 30 s of 3 min 31 s: connected 2.7 s after the header,
+heart rate's first frame 5.7 s after it, motion's 6.2 s and ECG's 6.8 s, and no dropout in the part or in
+the rest of the recording. Copied off with `adb exec-out run-as` once the debug APK of the same release,
+signed with the same key, had been installed over the release one, and checked by its SHA-256; the
+release APK was installed again after.
 
 Add a recording here for every new schema version, from the first app version that writes it.
