@@ -129,7 +129,7 @@
     <!-- The clock in the past or in a finished recording: the date and time at the playhead, not now. -->
     <string name="tip_clock_shown">Date and time shown</string>
     <string name="spoken_clock_shown">Date and time shown: %1$s</string>
-    <!-- Across the top of the chart while the running recording's monitor shows the past, beside "Go to live"; the top bar's clock and the playback bar give the moment (decision 0076). -->
+    <!-- Across the very top of the monitor while the running recording's monitor shows the past, beside its LIVE button (decision 0133); the top bar's clock and the playback bar give the moment (decision 0076). -->
     <string name="monitor_replay">REPLAY</string>
     <string name="spoken_replay">Replay</string>
     <!-- Read out in place of the sensor icon, before the id, where the sensor names no model. -->
