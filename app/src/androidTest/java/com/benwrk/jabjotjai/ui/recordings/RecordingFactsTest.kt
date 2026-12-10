@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.raw.Device
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -25,6 +26,7 @@ import com.benwrk.jabjotjai.recordings.Dropouts
 import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
+import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.assertUnbroken
 import com.benwrk.jabjotjai.ui.monitor.densityAt
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
@@ -67,6 +69,35 @@ class RecordingFactsTest {
     }
 
     /**
+     * In a window 229 dp wide the column beside the labels held five or six letters, and "Never", "Stopped",
+     * and a length, "1h03m58s", broke inside, as "Neve" over "r" (an emulator, `wm size`). A word, a length
+     * and a size never break (`docs/rules/ui.md`), nor does a date or a time, each one word (decision `0132`):
+     * a fact goes under its label where any word of it would not fit whole beside it.
+     */
+    @Test
+    fun inAWindowAsNarrowAsHalfAPhoneEveryFactIsWhole() {
+        val recording = recording()
+        window = 229.dp
+        rule.setContent {
+            JabjotjaiTheme {
+                Box(Modifier.requiredWidth(window - 32.dp)) {
+                    Facts(recording, isRunning = false, RecordingDropouts.Counted(Dropouts.NONE))
+                }
+            }
+        }
+        rule.assertUnbroken(
+            "229 dp",
+            RecordingText.weekdayDate(context, recording.startWallMs).replace('\u00A0', ' '),
+            RecordingText.time(context, recording.startWallMs).replace('\u00A0', ' '),
+            RecordingText.time(context, recording.lastWallMs).replace('\u00A0', ' '),
+            Durations.short(context.resources, recording.durationMs),
+            context.getString(R.string.recording_not_interrupted),
+            context.getString(R.string.ending_stopped),
+            RecordingText.size(context, recording.bytes).replace('\u00A0', ' '),
+        )
+    }
+
+    /**
      * The sensor's address and id are identifiers, which never break (`docs/rules/ui.md`). At a text size of
      * 2.0 the address broke into "00:11:22", ":33:44:5" and "5" in the column beside the labels, on the test
      * phone's 411 dp and on a foldable's 466 dp cover screen (an emulator, `wm size` and `wm density`).
@@ -86,9 +117,9 @@ class RecordingFactsTest {
                 }
             }
         }
-        // Each where the address fits on a line of the panel: in a window 229 dp wide only at the default
-        // text size, since at a larger one it is wider than the panel itself.
-        val cases = listOf(229.dp to 1f) + listOf(411.dp, 466.dp).flatMap { across -> listOf(1f, 1.3f, 2f).map { across to it } }
+        // In a window 229 dp wide at a text size above the default the address is wider than the panel
+        // itself, and is drawn smaller to fit whole (`UnbrokenText`, decision 0132).
+        val cases = listOf(229.dp, 411.dp, 466.dp).flatMap { across -> listOf(1f, 1.3f, 2f).map { across to it } }
         for ((across, scale) in cases) {
             window = across
             fontScale = scale

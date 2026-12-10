@@ -188,25 +188,27 @@ internal fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunni
         Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes)),
     )
     // The labels' column is as wide as the widest label as drawn, so the values line up and no
-    // label breaks inside a word at a large font size, as a fixed width did.
+    // label breaks inside a word at a large font size, as a fixed width did; and each value's widest
+    // word as drawn, which a line holds only whole.
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current
-    val (labelWidth, widestWord) = remember(facts.map { it.label to it.value }, style, measurer) {
+    val (labelWidth, widestWords) = remember(facts.map { it.label to it.value }, style, measurer) {
         facts.maxOf { measurer.measure(it.label, style).size.width } to
-            facts.maxOf { fact -> fact.value.split(WORD_GAP).maxOf { word -> measurer.measure(word, style).size.width } }
+            facts.map { fact -> fact.value.split(WORD_GAP).maxOf { word -> measurer.measure(word, style).size.width } }
     }
     Panel(Modifier.fillMaxWidth()) {
         BoxWithConstraints {
-            // Each value beside its label where the column left for values holds every word of them whole: a
-            // date and a time are each one word (RecordingText), which a line cannot break inside but by
-            // breaking the word. Otherwise each value under its label, the panel's width, as in a narrow
-            // window or at a large text size (decision 0132).
+            // Each fact beside its label where the column left for values holds every word of it whole, and
+            // otherwise under its label, the panel's width (decisions 0132 and 0135). A word is what a line
+            // cannot break inside but by breaking it: a date and a time are each one (RecordingText), as are
+            // a length, an id and an address. Beside the labels, in a window 229 dp wide "Never" broke into
+            // "Neve" over "r", and at a text size of 2.0 the sensor's address into "00:11:22", ":33:44:5" and "5".
             val gap = spacing.medium
-            val beside = with(LocalDensity.current) { labelWidth + gap.roundToPx() + widestWord <= constraints.maxWidth }
+            val room = constraints.maxWidth - labelWidth - with(LocalDensity.current) { gap.roundToPx() }
             val labelColumn = with(LocalDensity.current) { labelWidth.toDp() }
             Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-                for (fact in facts) {
-                    if (beside) {
+                for ((fact, widestWord) in facts.zip(widestWords)) {
+                    if (widestWord <= room) {
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             Text(fact.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(labelColumn))
                             FactValue(fact)
