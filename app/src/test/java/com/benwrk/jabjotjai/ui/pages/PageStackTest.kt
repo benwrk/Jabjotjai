@@ -61,6 +61,37 @@ class PageStackTest {
         assertEquals(stack(view, Page.Licences), stack(view, Page.Licences).afterRecording())
     }
 
+    /** On one pane, as on every phone, each page covers the window, as before decision `0136`. */
+    @Test
+    fun onOnePaneEveryPageCoversTheWindow() {
+        for (pages in listOf(stack(), stack(recording), stack(recording, view), stack(view), stack(Page.Bin), stack(recording, view, Page.Licences))) {
+            assertEquals(PageStack.Shown(pages, null), pages.shown(twoPanes = false))
+        }
+    }
+
+    @Test
+    fun onTwoPanesARecordingsPageOpenedFromMainGoesBesideItsList() {
+        assertEquals(PageStack.Shown(stack(), recording), stack(recording).shown(twoPanes = true))
+        // What is opened from that page covers the window, and Back from it comes back to both.
+        assertEquals(PageStack.Shown(stack(view), recording), stack(recording, view).shown(twoPanes = true))
+        assertEquals(stack(recording), stack(recording, view).under)
+        assertEquals(PageStack.Shown(stack(view, Page.Monitor), recording), stack(recording, view, Page.Monitor).shown(twoPanes = true))
+        // Main alone has nothing beside it; and a page over Main that is not a recording's covers the window.
+        assertEquals(PageStack.Shown(stack(), null), stack().shown(twoPanes = true))
+        assertEquals(PageStack.Shown(stack(view), null), stack(view).shown(twoPanes = true))
+        assertEquals(PageStack.Shown(stack(Page.Bin), null), stack(Page.Bin).shown(twoPanes = true))
+    }
+
+    @Test
+    fun detailsOnTwoPanesReplaceThePageBesideTheList() {
+        val other = Page.Recording("b")
+        assertEquals(stack(other), stack(recording).besideMain(other))
+        assertEquals(stack(other), stack().besideMain(other))
+        // As Details does on one pane, from Main, the one page it is on.
+        assertEquals(stack().opened(other), stack().besideMain(other))
+        assertEquals(stack(), stack(other).closed(other))
+    }
+
     @Test
     fun everyPageIsRestoredAsItWasSaved() {
         for (saved in listOf(stack(), stack(Page.Picker), stack(Page.Bin), stack(recording, view, Page.Monitor, Page.Licences))) {

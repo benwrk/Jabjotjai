@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -51,6 +52,7 @@ import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.StartQuestionsDialog
 import com.benwrk.jabjotjai.ui.StartRequest
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.currentWindowClass
 import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
 import com.benwrk.jabjotjai.ui.monitor.StopQuestion
@@ -61,8 +63,10 @@ import com.benwrk.jabjotjai.ui.pages.PageHost
 import com.benwrk.jabjotjai.ui.pages.PageStack
 import com.benwrk.jabjotjai.ui.picker.DevicePickerScreen
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
+import com.benwrk.jabjotjai.ui.readableWidth
 import com.benwrk.jabjotjai.ui.recordings.BinScreen
 import com.benwrk.jabjotjai.ui.recordings.MainScreen
+import com.benwrk.jabjotjai.ui.recordings.MainWithPage
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import com.benwrk.jabjotjai.ui.rememberStartQuestions
@@ -277,6 +281,11 @@ private fun App(
         stopAsked -> stack.withMonitor()
         else -> stack
     }
+    // Where the window has room for two panes, a recording's page opened from Main shows beside Main's
+    // list rather than over it, and every other page that covers the window keeps to a readable width
+    // (decision `0136`). On a phone, either way up, every page covers the window, as before.
+    val window = currentWindowClass()
+    val panes = shown.shown(window.twoPanes)
 
     // Main needs no Bluetooth; a start asks for its permissions, and a refusal leads to the picker's
     // explanation. Before a recording the user starts with a tap, Bluetooth that is off is asked to be
@@ -348,39 +357,72 @@ private fun App(
     val clearOfBars = Modifier.windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
     Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0)) { frame ->
         // [frame] is only what the Scaffold's own bars take, none so far.
-        PageHost(shown, onBack = { stack = shown.closed(shown.top) }, modifier = Modifier.padding(frame)) { page ->
+        PageHost(panes.whole, onBack = { stack = shown.closed(shown.top) }, modifier = Modifier.padding(frame)) { page ->
             when (page) {
-                Page.Main -> MainScreen(
-                    viewModel = recordingsViewModel,
-                    running = running,
-                    failure = (state as? CaptureState.Failed)?.message,
-                    onStartWith = { sensor ->
-                        // Main offers a sensor to start with only if its address is known.
-                        val address = sensor.address
-                        if (address != null) {
-                            startQuestions.ask(StartRequest.New(sensor.id, sensor.name, address), turnOnBluetooth = true, askNotifications = true)
-                        }
-                    },
-                    onScan = { stack = stack.opened(Page.Picker) },
-                    onOpenMonitor = { stack = stack.withMonitor() },
-                    onOpenRecording = { stack = stack.opened(Page.Recording(it)) },
-                    onViewRecording = { stack = stack.opened(Page.View(it)) },
-                    onOpenBin = { stack = stack.opened(Page.Bin) },
-                    // Resume asks for Bluetooth as New recording does: Android can take its permissions
-                    // back from an app left unused, and without them the capture service cannot start.
-                    onResume = { stopped ->
-                        startQuestions.ask(StartRequest.Resume.of(stopped), turnOnBluetooth = true, askNotifications = true)
-                    },
-                    justStarted = justStarted,
-                    onStartShown = { justStarted = false },
-                    listState = mainList,
-                    modifier = clearOfBars,
-                )
+                Page.Main -> {
+                    val main: @Composable (Modifier, String?) -> Unit = { modifier, pageBeside ->
+                        MainScreen(
+                            viewModel = recordingsViewModel,
+                            running = running,
+                            failure = (state as? CaptureState.Failed)?.message,
+                            onStartWith = { sensor ->
+                                // Main offers a sensor to start with only if its address is known.
+                                val address = sensor.address
+                                if (address != null) {
+                                    startQuestions.ask(StartRequest.New(sensor.id, sensor.name, address), turnOnBluetooth = true, askNotifications = true)
+                                }
+                            },
+                            onScan = { stack = stack.opened(Page.Picker) },
+                            onOpenMonitor = { stack = stack.withMonitor() },
+                            onOpenRecording = {
+                                stack = if (window.twoPanes) stack.besideMain(Page.Recording(it)) else stack.opened(Page.Recording(it))
+                            },
+                            onViewRecording = { stack = stack.opened(Page.View(it)) },
+                            onOpenBin = { stack = stack.opened(Page.Bin) },
+                            // Resume asks for Bluetooth as New recording does: Android can take its permissions
+                            // back from an app left unused, and without them the capture service cannot start.
+                            onResume = { stopped ->
+                                startQuestions.ask(StartRequest.Resume.of(stopped), turnOnBluetooth = true, askNotifications = true)
+                            },
+                            justStarted = justStarted,
+                            onStartShown = { justStarted = false },
+                            listState = mainList,
+                            modifier = modifier,
+                            pageBeside = pageBeside,
+                        )
+                    }
+                    if (window.twoPanes) {
+                        val beside = panes.besideMain
+                        // Back closes the page beside the list, as it closes the page where it covers Main.
+                        // Not while a back gesture only previews Main, as from a recording viewed from here.
+                        BackHandler(enabled = beside != null && LocalPageShown.current) { beside?.let { stack = stack.closed(it) } }
+                        val listed by recordingsViewModel.list.collectAsState()
+                        MainWithPage(
+                            page = beside?.recordingId,
+                            recordings = listed.recordings.isNotEmpty(),
+                            list = { main(Modifier, beside?.recordingId) },
+                            pageOf = { id ->
+                                RecordingScreen(
+                                    viewModel = recordingsViewModel,
+                                    recordingId = id,
+                                    running = running,
+                                    onBack = { stack = stack.closed(Page.Recording(id)) },
+                                    onOpenMonitor = { stack = stack.withMonitor() },
+                                    onView = { stack = stack.opened(Page.View(id)) },
+                                    besideList = true,
+                                )
+                            },
+                            modifier = clearOfBars,
+                        )
+                    } else {
+                        main(clearOfBars, null)
+                    }
+                }
 
                 Page.Picker -> {
                     // The scan ends with the picker, not with the activity as the device is turned.
                     DisposableEffect(Unit) { onDispose { if (Page.Picker !in stack.pages) scanViewModel.close() } }
-                    Column(clearOfBars) {
+                    Column(clearOfBars.readableWidth(window)) {
                         ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) })
                         BluetoothPermissionGate {
                             // A scan with Bluetooth off would hear nothing; one under way when it goes off
@@ -435,7 +477,7 @@ private fun App(
                     }
                 }
 
-                Page.Bin -> BinScreen(viewModel = recordingsViewModel, onBack = { stack = stack.closed(page) }, modifier = clearOfBars)
+                Page.Bin -> BinScreen(viewModel = recordingsViewModel, onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth(window))
 
                 Page.Monitor -> {
                     // Once its recording has ended, the monitor still shows it as the page leaves.
@@ -451,7 +493,7 @@ private fun App(
                     }
                 }
 
-                Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars)
+                Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth(window))
             }
         }
     }

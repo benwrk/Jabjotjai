@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -96,6 +97,7 @@ import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.appendSensor
+import com.benwrk.jabjotjai.ui.components.chosenBorder
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBackgroundRestricted
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
@@ -130,6 +132,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param justStarted that a recording was just started, here or in the picker, so its card comes in
  *   where the start was and says so; [onStartShown] once it has
  * @param listState where the list is scrolled to, kept while another page is open
+ * @param pageBeside the id of the recording whose page shows beside the list, where the window has
+ *   room for two panes (decision `0136`); its row is marked as the one chosen
  */
 @Composable
 fun MainScreen(
@@ -147,6 +151,7 @@ fun MainScreen(
     onStartShown: () -> Unit,
     listState: LazyListState,
     modifier: Modifier = Modifier,
+    pageBeside: String? = null,
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
@@ -376,6 +381,8 @@ fun MainScreen(
                                 onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
                                 onDetails = { onOpenRecording(recording.id) },
                                 onMoveToBin = { viewModel.delete(listOf(recording)) },
+                                // Not while selecting, whose checkboxes say which rows are chosen.
+                                pageBeside = recording.id == pageBeside && !selection.selecting,
                             )
                         }
                     }
@@ -512,6 +519,12 @@ internal fun listedOnMain(recordings: List<Recording>, running: File?, readWhile
  * unchooses it, and its menu is hidden. The row inside then takes no tap of its own, so a screen
  * reader hears the panel as one checkbox named by the recording, rather than an unnamed checkbox and
  * then a row that does not say whether it is chosen.
+ *
+ * Where its page shows beside the list ([pageBeside], decision `0136`), its panel is a raised grey edged
+ * in the controls' steel blue, as Material marks the item a list-detail layout shows, and a screen reader
+ * hears it as selected. Material's own selected colour, the secondary container, left the grey of its
+ * details below WCAG's 4.5:1. The highest surface container is the same grey as the surface variant in
+ * the app's scheme, so Material gave text on it the variant's grey, the time included.
  */
 @Composable
 internal fun MainEntry(
@@ -524,6 +537,7 @@ internal fun MainEntry(
     onOpen: () -> Unit,
     onDetails: () -> Unit,
     onMoveToBin: () -> Unit,
+    pageBeside: Boolean = false,
 ) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
@@ -559,8 +573,13 @@ internal fun MainEntry(
             }
         }
     }
-    val panel = if (selecting) Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() }) else Modifier
-    Panel(panel, contentPadding = PaddingValues()) {
+    val panel = when {
+        selecting -> Modifier.toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
+        pageBeside -> Modifier.semantics { this.selected = true }
+        else -> Modifier
+    }
+    val container = if (pageBeside) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    Panel(panel, color = container, border = if (pageBeside) chosenBorder() else null, contentPadding = PaddingValues()) {
         RecordingRow(
             recording,
             dropouts,

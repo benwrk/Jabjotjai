@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -23,7 +25,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * list row or a group of settings. [color] is one of the scheme's surface containers: the default
  * on the black of a screen, a higher one on a sheet, which is itself a panel. What is drawn on it
  * takes the matching text colour, and is clipped to its corners, a tap's ripple included. With
- * [onClick], the whole panel takes a tap.
+ * [onClick], the whole panel takes a tap. [border] edges it, as [chosenBorder] marks the one chosen.
  */
 @Composable
 fun Panel(
@@ -31,15 +33,23 @@ fun Panel(
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentPadding: PaddingValues = PaddingValues(MaterialTheme.spacing.medium),
     onClick: (() -> Unit)? = null,
+    border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inside: @Composable () -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
     if (onClick == null) {
-        Surface(modifier, shape = MaterialTheme.shapes.medium, color = color, content = inside)
+        Surface(modifier, shape = MaterialTheme.shapes.medium, color = color, border = border, content = inside)
     } else {
-        Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium, color = color, content = inside)
+        Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium, color = color, border = border, content = inside)
     }
 }
+
+/**
+ * The edge of a panel marked as the one chosen, as the row whose page shows beside a list: the
+ * controls' steel blue, as wide as Material's outlined button's edge.
+ */
+@Composable
+fun chosenBorder(): BorderStroke = BorderStroke(ButtonDefaults.outlinedButtonBorder().width, MaterialTheme.colorScheme.primary)
 
 /**
  * A small square in a signal's colour, beside a control that names the signal (decision `0026`);

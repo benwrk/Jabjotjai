@@ -1,0 +1,88 @@
+package com.benwrk.jabjotjai.ui
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Material 3's breakpoints for a window's width (decision `0136`): compact under 600 dp, medium to
+ * 839, expanded to 1199, large to 1599, extra-large from 1600 (m3.material.io/foundations/layout/breakpoints,
+ * and developer.android.com/develop/ui/compose/layouts/adaptive/use-window-size-classes, read 2026-12-10).
+ */
+internal enum class WidthClass { Compact, Medium, Expanded, Large, ExtraLarge }
+
+/** Android's breakpoints for a window's height: compact under 480 dp, medium to 899, expanded from 900. */
+internal enum class HeightClass { Compact, Medium, Expanded }
+
+/**
+ * The room a window gives the app, by its width and height classes, never by what device it is on or
+ * which way up it is held (decision `0136`). Every phone is a compact width upright and a compact height
+ * on its side, so on a phone either way up nothing here differs from a window without these rules.
+ */
+@Immutable
+internal data class WindowClass(val width: WidthClass, val height: HeightClass) {
+
+    /**
+     * Room for two panes: Main's list with a recording's page beside it, and every other page kept to
+     * [READABLE_WIDTH]. An expanded width or wider, as Material 3 recommends two panes from, and not a
+     * compact height, where Android finds two panes impractical: a phone on its side is as wide as an
+     * expanded window but too low.
+     */
+    val twoPanes: Boolean get() = width >= WidthClass.Expanded && height >= HeightClass.Medium
+
+    companion object {
+        /** A window [width] by [height]. */
+        fun of(width: Dp, height: Dp): WindowClass = WindowClass(
+            width = when {
+                width < 600.dp -> WidthClass.Compact
+                width < 840.dp -> WidthClass.Medium
+                width < 1200.dp -> WidthClass.Expanded
+                width < 1600.dp -> WidthClass.Large
+                else -> WidthClass.ExtraLarge
+            },
+            height = when {
+                height < 480.dp -> HeightClass.Compact
+                height < 900.dp -> HeightClass.Medium
+                else -> HeightClass.Expanded
+            },
+        )
+    }
+}
+
+/**
+ * The window's class as it is now. The size is the whole window's, its system bars and camera included,
+ * as Compose reports it, which "is generally the correct signal to drive the overall layout structure
+ * displaying in the window" (`WindowInfo.containerDpSize`, developer.android.com/reference/kotlin/androidx/compose/ui/platform/WindowInfo,
+ * read 2026-12-10). It changes as the window is resized, the device turned, or a foldable opened.
+ */
+@Composable
+internal fun currentWindowClass(): WindowClass = LocalWindowInfo.current.containerDpSize.let { WindowClass.of(it.width, it.height) }
+
+/**
+ * The widest a page of lists, facts or text is drawn where [WindowClass.twoPanes] holds: Material's own
+ * limit for a bottom sheet on a larger screen, which the monitor's cog menu already keeps to, 640 dp in
+ * material3 1.5.0. Narrower, a page fills its window as before.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal val READABLE_WIDTH: Dp = BottomSheetDefaults.SheetMaxWidth
+
+/**
+ * How wide Main's list is beside a recording's page: as wide as a phone held upright, the width Main's
+ * rows are laid out for.
+ */
+internal val LIST_PANE_WIDTH = 412.dp
+
+/**
+ * A page that covers the window kept to [READABLE_WIDTH], in the middle, where [window] has room for
+ * two panes; as wide as the window otherwise, as before.
+ */
+internal fun Modifier.readableWidth(window: WindowClass): Modifier =
+    if (window.twoPanes) wrapContentWidth().widthIn(max = READABLE_WIDTH).fillMaxWidth() else this

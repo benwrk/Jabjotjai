@@ -60,6 +60,9 @@ import kotlinx.coroutines.launch
  * Open in the monitor, which plays a finished recording back from its start or shows the running
  * one, and Move to bin, which goes back to Main, where Undo is offered. Each is greyed, and says why
  * when tapped, where it cannot be used: nothing was recorded to watch, or the recording is running.
+ *
+ * Shown beside Main's list ([besideList], decision `0136`), it has no Back arrow, as Material keeps
+ * Back to a page that covers the list; [onBack] then closes it, as Move to bin does.
  */
 @Composable
 fun RecordingScreen(
@@ -70,6 +73,7 @@ fun RecordingScreen(
     onOpenMonitor: () -> Unit,
     onView: () -> Unit,
     modifier: Modifier = Modifier,
+    besideList: Boolean = false,
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
@@ -92,7 +96,10 @@ fun RecordingScreen(
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             // Named by the day and time it started, whole: a medium top app bar, its title on a row of its own (decision 0132).
-            HeadlineTopBar(title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(), onBack = onBack) {
+            HeadlineTopBar(
+                title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(),
+                onBack = if (besideList) null else onBack,
+            ) {
                 if (recording != null) {
                     IconActionButton(
                         R.drawable.ic_monitor,
