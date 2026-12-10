@@ -99,20 +99,23 @@ class CaptureOffTheMainThreadTest {
         await("heart rate in the file") { records(file).count { it is HrRecord }.takeIf { it >= 1 } }
         sensor.disconnectMs = ENDING_MS
         val watch = MainThreadWatch()
-        val stop = try {
+        val (stop, longestMs) = try {
             assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
             val end = await("the end record") { records(file).lastOrNull() as? EndRecord }
             assertEquals(CaptureService.STOP_SERVICE_DESTROYED, end.reason)
             await("the recording published as ended") { Capture.state.value.takeIf { it !is CaptureState.Running } }
             Log.i(TAG, watch.summary())
             // Seen, so that a watch that saw nothing, and so held nothing, cannot pass.
-            watch.handled().lastOrNull { it.what == STOP_SERVICE }
+            val stop = watch.handled().lastOrNull { it.what == STOP_SERVICE }
                 ?: throw AssertionError("the service's stop never reached the main thread: ${watch.summary()}")
+            stop to watch.longestMs()
         } finally {
             watch.close()
         }
         val stopMs = stop.ns / 1_000_000
         assertTrue("the service's stop held the main thread $stopMs ms while the segment ended", stopMs < ENDING_WAIT_MS + WAIT_SLACK_MS)
+        // Nor did any other message, as the ending moved back onto the main thread in a later step would.
+        assertTrue("the main thread was held for $longestMs ms at once while the segment ended", longestMs < ENDING_MS / 2)
         await("the notification gone") { true.takeIf { notificationText() == null } }
     }
 
