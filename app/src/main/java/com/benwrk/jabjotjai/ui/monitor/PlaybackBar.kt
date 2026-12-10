@@ -681,10 +681,14 @@ private fun VolumeSlider(value: Float, onValueChange: (Float) -> Unit, modifier:
 private val VOLUME_DOT = 8.dp
 private val VOLUME_LINE_HEIGHT = 3.dp
 
-/** Laid out [by] shorter than it is, with its top that far above its place, over what is there. */
+/**
+ * Laid out [by] shorter than it is, with its top that far above its place, over what is there. Given
+ * less height than [by], as in a window too short for the monitor's bars, it takes none: a layout's
+ * height below zero throws.
+ */
 private fun Modifier.reachingUp(by: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
-    layout(placeable.width, placeable.height - by.roundToPx()) { placeable.place(0, -by.roundToPx()) }
+    layout(placeable.width, (placeable.height - by.roundToPx()).coerceAtLeast(0)) { placeable.place(0, -by.roundToPx()) }
 }
 
 /** A small grey icon button, fainter while not [enabled], as the jump buttons are. */
