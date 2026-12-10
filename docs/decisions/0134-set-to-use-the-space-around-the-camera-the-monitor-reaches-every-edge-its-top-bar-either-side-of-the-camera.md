@@ -19,11 +19,11 @@ phone held upright a black strip was still left across the top, where the status
 camera is punched through the middle of the screen's top edge, and the monitor kept clear of the camera
 by its whole inset, 103 px, across the screen's width. The cog menu's "Chart under the camera" let the
 traces reach under the camera (0.7 item 1), but only at the sides: the bars kept clear of a side the
-camera overlapped, and the strip at the top was kept clear whatever it was set to. On the owner's phone
-the setting is on, and the traces passing under the camera on its side are liked as they are.
+camera overlapped, and the strip at the top was kept clear whatever it was set to. On the test phone the
+setting is on, and the traces passing under the camera, held on its side, are to stay as they are.
 
 The test phone's camera, held upright, is 1080 by 2340 px at 420 dpi, its bounding rect x 511 to 569 and
-y 0 to 103 px (`DisplayCutout`, as the owner's phone reports it).
+y 0 to 103 px (`DisplayCutout`, as the test phone reports it).
 
 What the platform says, for this app's target, API 37:
 
@@ -119,7 +119,7 @@ to 103 px (`DisplayCutout` from `dumpsys window displays`, 2026-12-10):
   viewer's Back and its title, on two lines right of the camera. At the largest text size the top bar's
   first row, the sensor and Stop with the lock, still fitted either side, and the viewer's bar started
   below the camera, its blue reaching up behind it. On its side, as before, only the heart-rate row's
-  label moved clear of the camera, halfway down the left edge. The screenshots are the owner's to see.
+  label moved clear of the camera, halfway down the left edge.
 - Re-enabled later, the same two overlays gave a bounding rect around the hole alone, y 45 to 103 px
   (`dumpsys window displays`, 2026-12-10). The first build took only an area starting at or above the
   bar's top as the bar's to go beside, so it took this one as overlapping the bar's sides, kept the bar

@@ -219,7 +219,7 @@ narrow column: the panel read as two layouts at once.
 
 ## Open
 
-- English's comma after the weekday, which CLDR gives, "Tue, 08/12/2026", where the owner's example had
-  none, "Tue 08/12/2026".
+- English's comma after the weekday, which CLDR gives, "Tue, 08/12/2026", where the example this form was
+  chosen from had none, "Tue 08/12/2026".
 - Whether the notification, which gives only times of day today, should give a day where a stop was not
   today.
