@@ -78,8 +78,8 @@ internal object RecordingText {
     /**
      * The same day and time for a screen reader to say: the weekday, the day of the month and the month in
      * words and the year, as the language puts them together (`getBestDateTimePattern`, see
-     * [weekdayDateFormat]), then the time of day. A screen reader reads the short form's numbers out one
-     * by one, with what stands between them.
+     * [weekdayDateFormat]), then the time of day: words for it to say in place of the short form's digits
+     * and what stands between them.
      */
     fun spokenWeekdayDateAndTime(context: Context, wallMs: Long): String {
         val locale = context.resources.configuration.locales[0]
