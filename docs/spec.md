@@ -1360,10 +1360,12 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     `0119`), the thread it shares with the screens. While a screen holds the main thread up, as a frozen
     one does, Main's card, the beep and the notification go on following the recording, where they
     stood still until the screen let go. When the operating system destroys the service mid-segment,
-    the segment ends without holding the screens up, where they froze for as long as the sensor took to
-    disconnect and more: 2.4 to 4.1 s for a disconnect of 2 s on a constrained emulator. A recording
-    started while that ending is under way still waits for it. Seen in tests on an API 37 emulator with
-    one core and about 2 GB, under CPU and storage load, with the fake sensor; not yet on the test phone.
+    the screens wait for the segment's ending half a second at most, where they froze for as long as the
+    sensor took to disconnect and more: 2.4 to 4.1 s for a disconnect of 2 s on a constrained emulator.
+    A recording started while that ending is under way still waits for it, and if the operating system
+    destroys the service again before it starts, Main says "the operating system stopped the app's
+    service before the recording started". Seen in tests on an API 37 emulator with one core and about
+    2 GB, under CPU and storage load, with the fake sensor; not yet on the test phone.
 90. **A restart of only Android's system process is not blamed on battery optimisation** (decision
     `0120`), as a restart of the device is not (item 3). The suggestion to run unrestricted (0.11 item
     5) and the offer's line about battery optimisation tell a start-up by Android's count of them, as

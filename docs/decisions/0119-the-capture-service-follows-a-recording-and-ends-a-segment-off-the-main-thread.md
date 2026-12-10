@@ -87,20 +87,40 @@ two dropouts, which its dropout records cover: no frame was lost.
 **Following the recording runs on a thread of its own** (`jabjotjai-live`): the live reader, the
 notification's updates and the notices that nothing is received. A screen that holds the main thread
 holds up none of them, and none of them holds up a screen. Cancelling them, before the notification is
-taken down, happens on that thread, so none is part-way through a step and none can post the
-notification again afterwards.
+taken down, happens on that thread, and each checks that it is still active just before it posts, so
+none can post the notification or a notice again afterwards.
 
-**A destroyed service ends its segment on the capture thread**, then publishes the recording's end and
-lets go of its wake lock on the main thread; `onDestroy` no longer waits. A service started meanwhile
-waits for that ending before acting on what it was asked, in the order asked, as it waited while the
-ending held the main thread: started at once, it would take the segment still ending for its own, mark
-what is remembered of it as ended, and let recovery look at it while it is captured. The wait is as long
-as it was; only the screens no longer wait with it.
+**A destroyed service ends its segment on the capture thread, and `onDestroy` waits for it for at most
+500 ms**, never cutting it short; the recording's end is published and the wake lock let go on the main
+thread once it is done. The wait is for the process: while a service's `onDestroy` runs, the operating
+system keeps its process as one executing a service, and once it has returned a process with nothing on
+screen may be cached and its partial wake lock disabled. In the case decision `0047` saw, the app
+restricted and the screen off, the device could then sleep part-way through the ending, and the end
+record and the notice that the recording stopped would come late, or never if the process were frozen
+and killed meanwhile. That ending was over 11 ms after the stop (decision `0047`), so the wait covers an
+ending that is not held up, and the screens wait half a second at most where they waited 2.4 to 4.1 s.
+What the operating system does was read from source by a review of this change, not seen on a device
+(android17-release: `ActiveServices.stopInBackgroundLocked`, `OomAdjusterImpl`, and
+`PowerManagerService.setWakeLockDisabledStateLocked`, read 2026-12-10).
+
+**A service started meanwhile waits for every ending still under way** before acting on what it was
+asked, in the order asked: each ending waits for the one before it, so a service destroyed while its own
+start waited does not let the next go ahead early. Started at once, it would take the segment still
+ending for its own, mark what is remembered of it as ended, and let recovery look at it while it is
+captured. A start that waits is put in the foreground at once, saying the recording is starting, as the
+operating system requires of a service started with `startForegroundService`. Destroyed before it runs,
+it is said not to have gone ahead: Main says "the operating system stopped the app's service before the
+recording started", and a resume the watchdog or the restart of the device made says it could not be
+resumed.
 
 ## Rejected
 
-**Leaving the ending on the main thread with a time limit**: the screens would still freeze for up to the
-limit, and an ending cut short leaves a file without its end record, for recovery to mend.
+**Waiting in `onDestroy` until the ending is over**, as before: the screens froze for as long as the
+sensor took to disconnect and its streams to drain, 2.4 to 4.1 s with a disconnect of 2 s, and an ending
+that hung held the main thread until the app was declared not responding.
+
+**Cutting the ending short at a time limit**: an ending cut short leaves a file without its end record,
+for recovery to mend.
 
 ## Consequences
 
@@ -110,12 +130,21 @@ limit, and an ending cut short leaves a file without its end record, for recover
 - A screen that holds the main thread while a touch waits 5 s still has the app declared not responding,
   whose dialog in the foreground "lets the user force quit the app", and otherwise "it's silently
   stopped" (developer.android.com/topic/performance/vitals/anr and /training/articles/perf-anr, read
-  2026-11-30, as the backlog quotes them), capture with it. Whether
-  capture should run in a process of its own is left to decide, with this evidence: `docs/backlog.md`,
-  "Decide whether capture runs in a process of its own".
-- A start that comes while a destroyed service is still ending waits before it calls `startForeground`,
-  as long as it waited before. A start that does not get there in time crashes the app, as one did on
-  CI's API 36 emulator on 2026-12-09 (`ForegroundServiceDidNotStartInTimeException`, see
-  `CaptureService.ended`); an ending that slow has not been seen.
-- `CaptureOffTheMainThreadTest` holds the main thread and fails if the live reading, the notification or
-  a destroyed service's ending goes back onto it, or if a start stops waiting for an earlier ending.
+  2026-11-30, as the backlog quotes them), capture with it. Whether capture should run in a process of
+  its own is left to decide, with this evidence: `docs/backlog.md`, "Decide whether capture runs in a
+  process of its own".
+- An ending longer than 500 ms carries on with the process no longer kept as one executing a service, as
+  every ending did in this decision's first form.
+- An ending that hangs now waits without a sign, and every later start with it, where it held the main
+  thread until the app was declared not responding and recovery ran. Nothing is known to hang: the
+  disconnection is asked for once, and the streams are given `PolarH10Link.DRAIN_MS`, 1 s, to drain, then
+  cancelled. An ending seen to hang, in a log or a test, would call for a time limit that ends the file as
+  cut short and says so.
+- A start that comes while a destroyed service is still ending is in the foreground while it waits, so
+  the time the operating system allows a service to get there no longer runs out on it, as it did,
+  crashing the app, on CI's API 36 emulator on 2026-12-09 (`ForegroundServiceDidNotStartInTimeException`,
+  see `CaptureService.ended`).
+- `CaptureOffTheMainThreadTest` fails if the live reading, the notification or a destroyed service's
+  ending goes back onto the main thread, if an ending that is not held up is not over before the
+  service's stop lets go of the main thread, if a start stops waiting for every earlier ending, or if a
+  start destroyed while it waits goes without a word.
