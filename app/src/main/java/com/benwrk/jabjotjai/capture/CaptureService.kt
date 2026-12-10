@@ -49,6 +49,7 @@ import com.benwrk.jabjotjai.recordings.StartUpCounts
 import com.benwrk.jabjotjai.recordings.UnwrittenEnds
 import com.benwrk.jabjotjai.recordings.nothingRecorded
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,9 +62,11 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -129,11 +132,17 @@ class CaptureService : Service() {
     private var stopping = false
     private var wakeLock: PowerManager.WakeLock? = null
 
-    /** Whether the operating system has destroyed this service: a command still waiting is then dropped. */
+    /**
+     * Whether the operating system has destroyed this service: a command still waiting is then not run, and
+     * a start among them is said not to have gone ahead ([onDestroy]).
+     */
     private var destroyed = false
 
+    /** One command the service was started with, as [onStartCommand] was given it. */
+    private class Command(val intent: Intent?, val startId: Int)
+
     /** Commands that came while a segment of a service destroyed before this one was still ending, in the order they came. */
-    private val waiting = ArrayDeque<() -> Unit>()
+    private val waiting = ArrayDeque<Command>()
     private val main = Handler(Looper.getMainLooper())
 
     /**
@@ -181,18 +190,48 @@ class CaptureService : Service() {
         // ([onDestroy]). What is asked of this one waits for that, in the order asked, as it did while the
         // ending held the main thread: a start before it, or a look for a stop to resume, would find
         // recovery held off, or what is remembered half rewritten, by the segment still ending.
-        val command = { handle(intent, startId) }
         val earlier = endingInProcess?.takeIf { it.isActive }
         when {
-            waiting.isNotEmpty() -> waiting += command
+            waiting.isNotEmpty() -> waiting += Command(intent, startId)
             earlier != null -> {
-                waiting += command
-                earlier.invokeOnCompletion { main.post { while (!destroyed && waiting.isNotEmpty()) waiting.removeFirst()() } }
+                waiting += Command(intent, startId)
+                earlier.invokeOnCompletion { main.post { runWaiting() } }
             }
-            else -> command()
+            else -> handle(intent, startId)
         }
+        // A start that waits is put in the foreground at once, saying it is starting, as the operating system
+        // requires of a service started with startForegroundService however long it waits: one not in the
+        // foreground when it is stopped or its time runs out crashes the app (see [ended]).
+        if (intent?.action == ACTION_START && waiting.isNotEmpty()) enterForegroundStarting()
         // Re-created if its process is killed while it is started (Service.START_STICKY).
         return START_STICKY
+    }
+
+    /** Runs the commands that waited for an earlier ending, in the order they came, unless destroyed meanwhile. */
+    private fun runWaiting() {
+        while (!destroyed && waiting.isNotEmpty()) {
+            val command = waiting.removeFirst()
+            handle(command.intent, command.startId)
+        }
+    }
+
+    /**
+     * Puts the service in the foreground saying it is starting, for a start that waits. Not done without the
+     * permissions it needs, as starting as a connected device without them throws; [start] says so when the
+     * start runs. A refusal is left for [start] to meet in turn.
+     */
+    private fun enterForegroundStarting() {
+        if (!CapturePermissions.REQUIRED.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return
+        DisplaySettingsStore.init(this)
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                notification(NotificationContent.STARTING.words(this), DisplaySettingsStore.settings.value.beep),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+            )
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "could not start in the foreground while waiting for an earlier ending", e)
+        }
     }
 
     private fun handle(intent: Intent?, startId: Int) {
@@ -572,9 +611,10 @@ class CaptureService : Service() {
     /**
      * Stops following the recording: the readers, the notification's updates and the notices that nothing
      * is received. Done on the live thread, which runs nothing else, so none of them is part-way through a
-     * step, and once cancelled none takes another: each waits only where cancelling ends it. So none can
-     * post the notification once this has returned. The beep stops following the recording as it is no
-     * longer published as running.
+     * step. A cancelled coroutine can still be resumed once more, as when what it waited for failed, so
+     * each checks that it is still active just before it posts ([keepNotificationCurrent],
+     * [sayWhenNothingIsReceived]), on this same thread: none can post the notification or a notice once
+     * this has returned. The beep stops following the recording as it is no longer published as running.
      */
     private suspend fun stopFollowing() = withContext(liveDispatcher) {
         liveScope.coroutineContext.cancelChildren()
@@ -592,27 +632,44 @@ class CaptureService : Service() {
     override fun onDestroy() {
         running = false
         destroyed = true
+        // Commands still waiting for an earlier ending are not run in a destroyed service. A start among them
+        // is said not to have gone ahead, once the endings before it are done, so that their own news does
+        // not take its place.
+        val notStarted = waiting.mapNotNull { command -> command.intent?.takeIf { it.action == ACTION_START } }
+        waiting.clear()
+        val earlier = endingInProcess?.takeIf { it.isActive }
+        val segmentEnded = CompletableDeferred<Unit>()
         // The operating system destroying the service mid-segment, or while a Stop is still ending it: the
         // segment is ended properly, or that ending is let finish, on the capture thread, which then goes
-        // away with the others. Not waited for here: on the main thread, the wait held up every screen for
-        // as long as the sensor took to disconnect and its streams to drain. A service started meanwhile
-        // waits for it instead ([onStartCommand]). The wake lock is let go only once it is done.
-        endingInProcess = scope.launch {
+        // away with the others. A service started meanwhile waits for it ([onStartCommand]). The wake lock is
+        // let go only once it is done.
+        val endingJob = scope.launch {
             try {
+                // After any ending before it, so that a service started next waits for every one of them.
+                earlier?.join()
                 // Before the ending, so that nothing posts again the notification a foreground service's
                 // stop cancels: it stays "posted until the service is fully stopped, at which time it will
                 // automatically be cancelled" (`Service.stopForeground`, SDK 37 source, read 2026-12-09).
-                // One posted between that and this is cancelled here.
-                stopFollowing()
-                getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+                // One posted between that and this is cancelled here. In a try of its own, so that a failure
+                // here cannot keep the segment from its ending.
+                try {
+                    stopFollowing()
+                    getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "could not stop following the recording", e)
+                }
                 // With no segment, there is nothing to end and this returns at once.
                 endCapture(STOP_SERVICE_DESTROYED)
             } finally {
+                segmentEnded.complete(Unit)
                 // Already stopped: the ending, or a Stop's ending let finish, is published here, a Stop's own
                 // finish being cancelled with [scope] below (see [ended]). A start made as it is seen still
                 // waits for this ending, which is not over until this block is.
                 withContext(NonCancellable + Dispatchers.Main) {
                     publishEnded()
+                    for (start in notStarted) sayNotStarted(start)
                     letGo()
                 }
                 scope.cancel()
@@ -622,7 +679,28 @@ class CaptureService : Service() {
                 liveExecutor.shutdown()
             }
         }
+        endingInProcess = endingJob
+        // Let go of once done, so that it keeps this destroyed service no longer.
+        endingJob.invokeOnCompletion { main.post { if (endingInProcess === endingJob) endingInProcess = null } }
+        // Waited for here, on the main thread, for at most ENDING_WAIT_MS, and never cut short: while a
+        // service's onDestroy runs, the operating system keeps its process as one executing a service, and
+        // once it has returned a process with nothing on screen may be cached and its partial wake lock
+        // disabled, so the device could sleep part-way through the ending (decision `0119`). An ending is
+        // usually over within the wait; one that takes longer carries on as before.
+        runBlocking { withTimeoutOrNull(ENDING_WAIT_MS.milliseconds) { segmentEnded.await() } }
         super.onDestroy()
+    }
+
+    /**
+     * Says that [start], a start that waited for an earlier ending, did not go ahead, as the service was
+     * destroyed first: as a start that cannot go ahead says it ([start]), and published as failed, so the
+     * screen does not stand idle as if nothing had been asked.
+     */
+    private fun sayNotStarted(start: Intent) {
+        Log.w(TAG, "a start waiting for an earlier ending did not go ahead: the service was destroyed first")
+        val continues = start.getStringExtra(EXTRA_CONTINUES)
+        if (start.getStringExtra(EXTRA_RESUMED_NOTICE) != null && continues != null) StoppedNotification.couldNotResume(this, continues)
+        Capture.publish(CaptureState.Failed(getString(R.string.capture_failed_not_started)))
     }
 
     private fun header(segmentId: String, start: Stamp, sensor: Sensor, continues: String?): HeaderRecord {
@@ -837,6 +915,8 @@ class CaptureService : Service() {
             val beep = DisplaySettingsStore.settings.value.beep
             val posting = words to beep
             if (posting != shown && running) {
+                // Not once the recording is no longer followed ([stopFollowing]).
+                currentCoroutineContext().ensureActive()
                 manager.notify(NOTIFICATION_ID, notification(words, beep))
                 shown = posting
             }
@@ -868,7 +948,10 @@ class CaptureService : Service() {
         while (true) {
             val nowMonoNs = SystemDeviceClock.monoNs()
             fun wallMsAt(monoNs: Long) = SystemDeviceClock.wallMs() - (nowMonoNs - monoNs) / 1_000_000
-            when (val step = watch.look(Capture.live.value, nowMonoNs)) {
+            val step = watch.look(Capture.live.value, nowMonoNs)
+            // Nothing is said once the recording is no longer followed ([stopFollowing]).
+            currentCoroutineContext().ensureActive()
+            when (step) {
                 is NothingReceived.Step.SayNothingReceived -> {
                     val sinceWallMs = wallMsAt(step.sinceMonoNs)
                     Log.w(TAG, "nothing received since $sinceWallMs, connected: ${step.connected}, Bluetooth off: ${step.bluetoothOff}, heard: ${step.heard}")
@@ -1072,10 +1155,20 @@ class CaptureService : Service() {
         private const val LIVE_TAIL_POLL_MS = 50L
 
         /**
-         * The ending of the service last destroyed in this process, which may still be under way on its
-         * capture thread when the next service is started ([onDestroy]). Touched only on the main thread.
+         * The ending of the service last destroyed in this process while it is under way on its capture
+         * thread, null once it is done ([onDestroy]). Each ending waits first for the one before it, so a
+         * service started meanwhile, waiting for this one, waits for all of them. Touched only on the main
+         * thread.
          */
         private var endingInProcess: Job? = null
+
+        /**
+         * How long [onDestroy] waits on the main thread for the segment's ending, which is never cut short:
+         * long enough for one that is not held up, as one was written 11 ms after the operating system
+         * stopped the service (decision `0047`), and a tenth of the 5 s after which a touch left waiting has
+         * the app declared not responding.
+         */
+        private const val ENDING_WAIT_MS = 500L
 
         const val STOP_BY_USER = "user_stop"
         const val STOP_ON_ERROR = "error"

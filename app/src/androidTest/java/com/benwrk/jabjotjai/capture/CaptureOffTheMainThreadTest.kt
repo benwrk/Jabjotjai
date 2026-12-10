@@ -13,6 +13,7 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
+import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawDecoders
@@ -88,8 +89,9 @@ class CaptureOffTheMainThreadTest {
     /**
      * The service destroyed mid-segment, as the operating system may stop it, ends the segment off the main
      * thread: the ending can take as long as the sensor takes to disconnect and its streams to drain, and
-     * on the main thread it held up every screen for that long. The file still gets its end, the
-     * notification goes, and the recording is published as ended.
+     * on the main thread it held up every screen for that long. The main thread waits for it a short while
+     * only, while the operating system still keeps the process as one executing a service (decision
+     * `0119`). The file still gets its end, the notification goes, and the recording is published as ended.
      */
     @Test
     fun aServiceDestroyedMidSegmentEndsItWithoutHoldingTheMainThread() {
@@ -97,17 +99,49 @@ class CaptureOffTheMainThreadTest {
         await("heart rate in the file") { records(file).count { it is HrRecord }.takeIf { it >= 1 } }
         sensor.disconnectMs = ENDING_MS
         val watch = MainThreadWatch()
-        val longestMs = try {
+        val stop = try {
             assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
             val end = await("the end record") { records(file).lastOrNull() as? EndRecord }
             assertEquals(CaptureService.STOP_SERVICE_DESTROYED, end.reason)
             await("the recording published as ended") { Capture.state.value.takeIf { it !is CaptureState.Running } }
-            watch.longestMs().also { Log.i(TAG, watch.summary()) }
+            Log.i(TAG, watch.summary())
+            // Seen, so that a watch that saw nothing, and so held nothing, cannot pass.
+            watch.handled().lastOrNull { it.what == STOP_SERVICE }
+                ?: throw AssertionError("the service's stop never reached the main thread: ${watch.summary()}")
         } finally {
             watch.close()
         }
-        assertTrue("the main thread was held for $longestMs ms at once while the segment ended", longestMs < ENDING_MS / 2)
+        val stopMs = stop.ns / 1_000_000
+        assertTrue("the service's stop held the main thread $stopMs ms while the segment ended", stopMs < ENDING_WAIT_MS + WAIT_SLACK_MS)
         await("the notification gone") { true.takeIf { notificationText() == null } }
+    }
+
+    /**
+     * An ending that is not held up is over before the service's stop lets go of the main thread, while the
+     * operating system still keeps the process as one executing a service: once it has let go, a process
+     * with nothing on screen may be cached and its wake lock disabled, and the device may sleep part-way
+     * through the ending (decision `0119`).
+     */
+    @Test
+    fun aQuickEndingIsOverBeforeTheServicesStopLetsGoOfTheMainThread() {
+        val file = startRecording()
+        await("heart rate in the file") { records(file).count { it is HrRecord }.takeIf { it >= 1 } }
+        val watch = MainThreadWatch()
+        val (end, stop) = try {
+            assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+            val end = await("the end record") { records(file).lastOrNull() as? EndRecord }
+            await("the recording published as ended") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+            end to
+                (
+                    watch.handled().lastOrNull { it.what == STOP_SERVICE }
+                        ?: throw AssertionError("the service's stop never reached the main thread: ${watch.summary()}")
+                    )
+        } finally {
+            watch.close()
+        }
+        assertEquals(CaptureService.STOP_SERVICE_DESTROYED, end.reason)
+        val letGoNs = stop.startedNs + stop.ns
+        assertTrue("the end record came ${(end.monoNs - letGoNs) / 1_000_000} ms after the stop let go of the main thread", end.monoNs <= letGoNs)
     }
 
     /**
@@ -132,6 +166,58 @@ class CaptureOffTheMainThreadTest {
         assertEquals("the segment remembered", second.nameWithoutExtension, remembered?.segment)
         assertEquals("the running segment remembered as ended", null, remembered?.endReason)
         assertEquals("what recovery finds while a segment is captured", Recovery.None, CaptureRecovery.find(context))
+    }
+
+    /**
+     * A service destroyed while its start waits for an earlier ending leaves that ending to be waited for: a
+     * start after it waits for the first ending too, not only for the second service's, which has nothing
+     * to end.
+     */
+    @Test
+    fun aStartAfterAServiceDestroyedWhileWaitingStillWaitsForTheFirstEnding() {
+        val first = startRecording()
+        await("heart rate in the file") { records(first).count { it is HrRecord }.takeIf { it >= 1 } }
+        sensor.disconnectMs = ENDING_MS
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        startAndDestroyWhileItWaits()
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        val second = await("the next recording") { (Capture.state.value as? CaptureState.Running)?.file?.takeIf { it != first } }
+        sensor.disconnectMs = 0L
+        val last = records(first).last()
+        assertTrue("the first segment had ended before $second began; its last record was $last", last is EndRecord)
+    }
+
+    /**
+     * A start that waits for an earlier ending is in the foreground meanwhile, saying the recording is
+     * starting, as the operating system requires of it; destroyed before it runs, it is said not to have
+     * gone ahead, rather than dropped without a word.
+     */
+    @Test
+    fun aStartDestroyedWhileItWaitsIsSaidNotToHaveGoneAhead() {
+        val first = startRecording()
+        await("heart rate in the file") { records(first).count { it is HrRecord }.takeIf { it >= 1 } }
+        sensor.disconnectMs = ENDING_MS
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        startAndDestroyWhileItWaits()
+        val failed = await("the start said not to have gone ahead") { Capture.state.value as? CaptureState.Failed }
+        sensor.disconnectMs = 0L
+        assertEquals(context.getString(R.string.capture_failed_not_started), failed.message)
+        assertTrue("the first segment ended", records(first).last() is EndRecord)
+    }
+
+    /**
+     * Starts the service while a destroyed one's segment is ending, waits until the start, waiting for that
+     * ending, has put the service in the foreground, and destroys it then.
+     */
+    private fun startAndDestroyWhileItWaits() {
+        val starting = NotificationContent.STARTING.words(context).text
+        // The destroyed service's notification first goes, so that it, saying the same while the recording
+        // was starting, is not taken for this one's: a service stopped before it is in the foreground has
+        // the app crashed by the operating system.
+        await("the destroyed service's notification gone") { true.takeIf { notificationText() == null } }
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        await("the waiting start in the foreground, saying it is starting") { notificationText()?.takeIf { it == starting } }
+        assertTrue("the waiting service was running", context.stopService(Intent(context, CaptureService::class.java)))
     }
 
     /**
@@ -193,6 +279,15 @@ class CaptureOffTheMainThreadTest {
 
         /** How long the fake sensor takes to disconnect, which draws a segment's ending out as much. */
         const val ENDING_MS = 3_000L
+
+        /** How long the service's stop waits on the main thread for the ending (`CaptureService.ENDING_WAIT_MS`). */
+        const val ENDING_WAIT_MS = 500L
+
+        /** What the main thread may take of the service's stop beyond that wait, on a slow emulator. */
+        const val WAIT_SLACK_MS = 1_000L
+
+        /** The service's stop as the main thread handles it: `ActivityThread.H`'s STOP_SERVICE, 116 (SDK 37 source). */
+        const val STOP_SERVICE = "ActivityThread.H 116"
 
         /**
          * The longest the main thread is held: under the 5 s an input event may wait before the app is
