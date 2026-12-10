@@ -70,6 +70,9 @@ the schema's, and a name may mirror the field it reads.
 | gap: dropout, interruption | Any time not recorded: the connection or a stream lost while capturing; the app stopped between two segments |
 | bin, move to bin, binned | Where recordings wait 30 days before they are deleted permanently; putting one there, which can be undone; lowercase in running text. "Delete" means only deleting permanently |
 | line, record, frame, sample | A raw file's line; what it holds; one ECG, accelerometer or heart-rate record as delivered; one value in a frame |
+| live | The running recording's monitor showing now |
+| replay | The running recording's monitor showing its past, from which it can go live |
+| playback | A finished recording shown in the monitor, which has no live. The code's `Playback` and `PlaybackBar` are older and cover all three |
 
 ## The raw data
 
