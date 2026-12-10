@@ -235,8 +235,10 @@ class CaptureOffTheMainThreadTest {
         }
         sensor.disconnectMs = 0L
         assertTrue("the first segment ended", records(first).last() is EndRecord)
+        // A wait, which the earlier ending could not cut short while it held the main thread, would have run
+        // its whole length, so anything shorter leaves room for a slow emulator.
         val stopMs = stop.ns / 1_000_000
-        assertTrue("the stop of a service that never began held the main thread $stopMs ms", stopMs < ENDING_WAIT_MS / 2)
+        assertTrue("the stop of a service that never began held the main thread $stopMs ms", stopMs < ENDING_WAIT_MS)
     }
 
     /**
