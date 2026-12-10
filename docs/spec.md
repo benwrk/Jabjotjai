@@ -975,7 +975,8 @@ items replaced, are left out. Not seen on a device:
     own since item 46, and the gap count is the recording's dropouts since item 49. The top bar takes
     up to six rows since 0.14: the sensor a row of its own where it has no room beside Stop and the
     lock (item 5), and the clock and the device's battery a row each where the two have no room beside
-    each other (item 1).)
+    each other (item 1); and the playback bar three, its time on a row of its own, where the time has
+    no room beside the transport (item 4).)
 24. **Nothing on the monitor is cut off or overlaps at any text size.**
     - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
     - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
@@ -1594,16 +1595,19 @@ The current scope.
    and takes no tap; in the past it is the time, and a tap switches it between behind live and from
    the start, as before. Where the controls take two rows, as on a phone held upright, the time
    stands at the end of the upper row, its digits ending over the cog's icon and under the
-   timeline's live end, the transport at the row's start; on one row it stays beside the transport.
-   The rows, and where the steel-blue bar's parts go, follow the window's width alone, on a phone, a
-   foldable's screens, a tablet, in split screen or in a window of any size. A screen reader hears
-   it at live as "Live, in a recording of" its length. Seen in tests and screenshots on an emulator;
+   timeline's live end, the transport at the row's start; on one row it stays beside the transport;
+   and where the transport and the time do not fit side by side, as in a window 229 dp wide, the time
+   takes a row of its own above the transport, still at the end (item 5). The rows, and where the
+   steel-blue bar's parts go, follow the window's width alone, on a phone, a foldable's screens, a
+   tablet, in split screen or in a window of any size. A screen reader hears it at live as "Live, in a
+   recording of" its length. Seen in tests and screenshots on an emulator;
    not yet on the test phone.
-5. **An identifier, an address, or a number with its unit never breaks, and no title is cut short**
-   (decision `0135`). Where one does not fit, what is around it gives way: the monitor's top bar puts
-   the sensor on a row of its own, under Stop and the lock, where its id does not fit beside them, taking
-   five rows in the narrowest windows, and six where the clock has a row of its own as well (item 1);
-   Main's card for the running recording wraps its readings onto another line; a size keeps its number
+5. **An identifier, an address, a timecode, or a number with its unit never breaks, and no title is cut
+   short** (decision `0135`). Where one does not fit, what is around it gives way: the monitor's top bar
+   puts the sensor on a row of its own, under Stop and the lock, where its id does not fit beside them,
+   taking five rows in the narrowest windows, and six where the clock has a row of its own as well (item
+   1); the playback bar gives its time a row of its own where it does not fit beside the transport (item
+   4); Main's card for the running recording wraps its readings onto another line; a size keeps its number
    and its unit together, "249 kB"; and a recording's page puts a fact's value under its label, across
    the panel, where a word, a length or an address in it does not fit beside it, as it does a date or a
    time (item 1). Each top bar but a recording page's (item 1) keeps one line, and every top bar its

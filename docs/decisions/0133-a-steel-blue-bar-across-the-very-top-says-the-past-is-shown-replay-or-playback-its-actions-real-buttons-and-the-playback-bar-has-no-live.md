@@ -116,7 +116,8 @@ The playback bar:
   the row. Where the controls take one row, the time stays beside the transport. The rows are planned
   from the widths the parts need in the window as it is, never from the device or which way it is held.
   In a window too narrow for the transport and the time side by side, narrower than about 230 dp at the
-  default text size and 300 at the largest, the time stays right after the transport, in what is left.
+  default text size and 300 at the largest, the time takes a row of its own above the transport, still
+  at the end: squeezed after the transport in what was left, it broke (decision `0135`).
 - **The credit stands where the controls leave room** (decision `0018`): between the time and the
   volume on one row, and between the volume and the speed on the lower of two, where it fits whole.
 
@@ -177,7 +178,8 @@ credited in the third-party notices, as every icon is.
   transport; a drag of the knob from the past to the timeline's end seeks to what `Playback.seek` takes
   as live, also with the bar's clock more than a second behind the player's.
 - `PlaybackBarTest` on the JVM: on one row the time is beside the transport; on two at the upper row's
-  end, its digits ending where the cog's icon does; too narrow for both, right after the transport.
+  end, its digits ending where the cog's icon does; too narrow for both, on a row of its own above the
+  transport.
 - Screenshots, before and after, on an emulator shaped as the test phone (API 37, 1080 by 2340 px at 420
   dpi, its camera made as in `0134`): the viewer, live and the past, upright and on its side, at the
   default text size and the largest, with the setting to use the space around the camera on and off.

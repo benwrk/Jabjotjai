@@ -21,8 +21,9 @@ density` and the text size, found text broken inside a token or cut short:
   running recording broke the sensor's battery into "90" and "%", with skin contact's OK drawn over it;
   Main's rows broke a size into "249" and, under it, "kB"; the top bars cut their titles with an
   ellipsis, "Jabjo…" beside the bin, "1 se…" while selecting and "Third-party…" on the licences;
-  and a recording's page broke its facts inside words, "Neve" over "r" and "1h03" over "m58s", in the
-  column beside its labels;
+  a recording's page broke its facts inside words, "Neve" over "r" and "1h03" over "m58s", in the
+  column beside its labels; and the monitor's playback bar, in the past, broke its time after the
+  transport, "−0:00:1" over "5" in a screenshot and " −0:01:00" over two lines in `PlaybackBarLiveTest`;
 - at a text size of 2.0, on the test phone's 411 dp and a foldable's 466 dp cover screen: a recording's
   page broke the sensor's address into "00:11:22", ":33:44:5" and "5", in the column beside its labels,
   and the licences' title was cut to "Third-party lic…".
@@ -39,9 +40,9 @@ Material 3's guidance for app bars, under Headline (m3.material.io/components/ap
 
 ## Decision
 
-**An identifier, an address, or a number with its unit or percent sign never breaks inside, and is
-never cut short.** A number is joined to its unit with a no-break space. Where one does not fit, what is
-around it gives way, in each place as follows.
+**An identifier, an address, a timecode, or a number with its unit or percent sign never breaks
+inside, and is never cut short.** A number is joined to its unit with a no-break space. Where one does
+not fit, what is around it gives way, in each place as follows.
 
 - **The monitor's top bar** puts the sensor on a row of its own, under Stop and the lock, where it does
   not fit beside them: a fifth row, in the narrowest windows only. The sensor needs its icon, its id and
@@ -74,14 +75,21 @@ around it gives way, in each place as follows.
   - Selecting several: "1 selected", or the count alone, "1", where that does not fit.
   - The licences: "Third-party licences", or "Licences" where that does not fit.
 
+  The medium bar takes a shorter title too, for a title that does not fit whole on two lines; a
+  recording's page has none, and its day and time are drawn smaller where they do not fit (decision
+  `0132`).
+- **The monitor's playback bar** gives its time, a timecode, a row of its own where the transport and the
+  time do not fit side by side, as in a window 229 dp wide: above the transport and still at the bar's
+  end, its digits over the cog's icon, so at live LIVE is still under the knob. It stayed after the
+  transport in what was left (decision `0133`), where it broke.
+
 ## Rejected
 
 **A medium flexible app bar where a title is long**, Material's Do, as a recording's page has for its
-day and time (decision `0132`). Its headline sits on a row of its
-own under the icons, and wraps to two lines: the bar is taller. Selecting several must not move anything
-as it starts (decision `0037`), so its bar cannot grow then; and the licences would be the one page with
-a bar unlike the others, where Material's first word on headlines, that they be brief enough to fit,
-is met by a shorter title.
+day and time (decision `0132`). Its headline sits on a row of its own under the icons, and wraps to two
+lines: the bar is taller. Selecting several must not move anything as it starts (decision `0037`), so
+its bar cannot grow then; and the licences would be the one page with a bar unlike the others, where
+Material's first word on headlines, that they be brief enough to fit, is met by a shorter title.
 
 **Wrapping the title in the small bar.** Material says not to.
 
@@ -103,6 +111,8 @@ for now, and open below.
 - The monitor's top bar can take five rows, or six with the clock's row of its own (decision `0132`):
   `TOP_BAR_PLANS` has a plan with the sensor on a row of its own, and one with both the sensor and the
   clock on rows of their own.
+- `ScreenTopBar` and `HeadlineTopBar` each take a `shortTitle`.
+- The playback bar can take three rows (`planPlayback`).
 
 ## Open
 
