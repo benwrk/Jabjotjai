@@ -133,14 +133,40 @@ aerobic decoupling and the pace at the aerobic threshold without a watch. Indoor
 there is no fix, and pace would have to come from the chest's accelerometer, cadence times a step
 length calibrated on runs outdoors, or from a treadmill speed typed in.
 
+Of the options, logged whenever recording, chosen for each recording, or not at all, leaving pace to a
+watch's file, the one wanted is chosen for each recording, as the first source beyond the H10 ("More
+sources than the H10", below). The shape discussed so far:
+
+- **Chosen in the sources menu** the sensor picker would become, off until chosen and then kept for
+  the next recording, as the sensor is. New recording's label shows it beside the sensor, so a choice
+  kept from a run is seen before a night is started with it. It could also be switched during a
+  recording, from the monitor, each switch written into the file.
+- **The location permission is asked when it is first switched on**, not at Start. Approximate
+  location alone gives no pace, so it would stay off and say so.
+- **No fix is a state of its own**, shown on its row and indicator, not a dropout: a run on a
+  treadmill would otherwise be one long dropout. A notice after about 10 minutes without a fix could
+  offer to switch it off, which also catches a night started with it on.
+- **On the monitor**: a satellite indicator beside contact and battery, saying its accuracy or no fix;
+  pace under the heart rate, with the distance; trend rows for pace, for elevation, and for heart rate
+  and pace together, where drift at a steady pace shows as the two parting; the route's shape and the
+  position on it, drawn without map tiles, so nothing goes to the network, the position following the
+  playhead in replay; the last kilometre's time and mean heart rate. Main's row could add the distance
+  and mean pace.
+- **In the raw file**: each fix as delivered, the satellites' time and the fix's own clock beside the
+  receive times, smoothed only when read. From the platform's own satellite provider rather than
+  Google's fused one, whose processing of fixes has not been checked.
+
 **Open**: the platform's current rules for location while recording in the background (the
 permissions, including background location, and whether the foreground service needs a location type
-beside its connected-device one), read with receipts before designing; the battery it costs, which
-suits a run and not a night; that a raw file holding where someone went is sensitive, which matters
-once recordings are shared or reach a cloud; and the format, a stream of its own with each fix's own
-time beside the receive times, an additive minor version after 3.0. The options: logged whenever
-recording, chosen for each recording, or not at all, leaving pace to a watch's file. Done when the
-owner has chosen.
+beside its connected-device one), and what they mean for a recording resumed from the background,
+read with receipts before designing; the battery it costs, which suits a run and not a night; that a
+raw file holding where someone went is sensitive, which matters once recordings are shared or reach a
+cloud, and for reference recordings kept in the repository, whose coordinates would need replacing as
+the sensor's identifiers are (decision `0035`); the format, a stream of its own with each fix's own
+time beside the receive times, in a file of its own or in the sensor's ("More sources than the H10",
+below); what it is for beyond runs outdoors, such as walks and rides, which decides between pace and
+speed and how much elevation matters; and whether a map is wanted beyond the route's shape. Done when
+the owner has chosen.
 
 **Related**: "More sources than the H10", which counts the phone's own satellite position among live
 sources (below); schema 3.0 (`docs/spec.md` 0.13 items 73 and 74, decision `0079`), which a stream for
@@ -158,7 +184,37 @@ beside the recording, with where they came from, when and a checksum, never conv
 each lines up with the recording, the clock offset found, how and how surely, would be derived output,
 versioned, so a better method later changes nothing kept. The gym session of 2026-12-08 was a small
 case of it (`docs/observations/the-gym-session-of-8-december-against-the-watch.md`), and decision
-`0108` proposes the one mapping between clocks it needs.
+`0108` gives the one mapping between clocks it needs.
+
+Discussed further, for when it is taken up:
+
+- **The sensor picker becomes a sources menu**: each device with what it records, and New recording
+  starting with the sources last chosen and naming them. The H10's streams, heart rate with its RR
+  intervals, which are one record, ECG and the accelerometer, would be listed but always on. Switching
+  ECG or the accelerometer off would save some of the sensor's battery and some storage, but lose for
+  good what the analyses lean on: from the ECG, missed beats confirmed and breathing; from the
+  accelerometer, posture, stillness, breathing and cadence.
+- **The phone's own sensors, weighed one by one**: location first; light, for when the lights went
+  out, and air pressure, for elevation steadier than the satellites', both cheap, as they report only
+  on a change; the phone's motion and rotation, which tell how the phone moved rather than the wearer,
+  little the chest's accelerometer does not already; and a sound level, which needs the microphone,
+  with Android's indicator showing all night, and a decision on what "as delivered" means for sound,
+  since keeping only a level processes it at write time and keeping the audio is large and private.
+  Each one's rules in the background are to be read with receipts.
+- **Several sources of the same kind are all recorded in full**, each named with its device and its
+  own clock, nothing chosen while recording. One of each kind is the main one, the dedicated sensor
+  unless changed, for the big number, the notification and the beep; the others can be chosen for a
+  trace. A comparison between them is derived output, and so is filling one's gap from another, drawn
+  as another source, never joined into one line, which would be stitching across a gap.
+- **A source is required or optional**: a required source's gaps are the recording's dropouts, today
+  only the H10's; an optional source, such as location, has states of its own.
+- **Stored as a file of its own per source per segment**, such as `<segment>.location.jsonl` beside
+  the sensor's file, its header naming the segment and the source: every reader the app has keeps
+  working, a stalled source cannot damage another's file, and the files line up on the device's
+  monotonic clock, which each stamps. **Or as lines of one file, each naming its source**: simpler for
+  one more source, but the first second source of the same kind would need a major version, since a
+  reader that passes over the name would merge the two into one. The first takes a second ECG source
+  without changing the format again.
 
 **Open**: whether each device has a file of its own per segment or they share one; who a recording
 is of ("How recordings are stored and described", below); and how imported files travel with a
@@ -170,7 +226,41 @@ stored.
 **Related**: decision `0079` and `docs/spec.md` 0.13 items 73 and 74, which brought in schema 3.0 with
 its single sensor in the header; "A watch's record of the same workout on the
 recording's timeline" and "Whether the app logs the phone's satellite position during a recording",
-above.
+above; "Several people recorded at once, live and replayed side by side", below.
+
+## Several people recorded at once, live and replayed side by side
+
+Two or more people recorded at the same time, each with their own sensor, watched live or replayed side
+by side on one timeline: a coach and an athlete, or two nights compared. For now a recording is of one
+person, and nothing is built for more. What is designed meanwhile should not tie the app to one person
+or one recording at a time where keeping it open costs nothing, such as a person named in a raw file.
+
+The shape discussed, in three layers:
+
+- **Sources**: what each device sent, as delivered, named by the device, never by a person, as "More
+  sources than the H10" has them (above).
+- **A mapping from sources to people**, many to many and over time: an entry is a source, a person, and
+  from when to when, since a strap can pass from one person to another and a person can change straps,
+  and two people walking together can share the phone's location. Kept beside the raw files, not in
+  them, so it can be corrected without touching what was recorded, and versioned as derived output is.
+- **Views on top of the mapping**: the monitor, the viewer, Main's list and the analyses show a
+  person's data, each kind resolved through the mapping to that person's main source at each moment.
+  Dropouts, found from each file's events and frames (decision `0127`), would be found per source and
+  then per person.
+
+With one person, the mapping is every source to them for the whole of each recording, made by the app
+and never shown, so nothing changes on screen.
+
+**Open**: the word "recording", which `AGENTS.md` defines as what the user starts and stops and the
+only unit the user sees, and which several people would make a person's view of what was started
+(decision `0022`); who a recording is of, and where that is stored ("How recordings are stored and
+described", below); capturing more than one person at once, where the app has one capture service, one
+running card on Main, one notification and one beep; whether the sensor's SDK holds two connections at
+once, not checked in its documentation; and a second H10 to test with. Done when the owner chooses to
+build it.
+
+**Related**: "More sources than the H10", above; "How recordings are stored and described", below;
+decisions `0022`, whose words would change, and `0127`, by which dropouts are found from the data.
 
 ## How recordings are stored and described, reach the user's own cloud, and stream live
 
