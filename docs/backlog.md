@@ -379,44 +379,6 @@ Nothing is read for the monitor while it is not on screen any more (`docs/spec.m
 Done when a CPU and allocation trace of the monitor on the test phone, live and replaying at 8×, has
 been recorded and compared with these figures, and says whether the drawing above is worth the work.
 
-## Prove a recording holds up on a constrained emulator, and keep a frozen screen from ending it
-
-On a slow phone the screen should lag before the recording does. Capture writes on its own
-thread and the screens only read the file, so a slow screen does not hold up a write, and the
-load is light: about 8 lines and 10 KB a second. Not measured, and three risks remain:
-
-- **A frozen screen can end the recording.** The screens and the capture service share one
-  process. Android declares an app not responding when a touch waits 5 s; in the foreground "the
-  ANR dialog lets the user force quit the app", and otherwise "it's silently stopped"
-  (developer.android.com/topic/performance/vitals/anr and /training/articles/perf-anr, read
-  2026-11-30; neither says what becomes of a foreground service in that process). Stopping the
-  process stops capture, and recovery offers to resume (decision `0013`); whether the service
-  restarts by itself after one is unverified. A screen that does its work in short pieces lags
-  without this, and with the screen off no touch waits. The service's live reader and
-  notification loop run on the main thread (`liveScope`), besides the work listed under "Measure
-  the monitor's work and take it off the main thread" and "Split CaptureService and narrow
-  Capture". Capture in its own process could not be ended by the screen at all, but the screens
-  share `Capture`'s state, the service's `CaptureTimeline` and `DisplaySettingsStore` with it in
-  memory, so that is a decision to make with measurements, not a quick fix.
-- **A busy main thread holds up reconnecting.** SDK 9.0.0 calls `deviceConnecting`,
-  `deviceConnected` and `deviceDisconnected` on the main thread, and checks the features that start
-  the streams only once `deviceConnected` has returned there (`BDBleApiImpl.startDevicesStateMonitor`,
-  read from its bytecode, review of 2026-12-05). So a main thread stalled at the moment the sensor
-  connects or reconnects delays ECG, motion and heart rate by as long, and the connection is stamped
-  that late, since the link stamps a callback on the thread that calls it. The dropout found still
-  covers the stretch, and frames already streaming arrive on Bluetooth's own thread, unaffected. How
-  long the main thread stalls on a slow phone is not measured. Capture in its own process would
-  remove this; moving the service's readers off the main thread only lessens it.
-- **Nothing has run on a slow device.** The test phone is a flagship, and no real low-end phone will
-  be tried (`docs/wont-fix.md`), so constrained emulators stand in for one.
-
-Done when the service runs nothing on the main thread; the fake-sensor recording test passes on an
-emulator with one core and about 2 GB, under CPU and storage load from `adb shell` and with the
-monitor replaying at 8×, including a dropout while the main thread is busy; such an emulator has
-recorded a night with the fake sensor whose `t_ns` has no hole but across a disconnection or a
-stream failing; no run's exit records (`adb shell dumpsys activity exit-info com.benwrk.jabjotjai`)
-show an ANR; and whether capture moves to its own process has been decided from those results.
-
 ## Decide whether capture runs in a process of its own
 
 Since decision `0119` the capture service runs nothing on the main thread but what Android calls there:

@@ -12,8 +12,9 @@ date: 2026-12-10
 ## Context
 
 The capture service and the screens share one process and its main thread. Capture writes on a thread
-of its own, but two things of the service ran on the main thread (`docs/backlog.md`, "Prove a recording
-holds up on a constrained emulator, and keep a frozen screen from ending it"):
+of its own, but two things of the service ran on the main thread, as the backlog's entry "Prove a
+recording holds up on a constrained emulator, and keep a frozen screen from ending it", which this
+decision closes, set out:
 
 - **Following the recording**: the reader behind `Capture.live`, which Main's card, the beep and the
   notification read, the notification's updates and the notices that nothing is received (`liveScope`,
