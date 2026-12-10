@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.Playback
+import com.benwrk.jabjotjai.monitor.seek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +48,9 @@ class PlaybackBarLiveTest {
     private var width by mutableStateOf(411.dp)
     private var playback by mutableStateOf<Playback>(Playback.Live)
     private var settings by mutableStateOf(DisplaySettings())
+
+    /** The bar's clock, now as the monitor last read it, once a second; the timeline's end for the running recording. */
+    private var clock by mutableStateOf(2 * MINUTE_NS)
     private val seeks = mutableListOf<Long>()
 
     private fun show() {
@@ -56,8 +60,8 @@ class PlaybackBarLiveTest {
                 PlaybackBar(
                     playback = playback,
                     startNs = 0L,
-                    nowNs = 2 * MINUTE_NS,
-                    endNs = 2 * MINUTE_NS,
+                    nowNs = clock,
+                    endNs = clock,
                     settings = settings,
                     onSettings = { change -> settings = change(settings) },
                     onTogglePause = {},
@@ -170,7 +174,40 @@ class PlaybackBarLiveTest {
             up()
         }
         rule.waitForIdle()
-        assertEquals(listOf(2 * MINUTE_NS), seeks)
+        // What it seeks to, the player takes as live. It used to be the bar's own [endNs], which pinned the
+        // clock the bar was drawn with; see aDragToTheEndGoesLiveThoughTheBarsClockIsBehind.
+        assertEquals(Playback.Live, playback.seek(seeks.single(), 0L, 2 * MINUTE_NS))
+    }
+
+    /**
+     * Let go at the timeline's very end, the knob goes live, though the bar's clock moved on during the drag
+     * and is behind the player's, as the monitor's is: it reads the time once a second. On an emulator a drag
+     * to the end left the monitor seconds behind live, paused, three times in four (`input swipe` on the
+     * monitor at 1080 by 2340 px, 2026-12-10).
+     */
+    @Test
+    fun aDragToTheEndGoesLiveThoughTheBarsClockIsBehind() {
+        show()
+        playback = Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true)
+        rule.waitForIdle()
+        val bar = rule.onNodeWithTag(BAR).fetchSemanticsNode()
+        val lineY = bar.positionInRoot.y + with(rule.density) { 12.dp.toPx() }
+        rule.onRoot().performTouchInput {
+            down(Offset(bar.positionInRoot.x + bar.size.width / 2f, lineY))
+            repeat(10) { moveBy(Offset(bar.size.width / 20f, 0f)) }
+        }
+        // A tick of the clock while the finger is down.
+        clock += SECOND_NS
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput {
+            repeat(10) { moveBy(Offset(bar.size.width / 20f, 0f)) }
+            up()
+        }
+        rule.waitForIdle()
+        // The player seeks with its own clock, a little more than a second past the bar's last reading.
+        val playerNow = clock + SECOND_NS + 200_000_000L
+        val sought = seeks.single()
+        assertEquals("sought $sought, the player's now $playerNow", Playback.Live, playback.seek(sought, 0L, playerNow))
     }
 
     /** The time's bounds, the node a screen reader hears as [described], or whichever it is where null. */
@@ -187,5 +224,6 @@ class PlaybackBarLiveTest {
     private companion object {
         const val BAR = "bar"
         const val MINUTE_NS = 60_000_000_000L
+        const val SECOND_NS = 1_000_000_000L
     }
 }

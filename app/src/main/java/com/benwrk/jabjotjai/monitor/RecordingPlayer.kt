@@ -243,7 +243,7 @@ class RecordingPlayer(
         carryOn(mutablePlayback.value.togglePause(nowNs()))
     }
 
-    /** Back to live, as the REPLAY banner and LIVE take it, replacing what the screen shows; a finished recording has none. */
+    /** Back to live, as the REPLAY banner takes it, replacing what the screen shows; a finished recording has none. */
     fun goLive() {
         if (endNs == null) jumpTo(Playback.Live, replaces = true)
     }

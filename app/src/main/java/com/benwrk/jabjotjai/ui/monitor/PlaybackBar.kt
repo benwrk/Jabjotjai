@@ -118,8 +118,9 @@ import kotlin.math.roundToInt
  * @param startNs the recording's start, or null until its header has been read, or for a finished
  *   recording until its segments have been
  * @param nowNs the real time, which moves the playhead
- * @param endNs where playing ends, and the moment the line's very end seeks to: now for the running
- *   recording, a second after a finished one's last line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
+ * @param endNs where playing ends: now for the running recording, a second after a finished one's last
+ *   line (see [com.benwrk.jabjotjai.monitor.finishedEndNs])
+ * @param onSeek where a drag ends, [TIMELINE_END] at the line's very end
  * @param recordedToNs where the line ends and the recording's length is counted to, shown under the
  *   playhead's time: a finished recording's last line, and now, [endNs], for the running one
  * @param gaps where the line has nothing recorded, between [startNs] and [recordedToNs] (see [com.benwrk.jabjotjai.monitor.timelineGaps])
@@ -162,8 +163,11 @@ fun PlaybackBar(
     val fraction = dragging ?: if (startNs == null || live) 1f else ((positionNs - startNs).toFloat() / lengthNs).coerceIn(0f, 1f)
     val endDrag = {
         // At the line's very end it means where playing ends: live for the running recording, and a
-        // second past a finished one's last line, so its waveforms show the last of it.
-        val target = if (dragging == 1f) endNs else draggedToNs
+        // second past a finished one's last line, so its waveforms show the last of it. Asked for as the end
+        // itself rather than as [endNs], the moment the bar was last drawn for, which the monitor's clock
+        // moves once a second: up to a second behind the player's clock, a seek there could land in the past,
+        // and on an emulator a drag to the end left the monitor paused seconds behind live (2026-12-10).
+        val target = if (dragging == 1f) TIMELINE_END else draggedToNs
         dragging = null
         draggedToNs = null
         if (target != null) onSeek(target)
@@ -402,6 +406,12 @@ internal fun planPlayback(width: Int, transport: Int, time: Int, sound: Int, end
     transport + time + sound + end <= width -> PlaybackPlan(rows = 1, timeLeft = transport)
     else -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time - inset))
 }
+
+/**
+ * What a drag to the timeline's very end seeks to: past the end of any recording, which a seek keeps to where
+ * playing ends, live for the running recording and the end of a finished one (`Playback.seek`).
+ */
+internal const val TIMELINE_END = Long.MAX_VALUE
 
 /** The least width and height of what takes a tap on the monitor's bars (`docs/rules/ui.md`). */
 internal val TARGET_SIZE = 48.dp
