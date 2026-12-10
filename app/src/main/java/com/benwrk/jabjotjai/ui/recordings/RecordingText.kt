@@ -87,9 +87,10 @@ internal object RecordingText {
     fun weekdayDateAndTime(context: Context, wallMs: Long): String = weekdayDate(context, wallMs) + " " + time(context, wallMs)
 
     /**
-     * This with each space a line may break at made a no-break one, so a date or a time is one word: broken
-     * inside, "28/11/20" over "26" reads as another date (decision `0132`). The spaces that already do not
-     * break, as the narrow one before "pm", are kept as they are.
+     * This with each space a line may break at made a no-break one, so a date, a time or a size is one word:
+     * broken inside, "28/11/20" over "26" reads as another date (decision `0132`), and "249" over "kB" parts
+     * a number from its unit (decision `0135`). The spaces that already do not break, as the narrow one
+     * before "pm", are kept as they are.
      */
     private fun String.unbroken(): String = map { if (Character.isSpaceChar(it) && it !in NO_BREAK_SPACES) NO_BREAK_SPACE else it }.joinToString("")
 
@@ -192,8 +193,7 @@ internal object RecordingText {
      * between them (decision `0135`): on an emulator in British English the device wrote them apart by a
      * space, at which a narrow row broke (`RecordingRowTest`).
      */
-    fun size(context: Context, bytes: Long): String =
-        Formatter.formatShortFileSize(context, bytes).map { if (Character.isSpaceChar(it)) '\u00A0' else it }.joinToString("")
+    fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes).unbroken()
 
     /**
      * How a segment, or the recording it ends, ended: "Stopped" for Stop, and anything else as
