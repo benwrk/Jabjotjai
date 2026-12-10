@@ -9,8 +9,8 @@ date: 2026-12-10
 
 # 0134 — Set to use the space around the camera, the monitor reaches every edge, the bar at its top either side of the camera
 
-Proposed, not accepted: chosen by the owner in conversation, built, and waiting for the owner to see it
-in before and after screenshots, with the setting on and off.
+Proposed, not accepted: built, and waiting for the owner to see it in before and after screenshots, with
+the setting on and off.
 
 ## Context
 
@@ -51,28 +51,46 @@ What the platform says, for this app's target, API 37:
 
 - **The setting governs the whole monitor, and is named for it**: "Use the space around the camera",
   with the hint "The monitor fills the screen to every edge. Waveforms and graphs may pass behind the
-  camera.", the owner's wording. Its default stays off, and its stored key is unchanged, so a phone that
-  had it on has it on.
+  camera." Its default stays off, and its stored key is unchanged, so a phone that had it on has it on.
 - **Off, the monitor and the viewer are as before**: clear of the camera and the strip it sits in,
   the steel-blue bar included.
-- **On, the monitor reaches every edge, its top included.** The bar at the very top, the top bar at
-  live and the steel-blue bar in the past (decision `0133`), lays its parts out beside the camera, in
-  the strip the hidden status bar leaves: each part goes where it would, and one that would reach the
+- **On, the monitor reaches every edge, its top included.** The bar at the very top, the top bar at live
+  and the steel-blue bar in the past (decision `0133`), lays its parts out beside the camera, in the
+  strip the hidden status bar leaves: each part goes where it would, and one that would reach the
   camera, with 4 dp to spare, moves on past it. So with the camera in the middle the bar's start goes
-  left of it and its end right of it; with it in a corner the bar starts past it. The camera is the bar's
-  to go beside wherever it lies across the bar's first 48 dp, whether its bounding rect starts at the
-  screen's edge or only around the hole. The top bar does this
-  with the first row of the rows its parts already take, at the widths they need; the viewer's title goes
-  in the wider of the stretches either side of the camera, in as many lines as it needs, while that
-  leaves the bar no taller than below the camera. Where they do not fit, the bar starts below the camera,
-  and the steel-blue bar's blue still reaches up behind it. Below the top, every bar keeps in from a side
-  the camera overlaps and the chart's labels move clear of it, as before (0.7 item 1), and the traces pass
-  behind it. A camera at the screen's bottom is kept clear of whole.
+  left of it and its end right of it; with it in a corner the bar starts past it. The camera is the
+  bar's to go beside wherever it lies across the bar's first 48 dp, whether its bounding rect starts at
+  the screen's edge or only around the hole. The top bar does this with the first row of the rows its
+  parts already take, at the widths they need. The steel-blue bar's parts between its start and its end,
+  the viewer's PLAYBACK, its day and time and its notes of what could not be read, go one after another:
+  as many as fit in the stretch left of the camera, and the rest right of it, whichever split leaves the
+  bar lowest, and of those the one with the most on the left; only while that leaves the bar no taller
+  than below the camera, and only with every part whole. Where they do not fit, the bar starts below the
+  camera, and the steel-blue bar's blue still reaches up behind it. Below the top, every bar keeps in
+  from a side the camera overlaps and the chart's labels move clear of it, as before (0.7 item 1), and
+  the traces pass behind it. A camera at the screen's bottom is kept clear of whole.
 - **No text, number or target is ever under the camera.** Only what is drawn behind them may be: the
   traces, and the steel-blue bar's blue. The banner takes a tap anywhere on it (decision `0076`), so its
   surface reaches behind the camera; nothing that needs a fine touch does.
 - **The camera is the cut-out's bounding rects from the window's insets** (`rememberCutoutInWindow`), read
   again as they change, never a fixed size or place.
+
+### By the camera's shape
+
+What the steel-blue bars do with each shape of camera, on a phone held upright with the setting on. Held
+on its side, every camera below is on a side of the screen, none lies across the top, and the bars go
+across the top as with none; the bars below keep in from the side a camera overlaps, as before.
+
+| Camera | The viewer's bar | The REPLAY banner |
+| --- | --- | --- |
+| None, or the setting off | Back, PLAYBACK, the day and time on one line; in a narrower window the day and time break between them, or go under PLAYBACK | REPLAY at the start, the button at the end |
+| A punch hole in the middle of the top edge, as the test phone's or a foldable's cover screen's | Back and PLAYBACK left of it, the day and time right of it, broken between them where one line is too wide; at the largest text size, all below it | REPLAY left of it, the button right of it |
+| A punch hole in the left corner | Back past it, never under it, and the rest after Back on one line | REPLAY past it |
+| A punch hole in the right corner | Everything left of it, the day and time broken where they reach it | The button left of it |
+| A narrow notch in the middle, too narrow a stretch on its left for PLAYBACK | Back left of it; PLAYBACK and the day and time right of it, the day under PLAYBACK, while that is lower than the bar below the notch | REPLAY left of it, the button right of it, where they fit |
+| A wide notch in the middle | Below it | Left and right of it where they fit; below it otherwise |
+| A camera at the bottom too | The top one as above; the bottom one kept clear of whole by the monitor's padding, so the playback bar stays above it | The same |
+| A waterfall screen, curved at its sides | No bounding rect to go beside: as with none | As with none |
 
 ## Evidence
 
@@ -109,11 +127,40 @@ In tests:
   and off, nothing that says something or takes a tap under the camera; on, the steel-blue bars beside it
   upright, and the top bar past it in a corner; off, nothing in its strip. Near the middle on API 36, the
   top bar's first row, the sensor and the battery, Stop and the lock, did not fit beside it, and went below.
+- `StateBarPlanTest`, on the JVM, in px at 420 dpi: the steel-blue bars' parts with no camera, beside the
+  test phone's, a punch hole in either corner, a narrow cover screen's and a notch, in a window from the
+  smallest Android allows, 220 dp, to a tablet's 1230 dp; Back never under a camera in the left corner.
+  `CutoutTest`: a camera at the bottom too is not the top bar's to go beside.
+
+Screenshots of the viewer and the banner on the same emulator with each of the shapes Android emulates
+(`cmd overlay`), their bounding rects from `dumpsys window displays` (2026-12-10), held upright and on its
+side at the default text size, and upright at the largest for the corner and the notches:
+
+- "corner", x 954 to 1080 and y 0 to 126 px: the viewer's bar on one line left of it, and at the largest
+  text size beside it on three lines, PLAYBACK, the day, the time; the banner's button left of it.
+- "hole", x and y 0 to 136 px: Back, PLAYBACK and the day and time on one line past it; REPLAY past it.
+- "tall", x 414 to 666 and y 0 to 126 px: the viewer's PLAYBACK and its day and time on three lines right
+  of it, Back alone left of it, and below it at the largest text size; the banner either side of it at
+  both sizes.
+- "double", x 351 to 729, y 0 to 84 and 2256 to 2340 px: the viewer's bar below it, the banner either
+  side of it, and the playback bar above the one at the bottom: the monitor's padding at the bottom is
+  Material's `ScaffoldDefaults.contentWindowInsets`, which is `systemBars.union(displayCutout)` on
+  Android (material3-android 1.5.0 sources, `SystemBarsDefaultInsets.android.kt`, read 2026-12-10).
+- "emu01", x 262 to 818 and y 0 to 171 px: the viewer's bar below it; the banner either side of it at the
+  default text size and below it at the largest.
+- "waterfall": no bounding rect; as with no camera.
+- The test phone's hole, made as before: PLAYBACK left of it, and the day and time on one line right of
+  it. On the test phone, by screenshots of the first build, one line was about 3 dp too wide there, and the
+  two break between them.
 
 ## Rejected
 
-**The new layout whatever the setting.** The owner asked for it to follow the setting, so that a phone
-that keeps clear of the camera still does, the steel-blue bar included.
+**The viewer's words in the wider stretch either side of the camera**, as the first build had them, in as
+many lines as they needed. With the camera in the middle of the top edge, that would put PLAYBACK right of
+it with the day and time, and leave the stretch left of it empty but for Back.
+
+**The new layout whatever the setting.** It follows the setting, so that a phone that keeps clear of
+the camera still does, the steel-blue bar included.
 
 **A fixed strip height or a camera of fixed size.** Every phone's camera is different, as is the
 inset each reports; the bounding rects are what the platform gives for where it is.

@@ -14,8 +14,9 @@ first, under a name that says what it is for.
 **Keep colour for meaning.** A signal's colour goes only on its data and on a control that names
 that signal. Alarm red goes only on an alarm and a destructive action, and warning amber only on a
 warning, a technical fault among them: the app has no third colour for faults (decision `0043`).
-The one other red is the live mark, a dot that flashes wherever a recording is shown live: beside
-LIVE on the monitor's playback bar, and before the start time on Main's panel for the running
+The one other red is the live mark, a dot wherever a recording is shown live or live is where a
+control goes: before LIVE in the monitor's playback bar's time at live and on the REPLAY banner's
+button that goes live, and, flashing, before the start time on Main's panel for the running
 recording (`MaterialTheme.liveStyle`). The one other use of a signal's green is the connection's
 icon on that panel while the sensor is connected, as the monitor draws it, so the icon reads the
 same on both. Everything a user operates takes the scheme's own

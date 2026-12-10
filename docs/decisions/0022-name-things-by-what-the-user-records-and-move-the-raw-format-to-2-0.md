@@ -10,6 +10,7 @@ date: 2026-11-28
 # 0022 — Name things by what the user records, and move the raw format to 2.0 to match
 
 Amends: `0020`
+Amended by: `0133`
 
 ## Context
 

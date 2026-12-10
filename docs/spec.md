@@ -88,7 +88,8 @@ running, the way a live video stream can be rewound.
 
 1. **A timeline under the monitor** runs from the recording's start to now. Releasing it after a
    drag moves the playhead to that moment; within a second of now counts as live. A LIVE button,
-   lit at live, goes back to live.
+   lit at live, goes back to live. (Since 0.14 item 4 the playback bar has no LIVE button: its time
+   shows LIVE at live, and the REPLAY banner goes live.)
 2. **Play, pause and speed.** Pausing at live holds that moment. Speeds are 0.5×, 1×, 2×, 4× and
    8×; faster than 1× is offered only in the past and becomes live once it catches up, and slower
    than 1× at live falls behind it.
@@ -272,7 +273,8 @@ sensor (`docs/backlog.md`).
    would otherwise lose a layout of rows built up over time. The recording is not affected.
 7. **The playback bar carries the app's version and its credit**, faintly, in one line between LIVE
    and the volume, only where it fits whole: "Jabjotjai 0.7.0 by benwrk · Made with ♥ in Bangkok"
-   (decision `0018`).
+   (decision `0018`). (Between the time and the volume, or the volume and the speed, since 0.14
+   item 4.)
 8. **The whole app is set in the monospaced font that ships with it**, the monitor's, so its start
    screens, sheets and dialogs look the same on every device too.
 
@@ -379,7 +381,7 @@ it on an emulator (Android 37) too, except:
     returns to the recording's page. A recording can be viewed while another is being recorded;
     the beat beep does not follow a viewed recording. (It does since 0.13 item 67. The bar names the
     day the recording started, "Viewing Sat, 28/11/2026 22:11", since 0.14 item 1, and its Back is an
-    arrow since 0.14 item 2.)
+    arrow and it says PLAYBACK before the day, without "Viewing", since 0.14 item 2.)
 
 ## 0.9: the chart as a list of traces, a row for every recording, and one design around the monitor
 
@@ -579,7 +581,8 @@ a recording of 2m12s, opened from Main, playing from its start with no tap. Not 
     02:51" and an Open the monitor button. A strip of the last four seconds of ECG runs from edge to
     edge across its top (moved under its first lines by 0.12 item 1). Under it the panel is laid
     out as a list row. Its title is the row's, when it started and for how long, with a red dot that
-    flashes before it, as LIVE has on the monitor's playback bar; at its end are the heart rate, its number alone, and the monitor's heart that
+    flashes before it, as LIVE has on the monitor's playback bar (in its time since 0.14 item 4, and
+    not flashing there); at its end are the heart rate, its number alone, and the monitor's heart that
     lights at each beat, as the monitor lays them out. Its details are the row's but for how it
     ended, with the size growing as it records. Under them are the connection, the gap count (the
     recording's dropouts since 0.13 item 49), the sensor's battery and skin contact, with the
@@ -975,12 +978,14 @@ items replaced, are left out. Not seen on a device:
       a row too low for both.
     - The calibration pulse keeps under its label, and a row with no room under its label has none.
     - The clock breaks only between its date and its time, and the viewer's title takes a second
-      line where it does not fit on one.
+      line where it does not fit on one. (The viewer's day and time break only between them since
+      0.14 item 2.)
     - On a screen lower than 480 dp, as a phone's on its side, the monitor's text grows no larger
       than 1.3 times the default (decision `0054`).
 25. **A screen reader can reach and name every part of the monitor**:
     - the timeline, with where it is in words;
-    - Stop, the lock, the speed, the time and LIVE, as buttons;
+    - Stop, the lock, the speed, the time and LIVE, as buttons (LIVE is the time's at live since 0.14
+      item 4, and the time no button there);
     - each chart, and each of its rows;
     - a shared target as each thing it holds, the clock and heart rate with their values.
 26. **Every text and symbol on the monitor meets WCAG's contrast minimum**: 4.5:1 for text, and 3:1
@@ -1547,11 +1552,16 @@ The current scope.
    tests on an emulator; not yet on the test phone.
 2. **A steel-blue bar across the very top says the past is shown** (decision `0133`): the viewer's
    bar, as before, and the running recording's REPLAY banner, which moves there from between the top
-   bar and the chart, keeping its height, its colour and its tap anywhere that goes live. The viewer's
-   Back is Android's back arrow, an icon button; REPLAY and the viewer's title have the history icon,
-   which the top bar's clock shows in the past; and Go to live is a tonal button with the playback
-   bar's red dot, LIVE, and a skip-to-end icon. A screen reader still hears the banner as one button,
-   "Replay", that goes to live. Seen in tests on an emulator; not yet on the test phone.
+   bar and the chart, keeping its height, its colour and its tap anywhere that goes live. The banner
+   says REPLAY after the history icon, which the top bar's clock shows in the past, and Go to live is a
+   tonal button with the red live mark, LIVE, and a skip-to-end icon; a screen reader still hears the
+   banner as one button, "Replay", that goes to live. The viewer's bar has Back, Android's back arrow,
+   an icon button; then PLAYBACK, as REPLAY is written, after a filled page icon; then the day and time
+   the recording started, "Sat, 28/11/2026 22:11", which break between the day and the time where they
+   do not fit on one line, the time under the day, and go under PLAYBACK where even the day does not
+   fit after it. "Viewing" goes. A screen reader hears "Playback" and the day and time in words. The
+   monitor's three states are named live, replay and playback (`AGENTS.md`). Seen in tests and
+   screenshots on an emulator; not yet on the test phone.
 3. **The monitor can use the space around the camera** (decision `0134`). The cog menu's setting is
    now "Use the space around the camera", with the hint "The monitor fills the screen to every edge.
    Waveforms and graphs may pass behind the camera." On, the monitor and the viewer reach every edge of
@@ -1563,3 +1573,14 @@ The current scope.
    default, the monitor keeps clear of the camera and its strip as before. Seen on an emulator shaped
    as the test phone, and in tests on an emulator with Android's emulated punch hole; not yet on the
    test phone.
+4. **The playback bar has no LIVE button** (decision `0133`). Going live from the past is the REPLAY
+   banner's, or a drag of the timeline to its very end, which goes live whatever the monitor's
+   once-a-second clock says. At live the playhead's time, above how long the recording has run, is the red live mark and LIVE,
+   and takes no tap; in the past it is the time, and a tap switches it between behind live and from
+   the start, as before. Where the controls take two rows, as on a phone held upright, the time
+   stands at the end of the upper row, its digits ending over the cog's icon and under the
+   timeline's live end, the transport at the row's start; on one row it stays beside the transport.
+   The rows, and where the steel-blue bar's parts go, follow the window's width alone, on a phone, a
+   foldable's screens, a tablet, in split screen or in a window of any size. A screen reader hears
+   it at live as "Live, in a recording of" its length. Seen in tests and screenshots on an emulator;
+   not yet on the test phone.
