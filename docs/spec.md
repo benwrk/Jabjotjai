@@ -245,7 +245,8 @@ sensor (`docs/backlog.md`).
    lets the monitor reach the screen's edges under the cut-out instead of stopping short of it. A
    bar above or below the chart keeps in only from a side the camera overlaps, and a label or
    calibration pulse the camera would cover moves clear of it; the rest stay at the edge. Off by
-   default.
+   default. (Named "Use the space around the camera" since 0.14 item 3, which has it lay the bar at
+   the top beside the camera too.)
 2. **A fresh install shows two cascaded ECG rows, then heart-rate and RR rows**: two ECG rows
    cascaded into one sweep at 25 mm/s, then heart-rate and RR rows of 15 minutes each that sweep,
    in place of 0.3's ECG above the accelerometer. Rows kept by an earlier version stay as they were.
@@ -1551,3 +1552,14 @@ The current scope.
    which the top bar's clock shows in the past; and Go to live is a tonal button with the playback
    bar's red dot, LIVE, and a skip-to-end icon. A screen reader still hears the banner as one button,
    "Replay", that goes to live. Seen in tests on an emulator; not yet on the test phone.
+3. **The monitor can use the space around the camera** (decision `0134`). The cog menu's setting is
+   now "Use the space around the camera", with the hint "The monitor fills the screen to every edge.
+   Waveforms and graphs may pass behind the camera." On, the monitor and the viewer reach every edge of
+   the screen, their top included, where the hidden status bar leaves the strip the camera sits in:
+   held upright, the bar at the top, the top bar at live or the steel-blue bar in the past, goes either
+   side of the camera, or starts past it where it is in a corner, wherever its parts fit there, and
+   below it otherwise; on its side, the bars keep in from a side the camera overlaps, as before, and the
+   traces pass behind it either way. No text, number or target is ever under the camera. Off, its
+   default, the monitor keeps clear of the camera and its strip as before. Seen on an emulator shaped
+   as the test phone, and in tests on an emulator with Android's emulated punch hole; not yet on the
+   test phone.

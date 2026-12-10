@@ -333,14 +333,21 @@ private fun Monitor(
     val header = live.value.snapshot.header
     val shownWallMs = if (shownPlayback.value is Playback.Live) null else header?.let { wallMsAt(it, playheadAtSecond) }
     // The system bars and the camera cut-out, which every other screen keeps clear of whole. Here the
-    // monitor, if set to, reaches under the cut-out from edge to edge, the bars above and below the
-    // chart kept in from a side the camera overlaps (see ClearOfCutout) and the chart's labels moved
-    // clear of it (see Band).
+    // monitor, if set to, uses the space around the cut-out (decision 0134): it reaches the screen's
+    // edges, and its top, where the hidden status bar leaves only the strip the camera sits in. The bar
+    // at the top lays its parts out either side of the camera (see BesideCutout), the bars below the
+    // chart keep in from a side the camera overlaps (see ClearOfCutout), and the chart's labels move clear
+    // of it (see Band), while the traces pass behind it. A cut-out at the bottom is kept clear of whole.
     val safe = ScaffoldDefaults.contentWindowInsets
     val underCutout = settings.value.chartUnderCutout
-    val sides = (if (underCutout) WindowInsets.systemBars else safe).only(WindowInsetsSides.Horizontal)
+    val reach = if (underCutout) WindowInsets.systemBars else safe
+    val sides = reach.only(WindowInsetsSides.Horizontal)
     val cutout = if (underCutout) rememberCutoutInWindow() else emptyList()
-    BoxWithConstraints(modifier.fillMaxSize().background(MonitorColors.Background).windowInsetsPadding(safe.only(WindowInsetsSides.Vertical))) {
+    BoxWithConstraints(
+        modifier.fillMaxSize().background(MonitorColors.Background)
+            .windowInsetsPadding(reach.only(WindowInsetsSides.Top))
+            .windowInsetsPadding(safe.only(WindowInsetsSides.Bottom)),
+    ) {
         // In portrait the playback bar is lifted clear of the gesture handle, which covered the playback
         // time and left the cog in the screen's rounded corner. With gesture navigation the test phone
         // reports no navigation bar, only a gesture area at the bottom, 84 px high, with the handle drawn
@@ -364,16 +371,22 @@ private fun Monitor(
                     // A steel-blue bar across the very top whenever the past is shown, above the top bar
                     // (decision 0133): the viewer's, or the running recording's banner in its past.
                     if (viewed != null) {
-                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                        BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
                             val read = earlier.value as? EarlierTrends.Read
-                            ViewingBar(viewed.startWallMs, unreadable = read?.unreadable ?: 0, onBack = onBack, unreadableLines = read?.malformedLines ?: 0)
+                            ViewingBar(
+                                viewed.startWallMs,
+                                unreadable = read?.unreadable ?: 0,
+                                onBack = onBack,
+                                unreadableLines = read?.malformedLines ?: 0,
+                                cutout = atTop,
+                            )
                         }
                     } else if (inPast.value) {
-                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
-                            ReplayBanner(onLive = viewModel::goLive)
+                        BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
+                            ReplayBanner(onLive = viewModel::goLive, cutout = atTop)
                         }
                     }
-                    ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                    BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
                         MonitorTopBar(
                             sensorId = sensorId,
                             sensorName = sensorName,
@@ -387,6 +400,7 @@ private fun Monitor(
                             locked = locked,
                             onLock = { locked = true },
                             onLockPlaced = { lockSlot = it },
+                            cutout = atTop,
                         )
                     }
                     (readError ?: live.value.readError)?.let {

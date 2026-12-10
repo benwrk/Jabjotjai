@@ -48,7 +48,7 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
  * the recording could not be read, it says so here too, whichever rows the chart shows, so the time
  * that part would have filled never passes for a quiet one: [unreadable] segments, and
  * [unreadableLines] lines in those read, which leave a blank where nothing says a gap. What does not
- * fit beside Back on one line takes another.
+ * fit beside Back on one line takes another. [cutout] is where the camera reaches into it.
  */
 @Composable
 internal fun ViewingBar(
@@ -57,6 +57,7 @@ internal fun ViewingBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     unreadableLines: Int = 0,
+    cutout: CutoutAtTop? = null,
 ) {
     val context = LocalContext.current
     val timeSettings = rememberTimeSettings()
@@ -66,6 +67,7 @@ internal fun ViewingBar(
     }
     val title = stringResource(R.string.monitor_viewing, started)
     StateBar(
+        cutout,
         modifier,
         // As big as every other target on the monitor's bars: Material keeps 48 dp clear around an icon
         // button, but the button itself is 40 dp.
@@ -103,12 +105,13 @@ internal fun ViewingBar(
  * anywhere on the banner does too. The button shows the playback bar's red dot and LIVE, where it goes,
  * and the skip-to-end icon. It says nothing of the moment shown, which the top bar's clock gives, nor of
  * how far behind live it is, which the playback bar's time gives (decision `0076`). A screen reader hears
- * the whole banner as one button, "Replay", that goes to live.
+ * the whole banner as one button, "Replay", that goes to live. [cutout] is where the camera reaches into it.
  */
 @Composable
-internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier, cutout: CutoutAtTop? = null) {
     val spoken = stringResource(R.string.spoken_replay)
     StateBar(
+        cutout,
         modifier
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.playback_go_live), onClick = onLive)
             .semantics { contentDescription = spoken },
@@ -155,9 +158,16 @@ private fun PastIcon() {
  * viewer's, or the running recording's banner while it shows its past. [start] goes at its start and [end]
  * against its end, and [middle], where given, takes the room between them, in as many lines as it needs.
  * At least [TARGET_SIZE] tall, as every target on the monitor is.
+ *
+ * Where the camera cut-out reaches into it, at [cutout], the start and the end go beside the camera as
+ * [besideCutout] places them, and the middle in the wider of the stretches either side of it, so long as
+ * that leaves the bar no taller than it would be below the camera (decision `0134`). Otherwise they all go
+ * below the camera, and the bar's blue reaches up behind it all the same, so the bar still starts at the
+ * screen's top edge.
  */
 @Composable
 private fun StateBar(
+    cutout: CutoutAtTop?,
     modifier: Modifier,
     start: @Composable () -> Unit,
     middle: (@Composable () -> Unit)? = null,
@@ -189,11 +199,31 @@ private fun StateBar(
             middlePart?.minIntrinsicHeight(middleWidth) ?: 0,
         )
 
-        // The start, then the middle across to the end.
+        // Below the camera, or with none: the start, then the middle across to the end.
+        val below = cutout?.bottom ?: 0
         val acrossStart = side + startWidth + if (startWidth > 0) gap else 0
         val acrossEnd = width - side - endWidth - if (endWidth > 0) gap else 0
         val acrossWidth = (acrossEnd - acrossStart).coerceAtLeast(0)
-        val plan = StateBarPlan(side, width - side - endWidth, acrossStart, acrossWidth, 0, contentHeight(acrossWidth))
+        val plain = StateBarPlan(side, width - side - endWidth, acrossStart, acrossWidth, below, contentHeight(acrossWidth))
+        val beside = cutout?.let { hole ->
+            val clear = CUTOUT_GAP.roundToPx()
+            val lefts = besideCutout(width, side, hole, clear, listOf(RowPart(startWidth)), listOfNotNull(RowPart(endWidth).takeIf { endWidth > 0 }), gap)
+                ?: return@let null
+            val endLeft = if (endWidth > 0) lefts[1] else width - side
+            val from = lefts[0] + startWidth + if (startWidth > 0) gap else 0
+            val to = endLeft - if (endWidth > 0) gap else 0
+            // The camera splits the room between the start and the end in two, unless it is outside it.
+            val stretches = if (hole.right + clear <= from || hole.left - clear >= to) {
+                listOf(from to to)
+            } else {
+                listOf(from to hole.left - clear, hole.right + clear to to)
+            }
+            val (middleLeft, middleRight) = stretches.maxBy { it.second - it.first }
+            val middleWidth = (middleRight - middleLeft).coerceAtLeast(0)
+            if (middlePart != null && middleWidth < middlePart.minIntrinsicWidth(Constraints.Infinity)) return@let null
+            StateBarPlan(lefts[0], endLeft, middleLeft, middleWidth, 0, maxOf(contentHeight(middleWidth), hole.bottom))
+        }
+        val plan = if (beside != null && beside.height <= plain.top + plain.height) beside else plain
 
         val startPlaced = startPart?.measure(Constraints(maxWidth = startWidth))
         // As wide as its room, so what it holds can stand at either end of it.

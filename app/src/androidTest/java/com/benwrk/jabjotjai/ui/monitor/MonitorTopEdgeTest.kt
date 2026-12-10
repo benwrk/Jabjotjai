@@ -5,7 +5,10 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -22,9 +25,11 @@ import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.DisplaySettingsStore
 import com.benwrk.jabjotjai.monitor.JUMP_NS
 import com.benwrk.jabjotjai.monitor.MonitorViewModel
+import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.nodesOnScreen
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,7 +39,10 @@ import java.io.File
 /**
  * What the monitor puts at the top of the screen, in the app as it runs, with the fake sensor: the
  * steel-blue bar that says the past is shown, at the very top above the top bar, in the viewer and in the
- * running recording's past (decision `0133`).
+ * running recording's past (decision `0133`); and, on a device with a camera punched through the top of
+ * its screen, nothing written and no button under the camera, whether the monitor uses the space around
+ * it or keeps clear of it (decision `0134`). The camera is Android's own emulated punch hole, which
+ * Developer options offer as "Punch Hole": a circle near the top left corner of the screen held upright.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorTopEdgeTest {
@@ -84,6 +92,10 @@ class MonitorTopEdgeTest {
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
         DisplaySettingsStore.update { settingsBefore }
         seeded.delete()
+        overlayBefore?.let { before ->
+            shell("cmd overlay disable $PUNCH_HOLE")
+            if (before.isNotEmpty()) shell("cmd overlay enable $before")
+        }
     }
 
     /** In the running recording's past, the banner is the very top of the monitor, above the top bar. */
@@ -100,6 +112,84 @@ class MonitorTopEdgeTest {
     }
 
     /**
+     * With the monitor set to use the space around the camera, the bar at the top goes beside it, the top
+     * bar at live and the steel-blue bar in the past, held upright and on its side; set to keep clear of it,
+     * nothing goes in the strip it sits in. Either way nothing written and no button is under it.
+     */
+    @Test
+    fun nothingWrittenAndNoButtonIsUnderTheCamera() {
+        punchHole()
+        for (useSpace in listOf(true, false)) {
+            DisplaySettingsStore.update { it.copy(chartUnderCutout = useSpace) }
+            onTheRunningMonitor {
+                for (upright in listOf(true, false)) {
+                    if (!upright) sideways()
+                    await("the sensor on the top bar") { findDescribed(FAKE_SENSOR) }
+                    assertClearOfTheCamera("live, ${side(upright)}, ${use(useSpace)}", useSpace && upright)
+                    val banner = context.getString(R.string.spoken_replay)
+                    onMain { viewModel().jump(-JUMP_NS) }
+                    await("the banner") { findDescribed(banner) }
+                    assertClearOfTheCamera("in the past, ${side(upright)}, ${use(useSpace)}", useSpace && upright)
+                    onMain { viewModel().goLive() }
+                    await("live, the banner gone") { (onMain { viewModel().playback.value } as? Playback.Live)?.takeIf { findDescribed(banner) == null } }
+                }
+            }
+            onTheViewer {
+                await("Back") { findDescribed(context.getString(R.string.back)) }
+                assertClearOfTheCamera("in the viewer, upright, ${use(useSpace)}", useSpace)
+            }
+        }
+    }
+
+    private fun side(upright: Boolean) = if (upright) "upright" else "on its side"
+
+    private fun use(useSpace: Boolean) = if (useSpace) "using the space around the camera" else "keeping clear of it"
+
+    /**
+     * That no node on screen that says something or takes a tap is under the camera, but the banner's own
+     * surface, which a tap anywhere on goes live; and, where the bar at the top is to go [beside] the
+     * camera, that something is beside it in the strip it sits in, and otherwise that nothing is.
+     */
+    private fun assertClearOfTheCamera(case: String, beside: Boolean) {
+        SystemClock.sleep(SETTLE_MS)
+        val camera = cameraOnScreen()
+        assertTrue("$case: no camera cut-out on screen", camera.isNotEmpty())
+        // The banner is one clickable node, with what it says and its role as nodes of the same bounds under it.
+        val banner = findDescribed(context.getString(R.string.spoken_replay))?.let(::bounds)
+        val marked = nodes().filter { node ->
+            val says = !node.text.isNullOrEmpty() || !node.contentDescription.isNullOrEmpty()
+            (says || node.isClickable) && bounds(node) != banner
+        }
+        assertTrue("$case: nothing on screen to check", marked.size > 5)
+        for (node in marked) {
+            val at = bounds(node)
+            for (hole in camera) {
+                assertFalse("$case: $node at $at is under the camera at $hole", Rect.intersects(at, hole))
+            }
+        }
+        // The strip the camera sits in, across the top of the screen held upright.
+        val strip = camera.single().takeIf { it.top == 0 } ?: return
+        val inStrip = marked.filter { node -> bounds(node).let { it.top < strip.bottom && it.bottom > strip.top } }
+        // The banner's words and button are its own to a screen reader, so where it is tells instead: beside
+        // the camera, it reaches no further down than the camera or its own height; below it, it starts there.
+        val bannerHeight = (TARGET_DP * context.resources.displayMetrics.density).toInt()
+        when {
+            beside && banner != null ->
+                assertTrue(
+                    "$case: the banner at $banner is not beside the camera at $strip",
+                    banner.top == 0 && banner.bottom <= maxOf(strip.bottom, bannerHeight) + 1,
+                )
+
+            beside -> assertTrue("$case: nothing beside the camera at $strip", inStrip.isNotEmpty())
+
+            else -> {
+                assertEquals("$case: ${inStrip.map { it.text ?: it.contentDescription }} in the camera's strip", 0, inStrip.size)
+                if (banner != null) assertTrue("$case: the banner at $banner is in the camera's strip at $strip", banner.top >= strip.bottom)
+            }
+        }
+    }
+
+    /**
      * That the bar described as [bar], or with a part so described, is the topmost thing on the monitor and lies
      * wholly above the top bar's sensor, named [sensor]. Read once the screen has settled: a node is what the
      * screen was as it was read.
@@ -113,6 +203,20 @@ class MonitorTopEdgeTest {
         val above = nodes().filter { bounds(it).bottom <= barAt.top && !bounds(it).isEmpty }
         assertEquals("above the bar at $barAt: ${above.map { it.text ?: it.contentDescription }}", 0, above.size)
     }
+
+    /** Has the device emulate Android's punch-hole camera, and waits until the display has it. */
+    private fun punchHole() {
+        overlayBefore = shell("cmd overlay list").lines().firstOrNull { it.startsWith("[x]") && CUTOUT_CATEGORY in it }?.substringAfter("] ")?.trim().orEmpty()
+        shell("cmd overlay enable-exclusive --category $PUNCH_HOLE")
+        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        await("the punch hole on the display") { display.cutout?.boundingRects?.takeIf { it.isNotEmpty() } }
+    }
+
+    /** The emulated camera that was on before [punchHole], to put back; "" for none, null where none was asked for. */
+    private var overlayBefore: String? = null
+
+    /** The camera cut-out's areas on screen, as the monitor's window has them. */
+    private fun cameraOnScreen(): List<Rect> = onMain { activity().window.decorView.rootWindowInsets?.displayCutout?.boundingRects.orEmpty() }
 
     /** Starts a recording, opens its monitor upright, waits until there is something to go back to, and runs [test], stopping it whatever fails. */
     private fun onTheRunningMonitor(test: () -> Unit) {
@@ -159,6 +263,13 @@ class MonitorTopEdgeTest {
         await("the activity upright") { resumedActivity()?.takeIf { onMain { it.resources.configuration.orientation } == Configuration.ORIENTATION_PORTRAIT } }
     }
 
+    private fun sideways() {
+        automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+        await("the activity on its side") {
+            resumedActivity()?.takeIf { onMain { it.resources.configuration.orientation } == Configuration.ORIENTATION_LANDSCAPE }
+        }
+    }
+
     private fun viewModel(): MonitorViewModel = ViewModelProvider(activity())[MonitorViewModel::class.java]
 
     private fun activity(): MainActivity = checkNotNull(resumedActivity()) { "no activity on screen" }
@@ -173,6 +284,9 @@ class MonitorTopEdgeTest {
         instrumentation.runOnMainSync { result = runCatching(block) }
         return checkNotNull(result).getOrThrow()
     }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }
 
     private fun nodes(): List<AccessibilityNodeInfo> = automation.nodesOnScreen(context.packageName)
 
@@ -203,6 +317,9 @@ class MonitorTopEdgeTest {
         const val POLL_MS = 100L
         const val SETTLE_MS = 1_500L
 
+        /** Every target on the monitor, the banner's height among them ([TARGET_SIZE]). */
+        const val TARGET_DP = 48
+
         /** How far into the recording a jump back from live lands, at least: past its start, so in the past. */
         const val REWOUND_NS = 5_000_000_000L
 
@@ -216,5 +333,9 @@ class MonitorTopEdgeTest {
         const val VIEWED = "20261210T092504Z-1ef0.jsonl"
         const val SEEDED_ID = "A1B2C3D4"
         const val SEEDED_SENSOR = "Polar H10 $SEEDED_ID"
+
+        /** The emulated cut-outs, one at a time, and the punch hole among them. */
+        const val CUTOUT_CATEGORY = "com.android.internal.display.cutout.emulation"
+        const val PUNCH_HOLE = "$CUTOUT_CATEGORY.hole"
     }
 }

@@ -95,9 +95,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param beepError why the beat beep stopped, or null while it works or is off
  * @param onStop stops the running recording; null for a finished one, which shows no Stop
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
+ * @param cutout where the camera cut-out reaches into the bar from the top of the screen, which its first
+ *   row's parts go either side of, or, where they do not fit there, every row below (decision `0134`)
  */
 @Composable
-fun MonitorTopBar(
+internal fun MonitorTopBar(
     sensorId: String,
     sensorName: String,
     vitals: State<MonitorSnapshot>,
@@ -111,6 +113,7 @@ fun MonitorTopBar(
     onLock: () -> Unit,
     onLockPlaced: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    cutout: CutoutAtTop? = null,
 ) {
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
@@ -143,13 +146,21 @@ fun MonitorTopBar(
             if (part == TopBarPart.CLOCK) measurable.minIntrinsicWidth(Constraints.Infinity) else measurable.naturalWidth()
         }
         val rows = planTopBar(width, gaps, needs::getValue)
+        // Where the camera reaches in from the top of the screen, the first row's parts either side of it,
+        // each at the width it needs, or, where they do not fit there, every row below it (decision 0134).
+        val beside = cutout?.takeIf { constraints.hasBoundedWidth }?.let { hole ->
+            topBarRowBesideCutout(rows.first(), constraints.maxWidth, side, hole, CUTOUT_GAP.roundToPx(), gaps, needs::getValue)
+        }
+        val below = if (cutout != null && beside == null) cutout.bottom else 0
 
         // The parts against a row's end have their width before those at its start, so on a screen
         // too narrow for any plan it is the start's text that is cut, never Stop and the lock.
-        val placed = rows.map { row ->
+        val placed = rows.mapIndexed { index, row ->
             // The room the gaps take, wider ones included, held back from the start.
             var room = if (width == Constraints.Infinity) width else (width - gaps.across(row.parts.filter { needs.getValue(it) > 0 })).coerceAtLeast(0)
-            fun measure(part: TopBarPart) = part to parts.getValue(part).measure(Constraints(maxWidth = room)).also {
+            fun measure(part: TopBarPart) = part to parts.getValue(part).measure(
+                Constraints(maxWidth = if (index == 0 && beside != null) needs.getValue(part) else room),
+            ).also {
                 if (room != Constraints.Infinity) room = (room - it.width).coerceAtLeast(0)
             }
             val end = row.end.asReversed().map(::measure).asReversed()
@@ -162,11 +173,25 @@ fun MonitorTopBar(
             return shown.sumOf { it.second.width } + gaps.across(shown.map { it.first })
         }
         val outer = if (constraints.hasBoundedWidth) constraints.maxWidth else placed.maxOf { (start, end) -> across(start + end) } + 2 * side
-        val heights = placed.map { (start, end) -> (start + end).maxOf { it.second.height } }
-        layout(outer, constraints.constrainHeight(heights.sum())) {
-            var top = 0
-            for ((row, height) in placed.zip(heights)) {
+        val heights = placed.mapIndexed { index, (start, end) ->
+            val tallest = (start + end).maxOf { it.second.height }
+            // Beside the camera, the row reaches below it, so the rows after it are clear of it.
+            if (index == 0 && beside != null) maxOf(tallest, beside.bottom) else tallest
+        }
+        layout(outer, constraints.constrainHeight(below + heights.sum())) {
+            var top = below
+            for ((index, rowAndHeight) in placed.zip(heights).withIndex()) {
+                val (row, height) = rowAndHeight
                 val (start, end) = row
+                if (index == 0 && beside != null) {
+                    // Each part where the plan beside the camera put it, from the left whatever the
+                    // language: the monitor's bars run left to right (decision 0054).
+                    for ((part, placeable) in start + end) {
+                        beside.lefts[part]?.let { placeable.place(it, top + (height - placeable.height) / 2) }
+                    }
+                    top += height
+                    continue
+                }
                 var left = side
                 var before: TopBarPart? = null
                 for ((part, placeable) in start.filter { it.second.width > 0 }) {
@@ -187,6 +212,31 @@ fun MonitorTopBar(
             }
         }
     }
+}
+
+/** Where the top bar's first row goes beside the camera: each part's left edge, in px, and how far down the camera reaches. */
+internal class TopBarRowBeside(val lefts: Map<TopBarPart, Int>, val bottom: Int)
+
+/**
+ * The top bar's first [row] laid out beside the camera cut-out reaching into it at [hole] ([besideCutout]),
+ * in a bar [width] px wide with [side] at either end, each part at the width it [needs]: null where it does
+ * not fit there.
+ */
+internal fun topBarRowBesideCutout(
+    row: TopBarRow,
+    width: Int,
+    side: Int,
+    hole: CutoutAtTop,
+    clear: Int,
+    gaps: TopBarGaps,
+    needs: (TopBarPart) -> Int,
+): TopBarRowBeside? {
+    val start = row.start.filter { needs(it) > 0 }
+    val end = row.end.filter { needs(it) > 0 }
+    fun parts(group: List<TopBarPart>) = group.mapIndexed { index, part -> RowPart(needs(part), if (index == 0) 0 else gaps.between(group[index - 1], part)) }
+    val between = if (start.isEmpty() || end.isEmpty()) 0 else gaps.between(start.last(), end.first())
+    val lefts = besideCutout(width, side, hole, clear, parts(start), parts(end), between) ?: return null
+    return TopBarRowBeside((start + end).zip(lefts).toMap(), hole.bottom)
 }
 
 /** The top bar's parts, in the order its layout is given them. */

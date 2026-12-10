@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CutoutTest {
@@ -51,5 +52,106 @@ class CutoutTest {
         val scaleLabel = Rect(left = 2300f, top = 510f, right = 2330f, bottom = 530f)
         assertEquals(94f, clearanceLeft(scaleLabel, right, gap = 4f))
         assertEquals(0f, clearanceLeft(Rect(2300f, 10f, 2330f, 30f), right, gap = 4f))
+    }
+
+    // A bar at the top of the screen beside the camera (decision 0134), on the test phone held upright:
+    // 1080 px across, its camera's bounding rect x 511 to 569 and y 0 to 103 (`DisplayCutout`, 2026-12-10).
+
+    private val testPhoneCamera = Rect(left = 511f, top = 0f, right = 569f, bottom = 103f)
+    private val hole = CutoutAtTop(left = 511, right = 569, bottom = 103)
+
+    /** How far down a bar its first row reaches at least: 48 dp at 420 dpi. */
+    private val firstRow = 126f
+
+    @Test
+    fun theCameraLiesAcrossTheTopOfTheBarAtTheTopOfTheScreenOnly() {
+        val topBar = Rect(0f, 0f, 1080f, 300f)
+        assertEquals(hole, cutoutAtTop(topBar, listOf(testPhoneCamera), firstRow))
+        // The top bar below the steel-blue bar, 126 px down, starts below the camera.
+        assertNull(cutoutAtTop(Rect(0f, 126f, 1080f, 426f), listOf(testPhoneCamera), firstRow))
+        // A bar kept in from the screen's sides has the camera in its own coordinates.
+        assertEquals(CutoutAtTop(left = 471, right = 529, bottom = 103), cutoutAtTop(Rect(40f, 0f, 1040f, 300f), listOf(testPhoneCamera), firstRow))
+        // The phone on its side has the camera halfway down its left edge, in the chart.
+        assertNull(cutoutAtTop(Rect(0f, 0f, 2340f, 130f), camera, firstRow))
+        // Before the bar is placed, nothing is taken to reach into it.
+        assertNull(cutoutAtTop(Rect.Zero, listOf(testPhoneCamera), firstRow))
+    }
+
+    /**
+     * A punch hole whose bounding rect is the hole alone, below the screen's top edge, as an emulator's was
+     * (`dumpsys window displays`, 2026-12-10), lies across the first row all the same: taken as reaching into
+     * the bar only from its top, it was taken as overlapping the bar's sides, which kept in from both until
+     * the title had one letter to a line.
+     */
+    @Test
+    fun aHoleBelowTheScreensEdgeLiesAcrossTheFirstRowAllTheSame() {
+        val holeAlone = Rect(left = 511f, top = 45f, right = 569f, bottom = 103f)
+        assertEquals(hole, cutoutAtTop(Rect(0f, 0f, 1080f, 300f), listOf(holeAlone), firstRow))
+        // Below the first row, it is not the first row's to go beside.
+        assertNull(cutoutAtTop(Rect(0f, 0f, 1080f, 300f), listOf(Rect(511f, 130f, 569f, 190f)), firstRow))
+    }
+
+    @Test
+    fun withTheCameraInTheMiddleTheRowGoesEitherSideOfIt() {
+        // The top bar's first row: the sensor at the start; the battery, then Stop and the lock 42 px on, at the end.
+        val lefts =
+            besideCutout(
+                1080,
+                side = 32,
+                hole,
+                clear = 11,
+                start = listOf(RowPart(297)),
+                end = listOf(RowPart(147), RowPart(273, gapBefore = 42)),
+                between = 84,
+            )
+        assertEquals(listOf(32, 586, 775), lefts)
+    }
+
+    @Test
+    fun partsThatWouldReachTheCameraMoveOnPastIt() {
+        // The sensor and the clock: the clock, which would reach the camera, starts past it.
+        val lefts = besideCutout(1080, side = 32, hole, clear = 11, start = listOf(RowPart(297), RowPart(200, gapBefore = 42)), end = emptyList(), between = 84)
+        assertEquals(listOf(32, 580), lefts)
+        // From the end, the battery moves left of the camera.
+        val fromEnd =
+            besideCutout(1080, side = 32, hole, clear = 11, start = emptyList(), end = listOf(RowPart(147), RowPart(400, gapBefore = 42)), between = 84)
+        assertEquals(listOf(500 - 147, 648), fromEnd)
+    }
+
+    @Test
+    fun theCameraHoldsTheTwoGroupsApartWhereTheyMeetIt() {
+        // The start ends at the camera's left and the end starts at its right, 80 px apart, less than the
+        // 84 px kept between the two groups elsewhere.
+        val lefts = besideCutout(1080, side = 32, hole, clear = 11, start = listOf(RowPart(468)), end = listOf(RowPart(468)), between = 84)
+        assertEquals(listOf(32, 580), lefts)
+    }
+
+    @Test
+    fun aRowThatDoesNotFitBesideTheCameraHasNoPlaceThere() {
+        // The end, too wide for the right of the camera, moves left of it and meets the start.
+        assertNull(
+            besideCutout(
+                1080,
+                side = 32,
+                hole,
+                clear = 11,
+                start = listOf(RowPart(297)),
+                end = listOf(RowPart(147), RowPart(300, gapBefore = 42)),
+                between = 84,
+            ),
+        )
+        // One part wider than either side of the camera.
+        assertNull(besideCutout(1080, side = 32, hole, clear = 11, start = listOf(RowPart(520)), end = emptyList(), between = 84))
+    }
+
+    @Test
+    fun withTheCameraInACornerTheRowStartsPastIt() {
+        // Android's emulated punch hole, at the top left: x and y 0 to 136.
+        val corner = CutoutAtTop(left = 0, right = 136, bottom = 136)
+        val lefts = besideCutout(1080, side = 11, corner, clear = 11, start = listOf(RowPart(126), RowPart(400)), end = listOf(RowPart(273)), between = 32)
+        assertEquals(listOf(147, 273, 796), lefts)
+        // The same at the top right: the end comes in to its left.
+        val right = CutoutAtTop(left = 944, right = 1080, bottom = 136)
+        assertEquals(listOf(11, 660), besideCutout(1080, side = 11, right, clear = 11, start = listOf(RowPart(126)), end = listOf(RowPart(273)), between = 32))
     }
 }

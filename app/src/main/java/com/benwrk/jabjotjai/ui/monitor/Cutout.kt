@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.ViewCompat
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * The camera cut-out's areas, in pixels: in the window's coordinates where the chart provides them,
@@ -63,6 +65,96 @@ internal fun ClearOfCutout(modifier: Modifier = Modifier, content: @Composable (
     }
     Box(modifier.onGloballyPositioned { bounds = it.boundsInWindow() }.absolutePadding(left = left, right = right)) {
         content()
+    }
+}
+
+/**
+ * Where the camera cut-out reaches into a bar from the top of the screen, as the camera in the middle of
+ * a phone's top edge reaches into the bar at the top of the monitor held upright: across from [left] to
+ * [right], and down to [bottom], in px of the bar's own coordinates.
+ */
+internal data class CutoutAtTop(val left: Int, val right: Int, val bottom: Int)
+
+/**
+ * The areas of [cutout], in the window's coordinates, that lie across the top [reach] px of a bar at
+ * [bounds], where its first row is, as one [CutoutAtTop] across them all, in the bar's coordinates; null
+ * where none does, as for a bar below the top of the screen or a camera on a side of it. An area need not
+ * start at the screen's edge: a phone may give a punch hole's bounding rect from the screen's top edge, as
+ * the test phone does, or only around the hole, as an emulated one did (decision `0134`).
+ */
+internal fun cutoutAtTop(bounds: Rect, cutout: List<Rect>, reach: Float): CutoutAtTop? {
+    val atTop = cutout.filter { it.acrossTheTopOf(bounds, reach) }
+    if (atTop.isEmpty()) return null
+    return CutoutAtTop(
+        left = floor(atTop.minOf { it.left } - bounds.left).toInt(),
+        right = ceil(atTop.maxOf { it.right } - bounds.left).toInt(),
+        bottom = ceil(atTop.maxOf { it.bottom } - bounds.top).toInt(),
+    )
+}
+
+/** Whether this area of the cut-out lies across the top [reach] px of a bar at [bounds]. */
+private fun Rect.acrossTheTopOf(bounds: Rect, reach: Float): Boolean =
+    !bounds.isEmpty && top < bounds.top + reach && bottom > bounds.top && left < bounds.right && right > bounds.left
+
+/** One of the parts of a row of a bar laid out beside the cut-out: [width] px wide, [gapBefore] px after the part before it. */
+internal data class RowPart(val width: Int, val gapBefore: Int = 0)
+
+/**
+ * Where each part of a row of a bar [width] px wide goes, beside a camera cut-out that reaches into the row
+ * at [hole], kept [clear] px from it, with [side] px left at either end of the row. The [start] parts go one
+ * after another from the row's start, and the [end] parts likewise from its end inwards, and a part that
+ * would reach the hole moves on past it: so with the camera in the middle the two go either side of it, and
+ * with it in a corner the row starts past it. The two keep [between] px apart, or the hole apart.
+ *
+ * @return the left edge of each part, the start's then the end's; null where they do not all fit, when the
+ *   bar is to start below the cut-out instead
+ */
+internal fun besideCutout(width: Int, side: Int, hole: CutoutAtTop, clear: Int, start: List<RowPart>, end: List<RowPart>, between: Int): List<Int>? {
+    val from = hole.left - clear
+    val to = hole.right + clear
+    fun overlaps(left: Int, right: Int) = left < to && right > from
+    val starts = ArrayList<Int>(start.size)
+    var startRight = side
+    start.forEachIndexed { index, part ->
+        var left = if (index == 0) startRight else startRight + part.gapBefore
+        if (overlaps(left, left + part.width)) left = maxOf(left, to)
+        starts += left
+        startRight = left + part.width
+    }
+    val ends = IntArray(end.size)
+    var endLeft = width - side
+    for (index in end.indices.reversed()) {
+        if (index < end.lastIndex) endLeft -= end[index + 1].gapBefore
+        var left = endLeft - end[index].width
+        if (overlaps(left, endLeft)) left = minOf(endLeft, from) - end[index].width
+        ends[index] = left
+        endLeft = left
+    }
+    val apart = start.isEmpty() || end.isEmpty() || startRight + between <= endLeft || (startRight <= from && endLeft >= to)
+    return if (startRight <= width - side && endLeft >= side && apart) starts + ends.toList() else null
+}
+
+/**
+ * [content], a bar that lays itself out beside the camera cut-out where the cut-out lies across the top of
+ * it, where its first row is, at least [TARGET_SIZE] tall, given as a [CutoutAtTop] in its own coordinates,
+ * or null where it does not; and kept in from a side where any other area of the cut-out overlaps it, as
+ * [ClearOfCutout] keeps a bar. Its parts are then never under the camera, while what it draws behind them,
+ * its background, may be.
+ */
+@Composable
+internal fun BesideCutout(modifier: Modifier = Modifier, content: @Composable (CutoutAtTop?) -> Unit) {
+    val cutout = LocalCutout.current
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
+    val reach = with(density) { TARGET_SIZE.toPx() }
+    val atTop = cutout.filter { it.acrossTheTopOf(bounds, reach) }
+    val (left, right) = edgeClearance(bounds, cutout - atTop.toSet(), with(density) { CUTOUT_GAP.toPx() })
+    Box(
+        modifier.onGloballyPositioned {
+            bounds = it.boundsInWindow()
+        }.absolutePadding(left = with(density) { left.toDp() }, right = with(density) { right.toDp() }),
+    ) {
+        content(cutoutAtTop(Rect(bounds.left + left, bounds.top, bounds.right - right, bounds.bottom), atTop, reach))
     }
 }
 

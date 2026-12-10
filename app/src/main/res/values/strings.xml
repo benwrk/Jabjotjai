@@ -198,8 +198,8 @@
     <string name="display_gain_step">×%1$s</string>
     <string name="display_pulse">Calibration pulse</string>
     <string name="display_pulse_hint">A 1 mV pulse at the left of the ECG, rising from the line where the trace draws 0 mV.</string>
-    <string name="display_under_cutout">Chart under the camera</string>
-    <string name="display_under_cutout_hint">The waveforms and graphs reach the edge of the screen behind the camera, with their labels kept clear of it.</string>
+    <string name="display_under_cutout">Use the space around the camera</string>
+    <string name="display_under_cutout_hint">The monitor fills the screen to every edge. Waveforms and graphs may pass behind the camera.</string>
     <string name="display_trend_robust">RR scaled to its usual values</string>
     <string name="display_trend_robust_hint">The RR scale fits the middle 98% of intervals, so a stray one, such as a missed beat, cannot flatten the rest; one beyond it is marked at the edge. Heart rate always fits every value.</string>
     <string name="display_trend_no_contact">Leave out values without skin contact</string>

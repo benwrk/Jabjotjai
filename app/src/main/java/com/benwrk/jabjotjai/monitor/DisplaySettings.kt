@@ -76,7 +76,10 @@ class ScaleLadder(
  * @param beepVolume the beep's own level, from 0 to 1, under the media volume; see [beepGain]
  * @param beepInBackground with [beep], keep beeping while the monitor is not on screen as well
  * @param timeFromStart the timeline's time counts from the recording's start rather than back from live
- * @param chartUnderCutout the chart reaches under the camera cut-out, its labels kept clear of the camera
+ * @param chartUnderCutout the monitor uses the space around the camera cut-out: it reaches every edge of the
+ *   screen, the bar at its top laid out either side of the camera, and its traces pass behind the camera,
+ *   with no text or target under it (decision `0134`); its name and its stored key are from when it was the
+ *   chart's alone
  * @param trendRobustScale RR traces scale to their usual values, leaving out a stray interval such as a
  *   missed beat's (see [TrendFilter.robust]); heart rate always fits every value (decision `0027`)
  * @param trendHideNoContact heart-rate and RR traces leave out values sent without skin contact

@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.ui.monitor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,6 +86,36 @@ class TopBarPlanTest {
             assertEquals(TopBarPart.entries, plan.flatMap { it.parts }.sorted())
             assertTrue(plan.size <= 4)
         }
+    }
+
+    private val need: (TopBarPart) -> Int = { part ->
+        when (part) {
+            TopBarPart.SENSOR -> 120
+            TopBarPart.CLOCK -> 100
+            TopBarPart.WARNINGS -> 0
+            TopBarPart.VITALS -> 110
+            TopBarPart.HEART -> 140
+            TopBarPart.BATTERY -> 60
+            TopBarPart.CONTROLS -> 104
+        }
+    }
+
+    /**
+     * The first row of three, the sensor at the start and the battery, Stop and the lock at the end, beside a
+     * camera in the middle of a bar 420 px wide (decision `0134`): the sensor left of it, and the end's parts
+     * right of it, the usual gap between the battery and Stop.
+     */
+    @Test
+    fun theFirstRowGoesEitherSideOfACameraInTheMiddle() {
+        val beside = topBarRowBesideCutout(TOP_BAR_PLANS[2].first(), 420, side = 12, CutoutAtTop(200, 220, 40), clear = 4, gaps, need)
+        assertEquals(mapOf(TopBarPart.SENSOR to 12, TopBarPart.BATTERY to 228, TopBarPart.CONTROLS to 304), beside?.lefts)
+        assertEquals(40, beside?.bottom)
+    }
+
+    /** A wider camera leaves the battery no room right of it, and the row moves below it. */
+    @Test
+    fun aFirstRowThatDoesNotFitBesideTheCameraHasNoPlaceThere() {
+        assertNull(topBarRowBesideCutout(TOP_BAR_PLANS[2].first(), 420, side = 12, CutoutAtTop(190, 230, 40), clear = 4, gaps, need))
     }
 
     /** In every plan what is about now is at the end of its row, after the moment shown (decision `0062`). */

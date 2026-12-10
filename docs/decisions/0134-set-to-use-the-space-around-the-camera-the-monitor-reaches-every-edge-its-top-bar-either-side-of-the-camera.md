@@ -1,0 +1,138 @@
+---
+number: 0134
+title: 'Set to use the space around the camera, the monitor reaches every edge, the bar at its top either side of the camera'
+status: Proposed
+component: app
+area: ui
+date: 2026-12-10
+---
+
+# 0134 — Set to use the space around the camera, the monitor reaches every edge, the bar at its top either side of the camera
+
+Proposed, not accepted: chosen by the owner in conversation, built, and waiting for the owner to see it
+in before and after screenshots, with the setting on and off.
+
+## Context
+
+The monitor hides the status bar so the traces get its height (`docs/spec.md` 0.3 item 8). On the test
+phone held upright a black strip was still left across the top, where the status bar had been: the
+camera is punched through the middle of the screen's top edge, and the monitor kept clear of the camera
+by its whole inset, 103 px, across the screen's width. The cog menu's "Chart under the camera" let the
+traces reach under the camera (0.7 item 1), but only at the sides: the bars kept clear of a side the
+camera overlapped, and the strip at the top was kept clear whatever it was set to. On the owner's phone
+the setting is on, and the traces passing under the camera on its side are liked as they are.
+
+The test phone's camera, held upright, is 1080 by 2340 px at 420 dpi, its bounding rect x 511 to 569 and
+y 0 to 103 px (`DisplayCutout`, as the owner's phone reports it).
+
+What the platform says, for this app's target, API 37:
+
+- Apps targeting API 35 are edge to edge on Android 15, and "`layoutInDisplayCutoutMode` of
+  non-floating windows must be `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`. `SHORT_EDGES`, `NEVER`, and
+  `DEFAULT` are interpreted as `ALWAYS` so that users don't see a black bar caused by the display cutout
+  and appear edge-to-edge" (developer.android.com/about/versions/15/behavior-changes-15, read
+  2026-12-10). So the window already reaches under the camera; the strip was the app's own padding.
+- For apps targeting API 36, `windowOptOutEdgeToEdgeEnforcement` "is deprecated and disabled, and your
+  app can't opt-out of going edge-to-edge" (developer.android.com/about/versions/16/behavior-changes-16,
+  read 2026-12-10). The Android 17 behaviour changes for apps targeting API 37 say nothing of edge to
+  edge, cut-outs or insets (developer.android.com/about/versions/17/behavior-changes-17, read
+  2026-12-10).
+- "Don't let the cutout area obscure any important text, controls, or other information" and "Don't
+  place or extend any interactive elements that require fine-touch recognition into the cutout area.
+  Touch sensitivity might be lower in the cutout area" (developer.android.com/develop/ui/views/layout/display-cutout,
+  read 2026-12-10). Compose's guide recommends `WindowInsets.displayCutout` or the cut-out's path from the
+  root view's insets, and warns against hard-coding the status bar's height
+  (developer.android.com/develop/ui/compose/system/cutouts, read 2026-12-10).
+- `DisplayCutout.getBoundingRects` "Returns a list of `Rect`s, each of which is the bounding rectangle
+  for a non-functional area on the display. There will be at most one non-functional area per edge of
+  the device" (developer.android.com/reference/android/view/DisplayCutout, read 2026-12-10).
+
+## Decision
+
+- **The setting governs the whole monitor, and is named for it**: "Use the space around the camera",
+  with the hint "The monitor fills the screen to every edge. Waveforms and graphs may pass behind the
+  camera.", the owner's wording. Its default stays off, and its stored key is unchanged, so a phone that
+  had it on has it on.
+- **Off, the monitor and the viewer are as before**: clear of the camera and the strip it sits in,
+  the steel-blue bar included.
+- **On, the monitor reaches every edge, its top included.** The bar at the very top, the top bar at
+  live and the steel-blue bar in the past (decision `0133`), lays its parts out beside the camera, in
+  the strip the hidden status bar leaves: each part goes where it would, and one that would reach the
+  camera, with 4 dp to spare, moves on past it. So with the camera in the middle the bar's start goes
+  left of it and its end right of it; with it in a corner the bar starts past it. The camera is the bar's
+  to go beside wherever it lies across the bar's first 48 dp, whether its bounding rect starts at the
+  screen's edge or only around the hole. The top bar does this
+  with the first row of the rows its parts already take, at the widths they need; the viewer's title goes
+  in the wider of the stretches either side of the camera, in as many lines as it needs, while that
+  leaves the bar no taller than below the camera. Where they do not fit, the bar starts below the camera,
+  and the steel-blue bar's blue still reaches up behind it. Below the top, every bar keeps in from a side
+  the camera overlaps and the chart's labels move clear of it, as before (0.7 item 1), and the traces pass
+  behind it. A camera at the screen's bottom is kept clear of whole.
+- **No text, number or target is ever under the camera.** Only what is drawn behind them may be: the
+  traces, and the steel-blue bar's blue. The banner takes a tap anywhere on it (decision `0076`), so its
+  surface reaches behind the camera; nothing that needs a fine touch does.
+- **The camera is the cut-out's bounding rects from the window's insets** (`rememberCutoutInWindow`), read
+  again as they change, never a fixed size or place.
+
+## Evidence
+
+On an emulator shaped as the test phone, 1080 by 2340 px at 420 dpi, API 37.0, with the camera made by
+two overlays of the platform's resources so its bounding rect is the test phone's, x 511 to 569 and y 0
+to 103 px (`DisplayCutout` from `dumpsys window displays`, 2026-12-10):
+
+- Held upright at the default text size, the top bar's first row, the sensor on the left and the
+  battery, Stop and the lock on the right, fitted either side of the camera, and the chart gained the
+  strip's 103 px; the replay banner's REPLAY and its button fitted either side too, and so did the
+  viewer's Back and its title, on two lines right of the camera. At the largest text size the top bar's
+  first row, the sensor and Stop with the lock, still fitted either side, and the viewer's bar started
+  below the camera, its blue reaching up behind it. On its side, as before, only the heart-rate row's
+  label moved clear of the camera, halfway down the left edge. The screenshots are the owner's to see.
+- Re-enabled later, the same two overlays gave a bounding rect around the hole alone, y 45 to 103 px
+  (`dumpsys window displays`, 2026-12-10). The first build took only an area starting at or above the
+  bar's top as the bar's to go beside, so it took this one as overlapping the bar's sides, kept the bar
+  in from both, and the viewer's title stood one letter to a line until the monitor ran out of height
+  and the app stopped. The bar at the top now takes any area across its first 48 dp, and the tests below
+  give it both rects.
+
+In tests:
+
+- `CutoutTest` and `TopBarPlanTest`, on the JVM: parts either side of a camera in the middle, past one
+  in a corner on either side, the two groups held apart by the camera, no place for a row that does not
+  fit, and a hole's rect below the screen's edge still across the first row.
+- `ViewingBarTest`, on an emulator: with a camera where the test phone's is, its rect from the screen's
+  edge and around the hole alone, no word and no button of either steel-blue bar under it, and neither
+  bar taller than the camera and two of its rows, at the default text size and the largest; the banner
+  beside it at both, and the viewer's bar beside it at the default and below it at the largest.
+- `MonitorTopEdgeTest`, on an emulator with Android's own emulated punch hole, a circle near the top left
+  of the screen held upright: at live, in the past and in the viewer, upright and on its side, with the
+  setting on and off, nothing that says something or takes a tap under the camera; on, something beside
+  it upright; off, nothing in its strip.
+
+## Rejected
+
+**The new layout whatever the setting.** The owner asked for it to follow the setting, so that a phone
+that keeps clear of the camera still does, the steel-blue bar included.
+
+**A fixed strip height or a camera of fixed size.** Every phone's camera is different, as is the
+inset each reports; the bounding rects are what the platform gives for where it is.
+
+**Every row of the top bar laid out around the camera, or more rows to fit beside it.** A row on the
+monitor is at least 48 dp, taller than the strip, so a plan with another row to fit beside the camera
+would take more height than it gave back; the first row, as the rows were planned, goes beside the
+camera or the bar goes below it.
+
+**The banner's surface kept out from behind the camera.** It takes a tap anywhere to go live, and a
+banner with a gap around the camera would read as two. The guidance is against what needs a fine
+touch there, which the banner's button and the viewer's Back are not, being kept clear.
+
+## Consequences
+
+- `docs/spec.md` 0.14 item 3, and notes on 0.7 item 1.
+- `ReadmeScreenshots` turns the setting on for every picture of the monitor (decision `0025`), so the
+  next screenshot refresh shows the top bar beside the camera upright.
+
+## Open
+
+- Whether the setting should be on by default, now that it no longer puts anything under the camera
+  but traces.
+- Whether a top bar whose first row does not fit beside the camera should try its next plan there.
