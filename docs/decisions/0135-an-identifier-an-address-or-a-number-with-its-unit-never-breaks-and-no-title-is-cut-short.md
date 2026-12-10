@@ -1,15 +1,13 @@
 ---
 number: 0135
 title: 'An identifier, an address or a number with its unit never breaks, and no title is cut short'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-11
 ---
 
 # 0135 — An identifier, an address or a number with its unit never breaks, and no title is cut short
-
-Proposed, not accepted: built, and waiting for the owner to see it in before and after screenshots.
 
 ## Context
 

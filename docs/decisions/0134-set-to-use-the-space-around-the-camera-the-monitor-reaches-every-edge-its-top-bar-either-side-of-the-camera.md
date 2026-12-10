@@ -1,16 +1,13 @@
 ---
 number: 0134
 title: 'Set to use the space around the camera, the monitor reaches every edge, the bar at its top either side of the camera'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-10
 ---
 
 # 0134 — Set to use the space around the camera, the monitor reaches every edge, the bar at its top either side of the camera
-
-Proposed, not accepted: built, and waiting for the owner to see it in before and after screenshots, with
-the setting on and off.
 
 ## Context
 

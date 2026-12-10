@@ -1,7 +1,7 @@
 ---
 number: 0133
 title: 'A steel-blue bar across the very top says the past is shown, REPLAY or PLAYBACK, its actions real buttons, and the playback bar has no LIVE'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-10
@@ -10,9 +10,6 @@ date: 2026-12-10
 # 0133 — A steel-blue bar across the very top says the past is shown, REPLAY or PLAYBACK, its actions real buttons, and the playback bar has no LIVE
 
 Amends: `0018`, `0022`, `0062`, `0076`
-
-Proposed, not accepted: built, and waiting for the owner to see it in before and after screenshots. What
-is marked a default below was the agent's pick, open to change.
 
 ## Context
 

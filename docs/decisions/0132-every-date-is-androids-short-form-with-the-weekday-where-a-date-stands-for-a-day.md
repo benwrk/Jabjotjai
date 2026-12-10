@@ -1,18 +1,13 @@
 ---
 number: 0132
 title: "Every date is Android's short form, with the weekday where a date stands for a day"
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-10
 ---
 
 # 0132 — Every date is Android's short form, with the weekday where a date stands for a day
-
-Proposed, not accepted: chosen by the owner in conversation, built, and waiting for the owner to see it
-in before and after screenshots. Where each form goes, as marked below, was the agent's pick, open to
-change, as are the layouts that keep a date whole and the recording page's medium top app bar, added
-after a check of every page at many window sizes found the page's title cut and dates broken inside.
 
 ## Context
 
