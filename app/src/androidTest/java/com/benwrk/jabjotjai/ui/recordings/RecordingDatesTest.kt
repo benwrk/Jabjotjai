@@ -101,14 +101,14 @@ class RecordingDatesTest {
      * broke at, between "Sat," and "28/11/2026".
      */
     private fun word(language: String, text: String): String {
-        assertFalse("$language: \"$text\" has a space a line may break at", text.any { it.isWhitespace() })
-        return text.replace(' ', ' ')
+        assertFalse("$language: \"$text\" has a space a line may break at", text.any { Character.isWhitespace(it) })
+        return text.replace('\u00A0', ' ')
     }
 
     /** [text] as it reads, once it is checked to be two words, a date or a day and a time, with one space a line may break at between them. */
     private fun betweenTwoWords(language: String, text: String): String {
-        assertEquals("$language: the spaces a line may break at in \"$text\"", 1, text.count { it.isWhitespace() })
-        return text.replace(' ', ' ')
+        assertEquals("$language: the spaces a line may break at in \"$text\"", 1, text.count { Character.isWhitespace(it) })
+        return text.replace('\u00A0', ' ')
     }
 
     /** The abbreviated weekday [wallMs] falls on, as [locale] names it. */

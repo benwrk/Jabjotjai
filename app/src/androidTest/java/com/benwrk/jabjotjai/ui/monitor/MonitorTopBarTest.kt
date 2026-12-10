@@ -215,7 +215,7 @@ class MonitorTopBarTest {
                 val lines = (0 until layout.lineCount).map { text.substring(layout.getLineStart(it), layout.getLineEnd(it)) }
                 val brokenInside = (0 until layout.lineCount - 1).filter { line ->
                     val end = layout.getLineEnd(line, visibleEnd = false)
-                    end > 0 && !text[end - 1].isWhitespace()
+                    end > 0 && !Character.isWhitespace(text[end - 1])
                 }
                 assertTrue("$case: the clock \"$text\" is broken inside its date or its time, as $lines", brokenInside.isEmpty())
                 assertTrue("$case: the clock \"$text\" takes ${layout.lineCount} lines", layout.lineCount <= 2)

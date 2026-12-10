@@ -59,14 +59,15 @@ private object WholeWords : TextAutoSize {
 /**
  * Whether every line of this layout but the last ends at a space, or at a line's own end, rather than
  * inside a word: a line breaks inside a word only where the word is wider than the line. A no-break space is
- * part of the word it is in, as `Char.isWhitespace` is false of it.
+ * part of the word it is in: Java's `Character.isWhitespace` is false of it, where Kotlin's `Char.isWhitespace` is
+ * true of every space.
  */
 internal fun TextLayoutResult.breaksOnlyBetweenWords(): Boolean {
     val text = layoutInput.text.text
     return (0 until lineCount - 1).all { line ->
         // The line's end with the spaces it ends at, after which the next line starts.
         val end = getLineEnd(line, visibleEnd = false)
-        end == 0 || text[end - 1].isWhitespace()
+        end == 0 || Character.isWhitespace(text[end - 1])
     }
 }
 

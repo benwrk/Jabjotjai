@@ -94,10 +94,10 @@ internal object RecordingText {
     private fun String.unbroken(): String = map { if (Character.isSpaceChar(it) && it !in NO_BREAK_SPACES) NO_BREAK_SPACE else it }.joinToString("")
 
     /** The no-break space, which a line is never broken at. */
-    private const val NO_BREAK_SPACE = ' '
+    private const val NO_BREAK_SPACE = '\u00A0'
 
     /** The spaces a line is never broken at: the no-break space, the figure space and the narrow no-break space. */
-    private const val NO_BREAK_SPACES = "   "
+    private const val NO_BREAK_SPACES = "\u00A0\u2007\u202F"
 
     /**
      * The same day and time for a screen reader to say: the weekday, the day of the month and the month in
