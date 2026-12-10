@@ -19,7 +19,7 @@ You need a Polar H10 sensor on its chest strap. Download `jabjotjai-<version>.ap
 [latest release](https://github.com/benwrk/Jabjotjai/releases/latest), the newest on the list
 while every release is still a prerelease, and open it on a phone running Android 13 or later. A
 newer version installs over an older one and keeps your recordings; never uninstall to update,
-because uninstalling deletes them.
+because uninstalling deletes them unless you tick Keep app data, which Android 15 and later offer.
 
 <table align="center">
   <tr>
@@ -58,8 +58,9 @@ because uninstalling deletes them.
   traces, the heart rate beside a heart that flashes at every beat the sensor reports, and the last
   RR interval.
 - **Read it the way a monitor is read**: sweep speed from 6.25 to 50 mm/s and ECG gain from ×0.25
-  to ×4 of 10 mm/mV, or automatic scaling, with a 1 mV calibration pulse that follows both. Each
-  trace has its own gain, given on its label, so the same ECG can be drawn large and small at once.
+  to ×4 of 10 mm/mV in steps of about √2, or automatic scaling, with a 1 mV calibration pulse that
+  follows both. Each trace has its own gain, given on its label, so the same ECG can be drawn large
+  and small at once. A fixed gain follows the trace as it drifts, or holds its baseline at zero.
 - **Lay out the chart as you need it**: a list of traces, each showing ECG, the accelerometer, a
   single axis, heart rate or RR intervals, with its own speed, gain and height, sweeping with a
   moving cursor or scrolling with the newest moment at the edge. A signal can be shown more than
@@ -82,35 +83,45 @@ because uninstalling deletes them.
 - **Lock it against stray touches**, for exercise: locked, the monitor takes no touch until the
   lock is slid down, keeps the screen upright or sideways as it was, and can dim it.
 - **An optional beep at each beat**, with its own volume, in the foreground or in the background
-  too, every beep alike on Bluetooth headphones as well.
+  too, every beep alike on Bluetooth headphones as well. A recording played back beeps at the beats
+  it plays, up to 2×, and the notification's Mute beep or Unmute beep sets it without opening the
+  app.
 - **Nothing is hidden by the display**: a peak that runs off the edge of its row is drawn on the
   edge and marked as clipped.
 - **Landscape or portrait**, filling the screen either way, and under the camera too if you
   choose, with the labels kept clear of it.
+- **At any text size, and with a screen reader**: nothing on the monitor is cut off, every control
+  takes at least 48 by 48 dp, the playback bar takes two rows where it needs them, and a screen
+  reader can reach and name every part.
 - **Back to the defaults in one tap**: every display setting can be restored, after asking.
 
 **Rewind the recording while it is still running**
 
 - **A timeline like a video player's**: pause, drag to any moment, jump 15 seconds back or
   forward, replay at 0.5× to 8×, and return to live with one tap. It spans the whole recording,
-  including the time before it resumed, with the gap between kept as a gap.
-- **The past is shown exactly as it was received**, read back from the recording itself.
+  including the time before it resumed, with every dropout and interruption drawn on it as a thin
+  grey stretch. Sliding the finger up while dragging makes it finer.
+- **The past is shown exactly as it was received**, read back from the recording itself, and is
+  marked as the past: REPLAY across the top of the chart, the traces muted, and the clock and the
+  connection as they were at the moment shown.
 
 **Your recordings, kept and listed**
 
 - **The running recording, live on Main**: its card gives when it started, how long it has run, its
-  sensor and its size as it grows, and in amber the time not recorded; then a strip of its ECG from
-  edge to edge; then the sensor's connection, gaps, battery and skin contact, and its heart rate
-  beside the monitor's heart, lit at each beat. A tap opens the monitor.
+  sensor and its size as it grows, and in amber what it has lost; then a strip of its ECG from edge
+  to edge; then the sensor's connection, the recording's dropouts, the sensor's battery and skin
+  contact, and its heart rate beside the monitor's heart, lit at each beat. A tap opens the monitor.
 - **Every recording in one list**, newest first: one row from start to stop however often it was
   interrupted, with when it started and ended and how long it ran, then a line each for its sensor
-  and size, how it ended when that was not by Stop, and the time not recorded, those two in amber. A
-  thumb at the list's edge scrolls it fast, naming the day it reaches.
+  and size, how it ended when that was not by Stop, and what it lost, those two in amber: how often
+  it was interrupted or dropped out, and the time not recorded. A thumb at the list's edge scrolls
+  it fast, naming the day it reaches.
 - **One button to start**: New recording names the sensor it connects to, the one you used last or
   chose, without a scan. Beside it, the sensor's mark with a cog chooses another from those in
   range.
-- **A tap plays a recording** in the monitor from its start, with your traces and the same playback
-  controls, even while another is recording. Its ⋮ menu holds its details and Move to bin.
+- **A tap plays a recording** in the monitor from its start, with your traces, the same playback
+  controls and the beep, even while another is recording. Its ⋮ menu holds its details and
+  Move to bin.
 - **Move to the bin**, which keeps a recording for 30 days, with Undo and Restore. Hold a row to
   select several, on Main or in the bin; only deleting permanently and emptying the bin ask first.
   A recording in which nothing was recorded goes to the bin by itself.
@@ -118,18 +129,28 @@ because uninstalling deletes them.
 **Keeps recording when you are not looking**
 
 - **Runs in the background** until you stop it, with a notification showing heart rate, RR
-  interval, connection, gaps, the sensor's battery and skin contact. It is shown on the lock
-  screen, and the app asks for it to be shown as a Live Update where the device supports one.
+  interval, connection, how long the recording has run, its dropouts, the sensor's battery and skin
+  contact, with Stop and Mute beep or Unmute beep. It never sounds, keeps its heart in the status
+  bar and is shown on the lock screen, and the app asks for it to be shown as a Live Update where
+  the device supports one.
+- **Holds on to the sensor**: a recording keeps trying to connect for as long as it runs, and when
+  ECG, motion or heart rate goes missing while the sensor is connected, it connects the sensor again
+  to get the stream back, waiting at most a minute between tries.
+- **Says when something is not being recorded**: while a recording waits for the sensor or for
+  Bluetooth to be turned on, while the sensor reports no skin contact, and while ECG, motion or
+  heart rate is missing, the monitor, Main's card and the notification show it, and after a minute a
+  notice pops up to say it. Without skin contact no heart rate is shown, since what the sensor
+  reports then is not the heart's.
 - **Swiping the app away does not stop a recording.** After an app update the recording usually
   resumes by itself, at the latest when the app is next opened, and after a restart of the device
   once it is unlocked. If the app is stopped any other way, it offers to resume the recording the
   next time it is opened, saying why it stopped, and the time in between is kept as a gap.
 - **Tells you when a recording stops** other than by Stop or a force-stop, even with nothing of the
-  app running: a notification says why and when, with Resume. It comes within minutes where the app
-  runs unrestricted, and otherwise usually within ten, but later while the device lies idle, as
-  overnight. Do Not Disturb silences it, and an app the device has put in deep sleep says it only
-  once opened. Where the app runs unrestricted, it resumes a recording the operating system or an
-  update stopped instead, and says so.
+  app running: a notice pops up, with a chime of the app's own, saying why and when, with Resume. It
+  comes within minutes where the app runs unrestricted, and otherwise usually within ten, but later
+  while the device lies idle, as overnight. Do Not Disturb silences it, and an app the device has
+  put in deep sleep says it only once opened. Where the app runs unrestricted, it resumes a
+  recording the operating system or an update stopped instead, and says so.
 - **Warns before a recording is lost**: Main says while the battery settings would stop a recording
   soon after you leave the app, while notifications are off, and when the device has under 2 GB
   left, with how many hours of recording that holds. During a recording, under 1 GB left is said on
@@ -143,10 +164,12 @@ because uninstalling deletes them.
 
 - **Nothing is filtered, cleaned or downsampled.** Every sample is written to the device as
   it arrives, so a crash costs seconds, not the night.
-- **A dropout is recorded as a gap**, never stitched over, so it cannot pass for a real event. A
-  stream that falls silent while the sensor stays connected is noted too, and when it is heard
-  again.
-- **Timestamps are kept as the sensor delivered them**, alongside the device's own clocks.
+- **Every dropout is found from the file, never stitched over**, so it cannot pass for a real event.
+  The file keeps what happened, a lost connection or a stream that failed, and every frame as it
+  came, and the app finds each dropout from them, frames the sensor lost while it stayed connected
+  included.
+- **Timestamps are kept as the sensor delivered them**, alongside the device's own clocks, and each
+  file names the device's time zone and the build of the app that wrote it.
 - **Plain, documented files**: one JSON object per line, described in
   [`docs/raw-format.md`](docs/raw-format.md).
 
@@ -156,28 +179,38 @@ because uninstalling deletes them.
 
 ## What's new
 
-- **A recording that stops is said, even with the app gone**: after a stop other than Stop or a
-  force-stop, a notification, "Recording stopped", says why and when, with Resume, usually within
-  ten minutes but later while the device lies idle. Where the app runs unrestricted, a recording the
-  operating system or an update stopped is resumed instead, and one a restart of the device stopped
-  resumes once it is unlocked.
-- **Warnings before a recording is lost**, in amber on Main: while the battery settings would stop
-  a recording soon after you leave the app, as Restricted and Samsung's Sleeping apps and Deep
-  sleeping apps do; while notifications are off; and when the device runs low on space, with Free up
-  space. Notifications are now asked for on their own, saying what is lost without them, and
-  turning them on during a recording brings its notification back.
-- **The running recording's card reads from the top down**: its start, length, sensor and size
-  first, then its ECG strip, then the sensor's readings and heart rate. It holds still as the
-  recording grows.
-- **A row gives a recording's details a line each**, as its card does: its sensor and size; how it
-  ended, only when that was not by Stop, as "Stopped unexpectedly (an update)"; and what it lost,
-  those two in amber. A recording's page words its end the same way.
-- **An update resumes the recording more often**: when the operating system does not tell the app
-  it was updated, the app resumes the recording once opened, where it offered to before.
-- **Every beep sounds alike on Bluetooth headphones**, without the crackle at its end.
-- **The sensor picker lists only the sensors in range**, so an H10 asleep or out of range no
-  longer shows there.
-- **A fault, such as a scan that failed, is in amber**, as a warning is, in place of light blue.
+- **A recording says what it is missing**: while it waits for the sensor, or for Bluetooth, which
+  New recording and Resume now ask to turn on; while the sensor reports no skin contact; and while
+  ECG, motion or heart rate is missing, the monitor, Main's card and the notification show it, and
+  after a minute a notice pops up to say it. Without skin contact no heart rate or beat is shown,
+  since what the sensor reports then is not the heart's.
+- **Every dropout is counted**: the monitor, the notification and Main's card give the recording's
+  dropouts, and its row and page say what they lost, as "dropped out 2 times, 4h00m not recorded".
+  Frames the sensor lost while it stayed connected count too, in the recordings already made as
+  well. The timeline draws each dropout and interruption as a thin grey stretch of its line.
+- **The app's notices pop up**, with a chime of the app's own, while the recording's notification
+  stays silent and keeps its heart in the status bar. The notification now says how long the
+  recording has run, and has Mute beep or Unmute beep beside Stop.
+- **A recording holds on to the sensor**: it keeps trying to connect for as long as it runs, and
+  connects the sensor again to get back a stream that goes missing, where it went on without it.
+- **The past says it is the past**: while the running recording's monitor shows it, a REPLAY
+  banner crosses the top of the chart and the traces are muted, the clock gives the moment shown,
+  and the connection says Interrupted over an interruption. Scrubbing gets finer as the finger
+  slides up from the timeline.
+- **A finished recording played back beeps**, at the beats it plays, up to 2×, with the beep's
+  speaker and volume on its playback bar.
+- **The monitor works at any text size and with a screen reader**: every control takes at least 48
+  by 48 dp, the playback bar takes two rows on a phone held upright, nothing is cut off, and every
+  part is named. The device's battery now stands beside Stop.
+- **More recordings resume**: one stopped by a restart of only Android's system process resumes as
+  after a restart of the device, and one an error ended, or whose service the operating system
+  stopped, is offered.
+- **Finer gain**: a waveform's gain goes up in steps of about √2, a fixed gain follows the trace
+  unless its baseline is set at zero, and on landing on a moment every automatic scale fits what the
+  screen shows.
+- **And**: lengths in three units, as 2h15m08s; animated moves between screens, with a back gesture
+  that shows the screen it goes back to; uninstalling that offers to keep the recordings, from
+  Android 15; the licences in the app; and a new launcher icon, one ECG beat being written.
 
 Each release's notes, generated from its changes, are on the
 [Releases](https://github.com/benwrk/Jabjotjai/releases) page.
@@ -189,8 +222,10 @@ Each release's notes, generated from its changes, are on the
 - **Recordings stay on your device**, in the app's private storage, and are excluded from
   Android's cloud backup. Your display settings are included in it, so they follow you to a new
   phone.
-- **Uninstalling deletes every recording.** There is no export yet (see below), so keep the app
-  installed and update it in place.
+- **Uninstalling deletes every recording, unless you keep the app's data.** From Android 15,
+  uninstalling offers Keep app data, unticked; ticked, the recordings are there again once the app
+  is installed again. Android 13 and 14 do not offer it. There is no export yet (see below), so keep
+  the app installed and update it in place.
 
 ## App info
 
@@ -290,7 +325,8 @@ provided as is, without warranty or guarantee, and is not a medical device. The 
 
 The app includes third-party software, including Polar's SDK, each under its own licence. They are
 listed, with their licence texts, in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), which is
-also attached to every release. The list is generated from the build's dependencies by
+also attached to every release and shown in the app, under Third-party licences at the end of the
+display settings. The list is generated from the build's dependencies by
 [`scripts/third-party-notices.sh`](scripts/third-party-notices.sh), and CI fails if it falls out of
 date.
 
