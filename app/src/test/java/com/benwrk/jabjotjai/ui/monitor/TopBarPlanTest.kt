@@ -201,4 +201,68 @@ class TopBarPlanTest {
             }
         }
     }
+
+    /**
+     * How tall a plan comes out, for the tests of a short window below: 60 for a row with heart rate, whose
+     * digits are the bar's tallest, 50 for any other row with something in it.
+     */
+    private fun heightOf(rows: List<TopBarRow>, needs: (TopBarPart) -> Int = this.need): Int =
+        rows.sumOf { row ->
+            if (TopBarPart.HEART in row.parts) {
+                60
+            } else if (row.parts.any { needs(it) > 0 }) {
+                50
+            } else {
+                0
+            }
+        }
+
+    /** The parts a plan shows, in the order its rows give them. */
+    private fun List<TopBarRow>.shown(needs: (TopBarPart) -> Int = need): List<TopBarPart> = flatMap { it.parts }.filter { needs(it) > 0 }
+
+    /**
+     * At 400 the bar takes three rows, 160 tall: the sensor beside the battery, Stop and the lock; the clock;
+     * the vitals beside heart rate. Given that much height or more, it keeps every part (decision `0137`).
+     */
+    @Test
+    fun withRoomForItsRowsTheBarKeepsEveryPart() {
+        val rows = planTopBar(400, gaps, need, heightBudget = 160) { heightOf(it) }
+        assertEquals(TOP_BAR_PLANS[2], rows)
+        assertEquals(160, heightOf(rows))
+    }
+
+    /**
+     * Given less, it keeps the sensor, heart rate, a warning, and Stop and the lock, which then take two rows
+     * at 400, 110 tall: the clock, the vitals and the device's battery give way so the chart keeps a row.
+     */
+    @Test
+    fun withLessThanItsRowsNeedTheBarKeepsOnlyWhatAShortWindowNeeds() {
+        val rows = planTopBar(400, gaps, need, heightBudget = 159) { heightOf(it) }
+        assertEquals(listOf(TopBarPart.SENSOR, TopBarPart.CONTROLS, TopBarPart.HEART), rows.shown())
+        assertEquals(2, rows.size)
+        assertEquals(110, heightOf(rows))
+        // A warning that shows stays with Stop and the lock.
+        val warning: (TopBarPart) -> Int = { part -> if (part == TopBarPart.WARNINGS) 48 else need(part) }
+        val warned = planTopBar(400, gaps, warning, heightBudget = 159) { heightOf(it, warning) }
+        assertEquals(listOf(TopBarPart.SENSOR, TopBarPart.WARNINGS, TopBarPart.CONTROLS, TopBarPart.HEART), warned.shown(warning))
+    }
+
+    /** Wide enough, what stays goes on one row: the sensor at its start, heart rate, Stop and the lock at its end. */
+    @Test
+    fun whatStaysTakesOneRowWhereItFits() {
+        // 120 + 140 + 104 and gaps of 16 and 32.
+        val rows = planTopBar(412, gaps, need, heightBudget = 100) { heightOf(it) }
+        assertEquals(listOf(TopBarRow(listOf(TopBarPart.SENSOR), listOf(TopBarPart.HEART, TopBarPart.WARNINGS, TopBarPart.CONTROLS))), rows)
+        assertEquals(2, planTopBar(411, gaps, need, heightBudget = 100) { heightOf(it) }.size)
+    }
+
+    /**
+     * On one row the bar is as tall as heart rate whatever else is on it, so where it already takes one row,
+     * as in a window wide and short, nothing gives way for no height: the chart is no taller for it.
+     */
+    @Test
+    fun onOneRowNothingGivesWaySinceTheBarWouldBeNoLower() {
+        val rows = planTopBar(900, gaps, need, heightBudget = 0) { heightOf(it) }
+        assertEquals(TOP_BAR_PLANS[0], rows)
+    }
 }

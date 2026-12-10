@@ -78,8 +78,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * heart rate with the beat heart. At its end, set apart by a wider gap, is what is about now: the
  * beep's warning, the device's battery, Stop, which asks first, and Lock (see [LockButton]). Every icon
  * says what it is when tapped or held; those too small for a finger to tell apart say it together.
- * Where it does not fit on one row it takes as many as it needs (see [planTopBar]). Numbers are in a
- * monospaced face, as on a bedside monitor, so they do not shift as they change.
+ * Where it does not fit on one row it takes as many as it needs (see [planTopBar]); where those would leave
+ * the chart less than a row, as in a desktop's smallest window in the past, it keeps only the sensor,
+ * heart rate, a warning, and Stop and the lock. Numbers are in a monospaced face, as on a bedside monitor,
+ * so they do not shift as they change.
  *
  * At live the moment shown is now, and the clock is the device's own. In the past, and always for a
  * finished recording, the clock gives the recording's date and time at the playhead, [shownWallMs],
@@ -97,6 +99,9 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param locked whether the monitor is locked; [onLockPlaced] says where the lock is in the window
  * @param cutout where the camera cut-out reaches into the bar from the top of the screen, which its first
  *   row's parts go either side of, or, where they do not fit there, every row below (decision `0134`)
+ * @param heightBudget how tall the bar may be, in px, and still leave the chart a row (see [MonitorColumn]):
+ *   where its rows need more, it shows only the parts a short window keeps ([TopBarPart.staysWhenShort]),
+ *   if that makes it lower (decision `0137`)
  */
 @Composable
 internal fun MonitorTopBar(
@@ -114,6 +119,7 @@ internal fun MonitorTopBar(
     onLockPlaced: (Rect) -> Unit,
     modifier: Modifier = Modifier,
     cutout: CutoutAtTop? = null,
+    heightBudget: Int = Constraints.Infinity,
 ) {
     val snapshot = vitals.value
     val heartRate = snapshot.currentHeartRate(playheadNs)
@@ -145,12 +151,36 @@ internal fun MonitorTopBar(
         val needs = parts.mapValues { (part, measurable) ->
             if (part == TopBarPart.CLOCK) measurable.minIntrinsicWidth(Constraints.Infinity) else measurable.naturalWidth()
         }
-        val rows = planTopBar(width, gaps, needs::getValue)
+
         // Where the camera reaches in from the top of the screen, the first row's parts either side of it,
         // each at the width it needs, or, where they do not fit there, every row below it (decision 0134).
-        val beside = cutout?.takeIf { constraints.hasBoundedWidth }?.let { hole ->
+        fun besideFor(rows: List<TopBarRow>) = cutout?.takeIf { constraints.hasBoundedWidth }?.let { hole ->
             topBarRowBesideCutout(rows.first(), constraints.maxWidth, side, hole, CUTOUT_GAP.roundToPx(), gaps, needs::getValue)
         }
+
+        // How tall a plan's rows come out, asked without measuring: each part's height at the width its row
+        // leaves it, as the parts are measured below, the end's first.
+        fun heightOf(rows: List<TopBarRow>): Int {
+            val beside = besideFor(rows)
+            val tallest = rows.mapIndexed { index, row ->
+                var room = (width - gaps.across(row.parts.filter { needs.getValue(it) > 0 })).coerceAtLeast(0)
+                val heights = (row.end.asReversed() + row.start).map { part ->
+                    val given = if (index == 0 && beside != null) needs.getValue(part) else room
+                    room = (room - minOf(needs.getValue(part), room)).coerceAtLeast(0)
+                    parts.getValue(part).maxIntrinsicHeight(given)
+                }
+                val height = heights.maxOrNull() ?: 0
+                if (index == 0 && beside != null) maxOf(height, beside.bottom) else height
+            }
+            return tallest.sum() + if (cutout != null && beside == null) cutout.bottom else 0
+        }
+        // Only where told how tall it may be: its own width asked for, or no budget given, every part shows.
+        val rows = if (constraints.hasBoundedWidth && heightBudget != Constraints.Infinity) {
+            planTopBar(width, gaps, needs::getValue, heightBudget, ::heightOf)
+        } else {
+            planTopBar(width, gaps, needs::getValue)
+        }
+        val beside = besideFor(rows)
         val below = if (cutout != null && beside == null) cutout.bottom else 0
 
         // The parts against a row's end have their width before those at its start, so on a screen
@@ -243,13 +273,19 @@ internal fun topBarRowBesideCutout(
 internal enum class TopBarPart(
     /** Whether it is about now rather than the moment shown, and so stands apart at the bar's end. */
     val now: Boolean = false,
+    /**
+     * Whether it stays where the window is too short for the bar's every row and the chart (decision
+     * `0137`): the sensor and its connection, heart rate, a warning, and Stop and the lock do; the clock,
+     * the sensor's contact, battery, dropouts and last RR, and the device's battery give way.
+     */
+    val staysWhenShort: Boolean = true,
 ) {
     SENSOR,
-    CLOCK,
+    CLOCK(staysWhenShort = false),
     WARNINGS(now = true),
-    VITALS,
+    VITALS(staysWhenShort = false),
     HEART,
-    BATTERY(now = true),
+    BATTERY(now = true, staysWhenShort = false),
     CONTROLS(now = true),
 }
 
@@ -353,6 +389,29 @@ internal fun planTopBar(width: Int, gaps: TopBarGaps, needs: (TopBarPart) -> Int
     }
     return TOP_BAR_PLANS.firstOrNull { rows -> rows.all { it.tooLong() == 0 } }
         ?: TOP_BAR_PLANS.minBy { rows -> rows.sumOf { it.tooLong().toLong() } }
+}
+
+/**
+ * The top bar's rows as [planTopBar] plans them in [width], but where they are taller than [heightBudget]
+ * px, as [heightOf] gives a plan's height: then the parts that give way in a short window go
+ * ([TopBarPart.staysWhenShort]), and the rest are planned the same way, in fewer rows or lower ones, so
+ * the chart keeps a row (decision `0137`); but only where that is lower, since on one row heart rate's
+ * height alone sets the bar's. A fixed window height could not choose this either: what the bars around
+ * the chart take changes with the width, the text size and whether the past is shown.
+ */
+internal fun planTopBar(
+    width: Int,
+    gaps: TopBarGaps,
+    needs: (TopBarPart) -> Int,
+    heightBudget: Int,
+    heightOf: (List<TopBarRow>) -> Int,
+): List<TopBarRow> {
+    val every = planTopBar(width, gaps, needs)
+    if (heightOf(every) <= heightBudget) return every
+    val short = planTopBar(width, gaps) { part -> if (part.staysWhenShort) needs(part) else 0 }
+        .map { row -> TopBarRow(row.start.filter { it.staysWhenShort }, row.end.filter { it.staysWhenShort }) }
+        .filter { it.parts.isNotEmpty() }
+    return if (heightOf(short) < heightOf(every)) short else every
 }
 
 /** Between the screen's sides and the bar's parts. */

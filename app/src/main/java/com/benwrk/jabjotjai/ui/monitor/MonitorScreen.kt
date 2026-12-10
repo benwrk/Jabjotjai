@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.waterfall
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -115,6 +118,7 @@ import com.benwrk.jabjotjai.monitor.positionNs
 import com.benwrk.jabjotjai.monitor.rowShare
 import com.benwrk.jabjotjai.monitor.rrFilter
 import com.benwrk.jabjotjai.monitor.timelineGaps
+import com.benwrk.jabjotjai.monitor.tracesShown
 import com.benwrk.jabjotjai.monitor.trendRangeAt
 import com.benwrk.jabjotjai.monitor.waitingForSensor
 import com.benwrk.jabjotjai.raw.HeaderRecord
@@ -249,6 +253,8 @@ private fun Monitor(
     // scale fits the trace to.
     val bandMm = remember { mutableStateMapOf<Int, Float>() }
     val bandWidthMm = remember { mutableStateMapOf<Int, Float>() }
+    // How many rows each is drawn on, read only as its scale fits, so a map no state reads follow.
+    val bandRows = remember { mutableMapOf<Int, Int>() }
     // Each waveform trace's scale, its own and never another's (decision 0023); none for heart rate
     // and RR, which scale as they draw. Keyed by the trace's place and signal, so a scale is never
     // carried over to another signal's ladder; a single accelerometer axis is centred on its own level.
@@ -261,6 +267,7 @@ private fun Monitor(
                     trace = trace,
                     bandMm = { bandMm[index] ?: 0f },
                     bandWidthMm = { bandWidthMm[index] ?: 0f },
+                    rows = { bandRows[index] ?: trace.rows },
                     clock = displayClock,
                     view = view,
                     scrubbing = scrubbing,
@@ -328,7 +335,7 @@ private fun Monitor(
     // Every argument is a remembered state object, so one holder serves for as long as the density
     // and the segment shown hold.
     val bands = remember(pxPerMm, segment) {
-        Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, bandWidthMm, finished, inPast, interruptions, view)
+        Bands(waves, trends, earlier, displayClock, pxPerMm, settings, bandMm, bandWidthMm, bandRows, finished, inPast, interruptions, view)
     }
     val playheadAtSecond = shownPlayback.value.positionNs(secondsClock.value)
     // The wall-clock time of the moment shown, for the clock and the banner; none at live, where the
@@ -376,86 +383,108 @@ private fun Monitor(
         }
         MonitorText(maxHeight, currentWindowClass()) {
             CompositionLocalProvider(LocalCutout provides cutout) {
-                // While locked, a screen reader cannot reach the controls under the lock either.
-                Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+                // As tall as the window, but where even the least the chart keeps and the bars do not fit,
+                // taller, and scrolled: only then, so a drag on the chart is otherwise never a scroll.
+                val scroll = rememberScrollState()
+                MonitorColumn(
+                    viewport = maxHeight,
+                    leastChart = LEAST_ROW,
                     // A steel-blue bar across the very top whenever the past is shown, above the top bar
                     // (decision 0133): the viewer's, or the running recording's banner in its past.
-                    if (viewed != null) {
+                    stateBar = {
+                        if (viewed != null) {
+                            BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
+                                val read = earlier.value as? EarlierTrends.Read
+                                ViewingBar(
+                                    viewed.startWallMs,
+                                    unreadable = read?.unreadable ?: 0,
+                                    onBack = onBack,
+                                    unreadableLines = read?.malformedLines ?: 0,
+                                    cutout = atTop,
+                                )
+                            }
+                        } else if (inPast.value) {
+                            BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
+                                ReplayBanner(onLive = viewModel::goLive, cutout = atTop)
+                            }
+                        }
+                    },
+                    topBar = { heightBudget ->
                         BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
-                            val read = earlier.value as? EarlierTrends.Read
-                            ViewingBar(
-                                viewed.startWallMs,
-                                unreadable = read?.unreadable ?: 0,
-                                onBack = onBack,
-                                unreadableLines = read?.malformedLines ?: 0,
+                            MonitorTopBar(
+                                sensorId = sensorId,
+                                sensorName = sensorName,
+                                vitals = vitals,
+                                frameClock = displayClock,
+                                playheadNs = playheadAtSecond,
+                                shownWallMs = shownWallMs,
+                                interrupted = interruptions.value.any { playheadAtSecond in it },
+                                beepError = beepError,
+                                onStop = onStop,
+                                locked = locked,
+                                onLock = { locked = true },
+                                onLockPlaced = { lockSlot = it },
                                 cutout = atTop,
+                                heightBudget = heightBudget,
                             )
                         }
-                    } else if (inPast.value) {
-                        BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
-                            ReplayBanner(onLive = viewModel::goLive, cutout = atTop)
+                    },
+                    readError = {
+                        (readError ?: live.value.readError)?.let {
+                            Text(
+                                stringResource(R.string.monitor_read_error, it),
+                                color = MonitorColors.Alarm,
+                                modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
+                            )
                         }
-                    }
-                    BesideCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) { atTop ->
-                        MonitorTopBar(
-                            sensorId = sensorId,
-                            sensorName = sensorName,
-                            vitals = vitals,
-                            frameClock = displayClock,
-                            playheadNs = playheadAtSecond,
-                            shownWallMs = shownWallMs,
-                            interrupted = interruptions.value.any { playheadAtSecond in it },
-                            beepError = beepError,
-                            onStop = onStop,
-                            locked = locked,
-                            onLock = { locked = true },
-                            onLockPlaced = { lockSlot = it },
-                            cutout = atTop,
-                        )
-                    }
-                    (readError ?: live.value.readError)?.let {
-                        Text(
-                            stringResource(R.string.monitor_read_error, it),
-                            color = MonitorColors.Alarm,
-                            modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
-                        )
-                    }
-                    Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(chartSides)) {
-                        // The traces reach into a waterfall screen's curved sides; the rows' labels move clear of them.
-                        CompositionLocalProvider(LocalCutout provides cutout + waterfall?.sides.orEmpty()) {
-                            Waveforms(bands, traces, scales, Modifier.fillMaxSize())
+                    },
+                    chart = {
+                        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(chartSides)) {
+                            // Fewer traces, or the ECG on fewer rows, where the chart is too low for every row
+                            // (decision 0137).
+                            val shownTraces = tracesShown(traces, maxHeight.value, LEAST_ROW.value)
+                            // The traces reach into a waterfall screen's curved sides; the rows' labels move clear of them.
+                            CompositionLocalProvider(LocalCutout provides cutout + waterfall?.sides.orEmpty()) {
+                                Waveforms(bands, shownTraces, scales, Modifier.fillMaxSize())
+                            }
+                            // What is written across the chart keeps in from the curved sides, as the bars do.
+                            Box(Modifier.matchParentSize().windowInsetsPadding(sides)) {
+                                val reading = earlier.value as? EarlierTrends.Reading
+                                if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
+                                // Only while the live readings are drawn: an earlier segment of the same recording
+                                // may be on screen otherwise.
+                                if (!finished && shown.value.past == null) NothingOfTheSensor(live.value, secondsClock.value, shownTraces.map { it.value })
+                            }
                         }
-                        // What is written across the chart keeps in from the curved sides, as the bars do.
-                        Box(Modifier.matchParentSize().windowInsetsPadding(sides)) {
-                            val reading = earlier.value as? EarlierTrends.Reading
-                            if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
-                            // Only while the live readings are drawn: an earlier segment of the same recording
-                            // may be on screen otherwise.
-                            if (!finished && shown.value.past == null) NothingOfTheSensor(live.value, secondsClock.value, traces)
+                    },
+                    playbackBar = {
+                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
+                            PlaybackBar(
+                                playback = playback.value,
+                                startNs = captureStartNs,
+                                nowNs = secondsClock.value,
+                                endNs = timelineEndNs,
+                                // A finished recording's length counts to its last line, as Main's does.
+                                recordedToNs = viewing?.endNs ?: timelineEndNs,
+                                finished = finished,
+                                gaps = gaps,
+                                settings = settings.value,
+                                onSettings = viewModel::updateDisplaySettings,
+                                onOpenSettings = { showDisplaySheet = true },
+                                onTogglePause = viewModel::togglePause,
+                                onScrub = viewModel::scrub,
+                                onSeek = viewModel::endScrub,
+                                onSpeed = viewModel::setSpeed,
+                                onJump = viewModel::jump,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
-                    }
-                    ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
-                        PlaybackBar(
-                            playback = playback.value,
-                            startNs = captureStartNs,
-                            nowNs = secondsClock.value,
-                            endNs = timelineEndNs,
-                            // A finished recording's length counts to its last line, as Main's does.
-                            recordedToNs = viewing?.endNs ?: timelineEndNs,
-                            finished = finished,
-                            gaps = gaps,
-                            settings = settings.value,
-                            onSettings = viewModel::updateDisplaySettings,
-                            onOpenSettings = { showDisplaySheet = true },
-                            onTogglePause = viewModel::togglePause,
-                            onScrub = viewModel::scrub,
-                            onSeek = viewModel::endScrub,
-                            onSpeed = viewModel::setSpeed,
-                            onJump = viewModel::jump,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
+                    },
+                    // While locked, a screen reader cannot reach the controls under the lock either.
+                    modifier = Modifier.fillMaxWidth()
+                        .verticalScroll(scroll, enabled = scroll.maxValue > 0)
+                        .then(if (locked) Modifier.clearAndSetSemantics {} else Modifier),
+                )
             }
             if (locked) LockLayer(lockSlot, onUnlock = { locked = false })
         }
@@ -566,6 +595,8 @@ private class Bands(
     val bandMm: MutableMap<Int, Float>,
     /** The width of each trace's rows, in millimetres, by the trace's place in the chart. */
     val bandWidthMm: MutableMap<Int, Float>,
+    /** How many rows each trace is drawn on, by its place in the chart: fewer than set in a low chart (see [tracesShown]). */
+    val bandRows: MutableMap<Int, Int>,
     /** A finished recording, whose reading shows over the whole chart rather than on each trend row. */
     val finished: Boolean,
     /** Whether the running recording's past is shown, which the traces draw in muted colours (decision `0062`). */
@@ -609,22 +640,26 @@ private class Bands(
 }
 
 /**
- * The chart: its [traces] top to bottom, each folded across its rows, each row as tall as its
- * trace's height against every other row's. Each waveform trace is drawn at its own scale, from
- * [scales] by its place, which its automatic scale fits to its rows. A trace's label and
- * calibration pulse are drawn once, on its first row, where its strip starts. A finger held
+ * The chart: its [traces] top to bottom, each by its place among the traces set and folded across its
+ * rows, each row as tall as its trace's height against every other row's. Each waveform trace is drawn
+ * at its own scale, from [scales] by its place, which its automatic scale fits to its rows. A trace's
+ * label and calibration pulse are drawn once, on its first row, where its strip starts. A finger held
  * anywhere on the chart is read by every row at once, each at that place across it (see [holdToRead]).
  */
 @Composable
-private fun Waveforms(bands: Bands, traces: List<ChartTrace>, scales: List<State<BandScale>?>, modifier: Modifier) {
+private fun Waveforms(bands: Bands, traces: List<IndexedValue<ChartTrace>>, scales: List<State<BandScale>?>, modifier: Modifier) {
     val heldX = remember { mutableStateOf<Float?>(null) }
+    val shown = traces.map { it.value }
     Column(modifier.holdToRead(heldX)) {
-        traces.forEachIndexed { index, trace ->
+        for ((index, trace) in traces) {
             // The scale belongs to the trace in this place with this signal; see Monitor.
             key(index, trace.signal) {
                 val scale = scales.getOrNull(index)
+                // The rows it is drawn on, which its automatic scale fits what they show to: fewer than set
+                // where the chart is low (see tracesShown).
+                SideEffect { bands.bandRows[index] = trace.rows }
                 for (row in 0 until trace.rows) {
-                    val rowModifier = Modifier.weight(trace.rowShare(traces)).onSizeChanged { size ->
+                    val rowModifier = Modifier.weight(trace.rowShare(shown)).onSizeChanged { size ->
                         bands.bandMm[index] = size.height / bands.pxPerMm
                         bands.bandWidthMm[index] = size.width / bands.pxPerMm
                     }
@@ -867,6 +902,14 @@ private val LABEL_START = 8.dp
 private val LABEL_TOP = 2.dp
 
 /**
+ * The least height of a row of the chart (decision `0137`): as tall as a target on the monitor's bars
+ * ([TARGET_SIZE]). Below it the row's label lies over most of its trace; where the chart has less than
+ * this for each row, traces give way ([tracesShown]), and the chart keeps this much for one row of ECG
+ * however short the window ([MonitorColumn]).
+ */
+internal val LEAST_ROW = 48.dp
+
+/**
  * How wide the black stroke around each letter of the chart's text is. The stroke is centred on
  * the letter's edge, so the dark rim it leaves outside the letter is half this.
  */
@@ -980,10 +1023,10 @@ internal fun pulseRoom(height: Float, labelBottom: Float, gap: Float): ClosedFlo
  * an automatic one does or fixed at zero, as its [ChartTrace.baseline] says (decision `0117`).
  *
  * As it starts, and whenever [view] changes, the view's content having been replaced all at once, it
- * fits what the row shows then: the moments of a strip [bandWidthMm] wide at the trace's speed and
- * rows, up to the cursor, which [timing] and [clock] place (decision `0118`). Otherwise it follows the
- * live rule from the step it has, keeping its step while [scrubbing]. Worked out again whenever the
- * lines, the row or [view] change. Saved across the activity being recreated, such as on rotation, so
+ * fits what the row shows then: the moments of a strip [bandWidthMm] wide at the trace's speed, on the
+ * [rows] it is drawn on, up to the cursor, which [timing] and [clock] place (decision `0118`). Otherwise
+ * it follows the live rule from the step it has, keeping its step while [scrubbing]. Worked out again
+ * whenever the lines, the row or [view] change. Saved across the activity being recreated, such as on rotation, so
  * where the band sits does not start over. Auto scaling and a band following the trace run only while
  * the screen is showing.
  */
@@ -994,6 +1037,7 @@ private fun rememberBandScale(
     trace: ChartTrace,
     bandMm: () -> Float,
     bandWidthMm: () -> Float,
+    rows: () -> Int,
     clock: State<Long>,
     view: State<Int>,
     scrubbing: State<Boolean>,
@@ -1007,6 +1051,7 @@ private fun rememberBandScale(
     val lifecycleOwner = LocalLifecycleOwner.current
     // Its speed, rows and display, read as it fits, so changing them does not start the scale again.
     val latest by rememberUpdatedState(trace)
+    val rowsNow by rememberUpdatedState(rows)
     LaunchedEffect(auto, fixedIndex, follows, lifecycleOwner) {
         if (!follows) {
             scale.value = BandScale(fixedIndex, centre = 0)
@@ -1020,7 +1065,7 @@ private fun rememberBandScale(
             val widthMm = bandWidthMm()
             if (widthMm <= 0f) return null
             val shownStrip =
-                TraceStrip(Sweep.cursorNs(frameTiming, clock.value), Sweep.windowNs(widthMm, latest.speed.mmPerSecond), latest.rows, latest.display)
+                TraceStrip(Sweep.cursorNs(frameTiming, clock.value), Sweep.windowNs(widthMm, latest.speed.mmPerSecond), rowsNow(), latest.display)
             return shownStrip.fromNs + 1..shownStrip.newestNs
         }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
