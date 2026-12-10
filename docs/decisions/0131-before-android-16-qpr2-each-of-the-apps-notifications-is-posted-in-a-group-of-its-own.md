@@ -1,7 +1,7 @@
 ---
 number: 0131
 title: "Before Android 16 QPR2 each of the app's notifications is posted in a group of its own"
-status: Proposed
+status: Accepted
 component: app
 area: capture
 date: 2026-12-10
@@ -25,8 +25,6 @@ Two faults, one cause: the operating system groups the app's notifications under
   shows", which this closes): the system grouped the two as the later was posted and marked it `SILENT`.
 
 ## Decision
-
-Proposed: taken by an agent while the owner was away.
 
 - **Before Android 16 QPR2 (API 36.1), every notification of the app is posted in a group of its own,
   with no summary**: the recording's as `notification-1`, each notice as `notification-<id>`
