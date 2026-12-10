@@ -1645,5 +1645,5 @@ The current scope.
    words are 1.3 times the size the device's text size gives them, to Android's largest, 200%, and never
    smaller than the device's; the waveforms stay to scale, and the monitor's layout is as before. Text is
    the same size on every screen while the chart grows with the screen, so on a tablet the labels and
-   numbers were a phone's beside a chart several times taller. Seen in tests on the JVM; not yet on a
-   window that large.
+   numbers were a phone's beside a chart several times taller. Seen in tests and screenshots on an
+   emulator; not yet on a large screen.

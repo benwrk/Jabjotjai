@@ -233,6 +233,16 @@ In tests, on the JVM, each seen failing once with the code broken:
   device's, and the device's on a foldable. Failed with the cap at 2.0 left out (2.34) and with the floor
   left out (2.0 for a device set to 2.2).
 
+On the emulator below, at the test phone's size:
+
+- `MainWithPageTest`: the list 412 dp wide, the page 640 dp, 24 dp apart and in the middle of a window
+  1973 dp wide; at 855 dp the list at the window's edge and the page what it leaves, 419 dp; the line in
+  the empty pane while there are recordings, and none without. Failed with the two at the window's start
+  (897 dp more room on the right), with the line shown with no recordings, with 16 dp between them, and
+  with the line left empty.
+- The instrumented tests of Main, the bin, a recording's page and its rows (`ui.recordings`), and
+  `PageHostTest`, `MonitorLanguageTest` and `MonitorWindowTest`, passed with the change, on one pane.
+
 In screenshots on an API 37 emulator shaped as the test phone, 1080 by 2340 px at 420 dpi with its camera
 made by two overlays as in decision `0134`, each window above set by `wm size` and `wm density`, the
 app fed by the fake sensor, before this change and after it (2026-12-11):
@@ -247,8 +257,13 @@ app fed by the fake sensor, before this change and after it (2026-12-11):
   the variant before the containers and gave it the variant's text colour (material3-android 1.5.0, its
   class file, read 2026-12-11). The row now sits on the high container, which no colour compared before
   it matches.
-- Not yet seen after the change: the Fold 8 Ultra's inner screen, the tablet and a large desktop window,
-  where the monitor's larger text shows. Before it, as in Context.
+- The Fold 8 Ultra's inner screen either way up, the tablet either way up and a 1920 by 1200 dp desktop
+  window: Main's list and the page side by side in the middle, the empty pane's line before a page is
+  chosen. On the tablet and the desktop window the monitor's labels, scales, clocks and the bars' words
+  are larger, live, in replay and in playback, with its layout and rows as they were. The heart rate's
+  number, at 44 sp already the largest, grows least, as Android 14's nonlinear scaling has large text
+  grow "not ... at the same rate as smaller text" (developer.android.com/about/versions/14/features,
+  read 2026-12-10).
 - The waveforms on a window set smaller than the emulator's screen by `wm density` are not to scale there:
   the app reads the screen's real pixels per inch, which `wm density` does not change. That is the
   emulator's, and the same before and after.
