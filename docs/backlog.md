@@ -105,33 +105,17 @@ UI made not to respond was killed and started again with no dialog. Not yet run 
 a dialog showed in 3 of the 8 runs whose logcat was kept. Done when a run there has closed one in that
 step, saying so in a warning, and passed `MonitorPlaybackTest`.
 
-## Get ready to release 0.13
+## Record briefly on the test phone with the 0.13 release build
 
-- **The README's monitor screenshots** no longer match: the playback bar takes two rows on a phone
-  held upright (`docs/spec.md` 0.13 item 23), the device's battery stands at the top bar's end
-  beside Stop even at live (0.13 item 46), and the timeline draws its gaps in dim grey (0.13 item 58).
-  The viewer's playback bar has the beep's speaker and volume, and its beep is not in the README's
-  features (0.13 item 67).
-- **The README says "gaps" for the count on the monitor and in the notification**, which is the
-  recording's dropouts and says "Dropouts" since 0.13 item 49, and does not say that the notification
-  shows how long the recording has run, which it does since 0.13 item 61, or that it has Mute beep or
-  Unmute beep beside Stop, which it has since 0.13 item 68.
-- **The README's screenshots of Main and a recording's page give lengths in two units**, where they are
-  written in three since 0.13 item 60.
-- **The README says uninstalling deletes every recording.** From Android 15 the operating system
-  offers to keep the app's data (0.13 item 17), so it should say Android 15 and later.
-- **The README's "Honest data" does not say that each file names the device's time zone and the build
-  that wrote it** (0.13 item 73), **and says a dropout is recorded as a gap**, where from 0.13 item 99
-  no dropout is written: the disconnection or the stream failing is, and the app finds the dropout
-  from it and the frames, never stitched over.
-- **Record briefly on the test phone with the release build, the sensor worn.** No sensor sends
-  frames on the emulator, so nothing else shows what R8's rewritten libraries do with real frames.
-  Installing the release build over the debug one stops `adb run-as` working until the debug build
-  goes back on. Keep the recording, its identifiers replaced, among the reference recordings: the ones
-  of schemas 3.0 and 4.0 there were written on an emulator with the fake sensor, so none yet holds what
-  a sensor sent in either (`app/src/test/resources/raw-reference/README.md`).
+Record briefly on the test phone with the release build, the sensor worn. No sensor sends frames on
+the emulator, so nothing else shows what R8's rewritten libraries do with real frames. Installing the
+release build over the debug one stops `adb run-as` working until the debug build goes back on. Keep
+the recording, its identifiers replaced, among the reference recordings: the ones of schemas 3.0 and
+4.0 there were written on an emulator with the fake sensor, so none yet holds what a sensor sent in
+either (`app/src/test/resources/raw-reference/README.md`).
 
-Done when 0.13 is released with each done.
+Done when a recording made with the 0.13 release build, the sensor worn, is kept among the reference
+recordings with its identifiers replaced.
 
 ## Measure how long a write and a sync take on the test phone
 
