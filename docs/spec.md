@@ -971,7 +971,9 @@ items replaced, are left out. Not seen on a device:
     top bar takes as many rows as it needs, up to four. On the test phone every control on the live
     monitor's and the viewer's bars measured at least 48 by 48 dp, held upright and on its side, at
     text sizes 1.0 and 2.0 (uiautomator). (The device's clock and battery each have a target of their
-    own since item 46, and the gap count is the recording's dropouts since item 49.)
+    own since item 46, and the gap count is the recording's dropouts since item 49. Five rows where
+    the clock and the device's battery have no room beside each other, each then on a row of its own,
+    since 0.14 item 1.)
 24. **Nothing on the monitor is cut off or overlaps at any text size.**
     - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
     - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
@@ -1548,15 +1550,24 @@ The current scope.
    the time, "Sat, 28/11/2026 22:11"; the bin, the dialog before deleting permanently, the offer to
    resume, the suggestion after a stop and the notification of a stop give a date without a weekday,
    being moments, "28/11/2026 23:50" and "on 28/11/2026 at 23:50". The weekday and the date are put
-   together as the language puts them: "Sat, 11/28/26" in US English, "เสาร์ 28/11/26" in Thai. Seen in
-   tests on an emulator; not yet on the test phone.
+   together as the language puts them: "Sat, 11/28/26" in US English, "เสาร์ 28/11/26" in Thai. A date,
+   a day and a time are each one word, never broken inside and never cut: a line breaks between a date
+   and its time or not at all, and where a window is too narrow for one of them whole, it is drawn
+   smaller just enough to fit. A recording's page is named in Material's medium flexible top app bar,
+   its day and time on a row of their own under Back and the page's actions, on two lines at most; its
+   facts go under their labels where a value does not fit whole beside them; a recording's row puts the
+   bin's buttons, or Main's ⋮, under it where beside them its date, times or length do not fit whole;
+   and the monitor's top bar gives its clock a row of its own where beside the device's battery it would
+   be squeezed. Seen in tests on an emulator; not yet on the test phone.
 2. **A steel-blue bar across the very top says the past is shown** (decision `0133`): the viewer's
    bar, as before, and the running recording's REPLAY banner, which moves there from between the top
    bar and the chart, keeping its height, its colour and its tap anywhere that goes live. The banner
    says REPLAY after the history icon, which the top bar's clock shows in the past, and Go to live is a
    tonal button with the red live mark, LIVE, and a skip-to-end icon; a screen reader still hears the
    banner as one button, "Replay", that goes to live. The viewer's bar has Back, Android's back arrow,
-   an icon button; then PLAYBACK, as REPLAY is written, after a filled page icon; then the day and time
+   an icon button drawn as a top app bar's navigation icon, in its colour, as far from the bar's start
+   and from what follows it as on a top app bar; then PLAYBACK, as REPLAY is written, after a filled page
+   icon; then the day and time
    the recording started, "Sat, 28/11/2026 22:11", which break between the day and the time where they
    do not fit on one line, the time under the day, and go under PLAYBACK where even the day does not
    fit after it. "Viewing" goes. A screen reader hears "Playback" and the day and time in words. The
@@ -1569,10 +1580,12 @@ The current scope.
    held upright, the bar at the top, the top bar at live or the steel-blue bar in the past, goes either
    side of the camera, or starts past it where it is in a corner, wherever its parts fit there, and
    below it otherwise; on its side, the bars keep in from a side the camera overlaps, as before, and the
-   traces pass behind it either way. No text, number or target is ever under the camera. Off, its
-   default, the monitor keeps clear of the camera and its strip as before. Seen on an emulator shaped
-   as the test phone, and in tests on an emulator with Android's emulated punch hole; not yet on the
-   test phone.
+   traces pass behind it either way. No text, number or target is ever under the camera. On a waterfall
+   screen, curved at its edges, the bars and what is written across the chart keep in from the curved
+   sides and the chart's labels move clear of them, while the traces reach into them; on its side, the
+   bar at the top starts below the curved top. Off, its default, the monitor keeps clear of the camera
+   and its strip as before. Seen on an emulator shaped as the test phone, and in tests on an emulator
+   with Android's emulated punch hole and waterfall screen; not yet on the test phone.
 4. **The playback bar has no LIVE button** (decision `0133`). Going live from the past is the REPLAY
    banner's, or a drag of the timeline to its very end, which goes live whatever the monitor's
    once-a-second clock says. At live the playhead's time, above how long the recording has run, is the red live mark and LIVE,

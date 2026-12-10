@@ -52,9 +52,25 @@ The steel-blue bars:
   height, at least 48 dp as every target on the monitor is, its steel blue, and its tap anywhere that
   goes live. One rule covers both bars: a steel-blue bar across the top of the screen means the past is
   shown.
-- **Back is Android's back arrow**, an icon button of at least 48 dp, drawn through the app's icon
-  button (`IconActionButton`), so it is named "Back" for a screen reader and shows that word in a tooltip
-  when held, as every icon-only control does (`docs/rules/ui.md`).
+- **Back is Android's back arrow, drawn as Material's top app bar draws its navigation icon**
+  (`NavigationIconButton`): an icon button of at least 48 dp, in the colour Material gives a top app bar's
+  navigation icon, `TopAppBarDefaults.topAppBarColors().navigationIconContentColor`, the colour scheme's
+  `onSurface` (`AppBarTokens.LeadingIconColor`), as Back is on every other screen; named "Back" for a
+  screen reader, and showing that word in a tooltip when held, as every icon-only control does
+  (`docs/rules/ui.md`).
+- **The steel-blue bar's parts stand where Material's top app bar puts its own**: Back 4 dp in from the
+  bar's start, and PLAYBACK's icon 4 dp after Back's target, where that bar's title starts after its
+  navigation icon; REPLAY 16 dp in, where that bar starts a title that has no navigation icon; Go to live
+  4 dp in from the end, as that bar's actions are. Material keeps those values private
+  (`TopAppBarHorizontalPadding`, 4 dp, the navigation icon's padding and the title's on either side, and
+  `TopAppBarTitleInset`, 16 dp less that padding; material3-android 1.5.0 sources, `AppBar.kt`, read
+  2026-12-11), so the theme holds them as `AppBarSpacing`. Between the other parts is the design system's
+  medium step, 12 dp.
+- **Go to live and the bars' words take Material's measures for a button of their height**, 40 dp, with
+  something before and after its word: its padding (`ButtonDefaults.contentPaddingFor`, 16 dp either
+  side), its icon's size (`iconSizeFor`, 20 dp) and the space after the live mark and after LIVE
+  (`iconSpacingFor`, 8 dp). The history and page icons before REPLAY and PLAYBACK, a word of the same
+  14 sp, are as big and as far before it.
 - **The banner says REPLAY after Material's history icon**, which the top bar's clock already shows in
   the past (decision `0062`).
 - **The viewer's bar says PLAYBACK after Material Symbols' filled "draft" icon**, a blank page with a
@@ -135,7 +151,16 @@ credited in the third-party notices, as every icon is.
 ## Evidence
 
 - The live mark's red on the tonal button's grey, the colour scheme's `secondaryContainer`, is 3.2:1,
-  above WCAG's 3:1 for a graphic, and the back arrow's grey on the bar's blue 5.2:1 (`ContrastTest`).
+  above WCAG's 3:1 for a graphic, and the back arrow on the bar's blue 12.47:1 in `onSurface`, the
+  navigation icon's colour, where it was 5.2:1 in an icon button's grey (`ContrastTest`).
+- On the API 37.0 emulator (2026-12-11), `ViewingBarTest`: Back's arrow is the colour Material's top app
+  bar gives its navigation icon, and PLAYBACK starts where that bar's title does, 56 dp in. On the first
+  build the arrow was 0.604 of white against 0.929, and PLAYBACK started at 64 dp. The same tests' sweep of
+  the viewer's bar now starts at 220 dp: from 280 dp, the day fitted beside PLAYBACK at every width.
+- Screenshots of the viewer's and the banner's top, on an emulator shaped as the test phone at the default
+  text size and the largest, and with Android's emulated hole at the top left: Back white and PLAYBACK
+  nearer it; beside the test phone's camera PLAYBACK still left of it and the day right of it, at the
+  largest text size the bar below it as before, and past the top-left hole Back still moves past it.
 - Instrumented tests, on an API 37 emulator: the banner and the viewer's bar are each the topmost thing
   on the monitor, wholly above the top bar's sensor (`MonitorTopEdgeTest`); Back is a button named
   "Back"; the banner is one button, "Replay", whose click is labelled "Go to live", and a tap on its LIVE
@@ -191,6 +216,13 @@ credited in the third-party notices, as every icon is.
 
 **The banner kept between the top bar and the chart.** The same blue would mean the past in two
 places, and the eye would find the viewer's statement at the top and the replay's lower down.
+
+**Back in the grey of a row's actions**, drawn through `IconActionButton` as the first build had it,
+154 against the 237 of Back on every other screen. That grey is for an item's actions, such as a row's ⋮;
+Back is a bar's navigation icon.
+
+**The bar's 12 dp after Back**, the gap between its other parts, as the first build had it: PLAYBACK's icon
+stood 32 dp from the arrow, against a top app bar's title 22 dp from its arrow.
 
 **Go to live as a filled button.** A filled button is a screen's main action; on the monitor that is
 the chart, and the banner's action is secondary to it. A text button would look no more tappable than
@@ -249,5 +281,12 @@ all three states, and a rename would touch most of the monitor for no change in 
   (above). It was found before this decision and is left as it was, since nothing here changes that part
   of the bar.
 - Whether Go to live's skip icon stays, or the dot and LIVE alone say enough.
+- The live mark on the banner's button and in the playback bar's time is 6 dp, the monitor's own size
+  since 0.13, while the theme's `LiveStyle.markSize`, which Main's panel draws, is 10 dp and says it is
+  "as the monitor's playback bar has it". One of the two is to change.
+- The bars' colours are still the monitor's own (`MonitorColors.Viewing`, `Text`, `Warning` and `Alarm`),
+  as decision `0026` leaves the monitor until it moves to the theme's tokens; Back alone takes Material's.
+- The bar is 48 dp tall, the monitor's target size, where Material's small top app bar is 64 dp: it is a
+  banner across the top, not the screen's top app bar.
 - Whether the live mark should flash on the monitor too, as it does on Main's panel. It did not on the
   LIVE button, and does not in the time.

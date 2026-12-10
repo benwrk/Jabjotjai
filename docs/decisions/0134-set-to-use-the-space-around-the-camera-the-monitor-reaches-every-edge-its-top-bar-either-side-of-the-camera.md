@@ -46,6 +46,14 @@ What the platform says, for this app's target, API 37:
 - `DisplayCutout.getBoundingRects` "Returns a list of `Rect`s, each of which is the bounding rectangle
   for a non-functional area on the display. There will be at most one non-functional area per edge of
   the device" (developer.android.com/reference/android/view/DisplayCutout, read 2026-12-10).
+- A waterfall screen, curved at its edges, has no bounding rect for the curves: "there is no bounding
+  rectangle for waterfall cutout since it just represents the curved areas of the display but not the
+  non-functional areas". `getWaterfallInsets` gives them instead: "A waterfall display has curved areas
+  along the edges of the screen. Apps should be careful when showing UI and handling touch input in
+  those insets because the curve may impair legibility and can frequently lead to unintended touch
+  inputs" (the same page, read 2026-12-10). Compose has them as `WindowInsets.waterfall`, "The insets for
+  the curved areas in a waterfall display" (developer.android.com/reference/kotlin/androidx/compose/foundation/layout/WindowInsets.Companion,
+  read 2026-12-10).
 
 ## Decision
 
@@ -74,6 +82,13 @@ What the platform says, for this app's target, API 37:
   surface reaches behind the camera; nothing that needs a fine touch does.
 - **The camera is the cut-out's bounding rects from the window's insets** (`rememberCutoutInWindow`), read
   again as they change, never a fixed size or place.
+- **A waterfall screen's curved edges are kept clear of as a camera is**, from `WindowInsets.waterfall`,
+  since no bounding rect gives them (`waterfallEdges`). The bars keep in from its curved sides, and so
+  does what is written across the chart; the chart's labels, its scales and its calibration pulse move
+  clear of them, as of a camera at a side, while the traces reach into them. A curved top, as on such a
+  screen held on its side, is one more area across the bar at the top, which has no room beside it and
+  starts below it, the steel-blue bar's blue reaching up behind it. Off, the monitor keeps clear of them
+  with the rest of the cut-out.
 
 ### By the camera's shape
 
@@ -90,7 +105,7 @@ across the top as with none; the bars below keep in from the side a camera overl
 | A narrow notch in the middle, too narrow a stretch on its left for PLAYBACK | Back left of it; PLAYBACK and the day and time right of it, the day under PLAYBACK, while that is lower than the bar below the notch | REPLAY left of it, the button right of it, where they fit |
 | A wide notch in the middle | Below it | Left and right of it where they fit; below it otherwise |
 | A camera at the bottom too | The top one as above; the bottom one kept clear of whole by the monitor's padding, so the playback bar stays above it | The same |
-| A waterfall screen, curved at its sides | No bounding rect to go beside: as with none | As with none |
+| A waterfall screen, curved at its sides | Kept in from the curved sides, Back and the words clear of them; on its side, below the curved top, its blue behind it | The same |
 
 ## Evidence
 
@@ -148,7 +163,17 @@ side at the default text size, and upright at the largest for the corner and the
   Android (material3-android 1.5.0 sources, `SystemBarsDefaultInsets.android.kt`, read 2026-12-10).
 - "emu01", x 262 to 818 and y 0 to 171 px: the viewer's bar below it; the banner either side of it at the
   default text size and below it at the largest.
-- "waterfall": no bounding rect; as with no camera.
+- "waterfall": no bounding rect, and curved 20 dp in at the left and right held upright
+  (`waterfall_display_left_edge_size` and `waterfall_display_right_edge_size`, AOSP
+  `DisplayCutoutEmulationWaterfallOverlay/res/values/config.xml` on main, read 2026-12-11), 53 px at 420 dpi as
+  the emulator reported it, `Insets{left=53, top=0, right=53, bottom=0}` (2026-12-11). Taken for no camera
+  at all, as the first build took it, the top bar's sensor at live stood in the left curve from x 32 px
+  (`MonitorTopEdgeTest`, against the first build, 2026-12-11). Kept clear of, the same test passes at live,
+  in the past and in the viewer, upright and on its side, and screenshots show, upright, the bars, Back,
+  the chart's labels and its pulse 53 px in from each side and the traces and the rows' rules to the
+  screen's edges; on its side, REPLAY and Go to live below the curved top, the blue behind it, and the
+  playback bar above the curved bottom (2026-12-11). Upright, the steel-blue bar's blue stops at the
+  curved sides too, leaving the screen's black beside it.
 - The test phone's hole, made as before: PLAYBACK left of it, and the day and time on one line right of
   it. On the test phone, by screenshots of the first build, one line was about 3 dp too wide there, and the
   two break between them.
@@ -170,6 +195,13 @@ monitor is at least 48 dp, taller than the strip, so a plan with another row to 
 would take more height than it gave back; the first row, as the rows were planned, goes beside the
 camera or the bar goes below it.
 
+**A waterfall screen taken as one with no cut-out**, as the first build did, having no bounding rect to go
+beside: the bars, Back and the chart's labels reached into the curved sides, where the platform warns that
+legibility and touch suffer.
+
+**The whole monitor kept in from a waterfall screen's curved sides**, the traces too. The traces may pass
+behind a camera with the setting on; the curves take less from them than a camera does.
+
 **The banner's surface kept out from behind the camera.** It takes a tap anywhere to go live, and a
 banner with a gap around the camera would read as two. The guidance is against what needs a fine
 touch there, which the banner's button and the viewer's Back are not, being kept clear.
@@ -185,3 +217,5 @@ touch there, which the banner's button and the viewer's Back are not, being kept
 - Whether the setting should be on by default, now that it no longer puts anything under the camera
   but traces.
 - Whether a top bar whose first row does not fit beside the camera should try its next plan there.
+- Whether the steel-blue bar's blue should reach behind a waterfall screen's curved sides, as it reaches
+  behind a camera, with only its words and buttons kept in.
