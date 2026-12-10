@@ -106,9 +106,10 @@ class RecordingWithFakeSensorTest {
     @After
     fun stopAnyRecording() {
         // A stream a test held quiet, or a disconnect it drew out, must not be left so for the next, nor
-        // the screen off.
+        // the screen off, nor the frames it kept to compare.
         for (stream in STREAMS) sensor.release(stream)
         sensor.disconnectMs = 0L
+        sensor.dropSentFrames()
         DisplaySettingsStore.update { it.copy(hideHeartRateOnLockScreen = false) }
         wakeAndUnlock()
         val running = Capture.state.value as? CaptureState.Running ?: return
@@ -117,10 +118,7 @@ class RecordingWithFakeSensorTest {
 
     @Test
     fun everyFrameTheSensorSendsIsWrittenExactlyAsItArrived() {
-        val ecgSentBefore = sensor.sentEcg.size
-        val accSentBefore = sensor.sentAcc.size
-        val hrSentBefore = sensor.sentHr.size
-
+        sensor.keepSentFrames()
         val file = startRecording()
         await("frames of every stream") {
             records(file).takeIf { written ->
@@ -138,12 +136,12 @@ class RecordingWithFakeSensorTest {
         // A frame sent while the recording was stopping may not have been written; every one
         // written must be the one sent, in order and unchanged.
         val ecg = written.filterIsInstance<EcgRecord>()
-        val sentEcg = synchronized(sensor.sentEcg) { sensor.sentEcg.drop(ecgSentBefore).take(ecg.size) }
+        val sentEcg = sensor.sentEcg.take(ecg.size)
         assertEquals(sentEcg.map { frame -> frame.samples.map { it.timeStamp } }, ecg.map { it.tNs })
         assertEquals(sentEcg.map { frame -> frame.samples.map { (it as EcgSample).voltage } }, ecg.map { it.uV })
 
         val acc = written.filterIsInstance<AccRecord>()
-        val sentAcc = synchronized(sensor.sentAcc) { sensor.sentAcc.drop(accSentBefore).take(acc.size) }
+        val sentAcc = sensor.sentAcc.take(acc.size)
         assertEquals(sentAcc.map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
         assertEquals(
             sentAcc.map { frame ->
@@ -153,7 +151,7 @@ class RecordingWithFakeSensorTest {
         )
 
         val hr = written.filterIsInstance<HrRecord>()
-        val sentHr = synchronized(sensor.sentHr) { sensor.sentHr.drop(hrSentBefore).take(hr.size) }
+        val sentHr = sensor.sentHr.take(hr.size)
         assertEquals(
             sentHr.map { it.samples.single() }
                 .map { listOf(it.hr, it.rrs, it.rrsMs, it.rrAvailable, it.contactStatus, it.contactStatusSupported, it.correctedHr, it.ppgQuality) },
@@ -264,13 +262,12 @@ class RecordingWithFakeSensorTest {
      */
     @Test
     fun aSensorClockThatStartsAgainDuringADropoutIsWrittenAsSentAndTheMonitorDrawsItsNewRunAlone() {
-        val ecgSentBefore = sensor.sentEcg.size
-        val accSentBefore = sensor.sentAcc.size
+        sensor.keepSentFrames()
         val file = startRecording()
         val restartedNs = restartTheClockDuringADropout(file, DROPOUT_MS)
         val written = checkTheDropoutCountedAndMarked(file)
         // Every frame as the sensor sent it, its samples timed on whichever run of its clock they were taken.
-        assertWrittenAsSent(written, ecgSentBefore, accSentBefore)
+        assertWrittenAsSent(written)
 
         for (stream in WAVEFORMS) {
             val (before, dropout, after) = aroundTheDropout(written, stream)
@@ -305,8 +302,7 @@ class RecordingWithFakeSensorTest {
      */
     @Test
     fun aSensorClockThatStartsAgainAndRunsOnPastWhereItHadGotIsWrittenAsSentAndItsDropoutCountedOnce() {
-        val ecgSentBefore = sensor.sentEcg.size
-        val accSentBefore = sensor.sentAcc.size
+        sensor.keepSentFrames()
         val putOnNs = SystemClock.elapsedRealtimeNanos()
         sensor.restartClock()
         // Long enough that the first frame sent holds nothing taken before the clock started.
@@ -321,7 +317,7 @@ class RecordingWithFakeSensorTest {
         val onNs = SystemClock.elapsedRealtimeNanos() - putOnNs
         restartTheClockDuringADropout(file, onNs / 1_000_000 + DROPOUT_MS)
         val written = checkTheDropoutCountedAndMarked(file)
-        assertWrittenAsSent(written, ecgSentBefore, accSentBefore)
+        assertWrittenAsSent(written)
 
         for (stream in WAVEFORMS) {
             val (before, dropout, after) = aroundTheDropout(written, stream)
@@ -341,16 +337,14 @@ class RecordingWithFakeSensorTest {
 
     /**
      * Checks that every ECG and accelerometer frame in [written] is the one the sensor sent, in order, its
-     * samples timed as they were sent, counting from the frames sent before the recording started,
-     * [ecgSentBefore] and [accSentBefore].
+     * samples timed as they were sent, counting from the first frame sent since the test called
+     * [FakeSensor.keepSentFrames].
      */
-    private fun assertWrittenAsSent(written: List<RawRecord>, ecgSentBefore: Int, accSentBefore: Int) {
+    private fun assertWrittenAsSent(written: List<RawRecord>) {
         val ecg = written.filterIsInstance<EcgRecord>()
-        val sentEcg = synchronized(sensor.sentEcg) { sensor.sentEcg.drop(ecgSentBefore).take(ecg.size) }
-        assertEquals(sentEcg.map { frame -> frame.samples.map { it.timeStamp } }, ecg.map { it.tNs })
+        assertEquals(sensor.sentEcg.take(ecg.size).map { frame -> frame.samples.map { it.timeStamp } }, ecg.map { it.tNs })
         val acc = written.filterIsInstance<AccRecord>()
-        val sentAcc = synchronized(sensor.sentAcc) { sensor.sentAcc.drop(accSentBefore).take(acc.size) }
-        assertEquals(sentAcc.map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
+        assertEquals(sensor.sentAcc.take(acc.size).map { frame -> frame.samples.map { it.timeStamp } }, acc.map { it.tNs })
     }
 
     /**

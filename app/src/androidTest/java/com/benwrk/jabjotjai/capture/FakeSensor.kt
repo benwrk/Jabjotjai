@@ -91,8 +91,11 @@ class ReferenceFrames(
  * receive time. Or it starts again from its default on cue, as an H10's does when the sensor shuts
  * down ([restartClock]).
  *
- * Every frame it sends is kept, in [sentEcg], [sentAcc] and [sentHr], so a test can compare what
- * the app wrote with exactly what arrived.
+ * A test that compares what the app wrote with exactly what arrived calls [keepSentFrames] before it
+ * starts recording, and reads the frames sent since in [sentEcg], [sentAcc] and [sentHr]. Otherwise
+ * none is kept: the fake sensor runs in the app's process, so every frame it keeps counts against the
+ * app's heap, and a recording kept whole filled a one-core emulator's 192 MiB after 4 h 57 min
+ * (decision `0119`, Evidence).
  *
  * It answers only to the address it advertises, as a sensor paired at two addresses does (decision
  * `0007`), offers each stream the settings the H10 offered there, and keeps the ones the app started
@@ -104,9 +107,53 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     val address = "02:00:00:00:00:01"
     val name = "Polar H10 $deviceId"
 
-    val sentEcg: MutableList<PolarEcgData> = Collections.synchronizedList(mutableListOf())
-    val sentAcc: MutableList<PolarAccelerometerData> = Collections.synchronizedList(mutableListOf())
-    val sentHr: MutableList<PolarHrData> = Collections.synchronizedList(mutableListOf())
+    /** Guards [keeping] and the frames kept, so no frame is added once [dropSentFrames] has dropped them. */
+    private val sentLock = Any()
+
+    /** Whether frames sent are kept: from [keepSentFrames] until [dropSentFrames]. */
+    private var keeping = false
+
+    private val keptEcg = mutableListOf<PolarEcgData>()
+    private val keptAcc = mutableListOf<PolarAccelerometerData>()
+    private val keptHr = mutableListOf<PolarHrData>()
+
+    /** The ECG frames sent since [keepSentFrames], oldest first; none without it. */
+    val sentEcg: List<PolarEcgData> get() = synchronized(sentLock) { keptEcg.toList() }
+
+    /** The accelerometer frames sent since [keepSentFrames], oldest first; none without it. */
+    val sentAcc: List<PolarAccelerometerData> get() = synchronized(sentLock) { keptAcc.toList() }
+
+    /** The heart-rate frames sent since [keepSentFrames], oldest first; none without it. */
+    val sentHr: List<PolarHrData> get() = synchronized(sentLock) { keptHr.toList() }
+
+    /**
+     * Keeps every frame sent from now on, until [dropSentFrames], and drops any kept before. A test
+     * calls it before it starts recording, so what it keeps begins with the recording's first frame.
+     */
+    fun keepSentFrames() {
+        synchronized(sentLock) {
+            dropKept()
+            keeping = true
+        }
+    }
+
+    /** Stops keeping frames and drops those kept, as a test that called [keepSentFrames] ends. */
+    fun dropSentFrames() {
+        synchronized(sentLock) {
+            keeping = false
+            dropKept()
+        }
+    }
+
+    private fun dropKept() {
+        keptEcg.clear()
+        keptAcc.clear()
+        keptHr.clear()
+    }
+
+    private fun <F> keep(kept: MutableList<F>, frame: F) {
+        synchronized(sentLock) { if (keeping) kept += frame }
+    }
 
     private val info = PolarDeviceInfo(
         deviceId,
@@ -220,7 +267,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     override fun startEcgStreaming(identifier: String, sensorSetting: PolarSensorSetting): Flow<PolarEcgData> {
         started(RawStreams.ECG, identifier, sensorSetting)
         return replay(RawStreams.ECG, reference.ecg, EcgRecord::monoNs) { frame, shiftNs ->
-            PolarEcgData(frame.tNs.indices.map { EcgSample(frame.tNs[it] + shiftNs, frame.uV[it]) }).also { sentEcg += it }
+            PolarEcgData(frame.tNs.indices.map { EcgSample(frame.tNs[it] + shiftNs, frame.uV[it]) }).also { keep(keptEcg, it) }
         }
     }
 
@@ -231,7 +278,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
                 frame.tNs.indices.map {
                     PolarAccelerometerData.PolarAccelerometerDataSample(frame.tNs[it] + shiftNs, frame.xMg[it], frame.yMg[it], frame.zMg[it])
                 },
-            ).also { sentAcc += it }
+            ).also { keep(keptAcc, it) }
         }
     }
 
@@ -251,7 +298,7 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
                         frame.contactSupported,
                     ),
                 ),
-            ).also { sentHr += it }
+            ).also { keep(keptHr, it) }
         }
     }
 
