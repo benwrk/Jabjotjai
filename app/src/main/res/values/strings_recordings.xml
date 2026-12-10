@@ -72,8 +72,8 @@
     <!-- The menu at the end of a recording's row: as a screen reader hears it, naming when the recording started, and as its tooltip. -->
     <string name="main_row_more">More for the recording from %1$s</string>
     <string name="main_row_more_tooltip">More</string>
-    <!-- Beside Main's list on a wide window, where a recording's page shows, until one is chosen (decision 0136). -->
-    <string name="main_page_beside_none">A recording\'s details show here. Choose Details in the menu at the end of its row.</string>
+    <!-- Beside Main's list on a wide window, where a recording's page shows, until one is chosen: a tap on its row, which also opens it in the monitor, or Details in its menu (decision 0136). -->
+    <string name="main_page_beside_none">A recording\'s details show here when you open it, or choose Details in the menu at the end of its row.</string>
     <string name="main_selected_move">Move the selected recordings to the bin</string>
     <plurals name="notice_deleted">
         <item quantity="one">Recording moved to the bin</item>

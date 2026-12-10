@@ -281,9 +281,10 @@ private fun App(
         stopAsked -> stack.withMonitor()
         else -> stack
     }
-    // Where the window has room for two panes, a recording's page opened from Main shows beside Main's
-    // list rather than over it, and every other page that covers the window keeps to a readable width
-    // (decision `0136`). On a phone, either way up, every page covers the window, as before.
+    // Where the window has room for two panes, a recording's page opened from Main, by Details or by the
+    // tap that opens the recording in the monitor, shows beside Main's list rather than over it, and every
+    // other page that covers the window keeps to a readable width (decision `0136`). On a phone, either way
+    // up, every page covers the window, as before.
     val window = currentWindowClass()
     val panes = shown.shown(window.twoPanes)
 
@@ -377,7 +378,7 @@ private fun App(
                             onOpenRecording = {
                                 stack = if (window.twoPanes) stack.besideMain(Page.Recording(it)) else stack.opened(Page.Recording(it))
                             },
-                            onViewRecording = { stack = stack.opened(Page.View(it)) },
+                            onViewRecording = { stack = stack.viewedFromMain(it, window.twoPanes) },
                             onOpenBin = { stack = stack.opened(Page.Bin) },
                             // Resume asks for Bluetooth as New recording does: Android can take its permissions
                             // back from an app left unused, and without them the capture service cannot start.

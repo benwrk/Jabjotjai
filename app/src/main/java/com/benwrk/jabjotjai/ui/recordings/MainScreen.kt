@@ -128,7 +128,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param onStartWith starts a recording with the sensor of the newest recording, without a scan
  * @param onScan opens the scan, to start with another sensor or the first one
  * @param onOpenRecording opens a recording's page, by its id
- * @param onViewRecording opens a recording in the monitor, by its id
+ * @param onViewRecording opens a recording in the monitor, by its id; where the window has room for two
+ *   panes, it also puts the recording's page beside the list (decision `0136`)
  * @param justStarted that a recording was just started, here or in the picker, so its card comes in
  *   where the start was and says so; [onStartShown] once it has
  * @param listState where the list is scrolled to, kept while another page is open

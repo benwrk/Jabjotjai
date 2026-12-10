@@ -99,6 +99,17 @@ data class PageStack(val pages: List<Page> = listOf(Page.Main)) {
     fun besideMain(page: Page.Recording): PageStack = PageStack().opened(page)
 
     /**
+     * With the recording [recordingId] opened in the monitor by a tap on its row on Main. Where [twoPanes]
+     * show, its page also goes beside Main's list, in place of any there, under the monitor, so Back from
+     * the monitor comes back to the list with that recording's page beside it (decision `0136`). On one
+     * pane the monitor opens over Main alone, as before.
+     */
+    fun viewedFromMain(recordingId: String, twoPanes: Boolean): PageStack {
+        val viewed = Page.View(recordingId)
+        return if (twoPanes) besideMain(Page.Recording(recordingId)).opened(viewed) else opened(viewed)
+    }
+
+    /**
      * What a window shows of these pages: those over the whole window, and the page beside Main's list.
      * With room for [twoPanes], a recording's page opened straight over Main goes beside its list and
      * leaves the pages over the whole window; Back still closes it first, as it would close the page

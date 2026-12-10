@@ -92,6 +92,28 @@ class PageStackTest {
         assertEquals(stack(), stack(other).closed(other))
     }
 
+    /**
+     * Where two panes show, a row's tap opens the recording in the monitor and puts its page beside Main's
+     * list under it, so Back from the monitor comes back to that page beside the list (decision `0136`).
+     * It first opened the monitor alone, as on one pane, and Back came back to the pane as it was.
+     */
+    @Test
+    fun onTwoPanesARowsTapPutsItsPageBesideTheListUnderTheMonitor() {
+        val tapped = stack().viewedFromMain("a", twoPanes = true)
+        assertEquals(stack(recording, view), tapped)
+        assertEquals(PageStack.Shown(stack(view), recording), tapped.shown(twoPanes = true))
+        assertEquals(PageStack.Shown(stack(), recording), tapped.under?.shown(twoPanes = true))
+        // In place of the page beside the list before it.
+        assertEquals(stack(recording, view), stack(Page.Recording("b")).viewedFromMain("a", twoPanes = true))
+    }
+
+    /** On one pane, as on every phone, a row's tap opens the monitor over Main alone, as before decision `0136`. */
+    @Test
+    fun onOnePaneARowsTapOpensOnlyTheMonitor() {
+        assertEquals(stack(view), stack().viewedFromMain("a", twoPanes = false))
+        assertEquals(stack(), stack().viewedFromMain("a", twoPanes = false).under)
+    }
+
     @Test
     fun everyPageIsRestoredAsItWasSaved() {
         for (saved in listOf(stack(), stack(Page.Picker), stack(Page.Bin), stack(recording, view, Page.Monitor, Page.Licences))) {
