@@ -76,6 +76,18 @@ internal object RecordingText {
     fun weekdayDateAndTime(context: Context, wallMs: Long): String = weekdayDate(context, wallMs) + " " + time(context, wallMs)
 
     /**
+     * The same day and time for a screen reader to say: the weekday, the day of the month and the month in
+     * words and the year, as the language puts them together (`getBestDateTimePattern`, see
+     * [weekdayDateFormat]), then the time of day. A screen reader reads the short form's numbers out one
+     * by one, with what stands between them.
+     */
+    fun spokenWeekdayDateAndTime(context: Context, wallMs: Long): String {
+        val locale = context.resources.configuration.locales[0]
+        val day = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "yMMMMdEEEE"), locale).format(Date(wallMs))
+        return day + " " + time(context, wallMs)
+    }
+
+    /**
      * The short date with the abbreviated weekday, in the device's language. The weekday is not put
      * before the short date's pattern by hand, since where it goes, and what stands between them,
      * differs by language: the short pattern is read back as a skeleton, its fields and their widths,

@@ -128,8 +128,9 @@ The text is under "Licence texts".
 
 ### Material Icons
 
-Icons from Google's Material Icons (https://github.com/google/material-design-icons), as Android
-vector drawables in `app/src/main/res/drawable/`:
+Icons from Google's Material Icons and Material Symbols
+(https://github.com/google/material-design-icons), as Android vector drawables in
+`app/src/main/res/drawable/`:
 
 - `ic_add`: add
 - `ic_arrow_back`: arrow_back
@@ -157,6 +158,7 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_more_vert`: more_vert
 - `ic_pause`: pause
 - `ic_play`: play_arrow
+- `ic_playback`: draft, from Material Symbols, outlined and filled
 - `ic_remove`: remove
 - `ic_restore`: restore_from_trash
 - `ic_rr`: favorite, redrawn with an ECG trace across it

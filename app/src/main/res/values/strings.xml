@@ -117,8 +117,10 @@
         <item quantity="one">%d line of this recording could not be read</item>
         <item quantity="other">%d lines of this recording could not be read</item>
     </plurals>
-    <!-- Across the top of the monitor playing back a finished recording: the day and the time it started, "Sat, 28/11/2026 22:11". -->
-    <string name="monitor_viewing">Viewing %1$s</string>
+    <!-- Across the very top of the monitor playing back a finished recording, which has no live (decision 0133), before the day and the time it started, "Sat, 28/11/2026 22:11"; written in capitals, as REPLAY is. -->
+    <string name="monitor_playback">PLAYBACK</string>
+    <!-- What a screen reader hears for it: the word, then the day and the time the recording started, in words. -->
+    <string name="spoken_playback">Playback, %1$s</string>
     <string name="monitor_viewing_reading">Reading this recording · %1$d%%</string>
     <string name="monitor_auto">· auto</string>
     <string name="monitor_read_error">Cannot read this recording: %1$s</string>

@@ -78,6 +78,20 @@ class CutoutTest {
     }
 
     /**
+     * A camera at the top and another at the bottom, as Android's emulated "double" cut-out has: only the top
+     * one is the bar at the top's to go beside. The bottom one is kept clear of whole by the monitor's padding
+     * (`MonitorScreen`), so the playback bar is never over it; held on its side, both are on the sides, and
+     * neither lies across the top.
+     */
+    @Test
+    fun aCameraAtTheBottomTooIsNotTheTopBarsToGoBeside() {
+        val bottom = Rect(left = 511f, top = 2237f, right = 569f, bottom = 2340f)
+        assertEquals(hole, cutoutAtTop(Rect(0f, 0f, 1080f, 300f), listOf(testPhoneCamera, bottom), firstRow))
+        val sideways = listOf(Rect(0f, 511f, 103f, 569f), Rect(2237f, 511f, 2340f, 569f))
+        assertNull(cutoutAtTop(Rect(0f, 0f, 2340f, 130f), sideways, firstRow))
+    }
+
+    /**
      * A punch hole whose bounding rect is the hole alone, below the screen's top edge, as an emulator's was
      * (`dumpsys window displays`, 2026-12-10), lies across the first row all the same: taken as reaching into
      * the bar only from its top, it was taken as overlapping the bar's sides, which kept in from both until

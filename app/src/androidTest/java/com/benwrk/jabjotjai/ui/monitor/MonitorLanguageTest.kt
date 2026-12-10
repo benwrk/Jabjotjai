@@ -102,9 +102,9 @@ class MonitorLanguageTest {
 
         val shown = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text.trim() }
-        // The sensor's battery, under the playhead's time how long the recording has run, and the viewer's
-        // title with the date the recording started.
-        assertTrue("$shown", "87%" in shown && "0:01:00" in shown && shown.any { it.startsWith("Viewing الاثنين، 30/11/2026 ") })
+        // The sensor's battery, under the playhead's time how long the recording has run, and on the viewer's
+        // bar the day the recording started, which since decision 0133 stands apart from its time, after PLAYBACK.
+        assertTrue("$shown", "87%" in shown && "0:01:00" in shown && "الاثنين، 30/11/2026" in shown)
         // What a screen reader is told, in place of what is shown, keeps to the same digits.
         val told = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription), useUnmergedTree = true).fetchSemanticsNodes()
             .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }

@@ -39,12 +39,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Calendar
+import kotlin.math.abs
 
 /**
  * The two steel-blue bars across the top of the monitor that say the past is shown (decision `0133`):
- * the viewer's, whose Back takes a finger and whose title is shown whole, and the running recording's
- * replay banner; both on a phone held either way, at the default text size and the largest, and both
- * beside a camera in the middle of the screen's top edge, as the test phone's is (decision `0134`).
+ * the viewer's, whose Back takes a finger and whose PLAYBACK and day and time are shown whole, the day
+ * never broken, and the running recording's replay banner; both on a phone held either way, at the
+ * default text size and the largest, and both beside a camera in the middle of the screen's top edge, as
+ * the test phone's is (decision `0134`).
  */
 @RunWith(AndroidJUnit4::class)
 class ViewingBarTest {
@@ -55,7 +57,12 @@ class ViewingBarTest {
     private var width by mutableStateOf(411.dp)
     private var fontScale by mutableStateOf(1f)
 
-    /** On the test phone at 2.0 on 2026-12-01 its title was cut to "Back Viewing Dec 1,". */
+    /**
+     * On the test phone at 2.0 on 2026-12-01 its title was cut to "Back Viewing Dec 1,". Its words could take
+     * more lines then, and broke inside the date on the test phone ("Viewing Sat," above "28/11/2026 22:11");
+     * since decision 0133 the day and the time are each whole on a line, and only the notes of what could not
+     * be read may wrap.
+     */
     @Test
     fun backTakesAFingerAndTheTitleIsWholeOnAPhoneAtEveryTextSize() {
         rule.setContent {
@@ -74,8 +81,7 @@ class ViewingBarTest {
                 fontScale = scale
                 val case = "$across at a text size of $scale"
                 rule.assertEveryControlTakesAFinger(BAR, case, count = 1)
-                // The title and the note of what could not be read may take more lines.
-                rule.assertTextIsWhole(BAR, case, mayWrap = { true })
+                rule.assertTextIsWhole(BAR, case, mayWrap = { "could not be read" in it })
             }
         }
     }
@@ -205,13 +211,73 @@ class ViewingBarTest {
                     val at = node.boundsInWindow(windowOffset).translate(-windowOffset)
                     assertFalse("$case: ${node.config} at $at is under the camera at $camera", at.overlaps(camera))
                 }
-                // The banner's words fit beside the camera at either size; the viewer's title only at the default,
-                // and at the largest the bar starts below the camera.
+                // The banner's words fit beside the camera at either size; the viewer's only at the default, and at
+                // the largest the bar starts below the camera.
                 val firstWord = words.minOf { it.boundsInWindow(windowOffset).top } - windowOffset.y
                 val beside = shown || scale == 1f
                 assertEquals("$case: its words start at $firstWord px, the camera's bottom at ${camera.bottom}", beside, firstWord < camera.bottom)
+                // Beside it, the viewer's PLAYBACK is left of the camera and its day and time right of it (decision 0133).
+                if (!shown && beside) {
+                    fun named(test: (String) -> Boolean) = words.single { node -> node.config[SemanticsProperties.Text].any { test(it.text) } }
+                        .boundsInWindow(windowOffset).translate(-windowOffset)
+                    val playback = named { it == "PLAYBACK" }
+                    val day = named { "2026" in it }
+                    assertTrue("$case: PLAYBACK at $playback is not left of the camera at $camera", playback.right <= camera.left)
+                    assertTrue("$case: the day at $day is not right of the camera at $camera", day.left >= camera.right)
+                }
             }
         }
+    }
+
+    /**
+     * The day and the time are on one line after PLAYBACK where they fit; and where they do not, they
+     * break between them, the time under the day from the same left edge, never right-aligned and never
+     * inside the day; and where even the day does not fit after PLAYBACK, the two go under it, from the
+     * left edge of its icon.
+     * Each width from a narrow window to a tablet's, at the default text size.
+     */
+    @Test
+    fun theDayAndTimeBreakBetweenThemAndNowhereElse() {
+        rule.setContent {
+            Box(Modifier.requiredWidth(width).testTag(BAR)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
+        }
+        val seen = mutableSetOf<String>()
+        for (across in (280..900 step 8).map { it.dp } + listOf(1230.dp)) {
+            width = across
+            rule.waitForIdle()
+            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+            fun named(test: (String) -> Boolean) = texts.single { node -> node.config[SemanticsProperties.Text].any { test(it.text) } }.boundsInRoot
+            val playback = named { it == "PLAYBACK" }
+            val day = named { "2026" in it }
+            val time = named { Regex("""\d+:\d\d""").containsMatchIn(it) && "2026" !in it }
+            val case = "$across: PLAYBACK at $playback, the day at $day, the time at $time"
+            val oneLine = time.left > day.right && abs(time.center.y - day.center.y) < 1f
+            val broken = abs(time.left - day.left) < 1f && time.top >= day.bottom - 1f
+            assertTrue("$case: neither on one line nor broken between them", oneLine || broken)
+            val besidePlayback = day.left > playback.right && day.top < playback.bottom
+            // The page icon, 20 dp, and 8 dp after it, stand before the word.
+            val iconLeft = playback.left - with(rule.density) { (20 + 8).dp.toPx() }
+            val underPlayback = abs(day.left - iconLeft) < 1f && day.top >= playback.bottom - 1f
+            assertTrue("$case: the day does not follow PLAYBACK", besidePlayback || underPlayback)
+            seen += listOf(if (oneLine) "one line" else "broken", if (besidePlayback) "beside" else "under")
+        }
+        rule.assertTextIsWhole(BAR, "the widest")
+        // Each way has been seen, so a layout that never breaks, or always does, fails.
+        assertEquals(setOf("one line", "broken", "beside", "under"), seen)
+    }
+
+    /** A screen reader hears "Playback" and the day and time in words, once, not the capitals or the digits one by one. */
+    @Test
+    fun aScreenReaderHearsPlaybackAndTheDayInWords() {
+        rule.setContent { Box(Modifier.requiredWidth(411.dp)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) } }
+        val heard = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsProperties.ContentDescription] }
+        val playback = heard.single { it.startsWith("Playback, ") }
+        assertTrue(playback, "Monday" in playback && "December" in playback && "28" in playback && "2026" in playback)
+        // What is drawn is not heard as well.
+        val shown = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsProperties.Text].map { text -> text.text } }
+        assertEquals(emptyList<String>(), shown)
     }
 
     /** Where [this] node is in the window, from where the test's content sits in it. */
