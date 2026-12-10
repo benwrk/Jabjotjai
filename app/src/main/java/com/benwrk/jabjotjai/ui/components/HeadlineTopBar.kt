@@ -1,10 +1,16 @@
 package com.benwrk.jabjotjai.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import com.benwrk.jabjotjai.R
 
 /**
@@ -16,14 +22,39 @@ import com.benwrk.jabjotjai.R
  * most (decision `0132`). The title breaks only at its spaces ([UnbrokenText]): a day and a time, each one
  * word, go on one line where they fit, and otherwise the day above the time. The bar is as tall as its
  * title, and stays so as the screen scrolls.
+ *
+ * Where the title does not fit whole on two lines, [shortTitle] stands in for it, heard as the whole title,
+ * as on [ScreenTopBar] (decision `0135`); a title with no shorter one, or a shorter one that does not fit
+ * either, is drawn smaller until it does.
  */
 @Composable
-fun HeadlineTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+fun HeadlineTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    shortTitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     MediumFlexibleTopAppBar(
         // The bar sets the headline's style around its title, which the text takes.
-        title = { UnbrokenText(title) },
+        title = {
+            // The room the title has on its row, to choose the title that fits in it whole.
+            BoxWithConstraints {
+                val measurer = rememberTextMeasurer()
+                val style = LocalTextStyle.current
+                fun fitsWhole(text: String): Boolean {
+                    val layout = measurer.measure(text, style, constraints = Constraints(maxWidth = constraints.maxWidth))
+                    return layout.lineCount <= HEADLINE_LINES && layout.breaksOnlyBetweenWords()
+                }
+                val shown = if (shortTitle != null && !fitsWhole(title)) shortTitle else title
+                UnbrokenText(shown, modifier = if (shown == title) Modifier else Modifier.semantics { contentDescription = title })
+            }
+        },
         modifier = modifier,
         navigationIcon = { NavigationIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onClick = onBack) },
         actions = actions,
     )
 }
+
+/** The most lines Material wraps a medium flexible top app bar's headline to. */
+private const val HEADLINE_LINES = 2

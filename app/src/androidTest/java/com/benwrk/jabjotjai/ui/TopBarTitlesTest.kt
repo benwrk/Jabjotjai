@@ -12,12 +12,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.components.HeadlineTopBar
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.densityAt
@@ -25,6 +28,7 @@ import com.benwrk.jabjotjai.ui.recordings.MainTopBar
 import com.benwrk.jabjotjai.ui.recordings.SelectingTopBar
 import com.benwrk.jabjotjai.ui.recordings.Selection
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,5 +108,25 @@ class TopBarTitlesTest {
             at(across, scale)
             rule.assertNothingCut("$across at a text size of $scale")
         }
+    }
+
+    /**
+     * A medium top app bar's title, as a recording's page has, wraps to two lines at most and is never cut
+     * (decision `0132`); where it does not fit whole on two, its shorter one stands in, heard as the whole one
+     * (decision `0135`), as on the small bar.
+     */
+    @Test
+    fun aMediumBarsTitleTooLongForTwoLinesIsItsShorterOne() {
+        val whole = "Saturday 28 November 2026 at 22:11:48 in Bangkok"
+        val short = "Saturday 22:11"
+        show { HeadlineTopBar(title = whole, onBack = {}, shortTitle = short) }
+        at(229.dp, 1f)
+        assertTrue("the short title is not shown", rule.onAllNodesWithText(short).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the whole title is shown", rule.onAllNodesWithText(whole).fetchSemanticsNodes().isEmpty())
+        assertTrue("the whole title is not heard", rule.onAllNodesWithContentDescription(whole).fetchSemanticsNodes().isNotEmpty())
+        // Where it fits on two lines, the whole title.
+        at(1280.dp, 1f)
+        assertTrue("the whole title is not shown", rule.onAllNodesWithText(whole).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the short title is shown", rule.onAllNodesWithText(short).fetchSemanticsNodes().isEmpty())
     }
 }
