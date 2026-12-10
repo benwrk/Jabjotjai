@@ -777,11 +777,75 @@ device:
     addresses in a scan. Seen on the test phone on 2026-12-01: "No H10 found" with the sensor
     asleep, and the H10 listed with the strap on.
 
-## 0.13: the next version
+## 0.13: a recording that says what it is missing, every dropout counted, and notices that pop up
 
-Built and not yet released; much of it was tried on the test phone on 2026-12-08
-(`docs/observations/the-0.13-build-on-the-test-phone.md`). An item that says no more about where it
-was seen was seen in tests, on the JVM or on an emulator (API 37).
+Seen working on the test phone on 2026-12-08
+(`docs/observations/the-0.13-build-on-the-test-phone.md`): a recording waiting for its sensor saying
+so, and the notice that nothing is received coming after 5 minutes, then with a later build after a
+minute, and going once frames came (items 1 and 54); Bluetooth turned off during a recording said on
+the monitor, Main's card and the notification, counted as one dropout, its time not recorded said on
+Main's row and drawn on the timeline (items 32, 47, 49 and 50); no skin contact shown as a dash and
+said after a minute (item 55); ECG and motion at once in a recording started 10 s after another
+(item 6); a recording an update had just stopped resumed by itself (item 11), and the beep heard in
+the background after that update and after a restart, before the app was opened (item 16); a
+recording whose service the operating system stopped offered on Main (item 13); One UI's uninstall
+dialog with Keep app data unticked (item 17); scrubbing cut short by turning the device, or let go
+in a dropout under way, playing on (item 18); a waveform row moving on through a gap (item 19); a
+trace of five rows drawn within 0.5 s of the monitor opening (item 21); the monitor and the viewer
+at text sizes 1.0 and 2.0, held either way, every control at least 48 by 48 dp and nothing cut off
+(items 23 and 24); the clock following the 12- or 24-hour setting and the time zone at once, and a
+stop question left unanswered not greeting the next recording (item 27); the monitor left to right
+with the digits 0 to 9 in Arabic (item 28); the picker going on once Bluetooth was allowed in
+Settings, and keeping its scan as the device turned (item 31); the REPLAY banner, with the top bar's
+clock at the moment shown (item 46); and finer scrubbing, with its tip (item 48). On 2026-12-09: the
+recording's notification never sounding or popping up, its heart kept in the status bar and on the
+lock screen, and the notices heard beside it (item 95); and Back on Main moving the app to the back
+where its icon opened it, and closing it where the recording's notification did (item 29). On
+2026-12-10: a beep lowered by the slider heard even through the speaker, the hum unheard (item 76),
+and the notices popping up with the app's chime (item 96). Seen only on an emulator, API 37 unless
+named, many of them in tests alone: a restart of only the system process resuming a recording
+(item 9) and not blamed on battery optimisation (item 90); the data kept on uninstalling coming back
+(item 17); screens animated, and the back gesture showing the screen it goes back to (item 29); the
+licences (item 30); the request to turn Bluetooth on, and the picker with Bluetooth off (item 32);
+the beep's hint and the notice that a recording resumed saying nothing of a wait (item 56); the
+notification's length and Mute beep (items 61 and 68); a recording a failed write ended waiting for
+space (item 64); the notice of missing streams reworded, a stop said once, and the viewer's beep
+(items 65 to 67); the time zone and the build in each header (item 73); the smaller gaps in
+resuming, and the notice's Resume (items 79 and 82); the beep moved onto a new track, on the API
+37.0 image (item 83); the gain's steps of about √2, a fixed gain's band, and every scale fitted when
+the view's content is replaced (items 84 to 86); the capture service following a recording and
+ending a segment off the main thread, on one core under load, and through a night's recording that
+ran 4 h 57 min until the test's fake sensor, which keeps every frame it sends, filled the app's heap
+(item 87); the monitor reading on a thread of its own, on one core (item 93); each notification in a
+group of its own, on API 33 to 37, and a notice heard beside another on Android 16's first release,
+API 36 (items 95 and 96); the launcher icon (item 97); and every dropout found from the file, and
+the waveforms placed afresh after each (items 99 and 100). Items 8, 51, 53 and 74, which later
+items replaced, are left out. Not seen on a device:
+
+- the heart rate hidden on the lock screen (item 2);
+- a restart of the device not blamed on battery optimisation, and a stop noticed before a later
+  restart still followed by the suggestion to run unrestricted (items 3 and 91);
+- the connection kept up on a phone that gives an attempt 30 s, ECG and motion found unavailable,
+  and a missing stream got back by connecting again, its pause growing to a minute (items 4, 5, 63
+  and 70): no stream has failed or fallen silent alone on the test phone;
+- Stop ending a recording during a stream's setup (item 7);
+- a stop over Android 17's memory limit resumed (item 10), an older stop offered rather than resumed
+  after an update (item 11), a stop said at once when the service is started again (item 12), one
+  the app cannot tell stopped announced after a restart (item 14), and a recording waiting for its
+  sensor resumed after a restart (item 15);
+- on the monitor, the past the same however reached (item 20), nothing read while it is not on
+  screen (item 22), its contrast (item 26), the banner's two words and the timeline's grey gaps
+  (items 57 and 58), "Interrupted" over an interruption (item 62), the gain by the moment shown
+  (item 77) and the RR scale's five digits (item 78);
+- a screen reader reaching every part of the monitor (item 25): on the test phone each part is named
+  in the accessibility tree, but TalkBack could not be driven over adb;
+- Main, its questions, a recording's page and the bin, as items 33 to 41 and 52 have them;
+- the last RR interval held between beats (item 42), a finished recording played a second past its
+  last line, its length counted to it (items 43 and 69), lines that could not be read (item 44), and
+  "no contact" under the finger (item 45);
+- a missing stream said and counted by name (item 59), and durations in three units (item 60);
+- frames the sensor lost while connected counted as a dropout (item 98), tried only on the JVM, over
+  every recording kept.
 
 1. **A recording that receives nothing says so** (decision `0052`), where one waiting for its sensor
    looked almost like one that records. Until the first ECG, accelerometer or heart-rate frame since
@@ -792,11 +856,11 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
    said once, heard, on the channel of the notices that a recording stopped: since when nothing has
    been recorded, whether the sensor is connected, and to put the strap on or stop the recording.
    The notice goes once something is received or the recording ends. The recording is never stopped
-   by it. Seen on an emulator with a fake sensor on 2026-12-05; not yet on the test phone. (With the
-   device's Bluetooth off, each says so instead since item 32; the notice comes after a minute, in
-   place of 5 minutes, since item 54; a minute without skin contact is said too since item 55,
-   since a sensor off the skin goes on sending; and a minute without any one stream since item 59,
-   naming it.)
+   by it. Seen on an emulator with a fake sensor on 2026-12-05, and on the test phone on 2026-12-08.
+   (With the device's Bluetooth off, each says so instead since item 32; the notice comes after a
+   minute, in place of 5 minutes, since item 54; a minute without skin contact is said too since
+   item 55, since a sensor off the skin goes on sending; and a minute without any one stream since
+   item 59, naming it.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -945,7 +1009,8 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     2026-12-05; not on a device.
 31. **The picker goes on by itself once Bluetooth is allowed in Settings, and keeps its scan as the
     device is turned**, where it still asked for Bluetooth until Allow was tapped, and each turn
-    started the scan again. Seen on an emulator (API 37) on 2026-12-05; not on a device.
+    started the scan again. Seen on an emulator (API 37) on 2026-12-05, and on the test phone on
+    2026-12-08.
 32. **Bluetooth that is off is asked to be turned on, and said while a recording waits for it**
     (decision `0061`). New recording, and Resume on Main or in a notice, show the operating system's
     request to turn Bluetooth on, and the recording starts whatever is answered; a resume the app
@@ -954,8 +1019,9 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     off on this device, turn it on", the notification says "Waiting for the sensor", "Turn on
     Bluetooth to record", and the notice after 5 minutes "Bluetooth is off on this device. Turn it on,
     or stop the recording." The picker says Bluetooth is off, with Turn on Bluetooth, in place of its
-    scan, and scans once it is on. Seen on an emulator (API 37) on 2026-12-05; not on a device. (The
-    notice comes after a minute, in place of 5 minutes, since item 54.)
+    scan, and scans once it is on. Seen on an emulator (API 37) on 2026-12-05, and on the test phone
+    on 2026-12-08 but for the request and the picker. (The notice comes after a minute, in place of 5
+    minutes, since item 54.)
 33. **A recording asked for just before the device is turned still starts once its question is
     answered**, whether the operating system was asking for a permission or to turn Bluetooth on, or
     the app about notifications, where the answer reached a screen that had forgotten what was asked
@@ -1417,7 +1483,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
     starts, Android 17 holds back the sound and the pop-up of a notice, on this channel as on the one
     before. On Android 16's first release a notice posted while another shows is heard, where it was
     silent, as each notice is posted in a group of its own (decision `0131`, item 95). Seen on emulators
-    (API 33 to 37) on 2026-12-09 and 2026-12-10; not yet on the test phone.
+    (API 33 to 37) on 2026-12-09 and 2026-12-10, and on the test phone on 2026-12-10.
 97. **The launcher icon is one ECG beat being written, ending at the live mark** (decision `0124`),
     in place of the placeholder since 0.10, a j drawn as a heartbeat. On black, a green line comes in
     from beyond the icon's left edge, draws one beat, its P wave, QRS and T wave, and ends at the red
@@ -1459,3 +1525,7 @@ was seen was seen in tests, on the JVM or on an emulator (API 37).
      dropout the sensor stayed on through, the cursor can run a little further behind the newest sample
      for a while, as at a recording's start. Seen in tests on the JVM and on an emulator with the fake
      sensor; not yet on the test phone.
+
+## 0.14: the next version
+
+The current scope.
