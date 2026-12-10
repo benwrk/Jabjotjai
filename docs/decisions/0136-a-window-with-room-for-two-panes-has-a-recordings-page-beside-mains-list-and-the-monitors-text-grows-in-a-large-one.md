@@ -100,6 +100,22 @@ developer.android.com the same day.
   (developer.android.com/reference/kotlin/androidx/compose/ui/platform/WindowInfo).
 - "Starting in Android 14, the system supports font scaling up to 200%" (developer.android.com/about/versions/14/features).
 
+Read in a browser on 2026-12-11, for how the two panes share the window:
+
+- List-detail "layouts use the same pane guidance as all single and two-pane layouts"
+  (m3.material.io/foundations/layout/canonical-examples/list-detail).
+- Panes: "Fixed: Width doesn't change based on available space"; "Flexible: Width changes based on
+  available space, and can grow and shrink"; "All layouts need at least one flexible pane"; the
+  fixed-and-flexible layout "is common for expanded, large, and extra-large breakpoints"
+  (m3.material.io/foundations/layout/scaffold/panes).
+- At expanded breakpoints, "When using a fixed-and-flexible layout, the fixed pane should have a width of
+  360dp by default"; "Expanded layouts have a leading and trailing margin of 24dp. The spacer between
+  panes is 24dp" (m3.material.io/foundations/layout/breakpoints/expanded).
+- At large and extra-large ones, "the fixed pane should have a width of 412dp by default", the same 24 dp
+  margins and spacer, and "Pay attention to typographic elements such as line length to ensure
+  readability on large and extra-large layouts" (m3.material.io/foundations/layout/breakpoints/large-extra-large).
+- None of these pages says where content narrower than its flexible pane goes in it.
+
 ### What the app already has
 
 The Compose BOM it builds with, 2026.12.00, pins `material3-adaptive` 1.3.0 (`currentWindowAdaptiveInfo`,
@@ -112,20 +128,33 @@ five numbers. No dependency is added.
 - **Layout follows the window's width and height classes, never the device or which way up it is.** One
   rule, `WindowClass.twoPanes`: an expanded width or wider, and not a compact height. Every phone is
   compact upright and compact in height on its side, so nothing changes on a phone either way up.
-- **Main where there is room for two panes is Material's list-detail.** Main's list, 412 dp wide, a phone
-  held upright, the width its rows are laid out for; beside it, 24 dp apart, the page of the recording
-  whose Details were chosen, at most 640 dp wide; the two in the middle of the window. A row's tap still
-  opens the recording in the monitor; Details puts its page beside the list, in place of any there. The
-  row whose page shows is edged in the controls' steel blue on a raised grey, and a screen reader hears it
-  as selected. Material's selected colour, the secondary container, left the grey of a row's details at
-  4.0:1, under WCAG's 4.5:1. The page beside the list has no Back arrow; Back closes it, as it closes the
-  page where it covers Main, and Move to bin does too. With no page chosen the pane says where one comes
-  from, while there are recordings to choose from.
+- **Main where there is room for two panes is Material's list-detail, its two panes filling the window.**
+  Main's list is the fixed pane, 412 dp wide, a phone held upright, the width its rows are laid out for, at
+  the window's start. The page's pane is the flexible one and takes the rest of the window, 24 dp after
+  the list; the page of the recording chosen keeps to 640 dp in the middle of it, as a page that covers
+  the window keeps to 640 dp in the middle of the window. The list keeps 412 dp at an expanded width too,
+  where Material's fixed pane is 360 dp by default, so its rows are as on a phone at every width; and
+  neither pane adds Material's 24 dp margin at the window's edges, where the list's rows keep the 16 dp
+  inset they have on a phone. A page narrower than its pane leaves room either side of it in a tablet's
+  or a desktop window's pane: on a tablet on its side the list holds the first 412 dp, the page stands
+  472 dp after it, and 449 dp are left after the page.
+- **A row's tap opens the recording in the monitor and, where there are two panes, puts its page beside
+  the list**, in place of any there, so Back from the monitor comes back to the list with that recording's
+  details beside it. Details in the row's menu puts the page beside the list without opening the monitor.
+  On one pane a row's tap opens the monitor alone, as before. The row whose page shows is edged in the
+  controls' steel blue on a raised grey, and a screen reader hears it as selected. Material's selected
+  colour, the secondary container, left the grey of a row's details at 4.0:1, under WCAG's 4.5:1. The page
+  beside the list has no Back arrow; Back closes it, as it closes the page where it covers Main, and Move
+  to bin does too. With no page chosen the pane says where one comes from, while there are recordings to
+  choose from.
 - **The pages remain a stack** (decision `0055`). A recording's page opened straight over Main is shown
   beside the list rather than over it (`PageStack.shown`), so what Back does is the same at every width:
   narrowed to one pane with a page beside the list, the page covers the window; widened with a page
   covering Main, the list comes back beside it. What is opened from the page, the recording in the monitor,
-  covers the window, and Back from it comes back to both.
+  covers the window, and Back from it comes back to both. A row's tap where there are two panes opens the
+  recording's page and the monitor over it at once (`PageStack.viewedFromMain`); narrowed to one pane
+  while the monitor shows it, Back from the monitor comes back to that page over the window, as Material
+  and Android have the detail stay when two panes become one.
 - **Every other page that covers the window keeps to 640 dp in the middle** where there is room for two
   panes: the bin, the picker with the first run's request for Bluetooth, and the licences, their top bars
   with them, so a bar's actions stay over what they act on. Material's own bottom sheet keeps to the same
@@ -174,9 +203,29 @@ every width.
 **Only a readable width for Main**, a centred column. Simplest, but it leaves most of a tablet empty, and
 Details still covers the list.
 
-**A row's tap putting its page beside the list**, as Material's list-detail has selecting an item do. A
-row's tap opens the recording in the monitor (decision `0037`), since watching is what a recording is for;
-what a tap does would then depend on the window's size.
+**A row's tap putting its page beside the list instead of opening the monitor**, as Material's list-detail
+has selecting an item do. A row's tap opens the recording in the monitor at every width (decision
+`0037`), since watching is what a recording is for; where there are two panes it also puts the page
+beside the list.
+
+**A row's tap opening the monitor alone where there are two panes**, as first proposed, so that only
+Details put a page beside the list. Back from the monitor came back to the pane as it was, the line saying
+where a page comes from or another recording's page, rather than to the recording just watched, which is
+how a recording is most often opened; its details came only through the ⋮ menu.
+
+**The list and the page together in the middle of the window**, as first proposed, 24 dp apart: 448 dp
+empty either side of the pair on a tablet on its side and 422 on a 1920 dp desktop window, the window's
+edges unused, and the list moving whenever the window's width changed.
+
+**The page at the start of its pane**, 24 dp from the list. The chosen row and its page would stand side by
+side at every width, but all the room the page leaves would go to the window's end, 897 dp on a tablet on
+its side: the wide margin moved to one side rather than shared. In the middle of its pane the page stands
+where it stood when the pair was in the middle of the window, so only the list moves, to the window's
+start.
+
+**The page as wide as its pane**: 1537 dp on a tablet on its side, a fact's label and its value a window
+apart and the top bar's actions at the window's far edge, where Material asks for a readable line length
+on large layouts.
 
 **The monitor beside Main**, as its detail or a supporting pane. The monitor hides the status bar, keeps
 the screen on, takes the volume keys and beeps, each for the one page shown; Material's breakpoints page
@@ -203,16 +252,20 @@ keeps its actions nearer to what they act on.
   followed the device's text size wherever it was not a low screen: this entry then gains `Amends: 0054,
   0055`, and each of them `Amended by: 0136`.
 - Once accepted, `docs/rules/ui.md` gains a rule: lay a page out by the window's class (`WindowClass`),
-  never by the device or which way up it is, and keep a phone either way up as it is.
+  never by the device or which way up it is, and keep a phone either way up as it is. Its rule on a list
+  item's tap then says that, where there are two panes, a recording's tap also puts its page beside the
+  list.
 - `ReadmeScreenshots` is unchanged: its pictures are of a phone.
 
 ## Open
 
 - Whether the monitor's text should be 1.3 times larger in a large window, more, or less; and whether its
   icons and targets should grow with it.
-- Whether a row's tap, where there are two panes, should also put its page beside the list, so that coming
-  back from the monitor shows it there.
-- Whether Main's list should be wider than a phone's on the widest windows.
+- Whether the page should stand in the middle of its pane, as built, or at its start beside the list; and
+  whether the pane should be set apart by a container colour, Material's explicit grouping, so that it
+  reads as filling the window where the page leaves room either side of it.
+- Whether Main's list should be wider than a phone's on the widest windows, or 360 dp at an expanded
+  width, Material's default for a fixed pane there.
 - Whether Back, with a page beside the list, should close the page, as built, or leave the app.
 
 ## Evidence
@@ -228,20 +281,29 @@ In tests, on the JVM, each seen failing once with the code broken:
 - `PageStackTest`: on one pane every page covers the window; on two, a recording's page opened from Main
   goes beside the list, what is opened from it covers the window and Back comes back to both, and Details
   replaces the page beside the list. Failed with the page put beside the list on one pane, never put
-  there on two, and with Details opening a page over the one beside the list.
+  there on two, and with Details opening a page over the one beside the list. A row's tap on two panes
+  opens the monitor over that recording's page beside the list, in place of any there, and Back from the
+  monitor comes back to the page; on one pane it opens the monitor alone. Failed with the tap opening the
+  monitor alone on two panes, as first proposed, and with the page put under the monitor on one pane too.
 - `MonitorTextTest`: 1.3 times the device's text in a large window, at most 2.0, never less than the
   device's, and the device's on a foldable. Failed with the cap at 2.0 left out (2.34) and with the floor
   left out (2.0 for a device set to 2.2).
 
 On the emulator below, at the test phone's size:
 
-- `MainWithPageTest`: the list 412 dp wide, the page 640 dp, 24 dp apart and in the middle of a window
-  1973 dp wide; at 855 dp the list at the window's edge and the page what it leaves, 419 dp; the line in
-  the empty pane while there are recordings, and none without. Failed with the two at the window's start
-  (897 dp more room on the right), with the line shown with no recordings, with 16 dp between them, and
-  with the line left empty.
-- The instrumented tests of Main, the bin, a recording's page and its rows (`ui.recordings`), and
-  `PageHostTest`, `MonitorLanguageTest` and `MonitorWindowTest`, passed with the change, on one pane.
+- `MainWithPageTest`: the list 412 dp wide at the window's start and the page 640 dp in the middle of what
+  the list leaves, in a window 1973 dp wide, a tablet on its side, and 1232 dp, upright; right to left, the
+  list at the window's right edge; at 855 dp the page what the list leaves, 419 dp; the line in the empty
+  pane while there are recordings, and none without. Run against the list and the page together in the
+  middle of the window, as first proposed, the three tests of where they stand failed: the list 448.4 dp
+  in from the window's start at 1973 dp and 78.1 dp at 1232 dp, and 448.4 dp in from its right edge right
+  to left. Run against the page at the start of its pane, the same three failed on the page's place: no
+  room before it in its pane where 448.5 dp were expected, 436.2 dp from the window's start where 514
+  were, and 896.8 dp of room after it right to left. The first version of the test failed with the line
+  shown with no recordings, with 16 dp between the panes, and with the line left empty.
+- The instrumented tests of Main, the bin, a recording's page and its rows (`ui.recordings`, 34), and
+  `PageHostTest`, `TopBarTitlesTest`, `TopBarBackTest`, `MonitorLanguageTest` and `MonitorWindowTest`
+  (20), passed with both changes, on one pane.
 
 In screenshots on an API 37 emulator shaped as the test phone, 1080 by 2340 px at 420 dpi with its camera
 made by two overlays as in decision `0134`, each window above set by `wm size` and `wm density`, the
@@ -258,12 +320,26 @@ app fed by the fake sensor, before this change and after it (2026-12-11):
   class file, read 2026-12-11). The row now sits on the high container, which no colour compared before
   it matches.
 - The Fold 8 Ultra's inner screen either way up, the tablet either way up and a 1920 by 1200 dp desktop
-  window: Main's list and the page side by side in the middle, the empty pane's line before a page is
-  chosen. On the tablet and the desktop window the monitor's labels, scales, clocks and the bars' words
-  are larger, live, in replay and in playback, with its layout and rows as they were. The heart rate's
-  number, at 44 sp already the largest, grows least, as Android 14's nonlinear scaling has large text
-  grow "not ... at the same rate as smaller text" (developer.android.com/about/versions/14/features,
-  read 2026-12-10).
+  window: Main's list and the page side by side, the empty pane's line before a page is chosen. On the
+  tablet and the desktop window the monitor's labels, scales, clocks and the bars' words are larger, live,
+  in replay and in playback, with its layout and rows as they were. The heart rate's number, at 44 sp
+  already the largest, grows least, as Android 14's nonlinear scaling has large text grow "not ... at the
+  same rate as smaller text" (developer.android.com/about/versions/14/features, read 2026-12-10).
+
+In screenshots on the same emulator, the same windows set the same way, before the row's tap put a page
+beside the list and the panes filled the window, and after (2026-12-11):
+
+- After a row's tap and Back from the monitor, on the tablet either way up, the Fold 8 Ultra's inner
+  screen either way up and the desktop window: that recording's page beside the list, its row edged in
+  steel blue, where before the pane still said where a page comes from. The monitor opened by the tap the
+  same pixel for pixel on the tablet on its side and the Fold 8 Ultra upright.
+- On the tablet and the desktop window, the list at the window's start, the rows 16 dp in, and the page
+  where it stood before, in the middle of the rest: 472 dp after the list and 449 dp before the window's
+  edge on the tablet on its side. On the Fold 8 Ultra's inner screen the page fills what the list
+  leaves, as before.
+- The test phone upright: Details and the viewer the same pixel for pixel; Main differing only in the
+  running recording's card, and after Back from the monitor in where a swipe had left the list scrolled,
+  with no page beside it, as before.
 - The waveforms on a window set smaller than the emulator's screen by `wm density` are not to scale there:
   the app reads the screen's real pixels per inch, which `wm density` does not change. That is the
   emulator's, and the same before and after.
