@@ -127,7 +127,7 @@ would change as well, another difference to hear through.
 
 ## Evidence
 
-All on the test phone (Samsung SM-S931B, a Galaxy S25, One UI 9, Android 17), heard by the owner on
+All on the test phone (Samsung SM-S931B, a Galaxy S25, One UI 9, Android 17), heard on
 2026-12-09.
 
 - **The app as this entry first built it**, the constant between beeps and the slider lowering the

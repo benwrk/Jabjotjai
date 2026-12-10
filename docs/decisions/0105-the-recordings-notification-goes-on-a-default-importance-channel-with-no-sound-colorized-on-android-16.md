@@ -60,7 +60,7 @@ comparing this with `0066`'s channel and the steps between
   logged beep 0 with mute reason 2048, `MUTE_REASON_FLAG_SILENT`. On API 37 the notices are still
   grouped with the notification, under a summary the system posts, but heard.
 
-Seen on the test phone on 2026-12-09, by the owner and in its log: a Samsung SM-S931B on Android 17
+Seen on the test phone on 2026-12-09, and in its log: a Samsung SM-S931B on Android 17
 (API 37.0), One UI 9 (`ro.build.version.oneui` 90000), build `CP2A.260605.016`, running commit
 `6741192`, master `37997ed` with this decision built:
 
