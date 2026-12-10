@@ -181,9 +181,8 @@ class PlaybackBarLiveTest {
 
     /**
      * Let go at the timeline's very end, the knob goes live, though the bar's clock moved on during the drag
-     * and is behind the player's, as the monitor's is: it reads the time once a second. On an emulator a drag
-     * to the end left the monitor seconds behind live, paused, three times in four (`input swipe` on the
-     * monitor at 1080 by 2340 px, 2026-12-10).
+     * and is more than a second behind the player's, as the monitor's can be: it reads the time once a
+     * second. Seeking to the bar's own end, as it did, landed in the past then.
      */
     @Test
     fun aDragToTheEndGoesLiveThoughTheBarsClockIsBehind() {

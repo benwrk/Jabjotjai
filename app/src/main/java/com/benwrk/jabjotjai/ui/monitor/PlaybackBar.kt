@@ -165,8 +165,8 @@ fun PlaybackBar(
         // At the line's very end it means where playing ends: live for the running recording, and a
         // second past a finished one's last line, so its waveforms show the last of it. Asked for as the end
         // itself rather than as [endNs], the moment the bar was last drawn for, which the monitor's clock
-        // moves once a second: up to a second behind the player's clock, a seek there could land in the past,
-        // and on an emulator a drag to the end left the monitor paused seconds behind live (2026-12-10).
+        // moves once a second: more than a second behind the player's own clock, a seek there lands in the
+        // past rather than live (PlaybackBarLiveTest).
         val target = if (dragging == 1f) TIMELINE_END else draggedToNs
         dragging = null
         draggedToNs = null
