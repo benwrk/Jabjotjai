@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,10 +32,13 @@ import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.assertUnbroken
 import com.benwrk.jabjotjai.ui.monitor.densityAt
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 /** A recording's facts on its page, as wide as the page gives them on a phone and on a foldable's cover screen. */
 @RunWith(AndroidJUnit4::class)
@@ -124,6 +129,61 @@ class RecordingFactsTest {
             window = across
             fontScale = scale
             rule.assertUnbroken("$across at a text size of $scale", "00:11:22:33:44:55", "A0B1C2D3")
+        }
+    }
+
+    /**
+     * The facts take one layout together (decisions 0132 and 0135): every value beside its label where every
+     * word of every value fits whole there, as on the test phone's 411 dp at the default text size, and every
+     * value under its label where any one does not, as at 2.0 there, where the dates do not. Placed fact by
+     * fact, at 2.0 the dates and the sensor went under their labels while the length, the interruptions and
+     * the dropouts, over four lines, stayed beside theirs (an emulator, `wm size` and the text size).
+     */
+    @Test
+    fun whereOneValueGoesUnderItsLabelEveryValueDoes() {
+        val recording = recording()
+        val dropouts = RecordingDropouts.Counted(Dropouts(count = 1, lostNs = 3_559_000_000_000))
+        rule.setContent {
+            val context = LocalContext.current
+            val density = remember(fontScale) { densityAt(context, fontScale) }
+            CompositionLocalProvider(LocalDensity provides density) {
+                JabjotjaiTheme {
+                    // The page's margins of 16 dp each side.
+                    Box(Modifier.requiredWidth(window - 32.dp)) {
+                        Facts(recording, isRunning = false, dropouts)
+                    }
+                }
+            }
+        }
+        val labels = listOf(
+            R.string.recording_started,
+            R.string.recording_last,
+            R.string.recording_length,
+            R.string.recording_sensor,
+            R.string.recording_interruptions,
+            R.string.recording_dropouts,
+            R.string.recording_ended,
+            R.string.recording_size,
+        ).map { context.getString(it) }
+        window = 411.dp
+        for ((scale, under) in listOf(1f to false, 2f to true)) {
+            fontScale = scale
+            rule.waitForIdle()
+            // Each label and then its value, in the order they are composed.
+            val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+            val case = "at a text size of $scale"
+            assertEquals("$case: ${texts.map { it.config[SemanticsProperties.Text] }}", labels.size * 2, texts.size)
+            for ((index, label) in labels.withIndex()) {
+                val labelNode = texts[2 * index]
+                assertEquals(case, label, labelNode.config[SemanticsProperties.Text].joinToString())
+                val at = labelNode.boundsInRoot
+                val value = texts[2 * index + 1].boundsInRoot
+                if (under) {
+                    assertTrue("$case: $label's value at $value does not start below its label at $at", value.top >= at.bottom - 1)
+                } else {
+                    assertTrue("$case: $label's value at $value is not beside its label at $at", value.left >= at.right && abs(value.top - at.top) <= 1)
+                }
+            }
         }
     }
 }

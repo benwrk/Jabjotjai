@@ -132,7 +132,10 @@ fun RecordingScreen(
     }
 }
 
-/** The recording's facts on a panel, labels in one column and values in the next, what it lost in amber. */
+/**
+ * The recording's facts on a panel, labels in one column and values in the next, or every value under its
+ * label where one value does not fit beside it; what it lost in amber.
+ */
 @Composable
 internal fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean, dropouts: RecordingDropouts) {
     val context = LocalContext.current
@@ -188,27 +191,30 @@ internal fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunni
         Fact(stringResource(R.string.recording_size), RecordingText.size(context, recording.bytes)),
     )
     // The labels' column is as wide as the widest label as drawn, so the values line up and no
-    // label breaks inside a word at a large font size, as a fixed width did; and each value's widest
-    // word as drawn, which a line holds only whole.
+    // label breaks inside a word at a large font size, as a fixed width did; and the widest word of
+    // any value as drawn, which a line holds only whole.
     val measurer = rememberTextMeasurer()
     val style = LocalTextStyle.current
-    val (labelWidth, widestWords) = remember(facts.map { it.label to it.value }, style, measurer) {
+    val (labelWidth, widestWord) = remember(facts.map { it.label to it.value }, style, measurer) {
         facts.maxOf { measurer.measure(it.label, style).size.width } to
-            facts.map { fact -> fact.value.split(WORD_GAP).maxOf { word -> measurer.measure(word, style).size.width } }
+            facts.maxOf { fact -> fact.value.split(WORD_GAP).maxOf { word -> measurer.measure(word, style).size.width } }
     }
     Panel(Modifier.fillMaxWidth()) {
         BoxWithConstraints {
-            // Each fact beside its label where the column left for values holds every word of it whole, and
-            // otherwise under its label, the panel's width (decisions 0132 and 0135). A word is what a line
-            // cannot break inside but by breaking it: a date and a time are each one (RecordingText), as are
-            // a length, an id and an address. Beside the labels, in a window 229 dp wide "Never" broke into
-            // "Neve" over "r", and at a text size of 2.0 the sensor's address into "00:11:22", ":33:44:5" and "5".
+            // Every fact beside its label where the column left for values holds every word of every fact
+            // whole, and otherwise every fact under its label, the panel's width, so the panel has one layout
+            // (decisions 0132 and 0135). A word is what a line cannot break inside but by breaking it: a date
+            // and a time are each one (RecordingText), as are a length, an id and an address. Beside the
+            // labels, in a window 229 dp wide "Never" broke into "Neve" over "r", and at a text size of 2.0 the
+            // sensor's address into "00:11:22", ":33:44:5" and "5". Each fact placed on its own, at 2.0 on a
+            // phone the dates went under their labels while the dropouts stayed beside theirs over four lines.
             val gap = spacing.medium
             val room = constraints.maxWidth - labelWidth - with(LocalDensity.current) { gap.roundToPx() }
             val labelColumn = with(LocalDensity.current) { labelWidth.toDp() }
+            val beside = widestWord <= room
             Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-                for ((fact, widestWord) in facts.zip(widestWords)) {
-                    if (widestWord <= room) {
+                for (fact in facts) {
+                    if (beside) {
                         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                             Text(fact.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(labelColumn))
                             FactValue(fact)
