@@ -305,7 +305,9 @@ class ViewingBarTest {
      * break between them, the time under the day from the same left edge, never right-aligned and never
      * inside the day; and where even the day does not fit after PLAYBACK, the two go under it, from the
      * left edge of its icon.
-     * Each width from a narrow window to a tablet's, at the default text size.
+     * Each width from the smallest window Android allows, 220 dp, to a tablet's, at the default text size. The
+     * sweep began at 280 dp until PLAYBACK came 8 dp nearer Back, as a top app bar's title is to its
+     * navigation icon, which left the day room beside PLAYBACK there, so only narrower windows put it under.
      */
     @Test
     fun theDayAndTimeBreakBetweenThemAndNowhereElse() {
@@ -313,7 +315,7 @@ class ViewingBarTest {
             Box(Modifier.requiredWidth(width).testTag(BAR)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
         }
         val seen = mutableSetOf<String>()
-        for (across in (280..900 step 8).map { it.dp } + listOf(1230.dp)) {
+        for (across in (220..900 step 8).map { it.dp } + listOf(1230.dp)) {
             width = across
             rule.waitForIdle()
             val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
