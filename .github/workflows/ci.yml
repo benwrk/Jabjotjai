@@ -4,7 +4,7 @@
 # past the day its release APK is held for the emulator job (decisions 0059, 0073 and 0115). A
 # version tag (vMAJOR.MINOR.PATCH) on a commit already on master builds as master does, then, once
 # the emulator job has passed as well, attaches both APKs to a draft GitHub Release with notes
-# generated from the commit subjects (decision 0012), which the owner publishes. Decision 0011
+# generated from the commit subjects (decision 0012), published by hand. Decision 0011
 # records the choices made here. Commit messages are checked by the commit-msg hook only, not here
 # (decision 0070).
 #
@@ -1173,7 +1173,7 @@ jobs:
           name: release
           path: dist
 
-      # A draft, so that the owner reads it and publishes it by hand. Before 1.0.0 the app is not
+      # A draft, so that it is read and published by hand. Before 1.0.0 the app is not
       # yet stable (decision 0005), so those releases are marked as prereleases.
       - name: Create a draft release
         env:
