@@ -34,7 +34,178 @@ first", below.
 tried on the recordings, with Elgendi's two moving averages to try first;
 `docs/observations/the-h10-misses-beats-after-movement-and-in-noise.md` and
 `docs/observations/the-treadmill-run-of-28-november.md`, where the ECG shows each beat the sensor
-missed.
+missed; `docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`, five beats
+of a different shape that none of those four detectors found; "A beat model", below.
+
+## A beat model: each beat scored by its shape and its timing
+
+A beat model, as derived output, works in three steps:
+
+- **Several R-peak finders vote** on where each beat is.
+- **A running median beat** is kept.
+- **Each beat is scored against that median beat**:
+  - by shape, such as its correlation with the median beat and the depth of its S wave as a share of
+    the median's;
+  - by timing, such as how early it comes against the beats around it, and whether a longer interval
+    than usual follows it (a compensatory pause).
+
+A beat that differs is flagged, never removed. The model is a version-stamped overlay that references
+raw by time, never written into raw, with one implementation of each finder and score (`AGENTS.md`).
+Like any analysis, it would not cross a gap, and would leave out stretches without skin contact
+(decision `0072`). Its first test case would be the five beats of
+`docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`. They came on time
+but in a different shape, and neither the sensor nor the four most used finders counted them.
+
+Its benchmark would be the MIT-BIH Arrhythmia Database, scored to the beat classes of the ANSI/AAMI
+EC57 standard. What has been checked of it:
+
+- **The database**, from PhysioNet's page (physionet.org/content/mitdb/1.0.0/, read 2026-12-11):
+  - 48 half-hour two-channel ambulatory recordings from 47 subjects, at 360 samples a second.
+  - Licence: the Open Data Commons Attribution License v1.0.
+  - Two citations asked for: Moody & Mark, PhysioNet 2005, doi:10.13026/C2F305; and Moody & Mark,
+    IEEE Engineering in Medicine and Biology 20(3), 45–50, 2001, doi:10.1109/51.932724.
+- **EC57's classes**, N, S, V, F and Q, as de Chazal et al. 2004 group the database's labels into
+  them (doi:10.1109/tbme.2004.827359). The standard itself has not been read.
+
+The observation above gives the class counts and what five published beat classifiers made of beats
+like these.
+
+**Settled**: kept output goes beside its segment, named `<segment>.<kind>.<ext>` (decision `0087`).
+It is stamped on the segment's monotonic clock, and worked out once per segment, from its first line,
+by one writer (decision `0108`).
+
+**Open**:
+
+- **Which finders vote, and how.** The four tried on these recordings fail in different places
+  (`docs/observations/four-r-peak-detectors-on-the-h10s-ecg.md`), and the less common ones caught
+  beats of a different shape at one sampling rate but not at another. Also open: whether the vote
+  replaces the R-peak detector of "Detectors, as derived overlays" (above) or is built on it.
+- **What the median beat is taken over**: how many beats, and whether it restarts after a gap or a
+  change of posture or heart rate. "How the beat's shape changes over time" (below) bears on this.
+- **The thresholds**, and how many false flags they give in movement and noise. One rule flagged 2 in
+  1,839 ordinary beats in one run (the observation above).
+- **What one chest lead at 130 Hz can say** beyond "differs". At 7.7 ms a sample, the QRS is a few
+  samples wide.
+- **What the app calls a flagged beat**, on screen and in files, without a clinical label. Decision
+  `0014` and the README say the app is not a medical device and not for diagnosis. Whether flagging
+  beats changes how it is regulated anywhere is a legal question, not answered
+  (`docs/observations/the-battery-request-and-google-plays-policy.md`).
+- **The benchmark's terms.** Whether parts of MIT-BIH are kept in the repository for tests, with the
+  attribution its licence asks for. Its records are at 360 Hz and not from a chest strap, so they
+  would be resampled to 130 Hz. Beats like the observation's five are rare in it, so it would not
+  test those on its own. What EC57 itself asks is still to be read.
+
+**Related**: "Detectors, as derived overlays", above; "How the beat's shape changes over time" and
+"Events in a recording", below; decisions `0072`, `0087` and `0108`.
+
+## How the beat's shape changes over time
+
+The median beat's shape would be tracked through a recording and from one recording to the next,
+with what else changes it:
+
+- the wearer's position lying down;
+- skin contact;
+- heart rate;
+- where the strap sits, which changes each time it is put on.
+
+Without them, a change of shape over weeks could be read as the heart's when it is the strap's or
+the posture's.
+
+**Open**:
+
+- What is measured: correlation with a reference beat, the heights of the R and S waves, or widths,
+  which 130 Hz resolves only coarsely.
+- What the reference beat is.
+- Posture from the accelerometer, which "Sleep from the accelerometer" (below) also needs.
+- How a change is shown.
+
+An analysis of beat shape across the recordings, by heart rate, posture, skin contact and day, is
+pending in the observation above.
+
+**Related**: "A beat model", above; decision `0072`, by which time without skin contact is left out;
+`docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`.
+
+## Events in a recording: a list, strips at ECG scale, a beat against the median, and their context
+
+Ideas to take together. They apply to what the beat model (above) or other detectors flag, and to the
+wearer's own marks (below).
+
+- **An events list for each recording.** Each event shows its time and opens playback at its moment;
+  playback gains a "next event" control. An event could be a flagged beat, a long interval, a mark or
+  a dropout.
+- **Event strips at the scale of ECG paper**: 25 mm/s and 10 mm/mV on a 1 mm and 5 mm grid. Each
+  interval and the rate are written on the strip. Where a watch's FIT file is with the recording, the
+  watch's data for that second is written too. Strips could be exported, as an image or a PDF. That
+  scale is ECG paper's usual one as remembered, not checked: a standard's wording is still to be cited.
+- **A comparison view**: one beat drawn over the median beat at 50 to 100 mm/s. At 130 Hz a beat is
+  a few samples, and straight lines between them cut off peaks that fall between samples. So the view
+  would draw with band-limited interpolation, with the samples themselves marked. The interpolation
+  is for drawing only and never stored.
+- **Context for each event**: heart rate, pace, cadence, effort and minutes since the start, from the
+  chest's accelerometer and a watch's FIT file.
+
+**Open**:
+
+- Where the list lives: the recording's page or the monitor's playback.
+- Which events count, and whether a dropout or time without skin contact is one.
+- A strip's millimetres: on a screen, from the density the device reports (not checked), and on paper.
+- What is exported, and in what format ("Exporting a recording in standard formats", below).
+- How interpolation's ringing near a sharp QRS is kept from reading as data.
+- Context's pace and cadence wait on "Running dynamics from the sensor's accelerometer" and "A
+  watch's record of the same workout on the recording's timeline" (below).
+
+**Related**: "A beat model" and "Marking a symptom during a recording"; the monitor's playback in
+`docs/spec.md`; `docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`,
+whose five beats were drawn as such strips for the check.
+
+## Marking a symptom during a recording
+
+A way for the wearer to mark the moment they feel something, such as palpitations or dizziness. It
+would do what a Holter recorder's symptom diary does. Three ways have been discussed:
+
+- **A double tap on the strap**, recognised afterwards in its accelerometer.
+- **A watch's lap button**, read afterwards from its FIT file.
+- **A button on the recording's notification.**
+
+**Open**:
+
+- **Where a mark is kept.** A press of the notification's button is data as it arrives, so it could
+  be a record in the raw file, written through like the rest, which changes the raw format
+  (`docs/rules/raw-format.md`). A tap found in the accelerometer is derived output found afterwards,
+  as a detector's is (decision `0087`), since raw already holds the accelerometer. A lap from a FIT
+  file is a source brought in afterwards ("More sources than the H10", below).
+- **Whether a double tap stands out** in the accelerometer the sensor sends, from running, lifting or
+  turning over at night, and how many false marks a night would give. Not tried.
+- **Laps from a FIT file.** Whether the file tells a lap pressed by hand from one the watch made by
+  distance or time: its lap message has a trigger field, as remembered, not checked. Lining the
+  watch's clock up with the recording works to the second
+  (`docs/observations/the-gym-session-of-8-december-against-the-watch.md`).
+- **A button on the notification.** Whether one fits the notification on Android's template, which
+  decision `0065` keeps, and in the Live Update it asks to be. Not checked.
+- **How wide a window to look in.** A mark comes seconds after what was felt, so it points at a
+  window, not at a beat.
+- **A note afterwards.** Whether the wearer can add a note, as a diary has room for.
+
+**Related**: "Events in a recording", above; decision `0065`; "A watch's record of the same workout
+on the recording's timeline", below.
+
+## A distinct sound, live, on a pause or a beat of a different shape
+
+Optionally, the live monitor would play a sound of its own when a long pause or a flagged beat is
+detected, apart from the beat beep.
+
+**Open**:
+
+- **How late it would come**: by the detector's delay. Decision `0108` leaves open how the live beep
+  plays a beat found late.
+- **How often it would sound for nothing**: "A beat model" (above) has the false flags of one rule.
+- **Whether a sound for a heart event alarms more than it helps**, and how it fits an app that is not
+  a medical device (decision `0014`).
+- **Live as a reader of the raw file** (`AGENTS.md`). The sound would come from the same detector as
+  the written overlay, not from a separate live path.
+
+**Related**: decision `0009`, by which the beep follows the sensor's beats until there is an R-peak
+detector; "A beat model", above.
 
 ## What the app works out from the H10's own data first
 
