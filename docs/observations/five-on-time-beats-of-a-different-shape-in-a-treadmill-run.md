@@ -6,8 +6,9 @@ of them. The beat classifiers tried disagreed about them. What they are is not k
 lead at 130 Hz cannot settle it, and no clinical label is given to them here.
 
 Analysed on 2026-12-11 from the raw file and a watch's FIT file of the same run. The recording, the
-watch's file, the figures and the scripts are kept outside the repository. Times are run minutes,
-counted from the start of the watch's session.
+watch's file and the scripts are kept outside the repository. The three figures in `figures/` were
+drawn from the raw file, at the scales each one states. Times are run minutes, counted from the start
+of the watch's session.
 
 ## The run
 
@@ -35,6 +36,19 @@ They fall at minutes 10.4, 12.5, 13.1, 13.3 and 25.8. Each is a complex at the m
   which the normal beats do not have.
 - **Raw values of the third, at minute 13.1.** The normal beat before it peaks at 739 µV and drops
   to −918 µV in one sample (7.69 ms). The odd beat peaks at 391 µV and reaches only −247 µV.
+
+![The five beats, left, and the normal beat before each, right, every sample a dot at 130 Hz, in mV from each window's first sample against ms from the R wave. The five rise to 0.2 to 0.5 mV and fall only to about −0.3 mV, with a wave after them peaking about 130 ms after R. The beats before them rise to 0.6 to 0.85 mV and fall to about −0.8 mV within two samples.](figures/five-on-time-beats-against-the-beat-before.png)
+
+The figure above sets the five, on the left, against the normal beat before each, on the right.
+Every sample is a dot, and nothing was changed but subtracting each window's first sample. It shows
+how the five differ: a lower R wave, no deep S wave, and a later wave that peaks earlier. It also
+shows how closely the five agree with each other.
+
+![Ten seconds of ECG on ECG paper at 25 mm/s and 10 mm/mV around beat 3, at run minute 13.1, with each RR interval in ms written above, 354 to 369, and the rate in bpm below, 163 to 170. The marked beat is smaller, with no deep S wave, and sits on time between its neighbours.](figures/five-on-time-beats-rhythm-strip-around-beat-3.png)
+
+The strip above is 10 s around beat 3, at 25 mm/s and 10 mm/mV, with each RR interval and the rate
+written on it. The marked beat comes 361 ms after the one before it and 354 ms before the next,
+where the intervals around it run from 354 to 369 ms. It is on time, and differs only in its shape.
 
 ## How different their shape is
 
@@ -185,6 +199,18 @@ neighbours:
 around the five's correlation, S depth, R height and RR before and after, so every label above
 extrapolates. Take the on-time beats (RR before within ±5% of the local median) with a correlation
 under 0.8: they are 1.0% of N, 0.5% of S, 4.9% of V and 3.0% of F in MIT-BIH.
+
+![MIT-BIH's beats in four panels, N, S, V and F, plotted by correlation with the median of the 60 beats before against R height as a share of that median's, with the five H10 beats in blue over each panel. The five lie at correlation 0.52 to 0.74 and R height about 0.35 to 0.7. That is away from where the N, S and F beats gather, near correlation 1 and R height 1, and among the more widely spread V beats.](figures/five-on-time-beats-among-mit-bih.png)
+
+The figure above places the five among MIT-BIH's beats by two of those scores, class by class:
+
+- **N, S and F beats** gather near a correlation of 1 and an R height of 1, and only a few lie near
+  the five.
+- **V beats** spread more widely, and some lie around them.
+
+These are two scores only. With the timing and the S depth added, only 3 MIT-BIH beats lie near the
+five (above). Each panel holds the beats that have 60 scored beats before them, so its count is below
+the class's total above.
 
 **So: the tools disagree, and their outputs do not settle what the five are.**
 
