@@ -58,10 +58,11 @@ not fit, what is around it gives way, in each place as follows.
   fit on one beside the heart rate.
 - **A recording's size**, on Main, on its page and in the warning about space, keeps its number and its
   unit together.
-- **A recording's page** puts a fact's value under its label, across the panel, where a word, a length,
-  an identifier or an address in it does not fit in the column beside the labels. Its two dates do the
-  same, a date and a time each one word (decision `0132`): each fact goes under its label where any word
-  of it does not fit whole beside it, judged fact by fact. Where the panel itself is narrower than a word,
+- **A recording's page** puts its facts' values under their labels, across the panel, where a word, a
+  length, an identifier or an address in any of them does not fit in the column beside the labels. Its
+  two dates do the same, a date and a time each one word (decision `0132`): where any word of any fact
+  does not fit whole beside its label, every fact goes under its label, so the panel never has some facts
+  beside their labels and some under. Where the panel itself is narrower than a word,
   as than the address in a window 229 dp wide at a text size above 1.0, the value is drawn smaller just
   enough to fit (`UnbrokenText`, decision `0132`).
 - **A top app bar's title is never cut short.** Each bar but a recording page's, which is Material's

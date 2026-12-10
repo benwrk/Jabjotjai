@@ -61,9 +61,10 @@ The app wrote a date in three forms:
     in the headline style Material gives that bar: on one line where they fit, and otherwise the day
     above the time, so two lines at most and never cut. The bar is as tall as its title and stays so as
     the page scrolls.
-  - **A recording's facts each go under their label** where the column left beside the widest label is
-    narrower than the widest word of that fact's value, a day, a time, a length or the sensor's address,
-    and beside it otherwise, each fact on its own, as decision `0135` has every other word kept whole.
+  - **A recording's facts all go under their labels together** where the column left beside the widest
+    label is narrower than the widest word of any fact's value, a day, a time, a length or the sensor's
+    address, and all stay beside them otherwise, as decision `0135` has every other word kept whole: the
+    panel has one layout, never some facts beside their labels and some under.
   - **A recording's row puts the bin's two buttons, or Main's ⋮, under it** where beside them it is
     narrower than its date, its times or its length whole.
   - **The monitor's top bar gives its clock a row of its own**, the device's battery under it, where the
@@ -151,6 +152,12 @@ With them, on the same emulator (2026-12-11):
   unmerged semantics tree holds; at 229 dp it is too narrow for the day even at two fifths of its size, so
   the tests check
   what the merged tree holds, as a screen reader has the page.
+- With each fact placed on its own, at a text size of 2.0 on the test phone's shape the dates and the
+  sensor went under their labels and the length, the interruptions and the dropouts stayed beside theirs
+  (screenshot, 2026-12-11), and `RecordingFactsTest`, in a panel as wide as the test phone's 411 dp gives,
+  failed at 2.0 on the length's value, beside its label. With every fact going under together, it passes:
+  every value beside its label at 1.0 and under it at 2.0, and the screenshot shows every fact under its
+  label.
 
 ## Rejected
 
@@ -192,6 +199,11 @@ size and the text size the user chose; smaller is only for a word that has no li
 
 **A date broken rather than drawn smaller**, where one word is wider than the line, as Compose does by
 default. It is the misreading this guards against.
+
+**Each fact under its label or beside it on its own**, by whether that fact's words fit beside it. At the
+largest text size on the test phone's shape the dates and the sensor went under their labels while the
+length, the interruptions and the dropouts stayed beside theirs, the dropouts over four lines in the
+narrow column: the panel read as two layouts at once.
 
 ## Consequences
 
