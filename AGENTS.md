@@ -177,7 +177,8 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
 - **No date that only says when something was written or decided, and no "the owner's choice"**:
   git keeps when, a decision's frontmatter has its date and status, and what is accepted is the
   owner's. Date evidence only, when a source was read (a receipt) or something seen, and name the
-  owner only as a witness, for what they saw, heard or remember.
+  witness only where who saw it is itself the evidence: write a finding as what was seen, heard or
+  remembered, without naming who.
 - **Nothing personal or machine-specific**: no personal names, no credentials, no absolute paths
   from anyone's machine, no chat-transcript voice, and no real sensor's id or Bluetooth address:
   write `A1B2C3D4` and `00:11:22:33:44:55`. The copyright line in `LICENSE`, the credit
