@@ -1628,3 +1628,22 @@ The current scope.
    waited for one on the thread the screens draw on, as 0.13 item 87 has a destroyed service wait, and
    that wait could only run out: 501 ms on an emulator. It now does not wait. Seen in a test on an
    API 37 emulator with the fake sensor; not yet on the test phone.
+8. **A window with room for two panes shows a recording's page beside Main's list** (decision `0136`):
+   one at least 840 dp wide and 480 dp high, as a foldable's inner screen on its side, the Fold 8 Ultra's
+   either way up, a tablet either way up or a large desktop window, by the window's size alone, never the
+   device. Main's list is 412 dp wide, and Details on a row puts that recording's page beside it, at most
+   640 dp wide, in place of any there; the two stand in the middle of the window. The row whose page
+   shows is edged in steel blue, and a screen reader hears it as selected. The page has no Back arrow;
+   Back closes it, as Move to bin does. Until one is chosen the pane says "A recording's details show
+   here. Choose Details in the menu at the end of its row." A row's tap still opens the recording in the
+   monitor, over the whole window, and Back comes back to both. Narrowed to one pane, the page covers the
+   window, as Details always did. In such a window the bin, the picker and the licences keep to 640 dp
+   in the middle. A phone, upright or on its side, and a foldable's inner screen upright are as before.
+   Seen in tests and screenshots on an emulator; not yet on a large screen.
+9. **The monitor's text is larger in a large window** (decision `0136`): one at least 1200 dp wide and
+   900 dp high, as a tablet either way up or a large desktop window. Its labels, numbers, scales and bars'
+   words are 1.3 times the size the device's text size gives them, to Android's largest, 200%, and never
+   smaller than the device's; the waveforms stay to scale, and the monitor's layout is as before. Text is
+   the same size on every screen while the chart grows with the screen, so on a tablet the labels and
+   numbers were a phone's beside a chart several times taller. Seen in tests on the JVM; not yet on a
+   window that large.
