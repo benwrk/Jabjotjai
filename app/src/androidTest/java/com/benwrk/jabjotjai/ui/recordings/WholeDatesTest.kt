@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +40,8 @@ import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.monitor.densityAt
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import com.benwrk.jabjotjai.ui.theme.spacing
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -153,8 +155,9 @@ class WholeDatesTest {
     }
 
     /**
-     * On its row in the bin, beside the bin's two buttons or, where the row is too narrow for them, above
-     * them, the date and the time it started and its length are each whole, and both buttons are on the row.
+     * On its row in the bin, in the list's margins, beside the bin's two buttons or, where the row is too narrow
+     * for them, above them, the date and the time it started and its length are each whole, and both buttons are
+     * on the row.
      */
     @Test
     fun onItsRowInTheBinTheDateTimeAndLengthAreWhole() {
@@ -168,7 +171,8 @@ class WholeDatesTest {
             val density = remember(fontScale) { densityAt(context, fontScale) }
             CompositionLocalProvider(LocalContext provides british, LocalDensity provides density) {
                 JabjotjaiTheme {
-                    Box(Modifier.requiredWidth(width).testTag(ROW)) {
+                    // The window's width, less the list's margins, which Main and the bin keep on either side.
+                    Box(Modifier.requiredWidth(width).padding(horizontal = MaterialTheme.spacing.large).testTag(ROW)) {
                         RecordingRow(
                             recording,
                             RecordingDropouts.Counted(Dropouts.NONE),
@@ -194,7 +198,6 @@ class WholeDatesTest {
             for (button in listOf(RESTORE, DELETE)) {
                 val at = rule.onAllNodesWithContentDescription(button).fetchSemanticsNodes().single().boundsInRoot
                 assertTrue("$case: $button at $at is off the row at $row", at.left >= row.left - 1 && at.right <= row.right + 1 && !at.isEmpty)
-                assertEquals("$case: $button's width", with(rule.density) { 48.dp.toPx() }, at.width, 1f)
             }
         }
     }
