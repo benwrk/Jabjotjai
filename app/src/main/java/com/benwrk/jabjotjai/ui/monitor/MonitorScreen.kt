@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.waterfall
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -338,15 +340,22 @@ private fun Monitor(
     // at the top lays its parts out either side of the camera (see BesideCutout), the bars below the
     // chart keep in from a side the camera overlaps (see ClearOfCutout), and the chart's labels move clear
     // of it (see Band), while the traces pass behind it. A cut-out at the bottom is kept clear of whole.
+    // A waterfall screen's curved edges, which have no bounding rect, are kept clear of as a camera is
+    // (see waterfallEdges): the bars keep in from the curved sides, the chart's labels move clear of them
+    // while the traces reach into them, and a curved top, as on such a screen held on its side, is one more
+    // area across the top that the bar at the top goes below. A curved bottom is kept clear of whole, with
+    // the bottom of the cut-out, whose insets are not documented to hold the curves.
     val safe = ScaffoldDefaults.contentWindowInsets
     val underCutout = settings.value.chartUnderCutout
     val reach = if (underCutout) WindowInsets.systemBars else safe
-    val sides = reach.only(WindowInsetsSides.Horizontal)
-    val cutout = if (underCutout) rememberCutoutInWindow() else emptyList()
+    val chartSides = reach.only(WindowInsetsSides.Horizontal)
+    val sides = (if (underCutout) reach.union(WindowInsets.waterfall) else reach).only(WindowInsetsSides.Horizontal)
+    val waterfall = if (underCutout) rememberWaterfallInWindow() else null
+    val cutout = if (underCutout) rememberCutoutInWindow() + listOfNotNull(waterfall?.top) else emptyList()
     BoxWithConstraints(
         modifier.fillMaxSize().background(MonitorColors.Background)
             .windowInsetsPadding(reach.only(WindowInsetsSides.Top))
-            .windowInsetsPadding(safe.only(WindowInsetsSides.Bottom)),
+            .windowInsetsPadding(safe.union(WindowInsets.waterfall).only(WindowInsetsSides.Bottom)),
     ) {
         // In portrait the playback bar is lifted clear of the gesture handle, which covered the playback
         // time and left the cog in the screen's rounded corner. With gesture navigation the test phone
@@ -410,13 +419,19 @@ private fun Monitor(
                             modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
                         )
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {
-                        Waveforms(bands, traces, scales, Modifier.fillMaxSize())
-                        val reading = earlier.value as? EarlierTrends.Reading
-                        if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
-                        // Only while the live readings are drawn: an earlier segment of the same recording
-                        // may be on screen otherwise.
-                        if (!finished && shown.value.past == null) NothingOfTheSensor(live.value, secondsClock.value, traces)
+                    Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(chartSides)) {
+                        // The traces reach into a waterfall screen's curved sides; the rows' labels move clear of them.
+                        CompositionLocalProvider(LocalCutout provides cutout + waterfall?.sides.orEmpty()) {
+                            Waveforms(bands, traces, scales, Modifier.fillMaxSize())
+                        }
+                        // What is written across the chart keeps in from the curved sides, as the bars do.
+                        Box(Modifier.matchParentSize().windowInsetsPadding(sides)) {
+                            val reading = earlier.value as? EarlierTrends.Reading
+                            if (finished && reading != null) ViewingProgress(reading.fraction, Modifier.align(Alignment.Center))
+                            // Only while the live readings are drawn: an earlier segment of the same recording
+                            // may be on screen otherwise.
+                            if (!finished && shown.value.past == null) NothingOfTheSensor(live.value, secondsClock.value, traces)
+                        }
                     }
                     ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides).then(aboveNavigation)) {
                         PlaybackBar(

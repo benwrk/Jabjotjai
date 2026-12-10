@@ -168,4 +168,39 @@ class CutoutTest {
         val right = CutoutAtTop(left = 944, right = 1080, bottom = 136)
         assertEquals(listOf(11, 660), besideCutout(1080, side = 11, right, clear = 11, start = listOf(RowPart(126)), end = listOf(RowPart(273)), between = 32))
     }
+
+    // A waterfall screen's curved edges (decision 0134), which no bounding rect gives: on a phone 1080 by
+    // 2340 px, curved 60 px in at its left and right held upright, and so at its top and bottom on its side.
+
+    @Test
+    fun aWaterfallScreensCurvedSidesAreAStripDownEachSideUprightAndItsTopOnItsSide() {
+        val upright = waterfallEdges(1080f, 2340f, left = 60f, top = 0f, right = 60f)
+        assertEquals(listOf(Rect(0f, 0f, 60f, 2340f), Rect(1020f, 0f, 1080f, 2340f)), upright.sides)
+        assertNull(upright.top)
+        val sideways = waterfallEdges(2340f, 1080f, left = 0f, top = 60f, right = 0f)
+        assertEquals(emptyList<Rect>(), sideways.sides)
+        assertEquals(Rect(0f, 0f, 2340f, 60f), sideways.top)
+        // A screen without curved edges has none.
+        val flat = waterfallEdges(1080f, 2340f, left = 0f, top = 0f, right = 0f)
+        assertEquals(emptyList<Rect>(), flat.sides)
+        assertNull(flat.top)
+    }
+
+    /** A row's label at its left and a trend's scale at its right move clear of the curved sides, as of a camera there. */
+    @Test
+    fun theChartsLabelsMoveClearOfTheCurvedSides() {
+        val sides = waterfallEdges(1080f, 2340f, left = 60f, top = 0f, right = 60f).sides
+        assertEquals(56f, clearanceRight(Rect(8f, 1200f, 300f, 1240f), sides, gap = 4f))
+        assertEquals(54f, clearanceLeft(Rect(1030f, 1200f, 1070f, 1240f), sides, gap = 4f))
+    }
+
+    /** On its side, the curved top lies across the bar at the top, which has no room beside it and goes below it. */
+    @Test
+    fun theBarAtTheTopGoesBelowACurvedTop() {
+        val top = waterfallEdges(2340f, 1080f, left = 0f, top = 60f, right = 0f).top!!
+        val bar = Rect(0f, 0f, 2340f, 160f)
+        val across = cutoutAtTop(bar, listOf(top), reach = 126f)
+        assertEquals(CutoutAtTop(left = 0, right = 2340, bottom = 60), across)
+        assertNull(besideCutout(2340, side = 32, across!!, clear = 11, start = listOf(RowPart(300)), end = listOf(RowPart(300)), between = 84))
+    }
 }

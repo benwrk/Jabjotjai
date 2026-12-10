@@ -94,7 +94,7 @@ class MonitorTopEdgeTest {
         DisplaySettingsStore.update { settingsBefore }
         seeded.delete()
         overlayBefore?.let { before ->
-            shell("cmd overlay disable $PUNCH_HOLE")
+            shell("cmd overlay disable $overlayUsed")
             if (before.isNotEmpty()) shell("cmd overlay enable $before")
         }
     }
@@ -141,6 +141,68 @@ class MonitorTopEdgeTest {
             onTheViewer {
                 await("Back") { findDescribed(context.getString(R.string.back)) }
                 assertClearOfTheCamera("in the viewer, upright, ${use(useSpace)}", useSpace)
+            }
+        }
+    }
+
+    /**
+     * With the monitor set to use the space around the camera, nothing written and no button is in a waterfall
+     * screen's curved edges, which no bounding rect gives (decision `0134`): at live, in the past and in the
+     * viewer, held upright and on its side. They used to reach the screen's sides with the setting on, as with
+     * no camera at all. The screen is Android's emulated "Waterfall cutout" from Developer options.
+     */
+    @Test
+    fun nothingWrittenAndNoButtonIsInAWaterfallScreensCurvedEdges() {
+        useEmulatedCutout(WATERFALL) { display -> display.cutout?.waterfallInsets?.takeIf { it.left + it.top + it.right + it.bottom > 0 } }
+        DisplaySettingsStore.update { it.copy(chartUnderCutout = true) }
+        onTheRunningMonitor {
+            for (upright in listOf(true, false)) {
+                if (!upright) sideways()
+                await("the sensor on the top bar") { findDescribed(FAKE_SENSOR) }
+                assertClearOfTheCurvedEdges("live, ${side(upright)}")
+                onMain { viewModel().jump(-JUMP_NS) }
+                await("the banner") { findDescribed(context.getString(R.string.spoken_replay)) }
+                assertClearOfTheCurvedEdges("in the past, ${side(upright)}")
+                onMain { viewModel().goLive() }
+            }
+        }
+        onTheViewer {
+            await("Back") { findDescribed(context.getString(R.string.back)) }
+            assertClearOfTheCurvedEdges("in the viewer, upright")
+            sideways()
+            await("Back") { findDescribed(context.getString(R.string.back)) }
+            assertClearOfTheCurvedEdges("in the viewer, on its side")
+        }
+    }
+
+    /**
+     * That no node on screen that says something or takes a tap is in a curved edge of the screen, but the
+     * chart's rows, whose traces may reach into them, and the banner's own surface, which a tap anywhere on goes
+     * live. The edges, and that there are any, are printed in the message.
+     */
+    private fun assertClearOfTheCurvedEdges(case: String) {
+        SystemClock.sleep(SETTLE_MS)
+        val curved = onMain { activity().window.decorView.rootWindowInsets?.displayCutout?.waterfallInsets }
+        val screen = onMain { activity().window.decorView.let { Rect(0, 0, it.width, it.height) } }
+        assertTrue("$case: no curved edges, $curved", curved != null && curved.left + curved.top + curved.right + curved.bottom > 0)
+        val edges = listOf(
+            Rect(0, 0, curved!!.left, screen.bottom),
+            Rect(0, 0, screen.right, curved.top),
+            Rect(screen.right - curved.right, 0, screen.right, screen.bottom),
+            Rect(0, screen.bottom - curved.bottom, screen.right, screen.bottom),
+        ).filter { !it.isEmpty }
+        val banner = findDescribed(context.getString(R.string.spoken_replay))?.let(::bounds)
+        val rows = listOf(R.string.spoken_chart_ecg, R.string.spoken_chart_acc, R.string.spoken_chart_hr, R.string.spoken_chart_rr).map(context::getString)
+        val marked = nodes().filter { node ->
+            val says = !node.text.isNullOrEmpty() || !node.contentDescription.isNullOrEmpty()
+            val row = rows.any { node.contentDescription?.startsWith(it) == true }
+            (says || node.isClickable) && !row && bounds(node) != banner && !bounds(node).isEmpty
+        }
+        assertTrue("$case: nothing on screen to check", marked.size > 5)
+        for (node in marked) {
+            val at = bounds(node)
+            for (edge in edges) {
+                assertFalse("$case: ${node.text ?: node.contentDescription} at $at is in the curved edge at $edge, of $curved", Rect.intersects(at, edge))
             }
         }
     }
@@ -225,15 +287,22 @@ class MonitorTopEdgeTest {
     }
 
     /** Has the device emulate Android's punch-hole camera, and waits until the display has it. */
-    private fun punchHole() {
+    private fun punchHole() = useEmulatedCutout(PUNCH_HOLE) { display -> display.cutout?.boundingRects?.takeIf { it.isNotEmpty() } }
+
+    /** Has the device emulate the cut-out [overlay], one of those Developer options offer, and waits until [onDisplay] finds it on the display. */
+    private fun useEmulatedCutout(overlay: String, onDisplay: (Display) -> Any?) {
         overlayBefore = shell("cmd overlay list").lines().firstOrNull { it.startsWith("[x]") && CUTOUT_CATEGORY in it }?.substringAfter("] ")?.trim().orEmpty()
-        shell("cmd overlay enable-exclusive --category $PUNCH_HOLE")
+        overlayUsed = overlay
+        shell("cmd overlay enable-exclusive --category $overlay")
         val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        await("the punch hole on the display") { display.cutout?.boundingRects?.takeIf { it.isNotEmpty() } }
+        await("$overlay on the display") { onDisplay(display) }
     }
 
-    /** The emulated camera that was on before [punchHole], to put back; "" for none, null where none was asked for. */
+    /** The emulated cut-out that was on before [useEmulatedCutout], to put back; "" for none, null where none was asked for. */
     private var overlayBefore: String? = null
+
+    /** The emulated cut-out [useEmulatedCutout] turned on, to turn off. */
+    private var overlayUsed = PUNCH_HOLE
 
     /** The camera cut-out's areas on screen, as the monitor's window has them. */
     private fun cameraOnScreen(): List<Rect> = onMain { activity().window.decorView.rootWindowInsets?.displayCutout?.boundingRects.orEmpty() }
@@ -357,5 +426,6 @@ class MonitorTopEdgeTest {
         /** The emulated cut-outs, one at a time, and the punch hole among them. */
         const val CUTOUT_CATEGORY = "com.android.internal.display.cutout.emulation"
         const val PUNCH_HOLE = "$CUTOUT_CATEGORY.hole"
+        const val WATERFALL = "$CUTOUT_CATEGORY.waterfall"
     }
 }

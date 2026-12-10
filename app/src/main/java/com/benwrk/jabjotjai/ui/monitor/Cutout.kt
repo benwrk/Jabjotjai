@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.waterfall
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.ViewCompat
 import kotlin.math.ceil
@@ -155,6 +157,48 @@ internal fun BesideCutout(modifier: Modifier = Modifier, content: @Composable (C
         }.absolutePadding(left = with(density) { left.toDp() }, right = with(density) { right.toDp() }),
     ) {
         content(cutoutAtTop(Rect(bounds.left + left, bounds.top, bounds.right - right, bounds.bottom), atTop, reach))
+    }
+}
+
+/**
+ * The curved edges of a waterfall screen, as areas of the window: [sides], a strip down its left and one down
+ * its right, each as wide as the curve reaches in; and [top], a strip across its top, as on such a screen held
+ * on its side. The bottom's is kept clear of by the padding every screen has there.
+ */
+internal class WaterfallEdges(val sides: List<Rect>, val top: Rect?)
+
+/**
+ * The [WaterfallEdges] of a window [width] by [height] px whose curved edges reach [left], [top] and [right]
+ * px in from its sides ([WindowInsets.waterfall]); none on a side whose inset is 0. No bounding rect gives
+ * them, the platform documenting that "there is no bounding rectangle for waterfall cutout since it just
+ * represents the curved areas of the display but not the non-functional areas", and that apps "should be
+ * careful when showing UI and handling touch input in those insets because the curve may impair legibility
+ * and can frequently lead to unintended touch inputs" (`DisplayCutout`, developer.android.com/reference/android/view/DisplayCutout,
+ * read 2026-12-10). So text and targets keep clear of them as of a camera, and the traces may pass into them
+ * (decision `0134`).
+ */
+internal fun waterfallEdges(width: Float, height: Float, left: Float, top: Float, right: Float): WaterfallEdges = WaterfallEdges(
+    sides = listOfNotNull(
+        Rect(0f, 0f, left, height).takeIf { left > 0f },
+        Rect(width - right, 0f, width, height).takeIf { right > 0f },
+    ),
+    top = Rect(0f, 0f, width, top).takeIf { top > 0f },
+)
+
+/**
+ * The window's [WaterfallEdges] as the operating system reports its curved edges now
+ * ([WindowInsets.waterfall]), read again as they change, as on rotation; none on a screen without them.
+ */
+@Composable
+internal fun rememberWaterfallInWindow(): WaterfallEdges {
+    val density = LocalDensity.current
+    val insets = WindowInsets.waterfall
+    val window = LocalWindowInfo.current.containerSize
+    val left = insets.getLeft(density, LayoutDirection.Ltr)
+    val top = insets.getTop(density)
+    val right = insets.getRight(density, LayoutDirection.Ltr)
+    return remember(window, left, top, right) {
+        waterfallEdges(window.width.toFloat(), window.height.toFloat(), left.toFloat(), top.toFloat(), right.toFloat())
     }
 }
 
