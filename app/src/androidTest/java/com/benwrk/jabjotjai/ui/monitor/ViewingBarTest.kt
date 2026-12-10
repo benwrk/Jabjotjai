@@ -2,7 +2,13 @@ package com.benwrk.jabjotjai.ui.monitor
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,18 +17,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +43,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -129,6 +143,63 @@ class ViewingBarTest {
         assertEquals(null, back.config.getOrNull(SemanticsProperties.Text))
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, wentBack)
+    }
+
+    /**
+     * The viewer's Back is in the colour Material's top app bar gives its navigation icon, as Back is on every
+     * other screen. It was drawn in the grey of a row's actions, 154 against 237, through the button that
+     * draws those.
+     */
+    @Test
+    fun backIsInTheColourOfATopAppBarsNavigationIcon() {
+        var expected = Color.Unspecified
+        rule.setContent {
+            JabjotjaiTheme {
+                expected = TopAppBarDefaults.topAppBarColors().navigationIconContentColor
+                Box(Modifier.requiredWidth(411.dp)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
+            }
+        }
+        val pixels = rule.onNodeWithContentDescription("Back").captureToImage().toPixelMap()
+
+        // The arrow's own colour: of the pixels drawn in the button, the one least like the bar's blue, where
+        // the arrow is solid rather than blended with the blue at its edges.
+        fun Color.from(other: Color) = abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)
+        val arrow = (0 until pixels.width).flatMap { x -> (0 until pixels.height).map { y -> pixels[x, y] } }.maxBy { it.from(MonitorColors.Viewing) }
+        assertTrue("the arrow is $arrow, not the navigation icon's $expected", arrow.from(expected) < COLOUR_TOLERANCE)
+    }
+
+    /**
+     * From Back to the words after it, PLAYBACK and its icon, is as far as Material's top app bar puts its
+     * title after its navigation icon, and Back as far in from the bar's start as that bar's: the words
+     * stood 12 dp after Back's target, against the 4 dp of a top app bar.
+     */
+    @Test
+    fun theWordsStartAsFarAfterBackAsATopAppBarsTitleDoes() {
+        rule.setContent {
+            JabjotjaiTheme {
+                Column(Modifier.requiredWidth(411.dp)) {
+                    ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {})
+                    TopAppBar(
+                        title = { Text("PLAYBACK", Modifier.testTag(TITLE)) },
+                        navigationIcon = { IconButton(onClick = {}, Modifier.testTag(NAVIGATION)) { Icon(painterResource(R.drawable.ic_arrow_back), null) } },
+                        windowInsets = WindowInsets(0),
+                    )
+                }
+            }
+        }
+        // By the middle of each button and the start of each word: Back's node is its whole 48 dp target, where
+        // an icon button's own node is its 40 dp circle, centred in the 48 dp Material keeps clear around it.
+        val back = rule.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        val words = rule.onNodeWithContentDescription("Playback, ", substring = true).getUnclippedBoundsInRoot()
+        val navigation = rule.onNodeWithTag(NAVIGATION).getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithTag(TITLE).getUnclippedBoundsInRoot()
+        assertEquals(
+            "Back's middle, against the navigation icon's",
+            ((navigation.left + navigation.right) / 2).value,
+            ((back.left + back.right) / 2).value,
+            0.5f,
+        )
+        assertEquals("the words' start, against the title's", title.left.value, words.left.value, 0.5f)
     }
 
     /**
@@ -286,6 +357,11 @@ class ViewingBarTest {
     private companion object {
         const val BAR = "bar"
         const val TOP = "top"
+        const val TITLE = "title"
+        const val NAVIGATION = "navigation"
+
+        /** How far apart two colours may be, the differences of their red, green and blue summed, for one antialiased glyph. */
+        const val COLOUR_TOLERANCE = 0.04f
 
         /** 2026-12-28, a Monday, at 23:59 in the device's time zone. */
         val LONGEST_DAY_MS = Calendar.getInstance().apply { set(2026, 11, 28, 23, 59, 0) }.timeInMillis

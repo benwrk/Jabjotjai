@@ -49,6 +49,21 @@ class Spacing(
 )
 
 /**
+ * Where Material's top app bar puts its parts across it, for a bar of the app's own drawn as one, as the
+ * monitor's steel-blue bar is. Material keeps them private (material3-android 1.5.0 sources, `AppBar.kt`,
+ * read 2026-12-11): [edge] is `TopAppBarHorizontalPadding`, the navigation icon's padding from the bar's
+ * start and the actions' from its end; [afterNavigation] is the same 4 dp the title's box is padded by, so
+ * the title starts that far after the navigation icon's 48 dp target; and [titleStart] is where the title
+ * starts with no navigation icon, `TopAppBarTitleInset`, 16 dp less that padding, plus the padding.
+ */
+@Immutable
+class AppBarSpacing(
+    val edge: Dp,
+    val afterNavigation: Dp,
+    val titleStart: Dp,
+)
+
+/**
  * How a screen shows that a recording is live: a red mark that flashes beside LIVE, as the
  * monitor's playback bar has it; and a strip of the last seconds of ECG, with the readings under
  * it. The heart that lights at each beat is the monitor's own.
@@ -99,6 +114,12 @@ internal val AppSpacing = Spacing(
     extraLarge = 24.dp,
 )
 
+internal val AppAppBarSpacing = AppBarSpacing(
+    edge = 4.dp,
+    afterNavigation = 4.dp,
+    titleStart = 16.dp,
+)
+
 internal val AppLiveStyle = LiveStyle(
     markColour = Palette.AlarmRed,
     connectedColour = Palette.SignalGreen,
@@ -118,6 +139,7 @@ internal val LocalClinicalColors = staticCompositionLocalOf { AppClinicalColors 
 internal val LocalSignalColors = staticCompositionLocalOf { AppSignalColors }
 internal val LocalSpacing = staticCompositionLocalOf { AppSpacing }
 internal val LocalLiveStyle = staticCompositionLocalOf { AppLiveStyle }
+internal val LocalAppBarSpacing = staticCompositionLocalOf { AppAppBarSpacing }
 
 // Extension properties on Material's own theme object, so a screen reads the app's tokens the way
 // it reads Material's: `MaterialTheme.spacing.large` beside `MaterialTheme.colorScheme.primary`.
@@ -147,3 +169,9 @@ val MaterialTheme.spacing: Spacing
 val MaterialTheme.liveStyle: LiveStyle
     @Composable @ReadOnlyComposable
     get() = LocalLiveStyle.current
+
+/** Where Material's top app bar puts its parts across it. */
+@Suppress("UnusedReceiverParameter")
+val MaterialTheme.appBarSpacing: AppBarSpacing
+    @Composable @ReadOnlyComposable
+    get() = LocalAppBarSpacing.current

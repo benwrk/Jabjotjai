@@ -19,7 +19,7 @@ class StateBarPlanTest {
 
     /** The viewer's bar [width] px wide, with the camera at [cutout]. */
     private fun viewer(width: Int, cutout: CutoutAtTop?, lead: Int = LEAD, day: Int = DAY) =
-        planStateBar(width, SIDE, GAP, BACK, IntSize(BACK, BACK), end = null, listOf(lead(lead), dayAndTime(day)), cutout, CLEAR)
+        planStateBar(width, SIDE, GAP, BACK, IntSize(BACK, BACK), end = null, listOf(lead(lead), dayAndTime(day)), cutout, CLEAR, startGap = AFTER_BACK)
 
     private fun lead(width: Int) = BarItem(width, width) { LINE }
 
@@ -35,7 +35,7 @@ class StateBarPlanTest {
     fun withNoCameraEverythingIsOneLineAfterBack() {
         val plan = viewer(PHONE, cutout = null)
         assertEquals(SIDE, plan.startLeft)
-        assertEquals(SIDE + BACK + GAP, plan.lead.left)
+        assertEquals(SIDE + BACK + AFTER_BACK, plan.lead.left)
         assertEquals(plan.lead.right + GAP, plan.day.left)
         assertTrue(plan.day.oneLine)
         assertEquals(0, plan.top)
@@ -70,21 +70,28 @@ class StateBarPlanTest {
     fun aCameraInTheLeftCornerHasBackStartPastIt() {
         val plan = viewer(PHONE, LEFT_CORNER)
         assertEquals(LEFT_CORNER.right + CLEAR, plan.startLeft)
-        assertEquals(plan.startLeft + BACK + GAP, plan.lead.left)
+        assertEquals(plan.startLeft + BACK + AFTER_BACK, plan.lead.left)
         assertEquals(plan.lead.right + GAP, plan.day.left)
         // As tall as the camera, the parts beside it.
         assertEquals(0, plan.top)
         assertEquals(LEFT_CORNER.bottom, plan.height)
     }
 
-    /** With a camera in the right corner, everything goes left of it, the day and time broken where they reach it. */
+    /**
+     * With a camera in the right corner, everything goes left of it: on the test phone the day and time on one
+     * line, since PLAYBACK follows Back as closely as a top app bar's title does, and a longer day broken where
+     * it reaches the camera. With the bar's 12 dp after Back, the test phone's day was broken there too.
+     */
     @Test
     fun aCameraInTheRightCornerHasEverythingLeftOfIt() {
         val plan = viewer(PHONE, RIGHT_CORNER)
         assertEquals(SIDE, plan.startLeft)
         assertEquals(plan.lead.right + GAP, plan.day.left)
-        assertEquals(RIGHT_CORNER.left - CLEAR, plan.day.right)
+        assertTrue(plan.day.right <= RIGHT_CORNER.left - CLEAR)
+        assertTrue(plan.day.oneLine)
         assertEquals(0, plan.top)
+        val longer = viewer(PHONE, RIGHT_CORNER, day = DAY + 8)
+        assertEquals(RIGHT_CORNER.left - CLEAR, longer.day.right)
         // A tablet's width has room for it all on one line.
         val wide = viewer(TABLET, RIGHT_CORNER.copy(left = TABLET - 136, right = TABLET))
         assertTrue(wide.day.oneLine)
@@ -96,7 +103,7 @@ class StateBarPlanTest {
     fun aWideNotchHasTheBarBelowIt() {
         val plan = viewer(PHONE, WIDE_NOTCH)
         assertEquals(WIDE_NOTCH.bottom, plan.top)
-        assertEquals(SIDE + BACK + GAP, plan.lead.left)
+        assertEquals(SIDE + BACK + AFTER_BACK, plan.lead.left)
         assertTrue(plan.day.top >= WIDE_NOTCH.bottom)
     }
 
@@ -119,7 +126,7 @@ class StateBarPlanTest {
     /** Below the camera, a window too narrow for PLAYBACK and the day side by side has the day on a line of its own, after Back. */
     @Test
     fun inANarrowWindowTheDayGoesUnderPlaybackNotIntoIt() {
-        val narrow = SIDE + BACK + GAP + LEAD + GAP + DAY - 1 + SIDE
+        val narrow = SIDE + BACK + AFTER_BACK + LEAD + GAP + DAY - 1 + SIDE
         val plan = viewer(narrow, cutout = null)
         assertEquals(plan.lead.left, plan.day.left)
         assertTrue(plan.day.top >= plan.lead.top + LINE)
@@ -173,6 +180,9 @@ class StateBarPlanTest {
     private companion object {
         const val SIDE = 11
         const val GAP = 32
+
+        /** From Back to PLAYBACK's icon, 4 dp, as Material's top app bar puts its title after its navigation icon. */
+        const val AFTER_BACK = 11
         const val CLEAR = 11
         const val BACK = 126
         const val LINE = 53

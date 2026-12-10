@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,14 +41,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
-import com.benwrk.jabjotjai.ui.components.IconActionButton
+import com.benwrk.jabjotjai.ui.components.NavigationIconButton
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
+import com.benwrk.jabjotjai.ui.theme.appBarSpacing
+import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
  * The bar across the very top of the monitor while it plays back a finished recording, which has no
@@ -86,9 +89,11 @@ internal fun ViewingBar(
     StateBar(
         cutout,
         modifier,
-        // As big as every other target on the monitor's bars: Material keeps 48 dp clear around an icon
-        // button, but the button itself is 40 dp.
-        start = { IconActionButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onClick = onBack, modifier = Modifier.size(TARGET_SIZE)) },
+        // Back as Material's top app bar draws its navigation icon, in its colour, and the bar's words as far
+        // after it as that bar's title is. As big as every other target on the monitor's bars: Material keeps
+        // 48 dp clear around an icon button, but the button itself is 40 dp.
+        start = { NavigationIconButton(R.drawable.ic_arrow_back, stringResource(R.string.back), onClick = onBack, modifier = Modifier.size(TARGET_SIZE)) },
+        startGap = MaterialTheme.appBarSpacing.afterNavigation,
         middle = listOfNotNull(
             // A screen reader hears the word and the day and time in words, rather than the capitals and the
             // digits one by one, so the day and time say nothing of their own. Cleared around the words, not
@@ -129,20 +134,30 @@ internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier, cut
             .semantics { contentDescription = spoken },
         // Said by the description, so a screen reader hears "Replay" rather than the capitals, and what a tap
         // does by its label. Cleared around the words, not on each, so a test still finds them where they are
-        // drawn.
-        start = { BarTitle(R.drawable.ic_history, R.string.monitor_replay, Modifier.padding(start = STATE_BAR_GAP - STATE_BAR_SIDE).clearAndSetSemantics { }) },
+        // drawn. Where Material's top app bar starts a title that has no navigation icon before it.
+        start = {
+            val spacing = MaterialTheme.appBarSpacing
+            BarTitle(R.drawable.ic_history, R.string.monitor_replay, Modifier.padding(start = spacing.titleStart - spacing.edge).clearAndSetSemantics { })
+        },
         end = {
             // A tonal button, by its emphasis (`docs/rules/ui.md`): the banner's one action, but not the screen's
-            // main one. Its own tap goes live as the banner's does; a screen reader has the banner's.
+            // main one. Its own tap goes live as the banner's does; a screen reader has the banner's. Its padding,
+            // its icon's size and the space after the live mark and LIVE are Material's for a button of its
+            // height with something at either end.
             FilledTonalButton(
                 onClick = onLive,
                 modifier = Modifier.clearAndSetSemantics { },
                 shape = MaterialTheme.shapes.small,
-                contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasStartIcon = true, hasEndIcon = true),
             ) {
+                val between = ButtonDefaults.iconSpacingFor(ButtonDefaults.MinHeight)
                 LiveDot()
-                Text(stringResource(R.string.playback_live), modifier = Modifier.padding(start = 6.dp))
-                Icon(painterResource(R.drawable.ic_go_live), contentDescription = null, modifier = Modifier.padding(start = 4.dp).size(20.dp))
+                Text(stringResource(R.string.playback_live), modifier = Modifier.padding(start = between))
+                Icon(
+                    painterResource(R.drawable.ic_go_live),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = between).size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)),
+                )
             }
         },
     )
@@ -151,18 +166,25 @@ internal fun ReplayBanner(onLive: () -> Unit, modifier: Modifier = Modifier, cut
 /**
  * What a steel-blue bar says it shows, [word] in capitals after its [icon]: REPLAY after the history icon,
  * which on the monitor marks what shows the past, as the top bar's clock in the past does (decision
- * `0062`), and PLAYBACK after the page icon (decision `0133`).
+ * `0062`), and PLAYBACK after the page icon (decision `0133`). The icon is as big, and as far before the
+ * word, as Material puts an icon before a word of the same 14 sp in a button of the bar's height, as the
+ * REPLAY banner's own button does.
  */
 @Composable
 private fun BarTitle(@DrawableRes icon: Int, @StringRes word: Int, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), contentDescription = null, tint = MonitorColors.Text, modifier = Modifier.size(20.dp))
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = MonitorColors.Text,
+            modifier = Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)),
+        )
         Text(
             stringResource(word),
             color = MonitorColors.Text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = PAST_ICON_GAP),
+            modifier = Modifier.padding(start = ButtonDefaults.iconSpacingFor(ButtonDefaults.MinHeight)),
         )
     }
 }
@@ -243,8 +265,10 @@ private val LIVE_DOT = 6.dp
 /**
  * A steel-blue bar across the very top of the monitor, which says the past is shown (decision `0133`): the
  * viewer's, or the running recording's banner while it shows its past. [start] goes at its start and [end]
- * against its end, and the [middle]'s parts one after another between them, as [planStateBar] places them.
- * At least [TARGET_SIZE] tall, as every target on the monitor is.
+ * against its end, and the [middle]'s parts one after another between them, as [planStateBar] places them,
+ * [startGap] after the start and the design system's medium step apart otherwise. Its start and its end are
+ * as far in from its sides as Material's top app bar puts its navigation icon and its actions. At least
+ * [TARGET_SIZE] tall, as every target on the monitor is.
  *
  * Where the camera cut-out reaches into it, at [cutout], the parts go beside the camera where they fit, so
  * long as that leaves the bar no taller than it would be below the camera (decision `0134`). Otherwise they
@@ -258,7 +282,10 @@ private fun StateBar(
     start: @Composable () -> Unit,
     middle: List<@Composable () -> Unit> = emptyList(),
     end: (@Composable () -> Unit)? = null,
+    startGap: Dp = MaterialTheme.spacing.medium,
 ) {
+    val edge = MaterialTheme.appBarSpacing.edge
+    val between = MaterialTheme.spacing.medium
     // In the order they are read in, each its own node, though the end holds nothing.
     Layout(
         contents = listOf(start) + middle + listOf(end ?: {}),
@@ -267,8 +294,9 @@ private fun StateBar(
         val startPart = measurables.first().firstOrNull()
         val endPart = measurables.last().firstOrNull()
         val middleParts = measurables.subList(1, measurables.size - 1).mapNotNull { it.firstOrNull() }
-        val side = STATE_BAR_SIDE.roundToPx()
-        val gap = STATE_BAR_GAP.roundToPx()
+        val side = edge.roundToPx()
+        val gap = between.roundToPx()
+        val afterStart = startGap.roundToPx()
         fun Measurable.size(): IntSize = maxIntrinsicWidth(Constraints.Infinity).let { width -> IntSize(width, minIntrinsicHeight(width)) }
         val startSize = startPart?.size() ?: IntSize.Zero
         val endSize = endPart?.size()
@@ -278,9 +306,9 @@ private fun StateBar(
         val width = if (constraints.hasBoundedWidth) {
             constraints.maxWidth
         } else {
-            2 * side + startSize.width + (endSize?.width?.plus(gap) ?: 0) + items.sumOf { it.maxWidth + gap }
+            2 * side + startSize.width + (endSize?.width?.plus(gap) ?: 0) + if (items.isEmpty()) 0 else items.sumOf { it.maxWidth + gap } - gap + afterStart
         }
-        val plan = planStateBar(width, side, gap, TARGET_SIZE.roundToPx(), startSize, endSize, items, cutout, CUTOUT_GAP.roundToPx())
+        val plan = planStateBar(width, side, gap, TARGET_SIZE.roundToPx(), startSize, endSize, items, cutout, CUTOUT_GAP.roundToPx(), afterStart)
 
         val startPlaced = startPart?.measure(Constraints(maxWidth = startSize.width))
         val endPlaced = endPart?.measure(Constraints(maxWidth = endSize?.width ?: 0))
@@ -340,8 +368,8 @@ internal class StateBarPlan(val startLeft: Int, val endLeft: Int, val middle: Li
 /**
  * Where a [StateBar]'s parts go in a bar [width] px wide: its start, of [start]'s size, [side] px in from its
  * left, its end, of [end]'s size where it has one, as far in from its right, and the [middle]'s items one
- * after another between them, [gap] px apart from each other and from the start and the end. The bar is at
- * least [least] px tall, and as tall as its parts.
+ * after another between them, [gap] px apart from each other and from the end, and [startGap] px after the
+ * start. The bar is at least [least] px tall, and as tall as its parts.
  *
  * Below a camera cut-out reaching into the bar at [cutout], or with none, the middle's items follow the start
  * across to the end, on as many lines as they need.
@@ -365,13 +393,14 @@ internal fun planStateBar(
     middle: List<BarItem>,
     cutout: CutoutAtTop?,
     clear: Int,
+    startGap: Int = gap,
 ): StateBarPlan {
     val partsHeight = maxOf(least, start.height, end?.height ?: 0)
     fun ItemFlow.centredIn(top: Int, height: Int) = places.map { it.copy(top = top + (height - this.height) / 2 + it.top) }
 
     // Below the camera, or with none: the start, then the middle across to the end, squeezed if need be.
     val below = cutout?.bottom ?: 0
-    val acrossStart = side + start.width + if (start.width > 0) gap else 0
+    val acrossStart = side + start.width + if (start.width > 0) startGap else 0
     val acrossEnd = width - side - if (end != null) end.width + gap else 0
     val across = flowItems(middle, acrossStart, maxOf(acrossStart, acrossEnd), gap, squeezed = true)!!
     val plainHeight = maxOf(partsHeight, across.height)
@@ -381,7 +410,7 @@ internal fun planStateBar(
         val lefts = besideCutout(width, side, hole, clear, listOf(RowPart(start.width)), listOfNotNull(end?.let { RowPart(it.width) }), gap)
             ?: return@let null
         val endLeft = if (end != null) lefts[1] else width - side
-        val from = lefts[0] + start.width + gap
+        val from = lefts[0] + start.width + startGap
         val to = if (end != null) endLeft - gap else endLeft
         val flows = if (hole.right + clear <= from || hole.left - clear >= to) {
             // The camera is outside the room between the start and the end, as one in a corner is once the start has moved past it.
@@ -398,15 +427,6 @@ internal fun planStateBar(
     }
     return if (beside != null && beside.height <= plain.top + plain.height) beside else plain
 }
-
-/** Between the screen's sides and a state bar's start and end, which are icon buttons or a button with room of its own. */
-private val STATE_BAR_SIDE = 4.dp
-
-/** Between a state bar's parts. */
-private val STATE_BAR_GAP = 12.dp
-
-/** Between the icon on a state bar and the word it marks. */
-private val PAST_ICON_GAP = 8.dp
 
 /**
  * How far reading a finished recording's segments has got, before it can be shown: a bar and a

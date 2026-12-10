@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -179,6 +180,26 @@ fun IconActionButton(
             onClick = unavailable?.explain ?: onClick,
             modifier = modifier.semantics { contentDescription = description }.heardAs(unavailable),
             colors = IconButtonDefaults.iconButtonColors(contentColor = tint).greyedIf(unavailable),
+        ) { Icon(painterResource(icon), contentDescription = null) }
+    }
+}
+
+/**
+ * A top app bar's navigation icon, Back or what stands in for it, drawn as Material draws one: an icon
+ * button in the colour Material gives a top app bar's navigation icon
+ * (`TopAppBarDefaults.topAppBarColors().navigationIconContentColor`), so it reads the same on a bar of the
+ * app's own, as the monitor's steel-blue bar, as on a screen's top app bar, rather than in the grey of a
+ * row's actions. A screen reader hears it as [description], which holding it shows, as [IconActionButton]'s does.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NavigationIconButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val tint = TopAppBarDefaults.topAppBarColors().navigationIconContentColor
+    Tooltipped(description) {
+        IconButton(
+            onClick = onClick,
+            modifier = modifier.semantics { contentDescription = description },
+            colors = IconButtonDefaults.iconButtonColors(contentColor = tint),
         ) { Icon(painterResource(icon), contentDescription = null) }
     }
 }
