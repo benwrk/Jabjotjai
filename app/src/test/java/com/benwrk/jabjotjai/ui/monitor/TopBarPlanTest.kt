@@ -73,18 +73,42 @@ class TopBarPlanTest {
         assertEquals(5, rows(265))
     }
 
+    /**
+     * The last plan, which puts the clock and the battery on rows of their own, needs the least. It was the
+     * fifth, with the clock beside the battery, until a window too narrow for the two squeezed the clock and
+     * broke its date (decision `0132`).
+     */
     @Test
     fun aBarTooNarrowForAnyPlanTakesTheOneThatNeedsTheLeast() {
-        assertEquals(5, rows(100))
-        assertEquals(5, rows(0))
+        assertEquals(TOP_BAR_PLANS.size, rows(100))
+        assertEquals(TOP_BAR_PLANS.size, rows(0))
     }
 
-    /** Whichever is chosen, the layout finds a place for everything, in no more than four rows (`docs/spec.md` 0.13 item 23). */
+    /**
+     * Where no plan fits, the clock still has a row wide enough for it whenever a row can be (decision `0132`):
+     * squeezed, the clock breaks its date or its time inside, as it did beside the device's battery in a window
+     * 229 dp wide at a large text size. Here the sensor beside the controls, 120 + 32 + 104, is too long for
+     * any plan, and the clock beside the battery needs 100 + 32 + 60.
+     */
     @Test
-    fun everyPlanPlacesEveryPartOnceInFourRowsAtMost() {
+    fun whereNoPlanFitsTheClockGoesOnARowOfItsOwnRatherThanBeSqueezed() {
+        fun clockRow(width: Int) = planTopBar(width, gaps, need).single { TopBarPart.CLOCK in it.parts }
+        assertEquals(listOf(TopBarPart.CLOCK), clockRow(191).parts)
+        assertEquals(listOf(TopBarPart.CLOCK), clockRow(100).parts)
+        // With room for the two beside each other, the plan of four rows, the clock and the battery together.
+        assertEquals(listOf(TopBarPart.CLOCK, TopBarPart.BATTERY), clockRow(192).parts)
+        assertEquals(4, planTopBar(192, gaps, need).size)
+    }
+
+    /**
+     * Whichever is chosen, the layout finds a place for everything, in no more than four rows (`docs/spec.md`
+     * 0.13 item 23), and five only in the last plan, where the clock and the battery take a row each.
+     */
+    @Test
+    fun everyPlanPlacesEveryPartOnceInFourRowsAtMostButTheLast() {
         for (plan in TOP_BAR_PLANS) {
             assertEquals(TopBarPart.entries, plan.flatMap { it.parts }.sorted())
-            assertTrue(plan.size <= 4)
+            assertTrue(plan.size <= if (plan == TOP_BAR_PLANS.last()) 5 else 4)
         }
     }
 

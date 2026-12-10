@@ -298,11 +298,23 @@ internal val TOP_BAR_PLANS = listOf(
         TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
         TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
     ),
+    // The clock on a row of its own, and the device's battery under it, where the two have no room beside
+    // each other: in a window 229 dp wide at a large text size the clock's date, squeezed beside the
+    // battery, broke inside itself (decision 0132).
+    listOf(
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = emptyList()),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.BATTERY)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
+    ),
 )
 
 /**
- * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with [gaps] between parts, or the last
- * where none does. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
+ * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with [gaps] between parts; or, where none
+ * does, the one whose rows are together the least too long, the first of those: a row too long squeezes the
+ * part at its start, which breaks what it says. So the clock goes on a row of its own only where it is
+ * otherwise squeezed. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
  * which takes no gap either: the clock's is with its date over its time, which is how it is short of
  * room, and every other part's is its full width.
  *
@@ -312,11 +324,13 @@ internal val TOP_BAR_PLANS = listOf(
  * (`MonitorTopBarTest`).
  */
 internal fun planTopBar(width: Int, gaps: TopBarGaps, needs: (TopBarPart) -> Int): List<TopBarRow> {
-    fun TopBarRow.fits(): Boolean {
+    // How much wider than the bar a row is, 0 where it fits.
+    fun TopBarRow.tooLong(): Int {
         val shown = parts.filter { needs(it) > 0 }
-        return shown.sumOf(needs) + gaps.across(shown) <= width
+        return (shown.sumOf(needs) + gaps.across(shown) - width).coerceAtLeast(0)
     }
-    return TOP_BAR_PLANS.firstOrNull { rows -> rows.all { it.fits() } } ?: TOP_BAR_PLANS.last()
+    return TOP_BAR_PLANS.firstOrNull { rows -> rows.all { it.tooLong() == 0 } }
+        ?: TOP_BAR_PLANS.minBy { rows -> rows.sumOf { it.tooLong().toLong() } }
 }
 
 /** Between the screen's sides and the bar's parts. */

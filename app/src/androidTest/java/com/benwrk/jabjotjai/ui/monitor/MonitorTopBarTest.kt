@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -182,6 +184,41 @@ class MonitorTopBarTest {
                 // The sensor, the clock, the warning, two pairs of vitals, heart rate, the device's battery, Stop and the lock.
                 rule.assertEveryControlTakesAFinger(BAR, case, count = 9)
                 rule.assertTextIsWhole(BAR, case, mayWrap = { it.contains('/') })
+            }
+        }
+    }
+
+    /**
+     * The clock's date and time are each whole, from a window 229 dp wide, the narrowest the page check used,
+     * to a phone on its side, at every text size: where the two do not fit on one line the line breaks
+     * between them, and nowhere else (decision `0132`). At 229 dp and a larger text size the clock was
+     * squeezed beside the device's battery, and its time broke inside. Only the clock is checked here: the
+     * sensor's id is squeezed at 229 dp too, which is another fault.
+     */
+    @Test
+    fun theClocksDateAndTimeAreNeverBrokenInsideDownToAWindow229DpWide() {
+        show(411.dp)
+        shownWallMs = Calendar.getInstance().apply { set(2026, 10, 28, 22, 11, 48) }.timeInMillis
+        for (scale in listOf(0.8f, 1f, 1.3f, 2f)) {
+            for (across in listOf(229.dp, 300.dp) + PHONE_WIDTHS + 466.dp) {
+                width = across
+                fontScale = scale
+                rule.waitForIdle()
+                val case = "$across at a text size of $scale"
+                val layout = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+                    .mapNotNull { node ->
+                        val layouts = mutableListOf<TextLayoutResult>()
+                        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                        layouts.singleOrNull()
+                    }.single { '/' in it.layoutInput.text.text }
+                val text = layout.layoutInput.text.text
+                val lines = (0 until layout.lineCount).map { text.substring(layout.getLineStart(it), layout.getLineEnd(it)) }
+                val brokenInside = (0 until layout.lineCount - 1).filter { line ->
+                    val end = layout.getLineEnd(line, visibleEnd = false)
+                    end > 0 && !text[end - 1].isWhitespace()
+                }
+                assertTrue("$case: the clock \"$text\" is broken inside its date or its time, as $lines", brokenInside.isEmpty())
+                assertTrue("$case: the clock \"$text\" takes ${layout.lineCount} lines", layout.lineCount <= 2)
             }
         }
     }
