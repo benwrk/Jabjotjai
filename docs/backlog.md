@@ -66,16 +66,6 @@ emulator job, and fails if an APK carries the stable key (decisions `0059`, `007
 yet run on GitHub. Done when a pull request, such as one of Dependabot's, has been built so there,
 its APKs checked and none kept but that one.
 
-## See CI's emulator job run in parts, and skip a change to documentation, on GitHub
-
-The emulator job now runs the instrumented tests in four shards and `scripts/interruptions.sh` in a
-fifth part, each on an emulator of its own, and a `changes` job skips it for a push or pull request
-that changes only documentation (decision `0129`). Checked on a local emulator and with stand-ins, not
-yet run on GitHub, where a run is expected to take about 9 to 10.5 minutes rather than 18. Done when a
-master run has passed all five parts, each shard's check printing its share of the suite; a push of
-documentation alone has skipped the emulator job and passed; and a version tag's draft release has
-waited for every part. If a run takes longer than expected, the parts' step times say which.
-
 ## See R8's mapping attached to a release on GitHub
 
 The release build's R8 mapping, compressed, is attached to the draft release at the next version

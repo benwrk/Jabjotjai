@@ -232,3 +232,9 @@ pipefail` on 2026-12-10:
   with the check that the shards split the suite removed, the listing missing a test did.
 - `actionlint` 1.7.12 with ShellCheck 0.12.0 found nothing in the new steps; its six findings are in
   steps as they were.
+- On GitHub (read 2026-12-10): master run 48424045936, the first, passed all five parts, each on a
+  fresh emulator, the test parts in 5 min 6 s to 7 min 29 s and the script's in 7 min 39 s, every
+  shard's check finding its share of the suite and nothing else; tag `v0.13.0`'s run 48483192281
+  passed all five and its release job ran only after the last of them; and master run 48485939447,
+  for a change to the README and its screenshots alone, ran the build and `changes` jobs and skipped
+  the emulator and release jobs.
