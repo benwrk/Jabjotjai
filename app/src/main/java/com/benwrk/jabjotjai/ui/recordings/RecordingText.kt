@@ -24,8 +24,11 @@ import java.util.Date
 /** How recordings are put into words on Main, a recording's page and the bin. */
 internal object RecordingText {
 
-    /** [wallMs] as a time of day, in the 12- or 24-hour format the device is set to. */
-    fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
+    /**
+     * [wallMs] as a time of day, in the 12- or 24-hour format the device is set to, one word that a line
+     * does not break inside ([unbroken]): "22:11", or "10:11 pm" with a no-break space.
+     */
+    fun time(context: Context, wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs)).unbroken()
 
     /**
      * That [streams] have sent nothing since [time], a time of day already written (decision `0078`):
@@ -59,21 +62,42 @@ internal object RecordingText {
 
     /**
      * The date [wallMs] falls on, in Android's short form for the device's language and region, as the
-     * monitor's clock writes it: "28/11/2026" in British English (decision `0132`).
+     * monitor's clock writes it: "28/11/2026" in British English (decision `0132`). One word that a line
+     * does not break inside ([unbroken]), as a language whose short date has spaces writes it too.
      */
-    fun date(context: Context, wallMs: Long): String = DateFormat.getDateFormat(context).format(Date(wallMs))
+    fun date(context: Context, wallMs: Long): String = DateFormat.getDateFormat(context).format(Date(wallMs)).unbroken()
 
     /**
      * The day [wallMs] falls on: the same short date with the weekday abbreviated, put together as the
-     * language puts the two, "Sat, 28/11/2026" in British English (see [weekdayDateFormat]).
+     * language puts the two, "Sat, 28/11/2026" in British English (see [weekdayDateFormat]). One word, its
+     * space a no-break one, so a line never parts the weekday from its date ([unbroken]).
      */
-    fun weekdayDate(context: Context, wallMs: Long): String = weekdayDateFormat(context).format(Date(wallMs))
+    fun weekdayDate(context: Context, wallMs: Long): String = weekdayDateFormat(context).format(Date(wallMs)).unbroken()
 
-    /** [wallMs] as a short date and a time of day, in the device's formats: "28/11/2026 22:11". */
+    /**
+     * [wallMs] as a short date and a time of day, in the device's formats: "28/11/2026 22:11", which a line
+     * may break between the date and the time, and nowhere else.
+     */
     fun dateAndTime(context: Context, wallMs: Long): String = date(context, wallMs) + " " + time(context, wallMs)
 
-    /** [wallMs] as the day it falls on and a time of day: "Sat, 28/11/2026 22:11". */
+    /**
+     * [wallMs] as the day it falls on and a time of day: "Sat, 28/11/2026 22:11", which a line may break
+     * between the day and the time, and nowhere else.
+     */
     fun weekdayDateAndTime(context: Context, wallMs: Long): String = weekdayDate(context, wallMs) + " " + time(context, wallMs)
+
+    /**
+     * This with each space a line may break at made a no-break one, so a date or a time is one word: broken
+     * inside, "28/11/20" over "26" reads as another date (decision `0132`). The spaces that already do not
+     * break, as the narrow one before "pm", are kept as they are.
+     */
+    private fun String.unbroken(): String = map { if (Character.isSpaceChar(it) && it !in NO_BREAK_SPACES) NO_BREAK_SPACE else it }.joinToString("")
+
+    /** The no-break space, which a line is never broken at. */
+    private const val NO_BREAK_SPACE = ' '
+
+    /** The spaces a line is never broken at: the no-break space, the figure space and the narrow no-break space. */
+    private const val NO_BREAK_SPACES = "   "
 
     /**
      * The same day and time for a screen reader to say: the weekday, the day of the month and the month in

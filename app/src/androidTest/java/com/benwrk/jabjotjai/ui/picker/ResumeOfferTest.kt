@@ -1,6 +1,5 @@
 package com.benwrk.jabjotjai.ui.picker
 
-import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,7 +20,6 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Date
 
 /**
  * The offer to resume says on which day the recording stopped as well as at what time, since it
@@ -52,7 +50,8 @@ class ResumeOfferTest {
     private fun at(daysAgo: Long, hour: Int, minute: Int): Long =
         TUESDAY.minusDays(daysAgo).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    private fun time(wallMs: Long): String = DateFormat.getTimeFormat(context).format(Date(wallMs))
+    /** A time of day as the app writes it: one word, a 12-hour time's space a no-break one (decision 0132). */
+    private fun time(wallMs: Long): String = RecordingText.time(context, wallMs)
 
     @Test
     fun oneThatStoppedTodaySaysToday() {
@@ -95,7 +94,7 @@ class ResumeOfferTest {
     fun anEarlierOneGivesItsDate() {
         val stopped = at(3, 23, 50)
         show(stopped)
-        val date = DateFormat.getDateFormat(context).format(Date(stopped))
+        val date = RecordingText.date(context, stopped)
         rule.onNodeWithText("stopped on $date at ${time(stopped)}:", substring = true).assertExists()
     }
 

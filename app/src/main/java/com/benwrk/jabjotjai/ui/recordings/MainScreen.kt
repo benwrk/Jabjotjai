@@ -33,6 +33,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -63,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -90,6 +93,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.Tooltipped
+import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBackgroundRestricted
@@ -369,7 +373,8 @@ fun MainScreen(
                     val firstDay = days.keys.firstOrNull()
                     for ((day, ofDay) in days) {
                         item(key = "day-$day") {
-                            Text(
+                            // A day, "Sat, 28/11/2026", never broken (decision 0132).
+                            UnbrokenText(
                                 RecordingText.dayHeading(context, day, today),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -567,8 +572,9 @@ internal fun MainEntry(
  * (decision `0022`). A tap does [onOpen] and holding it [onLongClick]; with no [onOpen] it takes
  * neither, and what it says joins the panel around it, as the panel that chooses it while selecting.
  * [leading] goes before it and [trailing] at its end, as Main puts its menu there and the bin its
- * buttons, and both a checkbox before it while selecting. It draws no panel of its own: Main and the
- * bin each put it on theirs.
+ * buttons, and both a checkbox before it while selecting; or, where the row is too narrow beside
+ * [trailing] for its date, its times or its length whole, [trailing] goes under it, at the row's end
+ * (see [RowOrEndUnder]). It draws no panel of its own: Main and the bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
@@ -583,26 +589,44 @@ internal fun RecordingRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val spacing = MaterialTheme.spacing
     val started = if (withDate) RecordingText.dateAndTime(context, recording.startWallMs) else RecordingText.time(context, recording.startWallMs)
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        leading?.invoke()
+    val length = Durations.short(resources, recording.durationMs)
+    // What must each be whole on a line: the date and the time it started, each one word (RecordingText),
+    // the time it ended on Main, and its length, which has no space to break at either.
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    val whole = listOfNotNull(
+        if (withDate) RecordingText.date(context, recording.startWallMs) else null,
+        RecordingText.time(context, recording.startWallMs),
+        if (withDate) null else RecordingText.time(context, recording.lastWallMs),
+        length,
+    )
+    val widest = remember(whole, style, measurer) { whole.maxOf { measurer.measure(it, style).size.width } }
+    val needs = with(LocalDensity.current) { widest + 2 * spacing.medium.roundToPx() }
+    RowOrEndUnder(
+        needs,
+        modifier,
+        leading = leading,
+        trailing = trailing?.let { actions -> @Composable { Row(verticalAlignment = Alignment.CenterVertically) { actions() } } },
+    ) {
         // A clickable node keeps what it says to itself, apart from a clickable panel around it, as
         // `SelectingRowsTest` shows (Compose 1.13.0).
         Column(
-            Modifier.weight(1f)
+            Modifier
                 .then(if (onOpen != null) Modifier.combinedClickable(onLongClick = onLongClick, onClick = onOpen) else Modifier)
                 .padding(horizontal = spacing.medium, vertical = spacing.small),
         ) {
             // The length goes under the time when both do not fit on one line, as at a large font
             // size.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
-                // The bin, with each start's date, keeps to the start; Main shows the end too.
-                if (withDate) Text(started) else TimeRange(recording, started)
-                val resources = LocalResources.current
+                // The bin, with each start's date, keeps to the start, broken only between the date and
+                // the time; Main shows the end too.
+                if (withDate) UnbrokenText(started) else TimeRange(recording, started)
                 val spoken = Durations.spoken(resources, recording.durationMs)
                 Text(
-                    Durations.short(resources, recording.durationMs),
+                    length,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
@@ -622,7 +646,49 @@ internal fun RecordingRow(
                 Text(lost, style = detailsStyle, modifier = Modifier.semantics { lines.lostSpoken?.let { contentDescription = it } })
             }
         }
-        trailing?.invoke(this)
+    }
+}
+
+/**
+ * [leading], [content] and [trailing] in a row, [content] taking the width the other two leave and each
+ * centred in the row's height, where that width is at least [contentNeeds] px; otherwise [content] as wide
+ * as [leading] leaves it, and [trailing] under it at the row's end. A recording's row needs its date, its
+ * times and its length each whole on a line (decision `0132`), and beside the bin's two buttons, 96 dp, a
+ * window 229 dp wide left them too little, which broke the date inside its year.
+ */
+@Composable
+private fun RowOrEndUnder(
+    contentNeeds: Int,
+    modifier: Modifier,
+    leading: (@Composable () -> Unit)?,
+    trailing: (@Composable () -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    // Each its own node, in the order they are read, though the first or the last may hold nothing.
+    Layout(contents = listOf(leading ?: {}, content, trailing ?: {}), modifier = modifier) { (before, middle, after), constraints ->
+        val start = before.firstOrNull()?.measure(Constraints())
+        val end = after.firstOrNull()?.measure(Constraints())
+        val startWidth = start?.width ?: 0
+        val endWidth = end?.width ?: 0
+        // Unbounded only where the row's own width is asked for, which is one row of all three.
+        val width = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            startWidth + middle.single().maxIntrinsicWidth(Constraints.Infinity) + endWidth
+        }
+        val besideEnd = width - startWidth - endWidth >= contentNeeds || end == null
+        val main = middle.single().measure(Constraints.fixedWidth((width - startWidth - if (besideEnd) endWidth else 0).coerceAtLeast(0)))
+        val startHeight = start?.height ?: 0
+        val endHeight = end?.height ?: 0
+        val height = if (besideEnd) maxOf(startHeight, main.height, endHeight) else maxOf(startHeight, main.height) + endHeight
+        val upper = if (besideEnd) height else height - endHeight
+        layout(width, height) {
+            start?.placeRelative(0, (upper - startHeight) / 2)
+            main.placeRelative(startWidth, (upper - main.height) / 2)
+            if (end != null) {
+                if (besideEnd) end.placeRelative(width - endWidth, (height - endHeight) / 2) else end.placeRelative(width - endWidth, upper)
+            }
+        }
     }
 }
 
@@ -637,9 +703,9 @@ private fun TimeRange(recording: Recording, started: String) {
     val context = LocalContext.current
     val ended = RecordingText.time(context, recording.lastWallMs)
     val daysLater = RecordingText.daysLater(recording.startWallMs, recording.lastWallMs)
-    // Each time is kept on one line, its spaces made no-break ones, so a narrow row at a large font
-    // size breaks after the dash rather than between "1:10" and "AM".
-    val range = stringResource(R.string.main_row_range, started.replace(' ', NO_BREAK_SPACE), ended.replace(' ', NO_BREAK_SPACE))
+    // Each time is one word (RecordingText), so a narrow row at a large font size breaks after the dash
+    // rather than between "1:10" and "AM".
+    val range = stringResource(R.string.main_row_range, started, ended)
     val raised = stringResource(R.string.main_row_days_later, daysLater)
     // Raised by the superscript baseline shift, in the type scale's smallest label size and the
     // grey of the length beside it.
@@ -787,9 +853,6 @@ private fun UnreadableRow(unreadable: List<UnreadableFile>, modifier: Modifier =
  * one-line snackbar's 48 dp and its margins.
  */
 private val SNACKBAR_CLEARANCE = 72.dp
-
-/** A space a line is never broken at. */
-private const val NO_BREAK_SPACE = '\u00A0'
 
 /** An invisible character a line is never broken at, between the two it joins. */
 private const val WORD_JOINER = '\u2060'

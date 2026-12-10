@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -104,7 +103,8 @@ fun FastScroller(state: LazyListState, labelAt: (index: Int) -> String?, modifie
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.padding(end = MaterialTheme.spacing.small),
                         ) {
-                            Text(
+                            // A day, "Sat, 28/11/2026", never broken (decision 0132).
+                            UnbrokenText(
                                 label,
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large, vertical = MaterialTheme.spacing.medium),

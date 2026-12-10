@@ -1,16 +1,15 @@
 package com.benwrk.jabjotjai.capture
 
-import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawStreams
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.Date
 
 /**
  * How the recording's notification words what Main's card for the running recording shows. On a
@@ -140,7 +139,8 @@ class NotificationWordsTest {
     @Test
     fun aMissingStreamIsNamedBeforeTheReadings() {
         val sinceWallMs = 1_795_766_523_219L
-        val time = DateFormat.getTimeFormat(context).format(Date(sinceWallMs))
+        // As the app writes it: one word, a 12-hour time's space a no-break one (decision 0132).
+        val time = RecordingText.time(context, sinceWallMs)
         val noEcg = content.copy(missingStreams = setOf(RawStreams.ECG), missingSinceWallMs = sinceWallMs)
         assertEquals("No ECG since $time · Dropouts 2 · Battery 90% · Contact OK", noEcg.words(context).text)
         assertEquals("No ECG since $time", noEcg.missingText(context))

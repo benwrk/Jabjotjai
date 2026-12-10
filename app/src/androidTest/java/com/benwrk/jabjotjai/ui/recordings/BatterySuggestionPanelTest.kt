@@ -1,6 +1,5 @@
 package com.benwrk.jabjotjai.ui.recordings
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,7 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Date
 
 /**
  * The battery suggestion's two buttons stay whole at a large text size on a narrow phone, where in a
@@ -70,7 +68,8 @@ class BatterySuggestionPanelTest {
         val stoppedWallMs = TUESDAY.atTime(23, 50).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         var today by mutableStateOf(TUESDAY)
         rule.setContent { JabjotjaiTheme { BatterySuggestionPanel(BatterySuggestion.AfterStop(stoppedWallMs), today, onAnswer = {}) } }
-        val time = DateFormat.getTimeFormat(context).format(Date(stoppedWallMs))
+        // As the app writes it: one word, a 12-hour time's space a no-break one (decision 0132).
+        val time = RecordingText.time(context, stoppedWallMs)
         rule.onNodeWithText("stopped during a recording today at $time,", substring = true).assertExists()
         today = TUESDAY.plusDays(1)
         rule.onNodeWithText("stopped during a recording yesterday at $time,", substring = true).assertExists()

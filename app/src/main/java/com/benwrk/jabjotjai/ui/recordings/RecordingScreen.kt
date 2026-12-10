@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,9 +43,10 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.components.HeadlineTopBar
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
-import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -89,7 +91,8 @@ fun RecordingScreen(
     val nothingRecorded = recording != null && recording.id in nothingRecordedIds
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenTopBar(title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(), onBack = onBack) {
+            // Named by the day and time it started, whole: a medium top app bar, its title on a row of its own (decision 0132).
+            HeadlineTopBar(title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(), onBack = onBack) {
                 if (recording != null) {
                     IconActionButton(
                         R.drawable.ic_monitor,
@@ -187,23 +190,52 @@ private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
     // The labels' column is as wide as the widest label as drawn, so the values line up and no
     // label breaks inside a word at a large font size, as a fixed width did.
     val measurer = rememberTextMeasurer()
-    val labelStyle = LocalTextStyle.current
-    val labelWidth = with(LocalDensity.current) { facts.maxOf { measurer.measure(it.label, labelStyle).size.width }.toDp() }
+    val style = LocalTextStyle.current
+    val (labelWidth, widestWord) = remember(facts.map { it.label to it.value }, style, measurer) {
+        facts.maxOf { measurer.measure(it.label, style).size.width } to
+            facts.maxOf { fact -> fact.value.split(WORD_GAP).maxOf { word -> measurer.measure(word, style).size.width } }
+    }
     Panel(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-            for (fact in facts) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
-                    Text(fact.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(labelWidth))
-                    Text(
-                        fact.value,
-                        color = if (fact.lost) MaterialTheme.clinicalColors.warning else Color.Unspecified,
-                        modifier = fact.heard?.let { heard -> Modifier.semantics { contentDescription = heard } } ?: Modifier,
-                    )
+        BoxWithConstraints {
+            // Each value beside its label where the column left for values holds every word of them whole: a
+            // date and a time are each one word (RecordingText), which a line cannot break inside but by
+            // breaking the word. Otherwise each value under its label, the panel's width, as in a narrow
+            // window or at a large text size (decision 0132).
+            val gap = spacing.medium
+            val beside = with(LocalDensity.current) { labelWidth + gap.roundToPx() + widestWord <= constraints.maxWidth }
+            val labelColumn = with(LocalDensity.current) { labelWidth.toDp() }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+                for (fact in facts) {
+                    if (beside) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            Text(fact.label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(labelColumn))
+                            FactValue(fact)
+                        }
+                    } else {
+                        Column {
+                            // Whole, as a long label at the largest text size might not be in a narrow window.
+                            UnbrokenText(fact.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            FactValue(fact)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** A fact's value, never broken inside a word ([UnbrokenText]), what it lost in amber, and heard as [Fact.heard] where it has one. */
+@Composable
+private fun FactValue(fact: Fact) {
+    UnbrokenText(
+        fact.value,
+        color = if (fact.lost) MaterialTheme.clinicalColors.warning else Color.Unspecified,
+        modifier = fact.heard?.let { heard -> Modifier.semantics { contentDescription = heard } } ?: Modifier,
+    )
+}
+
+/** What a line may break at in a fact's value: a run of spaces, but not a no-break space, which joins a date's or a time's parts. */
+private val WORD_GAP = Regex("[ \\t\\n]+")
 
 /**
  * The recording's files, named only when asked for (decision `0022`): one per segment today. A

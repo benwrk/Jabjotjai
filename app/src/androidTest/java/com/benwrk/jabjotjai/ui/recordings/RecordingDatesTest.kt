@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,12 +78,37 @@ class RecordingDatesTest {
         val inLanguage = inLanguage(language)
         val locale = Locale.forLanguageTag(language)
         fun weekdays(text: String) = text.replace("{Sat}", weekday(locale, saturdayEvening)).replace("{Tue}", weekday(locale, tuesdayNoon))
-        val time = escaped(RecordingText.time(inLanguage, saturdayEvening))
-        assertEquals("$language: the date alone", date, escaped(RecordingText.date(inLanguage, saturdayEvening)))
-        assertEquals("$language: the date and its time", "$date $time", escaped(RecordingText.dateAndTime(inLanguage, saturdayEvening)))
-        assertEquals("$language: the day", weekdays(day), escaped(RecordingText.weekdayDate(inLanguage, saturdayEvening)))
-        assertEquals("$language: the day and its time", "${weekdays(day)} $time", escaped(RecordingText.weekdayDateAndTime(inLanguage, saturdayEvening)))
-        assertEquals("$language: Tuesday's heading", weekdays(heading), escaped(RecordingText.dayHeading(inLanguage, tuesday, today, bangkok)))
+        val time = escaped(word(language, RecordingText.time(inLanguage, saturdayEvening)))
+        assertEquals("$language: the date alone", date, escaped(word(language, RecordingText.date(inLanguage, saturdayEvening))))
+        assertEquals(
+            "$language: the date and its time",
+            "$date $time",
+            escaped(betweenTwoWords(language, RecordingText.dateAndTime(inLanguage, saturdayEvening))),
+        )
+        assertEquals("$language: the day", weekdays(day), escaped(word(language, RecordingText.weekdayDate(inLanguage, saturdayEvening))))
+        assertEquals(
+            "$language: the day and its time",
+            "${weekdays(day)} $time",
+            escaped(betweenTwoWords(language, RecordingText.weekdayDateAndTime(inLanguage, saturdayEvening))),
+        )
+        assertEquals("$language: Tuesday's heading", weekdays(heading), escaped(word(language, RecordingText.dayHeading(inLanguage, tuesday, today, bangkok))))
+    }
+
+    /**
+     * [text] as it reads, a no-break space as a space, once it is checked to be one word, with no space a line
+     * may break at: a date, a day and a time are each written so, since broken inside, "28/11/20" over "26",
+     * they read as another (decision `0132`). They were written with the format's own spaces, which a line
+     * broke at, between "Sat," and "28/11/2026".
+     */
+    private fun word(language: String, text: String): String {
+        assertFalse("$language: \"$text\" has a space a line may break at", text.any { it.isWhitespace() })
+        return text.replace(' ', ' ')
+    }
+
+    /** [text] as it reads, once it is checked to be two words, a date or a day and a time, with one space a line may break at between them. */
+    private fun betweenTwoWords(language: String, text: String): String {
+        assertEquals("$language: the spaces a line may break at in \"$text\"", 1, text.count { it.isWhitespace() })
+        return text.replace(' ', ' ')
     }
 
     /** The abbreviated weekday [wallMs] falls on, as [locale] names it. */
@@ -127,6 +153,7 @@ class RecordingDatesTest {
         val british = inLanguage("en-GB")
         assertEquals("Today", RecordingText.dayHeading(british, today, today, bangkok))
         assertEquals("Yesterday", RecordingText.dayHeading(british, today.minusDays(1), today, bangkok))
-        assertEquals("Tue, 08/12/2026", RecordingText.dayHeading(british, today.minusDays(2), today, bangkok))
+        // One word, its space a no-break one (decision 0132).
+        assertEquals("Tue,\u00A008/12/2026", RecordingText.dayHeading(british, today.minusDays(2), today, bangkok))
     }
 }
