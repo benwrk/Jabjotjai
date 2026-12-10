@@ -449,6 +449,19 @@ The options:
 
 Done when one is chosen, with a decision.
 
+## Keep the fake sensor from filling the app's heap in a test longer than about five hours
+
+The fake sensor (decision `0021`) keeps every frame it sends, in `sentEcg`, `sentAcc` and `sentHr`, so
+that a test can compare them with the file, and it runs in the app's process, so they count against
+the app's heap. On the one-core API 37 emulator a recording filled its 192 MiB after 4 h 57 min, and
+capture ended with `OutOfMemoryError` (decision `0119`, Evidence): no test longer than about five hours,
+such as a night, can run to its end. A test that compares frames needs only those sent since it began,
+so the fix is to keep them only from a mark a test sets and drop them when it ends, or to keep a count
+and the last few minutes instead; a night that compares nothing could also empty the lists itself, as
+the one run did not. Done when a recording with the fake sensor runs a whole night on that emulator
+without the fake sensor's memory ending it, and the frame-comparing tests still fail when a frame is
+missing.
+
 ## Read a running recording's earlier segments as they are needed, if a budget phone reads them too slowly
 
 A running recording's timeline and its heart-rate and RR rows reach back only to the first earlier
