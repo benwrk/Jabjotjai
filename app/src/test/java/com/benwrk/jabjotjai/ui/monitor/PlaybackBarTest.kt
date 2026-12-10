@@ -63,11 +63,33 @@ class PlaybackBarTest {
         )
     }
 
-    /** In a window too narrow for the transport and the time side by side, the time stays right after the transport. */
+    /**
+     * Exactly as wide as the transport and the time side by side, the two share the upper row, the time
+     * right after the transport, as it is wherever its place at the row's end would overlap the transport.
+     */
     @Test
-    fun tooNarrowForBothTheTimeFollowsTheTransport() {
+    fun asWideAsTheTransportAndTheTimeTheTimeFollowsTheTransport() {
         assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 290, transport = 144, time = 146, sound = 116, end = 126, inset = 6))
-        assertEquals(PlaybackPlan(rows = 2, timeLeft = 144), planPlayback(width = 212, transport = 144, time = 146, sound = 116, end = 126, inset = 6))
+    }
+
+    /**
+     * In a window too narrow for the transport and the time side by side, the time takes a row of its own,
+     * above the transport, at the end, its digits over the cog's icon as on two rows; it stayed right after
+     * the transport in what was left, where in a window 229 dp wide it broke inside, "−0:00:1" over "5", and a
+     * timecode never breaks (decision `0135`). This test used to hold it there.
+     */
+    @Test
+    fun tooNarrowForBothTheTimeTakesARowOfItsOwn() {
+        assertEquals(
+            PlaybackPlan(rows = 3, timeLeft = 289 - 146 - 6),
+            planPlayback(width = 289, transport = 144, time = 146, sound = 116, end = 126, inset = 6),
+        )
+        assertEquals(
+            PlaybackPlan(rows = 3, timeLeft = 212 - 146 - 6),
+            planPlayback(width = 212, transport = 144, time = 146, sound = 116, end = 126, inset = 6),
+        )
+        // A window narrower than the time with its inset keeps it at the row's start.
+        assertEquals(PlaybackPlan(rows = 3, timeLeft = 0), planPlayback(width = 150, transport = 144, time = 146, sound = 116, end = 126, inset = 6))
     }
 
     @Test

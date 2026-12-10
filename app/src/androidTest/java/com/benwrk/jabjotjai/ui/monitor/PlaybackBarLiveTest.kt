@@ -3,12 +3,16 @@ package com.benwrk.jabjotjai.ui.monitor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -21,11 +25,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.Playback
 import com.benwrk.jabjotjai.monitor.seek
+import com.benwrk.jabjotjai.ui.assertUnbroken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -155,6 +161,73 @@ class PlaybackBarLiveTest {
             val forwardOnOne = bounds(rule.onNodeWithContentDescription("Forward 15 seconds").fetchSemanticsNode())
             assertEquals("$shown: on one row the time at $oneRow is not beside the transport", forwardOnOne.right, oneRow.left, 1f)
             assertEquals(forwardOnOne.center.y, oneRow.center.y, 1f)
+        }
+    }
+
+    /**
+     * In a window 229 dp wide, as a phone's screen split in two the long way gives, the transport and the
+     * time have no room side by side: squeezed after the transport, the time broke inside, "−0:00:1" over
+     * "5" (an emulator, `wm size`). A timecode never breaks (decision `0135`): the time takes a row of its
+     * own, its digits still ending over the cog's icon, and the transport goes under it. Each of the time's
+     * texts keeps to one line, as it did not where it broke after the spaces that pad it to its width.
+     */
+    @Test
+    fun tooNarrowForTheTransportBesideItTheTimeIsWholeOnARowOfItsOwn() {
+        var fontScale by mutableStateOf(1f)
+        rule.setContent {
+            val context = LocalContext.current
+            val density = remember(fontScale) { densityAt(context, fontScale) }
+            CompositionLocalProvider(LocalDensity provides density) {
+                Box(Modifier.padding(top = 48.dp).requiredWidth(229.dp).testTag(BAR)) {
+                    PlaybackBar(
+                        playback = playback,
+                        startNs = 0L,
+                        nowNs = clock,
+                        endNs = clock,
+                        settings = settings,
+                        onSettings = { change -> settings = change(settings) },
+                        onTogglePause = {},
+                        onScrub = {},
+                        onSeek = {},
+                        onSpeed = {},
+                        onJump = {},
+                        onOpenSettings = {},
+                    )
+                }
+            }
+        }
+        for (scale in listOf(1f, 2f)) {
+            for (shown in listOf(Playback.Past(MINUTE_NS, 2 * MINUTE_NS, 1f, paused = true), Playback.Live)) {
+                fontScale = scale
+                playback = shown
+                rule.waitForIdle()
+                val case = "$shown at a text size of $scale"
+                rule.assertUnbroken(case, if (shown == Playback.Live) "LIVE" else "−0:01:00", "0:02:00")
+                val timeTexts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .map { node ->
+                        val layouts = mutableListOf<TextLayoutResult>()
+                        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                        layouts.single()
+                    }
+                    .filter { ':' in it.layoutInput.text.text || "LIVE" in it.layoutInput.text.text }
+                assertEquals("$case: the time and the length", 2, timeTexts.size)
+                for (text in timeTexts) {
+                    assertEquals("$case: \"${text.layoutInput.text.text}\" on ${text.lineCount} lines", 1, text.lineCount)
+                }
+                val time = timeBounds(null)
+                val cog = bounds(rule.onNodeWithContentDescription("Display settings").fetchSemanticsNode())
+                val forward = bounds(rule.onNodeWithContentDescription("Forward 15 seconds").fetchSemanticsNode())
+                assertTrue("$case: the time at $time is not above the transport at $forward", time.bottom <= forward.top + 1)
+                assertEquals(
+                    "$case: the time's right edge at ${time.right}, the cog's at ${cog.right}",
+                    cog.right - with(rule.density) {
+                        6.dp.toPx()
+                    },
+                    time.right,
+                    1f,
+                )
+            }
         }
     }
 

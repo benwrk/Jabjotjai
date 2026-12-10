@@ -315,8 +315,9 @@ fun PlaybackBar(
 /**
  * The playback bar's controls, each with its full [TARGET_SIZE] target, on one row where they all fit
  * and otherwise on two, as [planPlayback] lays them out: [transport] and [time] above, [sound] and [end]
- * below. Held upright a phone has room for five such targets and the time, not for all seven controls
- * and the time. The credit stands in whatever the row with [sound] has left.
+ * below; or on three, [time] above [transport], where the two do not fit side by side. Held upright a
+ * phone has room for five such targets and the time, not for all seven controls and the time. The credit
+ * stands in whatever the row with [sound] has left.
  *
  * @param sound the beep's speaker and its volume slider, given the slider's width; on a screen too
  *   narrow for both, the slider gives way
@@ -354,7 +355,8 @@ private fun PlaybackControls(
         )
         fun Measurable.within(room: Int) = measure(Constraints(maxWidth = room.coerceAtLeast(0)))
         val transportPlaceable = transportPart.within(width)
-        val timePlaceable = timePart.within(width - transportPlaceable.width)
+        // Beside the transport on one row or two; on three, a row of its own.
+        val timePlaceable = timePart.within(if (plan.rows == 3) width else width - transportPlaceable.width)
         val endPlaceable = endPart.within(width)
         // What stands before the sound on its row, whose slider and the credit share what that and the end leave.
         val before = if (plan.rows == 1) transportPlaceable.width + timePlaceable.width else 0
@@ -367,18 +369,19 @@ private fun PlaybackControls(
 
         // One after another from the row's start.
         fun inTurn(vararg parts: Placeable): List<Pair<Placeable, Int>> = parts.toList().zip(parts.toList().runningFold(0) { left, part -> left + part.width })
-        val above = if (plan.rows == 1) emptyList() else listOf(transportPlaceable to 0, timePlaceable to plan.timeLeft)
-        val below = if (plan.rows == 1) {
+        val rows = when (plan.rows) {
             // The credit before the sound, so that it stands between the time and the volume.
-            inTurn(transportPlaceable, timePlaceable, creditPlaceable, soundPlaceable, endPlaceable)
-        } else {
-            inTurn(soundPlaceable, creditPlaceable, endPlaceable)
+            1 -> listOf(inTurn(transportPlaceable, timePlaceable, creditPlaceable, soundPlaceable, endPlaceable))
+            2 -> listOf(listOf(transportPlaceable to 0, timePlaceable to plan.timeLeft), inTurn(soundPlaceable, creditPlaceable, endPlaceable))
+            else -> listOf(listOf(timePlaceable to plan.timeLeft), listOf(transportPlaceable to 0), inTurn(soundPlaceable, creditPlaceable, endPlaceable))
         }
-        val aboveHeight = above.maxOfOrNull { it.first.height } ?: 0
-        val belowHeight = below.maxOf { it.first.height }
-        layout(width, constraints.constrainHeight(aboveHeight + belowHeight)) {
-            placeRow(above, top = 0, height = aboveHeight)
-            placeRow(below, top = aboveHeight, height = belowHeight)
+        val heights = rows.map { row -> row.maxOf { it.first.height } }
+        layout(width, constraints.constrainHeight(heights.sum())) {
+            var top = 0
+            for ((row, height) in rows.zip(heights)) {
+                placeRow(row, top, height)
+                top += height
+            }
         }
     }
 }
@@ -387,8 +390,8 @@ private fun PlaybackControls(
 internal fun Measurable.naturalWidth(): Int = maxIntrinsicWidth(Constraints.Infinity)
 
 /**
- * How the playback bar's controls are laid out: on [rows], one or two, and where the time's left edge is
- * across its row, [timeLeft] px.
+ * How the playback bar's controls are laid out: on [rows], one, two or three, and where the time's left
+ * edge is across its row, [timeLeft] px.
  */
 internal data class PlaybackPlan(val rows: Int, val timeLeft: Int)
 
@@ -398,13 +401,15 @@ internal data class PlaybackPlan(val rows: Int, val timeLeft: Int)
  * and the time at the end of the upper, [inset] in from it, so that its digits end where the cog's icon
  * does below (decision `0133`). There it stands under the timeline's end, so at live its LIVE is under
  * the knob, and balances the transport at the row's start. Where the row is too narrow for the transport
- * and the time, the time stays right after the transport, in what is left. The window's width could not
- * choose the rows, since what they need changes with the text size, nor could the device or which way it
- * is held.
+ * and the time, the time takes a row of its own, at the same place, and the transport goes under it: a
+ * timecode never breaks (decision `0135`), and squeezed after the transport in a window 229 dp wide the
+ * time broke, "−0:00:1" over "5". The window's width could not choose the rows, since what they need
+ * changes with the text size, nor could the device or which way it is held.
  */
 internal fun planPlayback(width: Int, transport: Int, time: Int, sound: Int, end: Int, inset: Int): PlaybackPlan = when {
     transport + time + sound + end <= width -> PlaybackPlan(rows = 1, timeLeft = transport)
-    else -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time - inset))
+    transport + time <= width -> PlaybackPlan(rows = 2, timeLeft = maxOf(transport, width - time - inset))
+    else -> PlaybackPlan(rows = 3, timeLeft = (width - time - inset).coerceAtLeast(0))
 }
 
 /**
