@@ -187,7 +187,7 @@ private val SCALE_MARGIN = 4.dp
  * row giving up a digit's width of its trace for it.
  */
 @Composable
-private fun rememberScaleWidth(signal: TraceSignal): Float {
+internal fun rememberScaleWidth(signal: TraceSignal): Float {
     val textMeasurer = rememberTextMeasurer()
     val margins = with(LocalDensity.current) { (SCALE_MARGIN * 2).toPx() }
     val digits = if (signal == TraceSignal.RR) 4 else 3

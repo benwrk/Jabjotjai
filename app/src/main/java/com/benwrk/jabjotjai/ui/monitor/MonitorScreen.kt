@@ -69,8 +69,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -696,14 +698,15 @@ private fun Waveforms(bands: Bands, traces: List<IndexedValue<ChartTrace>>, scal
 @Composable
 private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<BandScale>, heldX: State<Float?>, modifier: Modifier) {
     val index = scale.value.index
-    val label = stringResource(
-        R.string.monitor_ecg_label,
-        plainNumber(ecgMultiple(index)),
-        plainNumber(ScaleLadder.ECG.mmPerUnit(index)),
-        plainNumber(trace.speed.mmPerSecond),
-    ) + if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
+    val auto = if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
+    val gain = plainNumber(ScaleLadder.ECG.mmPerUnit(index))
+    val speed = plainNumber(trace.speed.mmPerSecond)
+    val label = stringResource(R.string.monitor_ecg_label, plainNumber(ecgMultiple(index)), gain, speed) + auto
+    // Where even that does not fit at its smallest: without the multiple, which mm/mV gives too, then without auto.
+    val short = stringResource(R.string.monitor_ecg_label_short, gain, speed)
+    val shorter = listOf(short + auto, short).distinct().map(::AnnotatedString)
     Band(
-        label = { if (row == 0) RowLabel(AnnotatedString(label), bands.color(MonitorColors.Ecg)) },
+        label = { if (row == 0) RowLabel(AnnotatedString(label), bands.color(MonitorColors.Ecg), shorter = shorter) },
         modifier,
         overlay = {
             WaveReadout(
@@ -753,18 +756,19 @@ private fun EcgBand(bands: Bands, trace: ChartTrace, row: Int, scale: State<Band
 private fun AccBand(bands: Bands, axes: List<AccAxis>, scale: State<BandScale>, trace: ChartTrace, row: Int, heldX: State<Float?>, modifier: Modifier) {
     val title = stringResource(R.string.monitor_acc_label)
     val scaleText = stringResource(R.string.monitor_acc_scale, plainNumber(ScaleLadder.ACC.mmPerUnit(scale.value.index))) +
-        " " + stringResource(R.string.monitor_speed, plainNumber(trace.speed.mmPerSecond)) +
-        if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
-    val label = buildAnnotatedString {
+        " " + stringResource(R.string.monitor_speed, plainNumber(trace.speed.mmPerSecond))
+    val auto = if (trace.scale == TraceScale.Auto) " " + stringResource(R.string.monitor_auto) else ""
+    fun label(after: String) = buildAnnotatedString {
         withStyle(SpanStyle(color = MonitorColors.Text)) { append(title) }
         for (axis in axes) {
             append(" ")
             withStyle(SpanStyle(color = bands.color(axis.color))) { append(axis.name) }
         }
-        withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $scaleText") }
+        withStyle(SpanStyle(color = MonitorColors.Text)) { append(" $after") }
     }
     Band(
-        label = { if (row == 0) RowLabel(label) },
+        // Where it does not fit at its smallest, without auto.
+        label = { if (row == 0) RowLabel(label(scaleText + auto), shorter = listOfNotNull(label(scaleText).takeIf { auto.isNotEmpty() })) },
         modifier,
         overlay = {
             WaveReadout(
@@ -867,13 +871,15 @@ private fun bandOffset(ladder: ScaleLadder, scale: State<BandScale>, pxPerMm: Fl
  * it would be under it, and what is drawn inside reads the cut-out in the band's own coordinates
  * from [LocalCutout], to move clear of it the same way. [content] is given how far down the label
  * reaches, in px, which follows the text size. [overlay], the reading under a held finger, is drawn
- * over everything, the label included, so the label never covers the value read.
+ * over everything, the label included, so the label never covers the value read. The label ends
+ * [labelEnd] from the band's right edge, clear of what is written there, as a heart-rate row's scale.
  */
 @Composable
 private fun Band(
     label: @Composable () -> Unit,
     modifier: Modifier,
     overlay: @Composable () -> Unit = {},
+    labelEnd: Dp = LABEL_START,
     content: @Composable (labelBottom: Float) -> Unit,
 ) {
     val cutoutInWindow = LocalCutout.current
@@ -892,7 +898,7 @@ private fun Band(
         CompositionLocalProvider(LocalCutout provides cutout) {
             content(with(density) { LABEL_TOP.toPx() } + labelSize.height)
         }
-        Box(Modifier.padding(start = LABEL_START + labelShift, top = LABEL_TOP, end = LABEL_START).onSizeChanged { labelSize = it }) { label() }
+        Box(Modifier.padding(start = LABEL_START + labelShift, top = LABEL_TOP, end = labelEnd).onSizeChanged { labelSize = it }) { label() }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(MonitorColors.Divider))
         overlay()
     }
@@ -920,18 +926,25 @@ internal val TEXT_OUTLINE = 2.dp
  * the monitor's black [TEXT_OUTLINE] wide, so a busy trace under it stops just short of each
  * letter rather than running through it. The outline is not read out, so a screen reader reads the
  * label once, as [spoken] where given. It keeps to one line, with smaller letters where the row is too
- * narrow for it at the device's text size: on a second line it would lie on the trace.
+ * narrow for it at the device's text size: on a second line it would lie on the trace. Where even at its
+ * smallest it does not fit, the first of [shorter] that does stands in for it, heard as the whole label,
+ * so that the label is never cut inside a number and its unit (decision `0137`); only the last, where
+ * none fits, is still cut.
  */
 @Composable
-private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified, spoken: String? = null) {
+private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified, spoken: String? = null, shorter: List<AnnotatedString> = emptyList()) {
     val style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonitorMono)
     val outline = Stroke(width = with(LocalDensity.current) { TEXT_OUTLINE.toPx() }, join = StrokeJoin.Round)
     // Both are given the same room, so they come out the same size.
     val size = TextAutoSize.StepBased(minFontSize = SMALLEST_LABEL, maxFontSize = style.fontSize, stepSize = 0.25.sp)
-    Box {
+    BoxWithConstraints {
+        val measurer = rememberTextMeasurer()
+        val smallest = style.copy(fontSize = SMALLEST_LABEL)
+        val shown = labelThatFits(listOf(text) + shorter, constraints.maxWidth) { measurer.measure(it, smallest, maxLines = 1, softWrap = false).size.width }
+        val heard = spoken ?: text.text.takeIf { shown != text }
         // The letters alone, without the spans' colours, so the whole outline is black.
         Text(
-            text.text,
+            shown.text,
             color = MonitorColors.Background,
             style = style.copy(drawStyle = outline),
             autoSize = size,
@@ -940,16 +953,22 @@ private fun RowLabel(text: AnnotatedString, color: Color = Color.Unspecified, sp
             modifier = Modifier.clearAndSetSemantics { },
         )
         Text(
-            text,
+            shown,
             color = color,
             style = style,
             autoSize = size,
             softWrap = false,
             maxLines = 1,
-            modifier = if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier,
+            modifier = if (heard != null) Modifier.semantics { contentDescription = heard } else Modifier,
         )
     }
 }
+
+/**
+ * The first of [labels], the whole one first and then each shorter one, as wide as [width] gives at the
+ * smallest a label is drawn, that fits in [room]; the last where none does.
+ */
+internal fun <T> labelThatFits(labels: List<T>, room: Int, width: (T) -> Int): T = labels.firstOrNull { width(it) <= room } ?: labels.last()
 
 /** The smallest a row's label is drawn, a little over half its usual size. */
 private val SMALLEST_LABEL = 6.sp
@@ -1158,9 +1177,13 @@ private fun TrendBand(
     heldX: State<Float?>,
     modifier: Modifier,
 ) {
+    // The label ends where the scale's ends start, at the row's right, which it used to run over where the row
+    // was narrow: "15m" over "90", in a window 229 dp wide at a text size of 2.0 (decision 0137).
+    val scaleWidth = with(LocalDensity.current) { rememberScaleWidth(trace.signal).toDp() }
     Band(
         label = { if (row == 0) TrendRowLabel(trace, color) },
         modifier,
+        labelEnd = scaleWidth,
         overlay = {
             TrendReadout(
                 trends,

@@ -96,6 +96,8 @@
     <!-- The connection while the moment shown lies between two segments of a recording, when the app was stopped (decision 0086). -->
     <string name="monitor_interrupted">Interrupted</string>
     <string name="monitor_ecg_label">ECG · ×%1$s · %2$s mm/mV · %3$s mm/s</string>
+    <!-- The ECG row's label where the whole one does not fit on its row even at its smallest, as in a window 229 dp wide at a text size of 2.0 (decision 0137): without the gain as a multiple, which its mm/mV gives too. -->
+    <string name="monitor_ecg_label_short">ECG · %1$s mm/mV · %2$s mm/s</string>
     <string name="monitor_acc_label">ACC</string>
     <string name="monitor_acc_scale">· %1$s mm/g</string>
     <string name="monitor_speed">· %1$s mm/s</string>
