@@ -89,9 +89,10 @@ class ContrastTest {
         }
         // The banner that says the monitor shows the past.
         add(Pair("monitor text on the replay banner", MonitorColors.Text, MonitorColors.Viewing, TEXT))
-        // The steel-blue bar's controls (decision `0133`): Back's arrow, in an icon button's grey, and the
-        // live mark on Go to live's tonal button, whose words are the tonal button's own.
-        add(Pair("an icon button's arrow on the steel-blue bar", scheme.onSurfaceVariant, MonitorColors.Viewing, GRAPHIC))
+        // The steel-blue bar's controls (decision `0133`): Back's arrow, in the colour a top app bar gives its
+        // navigation icon, the scheme's onSurface (it was an icon button's grey, onSurfaceVariant), and the live
+        // mark on Go to live's tonal button, whose words are the tonal button's own.
+        add(Pair("a navigation icon's arrow on the steel-blue bar", scheme.onSurface, MonitorColors.Viewing, GRAPHIC))
         add(Pair("the live mark on a tonal button", MonitorColors.Alarm, scheme.secondaryContainer, GRAPHIC))
         addAll(on("monitor faint", MonitorColors.Faint, onBlack, TEXT))
         // A control's boundary: an outlined button, a segmented button, a text field, a switch's track.
