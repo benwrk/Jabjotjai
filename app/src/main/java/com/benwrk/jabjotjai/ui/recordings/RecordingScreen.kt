@@ -134,7 +134,7 @@ fun RecordingScreen(
 
 /** The recording's facts on a panel, labels in one column and values in the next, what it lost in amber. */
 @Composable
-private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean, dropouts: RecordingDropouts) {
+internal fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean, dropouts: RecordingDropouts) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val spacing = MaterialTheme.spacing

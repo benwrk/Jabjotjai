@@ -74,10 +74,40 @@ class TopBarPlanTest {
     }
 
     /**
-     * The last plan, which puts the clock and the battery on rows of their own, needs the least. It was the
-     * fifth, with the clock beside the battery, until a window too narrow for the two squeezed the clock and
-     * broke its date (decision `0132`).
+     * The sensor beside Stop and the lock needs 120 + 104 and a gap of 32. Narrower, its id was squeezed
+     * until it broke over two lines (`docs/rules/ui.md`); it goes on a row of its own, under them.
      */
+    @Test
+    fun theSensorGoesOnARowOfItsOwnOnceItHasNoRoomBesideStopAndTheLock() {
+        assertEquals(5, rows(256))
+        assertEquals(6, rows(255))
+        val plan = TOP_BAR_PLANS[rows(255) - 1]
+        assertEquals(listOf(TopBarPart.SENSOR), plan.single { TopBarPart.SENSOR in it.parts }.parts)
+        assertEquals(listOf(TopBarPart.CONTROLS), plan.first().parts)
+    }
+
+    /**
+     * A clock 200 wide, as a large text size makes it, beside the battery needs 200 + 32 + 60, and the sensor
+     * beside Stop and the lock 120 + 32 + 104. The clock takes a row of its own, the battery under it, where
+     * only it has no room, squeezed beside the battery as it was in a window 229 dp wide at a large text size
+     * until its date broke (decision `0132`), and the sensor one as well where neither has room.
+     */
+    @Test
+    fun theClockGoesOnARowOfItsOwnOnceItHasNoRoomBesideTheBattery() {
+        val wideClock: (TopBarPart) -> Int = { part -> if (part == TopBarPart.CLOCK) 200 else need(part) }
+
+        // The parts shown on the row: no warning shows here.
+        fun rowOf(part: TopBarPart, width: Int) = planTopBar(width, gaps, wideClock).single { part in it.parts }.parts.filter { wideClock(it) > 0 }
+        assertEquals(listOf(TopBarPart.CLOCK, TopBarPart.BATTERY), rowOf(TopBarPart.CLOCK, 292))
+        assertEquals(listOf(TopBarPart.CLOCK), rowOf(TopBarPart.CLOCK, 291))
+        assertEquals(listOf(TopBarPart.SENSOR, TopBarPart.CONTROLS), rowOf(TopBarPart.SENSOR, 291))
+        assertEquals(7, TOP_BAR_PLANS.indexOf(planTopBar(256, gaps, wideClock)) + 1)
+        assertEquals(listOf(TopBarPart.CLOCK), rowOf(TopBarPart.CLOCK, 255))
+        assertEquals(listOf(TopBarPart.SENSOR), rowOf(TopBarPart.SENSOR, 255))
+        assertEquals(8, TOP_BAR_PLANS.indexOf(planTopBar(255, gaps, wideClock)) + 1)
+    }
+
+    /** The last plan, which puts the sensor, the clock and the battery each on a row of its own, needs the least. */
     @Test
     fun aBarTooNarrowForAnyPlanTakesTheOneThatNeedsTheLeast() {
         assertEquals(TOP_BAR_PLANS.size, rows(100))
@@ -85,30 +115,49 @@ class TopBarPlanTest {
     }
 
     /**
-     * Where no plan fits, the clock still has a row wide enough for it whenever a row can be (decision `0132`):
-     * squeezed, the clock breaks its date or its time inside, as it did beside the device's battery in a window
-     * 229 dp wide at a large text size. Here the sensor beside the controls, 120 + 32 + 104, is too long for
-     * any plan, and the clock beside the battery needs 100 + 32 + 60.
+     * Where no plan fits, the sensor and the clock still each have a row wide enough for them whenever a row
+     * can be, and only where they need one (decision `0132`): squeezed, the clock breaks its date or its time
+     * inside, as it did beside the device's battery in a window 229 dp wide at a large text size. Here heart
+     * rate, 400 wide, is too wide for any plan; the clock, 200 wide, beside the battery needs 200 + 32 + 60,
+     * and the sensor beside the controls 120 + 32 + 104.
      */
     @Test
     fun whereNoPlanFitsTheClockGoesOnARowOfItsOwnRatherThanBeSqueezed() {
-        fun clockRow(width: Int) = planTopBar(width, gaps, need).single { TopBarPart.CLOCK in it.parts }
-        assertEquals(listOf(TopBarPart.CLOCK), clockRow(191).parts)
-        assertEquals(listOf(TopBarPart.CLOCK), clockRow(100).parts)
-        // With room for the two beside each other, the plan of four rows, the clock and the battery together.
-        assertEquals(listOf(TopBarPart.CLOCK, TopBarPart.BATTERY), clockRow(192).parts)
-        assertEquals(4, planTopBar(192, gaps, need).size)
+        val wide: (TopBarPart) -> Int = { part ->
+            when (part) {
+                TopBarPart.CLOCK -> 200
+                TopBarPart.HEART -> 400
+                else -> need(part)
+            }
+        }
+        fun rowOf(part: TopBarPart, width: Int) = planTopBar(width, gaps, wide).single { part in it.parts }.parts.filter { wide(it) > 0 }
+        // The clock squeezed beside the battery and the sensor not: the clock alone, the sensor beside Stop.
+        assertEquals(listOf(TopBarPart.CLOCK), rowOf(TopBarPart.CLOCK, 291))
+        assertEquals(listOf(TopBarPart.SENSOR, TopBarPart.CONTROLS), rowOf(TopBarPart.SENSOR, 291))
+        // Both squeezed: each alone.
+        assertEquals(listOf(TopBarPart.CLOCK), rowOf(TopBarPart.CLOCK, 255))
+        assertEquals(listOf(TopBarPart.SENSOR), rowOf(TopBarPart.SENSOR, 255))
+        // With room for the two beside each other, the plan of four rows, the clock and the battery together:
+        // the plans of more rows squeeze heart rate no less.
+        assertEquals(listOf(TopBarPart.CLOCK, TopBarPart.BATTERY), rowOf(TopBarPart.CLOCK, 292))
+        assertEquals(4, planTopBar(292, gaps, wide).size)
     }
 
     /**
      * Whichever is chosen, the layout finds a place for everything, in no more than four rows (`docs/spec.md`
-     * 0.13 item 23), and five only in the last plan, where the clock and the battery take a row each.
+     * 0.13 item 23), but for the last three: five where the sensor or the clock has a row of its own, and
+     * six where both do (0.14 items 1 and 5, decisions `0132` and `0135`).
      */
     @Test
-    fun everyPlanPlacesEveryPartOnceInFourRowsAtMostButTheLast() {
-        for (plan in TOP_BAR_PLANS) {
+    fun everyPlanPlacesEveryPartOnceInFourRowsAtMostButTheLastThree() {
+        for ((index, plan) in TOP_BAR_PLANS.withIndex()) {
             assertEquals(TopBarPart.entries, plan.flatMap { it.parts }.sorted())
-            assertTrue(plan.size <= if (plan == TOP_BAR_PLANS.last()) 5 else 4)
+            val most = when (TOP_BAR_PLANS.lastIndex - index) {
+                0 -> 6
+                1, 2 -> 5
+                else -> 4
+            }
+            assertTrue("plan ${index + 1} takes ${plan.size} rows", plan.size <= most)
         }
     }
 

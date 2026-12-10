@@ -268,8 +268,12 @@ internal class TopBarGaps(private val usual: Int, private val apart: Int) {
 }
 
 /**
- * How the top bar may be laid out, each taking more height than the last and less width. What is about
- * now stays at a row's end, together where there is room and else one above the other.
+ * How the top bar may be laid out, from the lowest and widest to the tallest. What is about now stays at
+ * a row's end, together where there is room and else one above the other. The last three give the sensor,
+ * the clock, or both a row of its own, where squeezed beside the rest it would break what it says: an
+ * identifier or a date and time never breaks (decisions `0132` and `0135`). The sixth and the seventh
+ * split different rows of the fifth, so they never both fit where it does not, and which of the two comes
+ * first matters only where no plan fits.
  */
 internal val TOP_BAR_PLANS = listOf(
     listOf(
@@ -298,6 +302,15 @@ internal val TOP_BAR_PLANS = listOf(
         TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
         TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
     ),
+    // The sensor on a row of its own, under Stop and the lock, where it has no room beside them: squeezed
+    // there, in a window 229 dp wide, its id broke over two lines (decision 0135).
+    listOf(
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = emptyList()),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = listOf(TopBarPart.BATTERY)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
+    ),
     // The clock on a row of its own, and the device's battery under it, where the two have no room beside
     // each other: in a window 229 dp wide at a large text size the clock's date, squeezed beside the
     // battery, broke inside itself (decision 0132).
@@ -308,13 +321,22 @@ internal val TOP_BAR_PLANS = listOf(
         TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
         TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
     ),
+    // Both, where neither the sensor beside Stop and the lock nor the clock beside the battery has room.
+    listOf(
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.CONTROLS)),
+        TopBarRow(start = listOf(TopBarPart.SENSOR), end = emptyList()),
+        TopBarRow(start = listOf(TopBarPart.CLOCK), end = emptyList()),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.BATTERY)),
+        TopBarRow(start = listOf(TopBarPart.VITALS), end = listOf(TopBarPart.WARNINGS)),
+        TopBarRow(start = emptyList(), end = listOf(TopBarPart.HEART)),
+    ),
 )
 
 /**
  * The first of [TOP_BAR_PLANS] whose rows all fit in [width], with [gaps] between parts; or, where none
  * does, the one whose rows are together the least too long, the first of those: a row too long squeezes the
- * part at its start, which breaks what it says. So the clock goes on a row of its own only where it is
- * otherwise squeezed. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
+ * part at its start, which breaks what it says. So the sensor or the clock goes on a row of its own only
+ * where it is otherwise squeezed. [needs] gives the width each part must have, in px, 0 for one with nothing in it,
  * which takes no gap either: the clock's is with its date over its time, which is how it is short of
  * room, and every other part's is its full width.
  *

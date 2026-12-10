@@ -187,7 +187,13 @@ internal object RecordingText {
         else -> weekdayDate(context, day.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli())
     }
 
-    fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+    /**
+     * A size as the device writes one, "249 kB", its number and its unit joined so that a line never breaks
+     * between them (decision `0135`): on an emulator in British English the device wrote them apart by a
+     * space, at which a narrow row broke (`RecordingRowTest`).
+     */
+    fun size(context: Context, bytes: Long): String =
+        Formatter.formatShortFileSize(context, bytes).map { if (Character.isSpaceChar(it)) ' ' else it }.joinToString("")
 
     /**
      * How a segment, or the recording it ends, ended: "Stopped" for Stop, and anything else as

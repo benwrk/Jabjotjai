@@ -172,30 +172,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
             // card holds still as they come (`docs/spec.md` 0.12 item 2).
             Column(if (content.readingsGiveWay) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
                 LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
-                Row(inset, verticalAlignment = Alignment.CenterVertically) {
-                    Readings(content, Modifier.weight(1f))
-                    // The heart rate, then the monitor's heart, lit at each beat the beep sounds.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                        // As wide as three digits, to the right, so nothing moves from 99 to 100.
-                        val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
-                        val spokenRate =
-                            content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
-                        // A dash while there is none to show, as while the sensor reports no skin contact
-                        // (decision `0072`), with OFF beside the contact's icon.
-                        Text(
-                            content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
-                            color = if (content.bpm == null) secondary else MaterialTheme.signalColors.heartRate,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
-                        )
-                        BeatHeart(
-                            beats = { live.snapshot.beats },
-                            nowMonoNs = frameClock,
-                            modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
-                            color = MaterialTheme.signalColors.heartRate,
-                        )
-                    }
-                }
+                RunningReadings(content, beats = { live.snapshot.beats }, frameClock, inset)
             }
             if (content.readingsGiveWay) {
                 Text(stringResource(content.inPlaceOfReadings), color = MaterialTheme.clinicalColors.warning, textAlign = TextAlign.Center, modifier = inset)
@@ -336,6 +313,39 @@ internal fun runningLostParts(resources: Resources, recording: Recording, dropou
     ) { ms -> Durations.short(resources, ms) }
 
 /**
+ * The running recording's card's readings under its strip: the [Readings], then the heart rate and the
+ * monitor's heart, lit at each of its [beats] the beep sounds.
+ */
+@Composable
+internal fun RunningReadings(content: NotificationContent, beats: () -> List<Long>, frameClock: State<Long>, modifier: Modifier = Modifier) {
+    val spacing = MaterialTheme.spacing
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Readings(content, Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+            // As wide as three digits, to the right, so nothing moves from 99 to 100.
+            val room = widestOf(LocalTextStyle.current, WIDEST_BPM.toString())
+            val spokenRate =
+                content.bpm?.let { stringResource(R.string.capture_notification_hr, it) } ?: stringResource(R.string.main_live_hr_unknown)
+            // A dash while there is none to show, as while the sensor reports no skin contact
+            // (decision `0072`), with OFF beside the contact's icon.
+            Text(
+                content.bpm?.toString() ?: stringResource(R.string.monitor_no_value),
+                color = if (content.bpm == null) secondary else MaterialTheme.signalColors.heartRate,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = room).semantics { contentDescription = spokenRate },
+            )
+            BeatHeart(
+                beats = beats,
+                nowMonoNs = frameClock,
+                modifier = Modifier.size(MaterialTheme.liveStyle.readingIcon),
+                color = MaterialTheme.signalColors.heartRate,
+            )
+        }
+    }
+}
+
+/**
  * The connection, with the monitor's Bluetooth icons in its colours: green while connected, amber
  * while connecting and red once lost. The dropouts, amber when there are any; the sensor's
  * battery, amber when low; and skin contact, amber when the sensor reports none and a dash while
@@ -348,7 +358,14 @@ private fun Readings(content: NotificationContent, modifier: Modifier = Modifier
     val warning = MaterialTheme.clinicalColors.warning
     val iconSize = Modifier.size(MaterialTheme.liveStyle.readingIcon)
     val noValue = stringResource(R.string.monitor_no_value)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.large)) {
+    // Onto another line where they do not all fit on one: squeezed into one, as in a window 229 dp wide,
+    // the battery broke into "90" and "%", and OK was drawn over it (decision `0135`).
+    FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         val (linkIcon, linkColour) = when (content.connection) {
             RawEvents.CONNECTED -> R.drawable.ic_link_connected to MaterialTheme.liveStyle.connectedColour
             RawEvents.DISCONNECTED -> R.drawable.ic_link_lost to MaterialTheme.clinicalColors.alarm

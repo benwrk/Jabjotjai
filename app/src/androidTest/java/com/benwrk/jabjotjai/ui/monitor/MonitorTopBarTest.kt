@@ -35,6 +35,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.HeartRate
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.ui.assertUnbroken
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -192,8 +193,8 @@ class MonitorTopBarTest {
      * The clock's date and time are each whole, from a window 229 dp wide, the narrowest the page check used,
      * to a phone on its side, at every text size: where the two do not fit on one line the line breaks
      * between them, and nowhere else (decision `0132`). At 229 dp and a larger text size the clock was
-     * squeezed beside the device's battery, and its time broke inside. Only the clock is checked here: the
-     * sensor's id is squeezed at 229 dp too, which is another fault.
+     * squeezed beside the device's battery, and its time broke inside. The sensor's id, squeezed at 229 dp
+     * as well, is checked by [inAWindowAsNarrowAsHalfAPhoneTheSensorsIdIsWholeOnOneLine].
      */
     @Test
     fun theClocksDateAndTimeAreNeverBrokenInsideDownToAWindow229DpWide() {
@@ -289,6 +290,19 @@ class MonitorTopBarTest {
         interrupted = true
         rule.waitForIdle()
         assertEquals("over it", listOf(0, 1), listOf(heard(R.string.monitor_connected), heard(R.string.monitor_interrupted)))
+    }
+
+    /**
+     * In a window 229 dp wide, as a phone's screen split in two the long way gives, the sensor's id broke
+     * over two lines, "A1B2" above "C3D4", squeezed beside Stop and the lock (an emulator, `wm size`); an
+     * identifier never breaks (`docs/rules/ui.md`). Stop and the lock keep their size too.
+     */
+    @Test
+    fun inAWindowAsNarrowAsHalfAPhoneTheSensorsIdIsWholeOnOneLine() {
+        show(229.dp)
+        rule.assertUnbroken("229 dp", "A1B2C3D4")
+        assertWhole(R.string.monitor_stop_tip)
+        assertWhole(R.string.monitor_lock_tip)
     }
 
     /** Neither was marked as a button, though a tap on each does what it says: both are a tip's anchor (`WithTip`). */

@@ -1,10 +1,17 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
@@ -20,7 +27,9 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.RecordingIndex
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.assertUnbroken
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,6 +99,38 @@ class RecordingRowTest {
         row().performTouchInput { longClick() }
         assertEquals(listOf(1, 1), listOf(opened, held))
         rule.onNodeWithText(context.getString(R.string.main_nothing_recorded), substring = true).assertDoesNotExist()
+    }
+
+    /**
+     * Its size is a number with its unit, which never breaks (`docs/rules/ui.md`): in a window 229 dp wide
+     * Main's rows broke "249 kB" into "249" and, under it, "kB" (an emulator, `wm size`). Tried at every
+     * width a row can have in a phone's window, so whichever width puts a line's end inside the size is met.
+     */
+    @Test
+    fun itsSizeIsNeverBrokenBetweenItsNumberAndItsUnit() {
+        val recording = recording()
+        var width by mutableStateOf(300.dp)
+        rule.setContent {
+            Box(Modifier.requiredWidth(width)) {
+                MainEntry(
+                    recording,
+                    RecordingDropouts.Counted(Dropouts.NONE),
+                    nothingRecorded = false,
+                    selecting = false,
+                    selected = false,
+                    onToggle = {},
+                    onOpen = {},
+                    onDetails = {},
+                    onMoveToBin = {},
+                )
+            }
+        }
+        val size = RecordingText.size(context, recording.bytes).replace(' ', ' ')
+        assertTrue("the size, \"$size\", is not a number and a unit", size.contains(' '))
+        for (across in 150..300 step 2) {
+            width = across.dp
+            rule.assertUnbroken("$across dp", size)
+        }
     }
 
     @Test
