@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,9 @@ import com.benwrk.jabjotjai.R
  * in a small app bar" (m3.material.io/components/app-bars/guidelines, Headline, read 2026-12-10). Where
  * it does not fit whole, [shortTitle] stands in for it, heard as the whole title; what is after it has
  * only the room left. Only a title with no shorter one, too long even alone, still ends in an ellipsis.
+ *
+ * With [scrollBehavior], as where the window's height is compact ([rememberPageTopBarScroll]), it scrolls
+ * away with the page's content, in the same colour throughout: the content is below it, never behind it.
  */
 @Composable
 fun ScreenTopBar(
@@ -44,8 +49,10 @@ fun ScreenTopBar(
     backDescription: String = stringResource(R.string.back),
     beforeTitle: (@Composable () -> Unit)? = null,
     afterTitle: (@Composable (room: Dp) -> Unit)? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val colors = TopAppBarDefaults.topAppBarColors()
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -75,5 +82,7 @@ fun ScreenTopBar(
             if (onBack != null) NavigationIconButton(backIcon, backDescription, onClick = onBack)
         },
         actions = actions,
+        colors = colors.copy(scrolledContainerColor = colors.containerColor),
+        scrollBehavior = scrollBehavior,
     )
 }

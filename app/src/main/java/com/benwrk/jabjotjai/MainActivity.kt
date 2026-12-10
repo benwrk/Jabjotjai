@@ -52,6 +52,8 @@ import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.StartQuestionsDialog
 import com.benwrk.jabjotjai.ui.StartRequest
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
+import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.currentWindowClass
 import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.MonitorScreen
@@ -423,8 +425,10 @@ private fun App(
                 Page.Picker -> {
                     // The scan ends with the picker, not with the activity as the device is turned.
                     DisposableEffect(Unit) { onDispose { if (Page.Picker !in stack.pages) scanViewModel.close() } }
-                    Column(clearOfBars.readableWidth(window)) {
-                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) })
+                    // Where the window's height is compact, the top bar scrolls away with the sensors heard.
+                    val topBarScroll = rememberPageTopBarScroll()
+                    Column(clearOfBars.readableWidth(window).topBarScroll(topBarScroll)) {
+                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
                         BluetoothPermissionGate {
                             // A scan with Bluetooth off would hear nothing; one under way when it goes off
                             // ends, and the picker scans afresh once it is on.

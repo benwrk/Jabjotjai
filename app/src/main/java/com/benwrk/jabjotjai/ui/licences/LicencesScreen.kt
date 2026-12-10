@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
+import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +34,15 @@ fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
     val notices by produceState<Notices?>(null) { value = withContext(Dispatchers.IO) { readNotices(context) } }
-    Column(modifier.fillMaxSize()) {
-        ScreenTopBar(title = stringResource(R.string.licences_title), onBack = onBack, shortTitle = stringResource(R.string.licences_title_short))
+    // Where the window's height is compact, the top bar scrolls away with the notices.
+    val topBarScroll = rememberPageTopBarScroll()
+    Column(modifier.fillMaxSize().topBarScroll(topBarScroll)) {
+        ScreenTopBar(
+            title = stringResource(R.string.licences_title),
+            onBack = onBack,
+            shortTitle = stringResource(R.string.licences_title_short),
+            scrollBehavior = topBarScroll,
+        )
         when (val read = notices) {
             null -> Unit
 

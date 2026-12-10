@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,6 +95,7 @@ import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
+import com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.appendSensor
@@ -102,7 +104,9 @@ import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBackgroundRestricted
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
 import com.benwrk.jabjotjai.ui.components.rememberNotificationsOff
+import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.picker.RecoveryFailure
@@ -232,8 +236,12 @@ fun MainScreen(
     val ids = recordings.map { it.id }
     val selection = picked.within(ids)
     BackHandler(enabled = selection.selecting) { picked = Selection() }
+    // Where the window's height is compact, the top bar scrolls away with the list, but not while selecting.
+    val selecting by rememberUpdatedState(selection.selecting)
+    val topBarScroll = rememberPageTopBarScroll(canScroll = remember { { !selecting } })
+    ShowTopBarWhileSelecting(selection.selecting, topBarScroll, listState)
 
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().topBarScroll(topBarScroll)) {
         if (selection.selecting) {
             val chosen = selection.chosen(recordings) { it.id }
             SelectingTopBar(
@@ -241,6 +249,7 @@ fun MainScreen(
                 allChosen = selection.allChosen(ids),
                 onToggleAll = { picked = selection.allToggled(ids) },
                 onStop = { picked = Selection() },
+                scrollBehavior = topBarScroll,
             ) {
                 IconActionButton(
                     R.drawable.ic_delete,
@@ -253,7 +262,7 @@ fun MainScreen(
                 )
             }
         } else {
-            MainTopBar(binned = inBin.size, onOpenBin = onOpenBin)
+            MainTopBar(binned = inBin.size, onOpenBin = onOpenBin, scrollBehavior = topBarScroll)
         }
         // What goes above the list: a failure to start, the warning that the app is restricted in the
         // background, the warning that space is running out, the warning that notifications are
@@ -407,10 +416,11 @@ fun MainScreen(
  * its icon, with how many recordings it holds, [binned], as a badge, and only while it holds any: an
  * empty bin has nothing to show. It appears with the snackbar that says a recording was moved there.
  * Material's badge is red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
+ * With [scrollBehavior], it scrolls away with the list where the window's height is compact.
  */
 @Composable
-internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit) {
-    ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { room -> Signature(room) }) {
+internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit, scrollBehavior: TopAppBarScrollBehavior? = null) {
+    ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { room -> Signature(room) }, scrollBehavior = scrollBehavior) {
         if (binned > 0) {
             val binDescription = pluralStringResource(R.plurals.main_bin_holding, binned, binned)
             Tooltipped(stringResource(R.string.main_bin)) {

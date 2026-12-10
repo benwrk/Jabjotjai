@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,7 +50,10 @@ import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
+import com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting
 import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
+import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -89,8 +94,14 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
         viewModel.restore(chosen, say = true)
     }
 
+    // Where the window's height is compact, the top bar scrolls away with the list, but not while selecting.
+    val list = rememberLazyListState()
+    val selecting by rememberUpdatedState(selection.selecting)
+    val topBarScroll = rememberPageTopBarScroll(canScroll = remember { { !selecting } })
+    ShowTopBarWhileSelecting(selection.selecting, topBarScroll, list)
+
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().topBarScroll(topBarScroll)) {
             if (selection.selecting) {
                 val chosen = selection.chosen(inBin) { it.id }
                 SelectingTopBar(
@@ -98,6 +109,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                     allChosen = selection.allChosen(ids),
                     onToggleAll = { picked = selection.allToggled(ids) },
                     onStop = { picked = Selection() },
+                    scrollBehavior = topBarScroll,
                 ) {
                     IconActionButton(
                         R.drawable.ic_restore,
@@ -113,7 +125,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                 }
             } else {
                 val empty = if (inBin.isEmpty()) unavailableBecause(stringResource(R.string.bin_empty), explain) else null
-                ScreenTopBar(title = stringResource(R.string.bin_title), onBack = onBack) {
+                ScreenTopBar(title = stringResource(R.string.bin_title), onBack = onBack, scrollBehavior = topBarScroll) {
                     IconActionButton(
                         R.drawable.ic_delete_sweep,
                         stringResource(R.string.bin_empty_all),
@@ -125,6 +137,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = list,
                 contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = spacing.extraLarge),
                 verticalArrangement = Arrangement.spacedBy(spacing.small),
             ) {

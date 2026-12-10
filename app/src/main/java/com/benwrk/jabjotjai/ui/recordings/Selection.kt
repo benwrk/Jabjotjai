@@ -1,6 +1,7 @@
 package com.benwrk.jabjotjai.ui.recordings
 
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.listSaver
@@ -65,7 +66,8 @@ internal data class Selection(val ids: Set<String> = emptySet()) {
  * A list's top bar while selecting: a cross in place of Back that stops, a checkbox that chooses
  * every item and shows a dash when only some are, how many are chosen, and [actions] for them. Where
  * "3 selected" does not fit whole, as in a window 229 dp wide, it is the count alone, "3", heard as
- * "3 selected" (decision `0135`).
+ * "3 selected" (decision `0135`). With [scrollBehavior], the list's own bar's, it is where that bar was,
+ * which stays while selecting (see [com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting]).
  */
 @Composable
 internal fun SelectingTopBar(
@@ -73,6 +75,7 @@ internal fun SelectingTopBar(
     allChosen: Selection.AllChosen,
     onToggleAll: () -> Unit,
     onStop: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val selectAll = stringResource(R.string.selection_all)
@@ -93,6 +96,7 @@ internal fun SelectingTopBar(
                 modifier = Modifier.semantics { contentDescription = selectAll },
             )
         },
+        scrollBehavior = scrollBehavior,
         actions = actions,
     )
 }
