@@ -65,74 +65,62 @@ class RecordingDatesTest {
 
     /**
      * That in [language] a date alone is [date], as the bin, the notices and the monitor's clock write it;
-     * the day it stands for, [day]; that day with a time, [dayAndTime], as the viewer's bar and a recording's
-     * page write when a recording started; and Tuesday's heading on Main, [heading].
+     * the day it stands for, [day], and that day with its time after it, as the viewer's bar and a
+     * recording's page write when a recording started; and Tuesday's heading on Main, [heading].
+     *
+     * In [day] and [heading], `{Sat}` and `{Tue}` stand for the language's own abbreviated weekday, as the
+     * device's CLDR data name it, which changes between Android versions: Thai's Saturday was "เสาร์" on API
+     * 37.0 and "ส." on API 36 (2026-12-10). The app chooses where the weekday goes and what stands between
+     * it and the date, which these check; the name itself is the device's.
      */
-    private fun assertWritten(language: String, date: String, day: String, dayAndTime: String, heading: String) {
+    private fun assertWritten(language: String, date: String, day: String, heading: String) {
         val inLanguage = inLanguage(language)
+        val locale = Locale.forLanguageTag(language)
+        fun weekdays(text: String) = text.replace("{Sat}", weekday(locale, saturdayEvening)).replace("{Tue}", weekday(locale, tuesdayNoon))
+        val time = escaped(RecordingText.time(inLanguage, saturdayEvening))
         assertEquals("$language: the date alone", date, escaped(RecordingText.date(inLanguage, saturdayEvening)))
-        assertEquals("$language: the date and its time", "$date ${time(language)}", escaped(RecordingText.dateAndTime(inLanguage, saturdayEvening)))
-        assertEquals("$language: the day", day, escaped(RecordingText.weekdayDate(inLanguage, saturdayEvening)))
-        assertEquals("$language: the day and its time", dayAndTime, escaped(RecordingText.weekdayDateAndTime(inLanguage, saturdayEvening)))
-        assertEquals("$language: Tuesday's heading", heading, escaped(RecordingText.dayHeading(inLanguage, tuesday, today, bangkok)))
+        assertEquals("$language: the date and its time", "$date $time", escaped(RecordingText.dateAndTime(inLanguage, saturdayEvening)))
+        assertEquals("$language: the day", weekdays(day), escaped(RecordingText.weekdayDate(inLanguage, saturdayEvening)))
+        assertEquals("$language: the day and its time", "${weekdays(day)} $time", escaped(RecordingText.weekdayDateAndTime(inLanguage, saturdayEvening)))
+        assertEquals("$language: Tuesday's heading", weekdays(heading), escaped(RecordingText.dayHeading(inLanguage, tuesday, today, bangkok)))
     }
 
-    /** 22:11, in the language's digits. */
-    private fun time(language: String): String = escaped(RecordingText.time(inLanguage(language), saturdayEvening))
+    /** The abbreviated weekday [wallMs] falls on, as [locale] names it. */
+    private fun weekday(locale: Locale, wallMs: Long): String = SimpleDateFormat("EEE", locale).format(Date(wallMs))
+
+    private val tuesdayNoon = tuesday.atTime(12, 0).atZone(bangkok).toInstant().toEpochMilli()
 
     /** [text] with the invisible marks that set a direction written out, so a difference in them shows. */
-    private fun escaped(text: String): String = text.replace("‏", "<RLM>").replace("‎", "<LRM>").replace("؜", "<ALM>")
+    private fun escaped(text: String): String = text.replace("\u200F", "<RLM>").replace("\u200E", "<LRM>").replace("\u061C", "<ALM>")
 
     @Test
-    fun britishEnglish() = assertWritten(
-        "en-GB",
-        date = "28/11/2026",
-        day = "Sat, 28/11/2026",
-        dayAndTime = "Sat, 28/11/2026 22:11",
-        heading = "Tue, 08/12/2026",
-    )
+    fun britishEnglish() = assertWritten("en-GB", date = "28/11/2026", day = "Sat, 28/11/2026", heading = "Tue, 08/12/2026")
 
     @Test
     fun usEnglish() {
-        assertWritten(
-            "en-US",
-            date = "11/28/26",
-            day = "Sat, 11/28/26",
-            dayAndTime = "Sat, 11/28/26 22:11",
-            heading = "Tue, 12/8/26",
-        )
+        assertWritten("en-US", date = "11/28/26", day = "Sat, 11/28/26", heading = "Tue, 12/8/26")
         // Not a skeleton of its own for the weekday's date, which writes the year in four digits beside the
         // short form's two (decision 0132, Rejected).
         val ownSkeleton = SimpleDateFormat(DateFormat.getBestDateTimePattern(Locale.US, "yMdEEE"), Locale.US)
         assertEquals("Sat, 11/28/2026", ownSkeleton.format(Date(saturdayEvening)))
     }
 
+    /** Seen as "שבת, 28.11.2026" and "יום ג׳, 8.12.2026" on API 37.0 and API 36. */
     @Test
-    fun hebrewWrittenFromRightToLeft() = assertWritten(
-        "he-IL",
-        date = "28.11.2026",
-        day = "שבת, 28.11.2026",
-        dayAndTime = "שבת, 28.11.2026 22:11",
-        heading = "יום ג׳, 8.12.2026",
-    )
+    fun hebrewWrittenFromRightToLeft() = assertWritten("he-IL", date = "28.11.2026", day = "{Sat}, 28.11.2026", heading = "{Tue}, 8.12.2026")
 
+    /** Seen as "السبت، ٢٨/١١/٢٠٢٦" and "الثلاثاء، ٨/١٢/٢٠٢٦", the marks set apart, on API 37.0 and API 36. */
     @Test
     fun arabicWrittenFromRightToLeftInItsOwnDigits() = assertWritten(
         "ar-EG",
         date = "٢٨<RLM>/١١<RLM>/٢٠٢٦",
-        day = "السبت، ٢٨<RLM>/١١<RLM>/٢٠٢٦",
-        dayAndTime = "السبت، ٢٨<RLM>/١١<RLM>/٢٠٢٦ ٢٢:١١",
-        heading = "الثلاثاء، ٨<RLM>/١٢<RLM>/٢٠٢٦",
+        day = "{Sat}، ٢٨<RLM>/١١<RLM>/٢٠٢٦",
+        heading = "{Tue}، ٨<RLM>/١٢<RLM>/٢٠٢٦",
     )
 
+    /** Seen as "เสาร์ 28/11/26" and "อังคาร 8/12/26" on API 37.0, and the day as "ส. 28/11/26" on API 36. */
     @Test
-    fun thai() = assertWritten(
-        "th-TH",
-        date = "28/11/26",
-        day = "เสาร์ 28/11/26",
-        dayAndTime = "เสาร์ 28/11/26 22:11 น.",
-        heading = "อังคาร 8/12/26",
-    )
+    fun thai() = assertWritten("th-TH", date = "28/11/26", day = "{Sat} 28/11/26", heading = "{Tue} 8/12/26")
 
     @Test
     fun todayAndYesterdayAreNamed() {

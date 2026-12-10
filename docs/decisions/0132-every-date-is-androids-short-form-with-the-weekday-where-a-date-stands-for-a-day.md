@@ -65,6 +65,11 @@ The Arabic date keeps the right-to-left marks its short form has after the day a
 monitor writes its dates in the digits 0 to 9 and without those marks (decision `0054`, `MonitorText`),
 as before.
 
+On the API 36 image CI runs the instrumented tests on, the English, Hebrew and Arabic forms were the
+same, and Thai's day was "ส. 28/11/26" (2026-12-10): the weekday's name is the device's CLDR data's, and
+the two images name Thai's abbreviated Saturday differently. So the test checks every language but
+English against the device's own name for the weekday, and checks where the app puts it.
+
 ## Rejected
 
 **The weekday put before the short pattern by hand**, as "EEE, " and the pattern. It would read wrong

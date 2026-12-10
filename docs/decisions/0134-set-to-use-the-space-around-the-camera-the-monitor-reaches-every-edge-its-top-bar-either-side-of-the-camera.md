@@ -103,10 +103,12 @@ In tests:
   edge and around the hole alone, no word and no button of either steel-blue bar under it, and neither
   bar taller than the camera and two of its rows, at the default text size and the largest; the banner
   beside it at both, and the viewer's bar beside it at the default and below it at the largest.
-- `MonitorTopEdgeTest`, on an emulator with Android's own emulated punch hole, a circle near the top left
-  of the screen held upright: at live, in the past and in the viewer, upright and on its side, with the
-  setting on and off, nothing that says something or takes a tap under the camera; on, something beside
-  it upright; off, nothing in its strip.
+- `MonitorTopEdgeTest`, on emulators with Android's own emulated punch hole, a circle near the top left of
+  the screen held upright on API 37.0 and near the top's middle on API 36, x 492 to 610 and y 0 to 128 px on
+  a Pixel 6 profile: at live, in the past and in the viewer, upright and on its side, with the setting on
+  and off, nothing that says something or takes a tap under the camera; on, the steel-blue bars beside it
+  upright, and the top bar past it in a corner; off, nothing in its strip. Near the middle on API 36, the
+  top bar's first row, the sensor and the battery, Stop and the lock, did not fit beside it, and went below.
 
 ## Rejected
 

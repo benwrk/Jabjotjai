@@ -42,7 +42,8 @@ import java.io.File
  * running recording's past (decision `0133`); and, on a device with a camera punched through the top of
  * its screen, nothing written and no button under the camera, whether the monitor uses the space around
  * it or keeps clear of it (decision `0134`). The camera is Android's own emulated punch hole, which
- * Developer options offer as "Punch Hole": a circle near the top left corner of the screen held upright.
+ * Developer options offer as "Punch Hole": a circle near the top left corner of the screen held upright on
+ * API 37.0, and near the top's middle on API 36.
  */
 @RunWith(AndroidJUnit4::class)
 class MonitorTopEdgeTest {
@@ -112,7 +113,7 @@ class MonitorTopEdgeTest {
     }
 
     /**
-     * With the monitor set to use the space around the camera, the bar at the top goes beside it, the top
+     * With the monitor set to use the space around the camera, the bar at the top goes beside it where it fits, the top
      * bar at live and the steel-blue bar in the past, held upright and on its side; set to keep clear of it,
      * nothing goes in the strip it sits in. Either way nothing written and no button is under it.
      */
@@ -125,7 +126,10 @@ class MonitorTopEdgeTest {
                 for (upright in listOf(true, false)) {
                     if (!upright) sideways()
                     await("the sensor on the top bar") { findDescribed(FAKE_SENSOR) }
-                    assertClearOfTheCamera("live, ${side(upright)}, ${use(useSpace)}", useSpace && upright)
+                    // Whether the top bar's first row fits beside a camera in the middle depends on how wide its
+                    // parts are; past one in a corner, every phone has room for it.
+                    val topBarBeside = if (useSpace && upright) true.takeIf { cameraInACorner() } else false
+                    assertClearOfTheCamera("live, ${side(upright)}, ${use(useSpace)}", topBarBeside)
                     val banner = context.getString(R.string.spoken_replay)
                     onMain { viewModel().jump(-JUMP_NS) }
                     await("the banner") { findDescribed(banner) }
@@ -146,19 +150,33 @@ class MonitorTopEdgeTest {
     private fun use(useSpace: Boolean) = if (useSpace) "using the space around the camera" else "keeping clear of it"
 
     /**
+     * Whether the camera is in a corner of the screen held upright, as Android's emulated punch hole is on
+     * API 37.0, near the top left; on API 36 it is near the middle (`dumpsys window displays`, 2026-12-10).
+     */
+    private fun cameraInACorner(): Boolean {
+        val corner = TARGET_DP * context.resources.displayMetrics.density
+        val width = context.resources.displayMetrics.widthPixels
+        return cameraOnScreen().singleOrNull()?.let { it.left < corner || it.right > width - corner } == true
+    }
+
+    /**
      * That no node on screen that says something or takes a tap is under the camera, but the banner's own
      * surface, which a tap anywhere on goes live; and, where the bar at the top is to go [beside] the
-     * camera, that something is beside it in the strip it sits in, and otherwise that nothing is.
+     * camera, that something is beside it in the strip it sits in, where it is not, that nothing is, and
+     * where either may be, null, neither.
      */
-    private fun assertClearOfTheCamera(case: String, beside: Boolean) {
+    private fun assertClearOfTheCamera(case: String, beside: Boolean?) {
         SystemClock.sleep(SETTLE_MS)
         val camera = cameraOnScreen()
         assertTrue("$case: no camera cut-out on screen", camera.isNotEmpty())
         // The banner is one clickable node, with what it says and its role as nodes of the same bounds under it.
         val banner = findDescribed(context.getString(R.string.spoken_replay))?.let(::bounds)
+        // The chart's rows, named for a screen reader, are the traces, which may pass behind the camera.
+        val rows = listOf(R.string.spoken_chart_ecg, R.string.spoken_chart_acc, R.string.spoken_chart_hr, R.string.spoken_chart_rr).map(context::getString)
         val marked = nodes().filter { node ->
             val says = !node.text.isNullOrEmpty() || !node.contentDescription.isNullOrEmpty()
-            (says || node.isClickable) && bounds(node) != banner
+            val row = rows.any { node.contentDescription?.startsWith(it) == true }
+            (says || node.isClickable) && !row && bounds(node) != banner
         }
         assertTrue("$case: nothing on screen to check", marked.size > 5)
         for (node in marked) {
@@ -174,6 +192,8 @@ class MonitorTopEdgeTest {
         // the camera, it reaches no further down than the camera or its own height; below it, it starts there.
         val bannerHeight = (TARGET_DP * context.resources.displayMetrics.density).toInt()
         when {
+            beside == null -> {}
+
             beside && banner != null ->
                 assertTrue(
                     "$case: the banner at $banner is not beside the camera at $strip",
