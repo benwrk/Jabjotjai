@@ -41,7 +41,10 @@ They fall at minutes 10.4, 12.5, 13.1, 13.3 and 25.8. Each is a complex at the m
 Each beat was compared with the median of the 60 beats before it, over −80 to +200 ms around its R
 wave. Two scores were computed: the correlation with that median, and S depth, the depth of the
 beat's S wave as a share of the median beat's. Beats were found by a simple finder written for the
-check, on each R wave's steepest slope.
+check, at each QRS's steepest downstroke, with the R wave at the highest point in the 40 ms before
+it. Where an interval was about twice those before it, the beat inside was placed at the highest
+point within 60 ms of the interval's middle. That is how the five were found, as they have no steep
+downstroke.
 
 |                                                    | Correlation                         | S depth                              |
 | -------------------------------------------------- | ----------------------------------- | ------------------------------------ |
