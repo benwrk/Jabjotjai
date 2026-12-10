@@ -143,6 +143,7 @@ vector drawables in `app/src/main/res/drawable/`:
 - `ic_expand_less`: expand_less
 - `ic_expand_more`: expand_more
 - `ic_gap`: link_off
+- `ic_go_live`: skip_next
 - `ic_heart`: favorite
 - `ic_history`: history
 - `ic_jump_back`: replay

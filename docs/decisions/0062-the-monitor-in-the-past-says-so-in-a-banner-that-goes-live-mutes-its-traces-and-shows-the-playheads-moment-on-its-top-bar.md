@@ -9,7 +9,7 @@ date: 2026-12-05
 
 # 0062 — The monitor in the past says so in a banner that goes live, mutes its traces, and shows the playhead's moment on its top bar
 
-Amended by: `0076`
+Amended by: `0076`, `0133`
 Resolved by: `0076`, `0086`
 
 ## Context

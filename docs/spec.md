@@ -377,7 +377,8 @@ it on an emulator (Android 37) too, except:
     been read, which takes a few seconds for a night, the monitor shows how far that has got. Back
     returns to the recording's page. A recording can be viewed while another is being recorded;
     the beat beep does not follow a viewed recording. (It does since 0.13 item 67. The bar names the
-    day the recording started, "Viewing Sat, 28/11/2026 22:11", since 0.14 item 1.)
+    day the recording started, "Viewing Sat, 28/11/2026 22:11", since 0.14 item 1, and its Back is an
+    arrow since 0.14 item 2.)
 
 ## 0.9: the chart as a list of traces, a row for every recording, and one design around the monitor
 
@@ -1076,7 +1077,7 @@ items replaced, are left out. Not seen on a device:
     item 8, which put the device's battery beside its clock; and item 23's shared target of the
     device's clock and battery, which now have a target each. The banner reads only REPLAY and Go to
     live since item 57, and over an interruption the connection is "Interrupted", in grey, since item
-    62.)
+    62. The banner is across the very top of the monitor, above the top bar, since 0.14 item 2.)
 47. **The timeline breaks at every gap** (decision `0063`): between segments, across a part that
     could not be read, and across every dropout, one still under way included, each break at least
     3 dp wide so that a dropout of seconds in a night still shows. The second a finished recording
@@ -1163,7 +1164,8 @@ items replaced, are left out. Not seen on a device:
 57. **The banner while the monitor shows the past says only REPLAY and Go to live** (decision
     `0076`), in place of item 46's moment and how far behind live, which the top bar's clock and the
     playback bar's time already give. A tap anywhere on it still goes live, and a screen reader hears
-    "Replay".
+    "Replay". (The banner is across the very top, above the top bar, and Go to live a button showing
+    LIVE, since 0.14 item 2.)
 58. **A gap on the timeline is a thin dim grey stretch of its line** (decision `0077`), in place of
     item 47's break, which at the start or the end of the line read as the line ending there. The
     stretch is the grey of the line ahead of the knob, a third as thick, so it shows behind the knob
@@ -1542,3 +1544,10 @@ The current scope.
    being moments, "28/11/2026 23:50" and "on 28/11/2026 at 23:50". The weekday and the date are put
    together as the language puts them: "Sat, 11/28/26" in US English, "เสาร์ 28/11/26" in Thai. Seen in
    tests on an emulator; not yet on the test phone.
+2. **A steel-blue bar across the very top says the past is shown** (decision `0133`): the viewer's
+   bar, as before, and the running recording's REPLAY banner, which moves there from between the top
+   bar and the chart, keeping its height, its colour and its tap anywhere that goes live. The viewer's
+   Back is Android's back arrow, an icon button; REPLAY and the viewer's title have the history icon,
+   which the top bar's clock shows in the past; and Go to live is a tonal button with the playback
+   bar's red dot, LIVE, and a skip-to-end icon. A screen reader still hears the banner as one button,
+   "Replay", that goes to live. Seen in tests on an emulator; not yet on the test phone.

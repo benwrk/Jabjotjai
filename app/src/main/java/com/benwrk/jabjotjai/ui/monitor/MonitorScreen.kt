@@ -361,10 +361,16 @@ private fun Monitor(
             CompositionLocalProvider(LocalCutout provides cutout) {
                 // While locked, a screen reader cannot reach the controls under the lock either.
                 Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    // A steel-blue bar across the very top whenever the past is shown, above the top bar
+                    // (decision 0133): the viewer's, or the running recording's banner in its past.
                     if (viewed != null) {
                         ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
                             val read = earlier.value as? EarlierTrends.Read
                             ViewingBar(viewed.startWallMs, unreadable = read?.unreadable ?: 0, onBack = onBack, unreadableLines = read?.malformedLines ?: 0)
+                        }
+                    } else if (inPast.value) {
+                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
+                            ReplayBanner(onLive = viewModel::goLive)
                         }
                     }
                     ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
@@ -389,11 +395,6 @@ private fun Monitor(
                             color = MonitorColors.Alarm,
                             modifier = Modifier.windowInsetsPadding(sides).padding(horizontal = 12.dp),
                         )
-                    }
-                    if (inPast.value) {
-                        ClearOfCutout(Modifier.fillMaxWidth().windowInsetsPadding(sides)) {
-                            ReplayBanner(onLive = viewModel::goLive)
-                        }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides)) {
                         Waveforms(bands, traces, scales, Modifier.fillMaxSize())
