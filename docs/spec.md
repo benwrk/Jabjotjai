@@ -151,10 +151,11 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    Numbers are in a monospaced font that ships with the app, so the monitor looks the same on
    every device, and each keeps a fixed width, so nothing moves as values change. On a narrow
    screen the bar takes two rows. How long the recording has run is shown under the timeline's
-   time, aligned to it. (The bar takes as many rows as it needs, up to four, since 0.13 item 23,
-   the device's battery stands at the bar's end, apart from the rest, since 0.13 item 46, the gap
-   count is the recording's dropouts since 0.13 item 49, and the heart rate and the last RR
-   interval are a dash while the sensor reports no skin contact since 0.13 item 55.)
+   time, aligned to it. (The bar takes as many rows as it needs, up to four, since 0.13 item 23, and
+   up to six since 0.14 items 1 and 5, the device's battery stands at the bar's end, apart from the rest,
+   since 0.13 item 46, the gap count is the recording's dropouts since 0.13 item 49, and the heart
+   rate and the last RR interval are a dash while the sensor reports no skin contact since 0.13 item
+   55.)
 9. **The notification** (also in 0.3): its first line is the heart rate, the last RR interval
    and the connection, its second the gap count, the sensor's battery and its skin contact. Its
    Stop opens the app and asks first, as the monitor's stop does. While the device's screen is off,
@@ -971,9 +972,10 @@ items replaced, are left out. Not seen on a device:
     top bar takes as many rows as it needs, up to four. On the test phone every control on the live
     monitor's and the viewer's bars measured at least 48 by 48 dp, held upright and on its side, at
     text sizes 1.0 and 2.0 (uiautomator). (The device's clock and battery each have a target of their
-    own since item 46, and the gap count is the recording's dropouts since item 49. Five rows where
-    the clock and the device's battery have no room beside each other, each then on a row of its own,
-    since 0.14 item 1.)
+    own since item 46, and the gap count is the recording's dropouts since item 49. The top bar takes
+    up to six rows since 0.14: the sensor a row of its own where it has no room beside Stop and the
+    lock (item 5), and the clock and the device's battery a row each where the two have no room beside
+    each other (item 1).)
 24. **Nothing on the monitor is cut off or overlaps at any text size.**
     - A row's label keeps to one line, in smaller letters where the row is too narrow for it.
     - A heart-rate or RR row's scale stands in room of its own at its right, and shrinks its ends in
@@ -1597,3 +1599,14 @@ The current scope.
    foldable's screens, a tablet, in split screen or in a window of any size. A screen reader hears
    it at live as "Live, in a recording of" its length. Seen in tests and screenshots on an emulator;
    not yet on the test phone.
+5. **An identifier, an address, or a number with its unit never breaks, and no title is cut short**
+   (decision `0135`). Where one does not fit, what is around it gives way: the monitor's top bar puts
+   the sensor on a row of its own, under Stop and the lock, where its id does not fit beside them, taking
+   five rows in the narrowest windows, and six where the clock has a row of its own as well (item 1);
+   Main's card for the running recording wraps its readings onto another line; a size keeps its number
+   and its unit together, "249 kB"; and a recording's page puts the sensor's value under its label,
+   across the panel, where its address does not fit beside it. Each
+   top bar keeps one line and its title whole, with a shorter title where the whole one does not fit,
+   heard as the whole one: the count alone while selecting several, "1", and "Licences" for
+   "Third-party licences". Main's version and "by benwrk" stand beside its title only where they fit
+   whole. Seen in tests and screenshots on an emulator; not yet on the test phone.

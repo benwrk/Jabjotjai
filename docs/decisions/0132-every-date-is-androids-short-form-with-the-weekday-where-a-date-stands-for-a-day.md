@@ -201,7 +201,8 @@ default. It is the misreading this guards against.
 - `UnbrokenText` draws a text broken only at its spaces, smaller where a word has no line wide enough:
   the recording page's title and facts, the bin's dates, Main's day headings and the scroller's bubble.
   `HeadlineTopBar` is the medium flexible top app bar, for the recording's page.
-- The monitor's top bar has a sixth plan, five rows, the clock and the battery a row each.
+- The monitor's top bar has a plan with the clock and the battery on a row each, five rows, and one
+  with decision `0135`'s sensor on a row of its own as well, six.
 - `docs/spec.md` 0.14 item 1, with notes on 0.8 item 11, 0.9 item 10 and 0.13 item 23.
 
 ## Open

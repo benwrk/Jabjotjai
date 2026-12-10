@@ -42,6 +42,17 @@ minute. With no space, a duration never breaks across two lines. Give a screen r
 keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
 physiological interval keeps its clinical unit, as an RR interval keeps ms.
 
+**Never break an identifier, an address, or a number with its unit or percent sign, and never cut one
+short** (decision `0135`): a sensor's id, a Bluetooth address, "249 kB", "90%". Join a number to its
+unit with a no-break space. Where one does not fit, what is around it gives way: a row of readings
+wraps onto another line, a value goes under its label, a part of a bar takes a row of its own. Test it
+at the narrowest window and the largest text size it has to work in (`assertUnbroken`).
+
+**Never cut a top app bar's title short.** Material 3 says "Don't truncate the headline text" and
+"Don't wrap text in a small app bar" (m3.material.io/components/app-bars/guidelines, Headline, read
+2026-12-10). Where a title does not fit whole, a shorter one stands in for it, heard as the whole one
+(`ScreenTopBar`'s `shortTitle`), and what stands beside it is left out before the title is touched.
+
 **Build to accessibility standards as a matter of course.** Every control is named, every target is
 at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:1 for large text and
 icons), and what a screen reader would misread gets a spoken form. Trying a screen with TalkBack is
