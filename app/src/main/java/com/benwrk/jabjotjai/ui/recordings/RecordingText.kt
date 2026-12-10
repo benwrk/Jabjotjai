@@ -193,7 +193,7 @@ internal object RecordingText {
      * space, at which a narrow row broke (`RecordingRowTest`).
      */
     fun size(context: Context, bytes: Long): String =
-        Formatter.formatShortFileSize(context, bytes).map { if (Character.isSpaceChar(it)) ' ' else it }.joinToString("")
+        Formatter.formatShortFileSize(context, bytes).map { if (Character.isSpaceChar(it)) '\u00A0' else it }.joinToString("")
 
     /**
      * How a segment, or the recording it ends, ended: "Stopped" for Stop, and anything else as
