@@ -373,19 +373,6 @@ The options:
 
 Done when one is chosen, with a decision.
 
-## Tidy the capture service's endings where a review found them wanting
-
-A review of the service's half-second wait for a destroyed service's ending and its chain of endings
-(decision `0119`) found things left for after 0.13, none of which loses data. This remains:
-
-- **In Doze the wait may not keep the wake lock.** `PowerManagerService.setWakeLockDisabledStateLocked`
-  in a copy of Android's source whose branch was not recorded disables a wake lock in Doze for a
-  process less protected than a bound foreground service, which one in `onDestroy` is; the wait still
-  helps outside Doze, in decision `0047`'s case. Read from source, not seen on a device.
-
-Done when each is fixed with a test that fails without it, or left with its reason in
-`docs/wont-fix.md`.
-
 ## Keep the fake sensor from filling the app's heap in a test longer than about five hours
 
 The fake sensor (decision `0021`) keeps every frame it sends, in `sentEcg`, `sentAcc` and `sentHr`, so

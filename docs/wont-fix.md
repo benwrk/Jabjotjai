@@ -142,3 +142,33 @@ recording holds up on a constrained emulator, and keep a frozen screen from endi
 low-end phone will be available to try it on. What an emulator leaves out, such as a slow phone's own
 storage and its maker's battery management, stays untried. Would change if someone on a budget phone
 reports trouble recording.
+
+## In Doze, the wait for a destroyed service's ending may not keep the device awake
+
+When the operating system destroys the capture service mid-segment, `onDestroy` waits up to half a
+second for the segment's ending, so that the process still counts as one executing a service, whose
+partial wake lock keeps working, while the end record is written (decision `0119`). In Doze that may
+not be enough. Android's documentation says that in Doze the system "Ignores wake locks"
+(developer.android.com/training/monitoring-device-state/doze-standby, read 2026-12-11), and
+`PowerManagerService.setWakeLockDisabledStateLocked`, as a review of decision `0119` read it in a copy
+of Android's source whose branch was not recorded, disables a partial wake lock in Doze for an app off
+the power-save exemption list whose process stands below a bound foreground service, as one executing a
+service's `onDestroy` does. The device could then sleep part-way through the ending, and the end record
+and the notice that the recording stopped would come when it next wakes, or, were the process frozen and
+killed meanwhile, the segment would be left without its end record for recovery to find, as a killed
+process's is. No frame already written is lost.
+
+Left because, of the ways that page gives to hold partial wake locks in Doze, the only one open to an app
+with no server to message it is that exemption: "An app that is partially exempt can use the network and
+hold partial wake locks during Doze and App Standby" (same page), where the other is a Firebase message,
+which gives "temporary access to network services and partial wakelocks". The app already asks for the
+exemption (decisions `0017` and `0040`), and granted, it puts the app on that list (decision `0047`,
+Evidence). In the case the wait was made for, the app restricted in the background (decision `0047`),
+the service leaves the foreground a minute before it is stopped, so by the same rule the recording's
+own wake lock would already be disabled in Doze through that minute, before the wait begins. Outside
+Doze, the wait does what decision `0119` says. Would change if an ending is seen held up by Doze on a
+device, or if Android comes to keep a destroyed service's wake lock working in Doze. Found by a review
+of decision `0119`, read from source and documentation, not seen on a device. An instrumented test
+cannot show it: during one, `dumpsys activity processes` gave the app's process a foreground service's
+state, `FGS`, for its `(instrumentation)` (an API 37 emulator, 2026-12-11), a standing at which the
+rule, as read, leaves a wake lock working.
