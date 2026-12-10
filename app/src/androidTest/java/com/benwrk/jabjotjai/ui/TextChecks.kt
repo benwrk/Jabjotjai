@@ -41,8 +41,12 @@ internal fun ComposeContentTestRule.assertUnbroken(case: String, vararg tokens: 
             assertFalse("$case: \"$token\" is cut short with an ellipsis in \"$text\"", layout.isLineEllipsized(line))
             // Lines past a limit are not laid out at all, so a token on one would not show.
             assertTrue("$case: \"$token\" is past the last line shown of \"$text\"", line < layout.lineCount && !layout.multiParagraph.didExceedMaxLines)
-            val box = layout.getBoundingBox(end)
-            assertTrue("$case: \"$token\" runs to ${box.right}, past the edge of \"$text\" at ${layout.size.width}", box.right <= layout.size.width + 1)
+            // From its line's start, since the result is laid out again as wide as the text was allowed to
+            // be (see `assertTextIsWhole`): a line aligned to its end then starts far right of where it is
+            // drawn. On an emulator the heart rate's "73", aligned to its end, had its last digit at 453 px
+            // in a text 79 px wide (`RunningReadingsTest`).
+            val reach = layout.getBoundingBox(end).right - layout.getLineLeft(line)
+            assertTrue("$case: \"$token\" reaches $reach, past the edge of \"$text\" at ${layout.size.width}", reach <= layout.size.width + 1)
         }
     }
 }
@@ -63,9 +67,10 @@ internal fun ComposeContentTestRule.assertNothingCut(case: String) {
         val text = layout.layoutInput.text.text
         for (line in 0 until layout.lineCount) assertFalse("$case: \"$text\" is cut short with an ellipsis", layout.isLineEllipsized(line))
         assertFalse("$case: \"$text\" is cut to ${layout.lineCount} lines", layout.multiParagraph.didExceedMaxLines)
-        val right = (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
-        assertTrue("$case: \"$text\" runs to $right, past its edge at ${layout.size.width}", right <= layout.size.width + 1)
+        // Each line's width, from its start, as in assertUnbroken.
+        val widest = (0 until layout.lineCount).maxOf { layout.getLineRight(it) - layout.getLineLeft(it) }
+        assertTrue("$case: \"$text\" is $widest wide, past its edge at ${layout.size.width}", widest <= layout.size.width + 1)
     }
 }
 
-private const val NO_BREAK_SPACE = ' '
+private const val NO_BREAK_SPACE = '\u00A0'

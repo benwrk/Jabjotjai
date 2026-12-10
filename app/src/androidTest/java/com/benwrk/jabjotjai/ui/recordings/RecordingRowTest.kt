@@ -125,7 +125,7 @@ class RecordingRowTest {
                 )
             }
         }
-        val size = RecordingText.size(context, recording.bytes).replace(' ', ' ')
+        val size = RecordingText.size(context, recording.bytes).replace('\u00A0', ' ')
         assertTrue("the size, \"$size\", is not a number and a unit", size.contains(' '))
         for (across in 150..300 step 2) {
             width = across.dp
