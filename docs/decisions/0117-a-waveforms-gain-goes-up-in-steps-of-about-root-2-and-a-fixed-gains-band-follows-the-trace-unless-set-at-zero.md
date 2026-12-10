@@ -27,7 +27,7 @@ automatic, without changing them. The ladders only doubled, ECG from Ã—0.25 to Ã
 5, 10, 20 and 40 mm/mV) and the accelerometer from 1.25 to 40 mm/g.
 
 Held sideways with the chart in four rows, a row is short, and one step is often a little too big for
-it: the trace drops to half and fills about a third of its row, as the owner saw.
+it: the trace drops to half and fills about a third of its row, as was seen in use.
 Run over the ECG of two segments recorded on the test phone on 2026-12-08, as live would show it,
 with `AutoScale` as decided in `0107`, in rows from 8 to 32 mm tall (a probe of the raw files,
 2026-12-09; the segments are those of `0107`'s evidence):

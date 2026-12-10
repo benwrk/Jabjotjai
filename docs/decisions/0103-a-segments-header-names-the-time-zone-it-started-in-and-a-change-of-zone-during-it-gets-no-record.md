@@ -27,7 +27,7 @@ How others keep the zone of an activity:
   `local_timestamp`: "When both a date_time value and corresponding local_date_time value are
   provided, the time zone offset for the FIT file can be calculated"
   (developer.garmin.com/fit/articles/cookbook/datetime.html and Garmin's FIT SDK forum, read
-  2026-12-09). The owner's own FIT files each hold one activity message, as the owner has seen.
+  2026-12-09). Every FIT file seen from the watch used beside the app holds one activity message.
 - Health Connect gives each record a `startZoneOffset` and an `endZoneOffset` (decision `0069`), so
   a record says that its zone changed, though not when.
 

@@ -19,8 +19,8 @@ no colour of its own, and made scrubbing finer as the finger moves up from the l
 whether fine scrubbing is fine enough for a night held upright, whether the speed's tip hides what is
 looked for, and whether stretches with nothing in them that are not gaps break the line too.
 
-Using the 0.13 build on the test phone, the owner found a break at the start or the end of the line
-read as the line simply ending, and found the finer scrubbing and its tip fine.
+On the test phone with the 0.13 build, a break at the start or the end of the line read as the line
+simply ending, and the finer scrubbing and its tip were found fine.
 
 ## Decision
 

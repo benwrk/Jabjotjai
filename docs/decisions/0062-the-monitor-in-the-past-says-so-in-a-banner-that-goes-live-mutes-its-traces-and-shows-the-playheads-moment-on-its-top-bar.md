@@ -14,7 +14,7 @@ Resolved by: `0076`, `0086`
 
 ## Context
 
-After a day of using 0.7.0 the owner found it confusing, while scrubbed back, which part of the
+After a day of using 0.7.0 it was found confusing, while scrubbed back, which part of the
 running recording's monitor showed the past and which showed now (2026-11-28, `docs/backlog.md`, "Make
 it plain what on the monitor is live and what is past"). The waveforms, the heart-rate and RR rows,
 the heart rate, the heart's flash, skin contact, the sensor's battery, the gap count and the last RR

@@ -7,8 +7,8 @@ wanted (git keeps the history), so every idea here is still open.
 
 Each idea says what it is; under **Settled**, what a decision has already settled about it, if
 anything; under **Open**, what has to be decided or settled before it becomes work; and under
-**Related**, the decisions, observations and backlog entries that bear on it. When the owner chooses
-one, it leaves this file in the same change: to `docs/spec.md` as a version's item, or to
+**Related**, the decisions, observations and backlog entries that bear on it. When one is chosen,
+it leaves this file in the same change: to `docs/spec.md` as a version's item, or to
 `docs/backlog.md` as work.
 
 ## Detectors, as derived overlays
@@ -223,7 +223,8 @@ and every measure below is built on beats:
   open.
 
 **Open**: each is derived output, worked out as decision `0108` sets out, by the writer its
-Consequences say the first detector must still build. Done when the owner has chosen which come first, and each chosen one is specified in `docs/spec.md`.
+Consequences say the first detector must still build. Done when it is chosen which come first, and
+each chosen one is specified in `docs/spec.md`.
 
 **Related**: decision `0072`, by which analysis leaves out what the sensor reports without skin
 contact; "Detectors, as derived overlays", above.
@@ -254,7 +255,7 @@ a workout on the recording's timeline (below). Each needs a target for accuracy,
 it against, before it is built. The treadmill run of 28 November
 (`docs/observations/the-treadmill-run-of-28-november.md`) has no ground truth for either: Garmin's
 running dynamics are off independent references in published work, and its treadmill distance is
-off by enough that the owner corrects it by hand after every run, yet Garmin's numbers are widely
+off by enough that it is corrected by hand after every run, yet Garmin's numbers are widely
 accepted by runners; the treadmill's own distance appears to be set speed times time, of unknown
 calibration. Finer effects, such as a treadmill's speed ramps moving distance between an
 interval's work and its recovery, are far smaller than these errors and not worth pursuing first.
@@ -270,7 +271,7 @@ The options, which may differ by measure (cadence may already meet any of them):
 - **Not shown**: a measure no target can reach from a chest strap, such as ground contact time or
   its left and right balance, is left out.
 
-Done when the owner has chosen, per measure, before either is built.
+Done when one is chosen per measure, before either is built.
 
 **Related**: `docs/observations/running-form-from-the-h10-against-the-rd-pod.md`, each measure
 worked out from the H10's accelerometer on four runs against the pod, with the published methods and
@@ -337,7 +338,7 @@ the sensor's identifiers are (decision `0035`); the format, a stream of its own 
 time beside the receive times, in a file of its own or in the sensor's ("More sources than the H10",
 below); what it is for beyond runs outdoors, such as walks and rides, which decides between pace and
 speed and how much elevation matters; and whether a map is wanted beyond the route's shape. Done when
-the owner has chosen.
+these are chosen.
 
 **Related**: "More sources than the H10", which counts the phone's own satellite position among live
 sources (below); schema 3.0 (`docs/spec.md` 0.13 items 73 and 74, decision `0079`), which a stream for
@@ -391,8 +392,7 @@ Discussed further, for when it is taken up:
 is of ("How recordings are stored and described", below); and how imported files travel with a
 recording to the bin, a backup or a cloud. Schema 3.0 keeps its single sensor in the header: the
 shape is not known yet, and a new source can come as a new stream, an additive change, or a later
-major once it is. Done when the owner has chosen the first source beyond the H10 and how it is
-stored.
+major once it is. Done when the first source beyond the H10 is chosen, and how it is stored.
 
 **Related**: decision `0079` and `docs/spec.md` 0.13 items 73 and 74, which brought in schema 3.0 with
 its single sensor in the header; "A watch's record of the same workout on the
@@ -427,8 +427,8 @@ only unit the user sees, and which several people would make a person's view of 
 (decision `0022`); who a recording is of, and where that is stored ("How recordings are stored and
 described", below); capturing more than one person at once, where the app has one capture service, one
 running card on Main, one notification and one beep; whether the sensor's SDK holds two connections at
-once, not checked in its documentation; and a second H10 to test with. Done when the owner chooses to
-build it.
+once, not checked in its documentation; and a second H10 to test with. Done when it is chosen to be
+built.
 
 **Related**: "More sources than the H10", above; "How recordings are stored and described", below;
 decisions `0022`, whose words would change, and `0127`, by which dropouts are found from the data.
@@ -528,8 +528,8 @@ which needs nothing added; where live comes from, and through what kind of tunne
 are one minute or ten, which would do if live always comes from the device, or whether there are
 chunks at all; deleting a `.jsonl` once its compressed copy is verified, which `AGENTS.md`'s rule
 that a written file is never changed should then allow in words; the internet permission and the
-README's "No internet access"; and encrypting chunks before they leave the device. Done when the
-owner has settled these and a decision records them.
+README's "No internet access"; and encrypting chunks before they leave the device. Done when these
+are settled and a decision records them.
 
 **Related**: decisions `0068` and `0075`, by which every release carries the debug APK that copies
 recordings off a phone; `docs/observations/backup-and-transfer.md`; "Sharing a recording with
@@ -584,7 +584,7 @@ Start and one tap to the monitor.
 
 **Open**: which of them, if any: picture-in-picture and drawing over other apps have not been
 tried, and whether a widget's tap can start the recording without opening the app has not been
-checked. Done when the owner has chosen.
+checked. Done when that is chosen.
 
 **Related**: `docs/spec.md` 0.1 item 4, whose notification asks to be shown as a Live Update, and
 decision `0065`, which keeps it on Android's template so that it can be one.

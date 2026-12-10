@@ -2,7 +2,7 @@
 
 The four runs of `the-treadmill-run-of-28-november.md` and
 `three-runs-of-4-to-7-december-against-the-watch.md`, each recorded by the app with the H10 and by
-the owner's Garmin watch with the RD Pod worn, compared again on 2026-12-09 for running form:
+a Garmin watch with the RD Pod worn, compared again on 2026-12-09 for running form:
 cadence, vertical oscillation, ground contact time, its left and right balance, step length, and
 distance on a treadmill. This is evidence for the question open in `docs/ideas.md`, under "Running
 dynamics from the sensor's accelerometer": how accurate each must be before the app shows it. The

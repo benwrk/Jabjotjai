@@ -4,11 +4,11 @@ Work that is known to be outstanding. **Curated, not accumulated**: delete an en
 done or stops being true (git keeps the history), so every entry here is still true.
 
 An entry says what is missing, why it matters, and what done looks like. A question whose options
-are already known is an entry titled "Decide …", its options written out, until the owner has
-chosen; work that waits on one links to it, and the decision that answers it is written then. A
-design for known work still taking shape stays here, where it can change in place, until it is
-decided. Something the app might do that has not been chosen is an idea, in `docs/ideas.md`, until
-the owner chooses it.
+are already known is an entry titled "Decide …", its options written out, until one is chosen;
+work that waits on one links to it, and the decision that answers it is written then. A design for
+known work still taking shape stays here, where it can change in place, until it is decided.
+Something the app might do that has not been chosen is an idea, in `docs/ideas.md`, until it is
+chosen.
 
 ## Replace the adopted debug key with a dedicated signing key
 
@@ -21,7 +21,8 @@ app's data: `docs/observations/moving-to-a-new-signing-key-on-emulators.md`. Dec
 says how to make it for good; the switch waits on it being accepted, and on its Open question of where
 the second signing runs.
 
-The switch, once it is. Steps 1 and 2 are the owner's, with the real keys, on the development machine:
+The switch, once it is. Steps 1 and 2 are done by hand, not by an agent, with the real keys, on the
+development machine:
 
 1. **Make the new key**, outside the Android user home: `keytool -genkeypair -keystore <new>.p12
    -storetype PKCS12 -alias <alias> -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=<name>"`,

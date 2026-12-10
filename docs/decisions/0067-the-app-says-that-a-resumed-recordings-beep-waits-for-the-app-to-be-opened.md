@@ -35,7 +35,7 @@ Where the user would look:
 
 ## Decision
 
-Taken by an agent while the owner was away, so proposed, not accepted.
+Taken by an agent without review, so proposed, not accepted.
 
 On Android 17 and later only:
 

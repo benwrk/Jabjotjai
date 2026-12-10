@@ -36,7 +36,7 @@ the 30 s, so the newest stretch of the trace is drawn short of it, as if not yet
 
 Rare: the sensor must have run, from waking on the strap to its last frame, for less time than it then
 takes to send after waking again, as when the strap is put on and taken off again within seconds while
-it is adjusted. Two gaps in the owner's recordings had only 2.2 s of ECG after them
+it is adjusted. Two gaps in the recordings examined had only 2.2 s of ECG after them
 (`docs/observations/the-h10s-ecg-starts-far-above-its-baseline-on-a-new-connection.md`). It shows on
 the monitor only; the file holds what was sent, and the dropout is counted once and marked where it
 was.

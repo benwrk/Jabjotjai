@@ -13,7 +13,7 @@ date: 2026-12-01
 
 `docs/spec.md` 0.8 item 5 had the app open on the running recording's monitor, and Back go to
 Main. It was built as: open the monitor when a segment starts, and when the activity starts without
-the screen's saved state. Whether Android had kept that state decided what the owner saw, which no
+the screen's saved state. Whether Android had kept that state decided what was shown, which no
 one can tell from outside: opened again after Home, the app stayed on Main; after being swiped from
 Recents or updated, it showed the monitor. Back from the monitor also returned to whatever page lay
 under it, so a recording started from the picker could be backed into the picker while it ran.
@@ -37,7 +37,7 @@ the monitor, to show that a recording is running, is met there.
 ## Rejected
 
 **Opening on the monitor whenever the app is opened while a recording runs**, as 0.8 item 5 said.
-Built and seen working on the test phone on 2026-12-01, it took the owner off the page they were on,
+Built and seen working on the test phone on 2026-12-01, it took the user off the page they were on,
 the bin or a recording's page, at every return, and Back then led to Main rather than back there.
 
 **Opening the monitor when a recording starts.** Main's card already shows the recording live from

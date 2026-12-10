@@ -18,7 +18,7 @@ profile's cut-out sits at the left of a landscape screen. The chart's option to 
 camera was off, its default, so every landscape picture of the first run had a black strip
 128 px wide down that side, beside a chart that reached the right edge. The pictures were looked
 at, one by one, and the strip was taken for the screen's own margin. The README was published
-with them, and the owner saw that they looked crooked (2026-11-30).
+with them, and they were then seen to look crooked (2026-11-30).
 
 ## Decision
 

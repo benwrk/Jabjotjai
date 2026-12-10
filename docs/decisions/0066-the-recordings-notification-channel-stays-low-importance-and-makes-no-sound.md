@@ -59,7 +59,7 @@ showed in the status bar all day
 
 ## Decision
 
-Taken by an agent while the owner was away, so proposed, not accepted.
+Taken by an agent without review, so proposed, not accepted.
 
 **The channel stays at `IMPORTANCE_LOW`.** The notification is a status the user can glance at for
 hours, posted again up to once a second, not something to be told of; what has to be heard goes on

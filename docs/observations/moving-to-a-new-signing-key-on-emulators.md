@@ -212,7 +212,7 @@ library the plugin ships, so the search could find it.
 ## Not tried
 
 - **The real keys, and the test phone.** The lineage from the real debug key, and the test phone's
-  update, are the owner's steps (`docs/backlog.md`).
+  update, are steps done by hand (`docs/backlog.md`).
 - **A backup or a transfer across the move.** Whether settings backed up, or a transfer made, while the
   app was signed by the old key restore into the app signed by the new one (decision `0019`) is
   unchecked, and so is whether the restore consults the signing history that step 6 shows can be lost.

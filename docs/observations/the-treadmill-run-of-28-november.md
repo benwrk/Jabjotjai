@@ -50,7 +50,7 @@ A first, rough try at the running dynamics, on one minute from each lap (2026-11
   steps told apart.
 
 The watch's own numbers are not ground truth either. Its session distance, 21.11 km, is the
-treadmill's display, which the owner enters by hand at the end of every treadmill run; only the
+treadmill's display, entered by hand at the end of every treadmill run; only the
 session's total takes it. The treadmill was a Matrix commercial one, model not noted. Matrix's
 service manuals, as found on 2026-11-30 in unofficial copies, describe an optical speed sensor on
 the drive (https://www.manualslib.com/manual/953926/Matrix-C5x-05.html?page=35), an error for
@@ -59,7 +59,7 @@ and an auto-calibration routine
 (https://manualmachine.com/matrix/t7xi01/20867591-service-manual): its belt speed is measured and
 controlled, not set open loop. Its displayed distance, though, appears to be the set speed times
 the time: set to 4:00/km from a standstill, it reads 0.99 to 1.00 km after 4 minutes almost every
-time, as the owner has seen, although the belt takes more than 15 s to reach speed, which would
+time, as seen on earlier runs, although the belt takes more than 15 s to reach speed, which would
 cost about 30 m, a reading of about 0.97 km, if the distance followed the belt. Reading the
 distance after exactly 60 s from a standstill at 15 km/h would tell: 0.25 km if it counts the set
 speed, about 0.22 km if it follows the belt. Each start costs about 0.15% of a run this long, so

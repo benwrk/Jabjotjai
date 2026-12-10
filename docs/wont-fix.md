@@ -13,7 +13,7 @@ A recording moved to the bin while the clock is wrong, such as set back before n
 arrives after a start-up, gets a `deleted_wall_ms` in the past, and the bin deletes it permanently
 the next time the app opens with the right clock (`RecordingBin.purge`). Left because it needs the
 clock wrong at the moment of binning, which network time corrects soon after start-up, and the
-owner chose to bin it, so only the 30 days to change their mind are lost. Would change if a binned
+user chose to bin it, so only the 30 days to change their mind are lost. Would change if a binned
 recording is ever found deleted early. Found by a review of the capture code, traced from the code,
 not seen.
 
@@ -85,7 +85,7 @@ hearing, such as a detector's, or someone who uses a screen reader is to use it.
 The beep is sounded when a beat comes due, and the output plays it once it has passed through the
 audio path: on the test phone with a Sudio C8 the audio server gave that path a latency of 412 ms,
 60 ms of it the beep's own lead and the rest the Bluetooth link's (`dumpsys media.audio_flinger`,
-2026-12-01, decision `0050`), and the owner saw the delay against the heart's flash. Through the
+2026-12-01, decision `0050`), and the delay was seen against the heart's flash. Through the
 phone's speaker the path is shorter; not measured. Left for now. Would change if
 the beep and the flash are to line up on Bluetooth: the latency can be measured while playing
 (`AudioTrack.getTimestamp`), and then the flash shown that much later, or the beep sounded that much

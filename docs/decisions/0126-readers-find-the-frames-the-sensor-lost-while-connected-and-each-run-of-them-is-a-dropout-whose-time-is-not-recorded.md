@@ -51,7 +51,7 @@ reading `t_ns` as it is joined across the hole, which `AGENTS.md` forbids.
   dropout count on the monitor, the notification and Main's card, said in "dropped out N times, …
   not recorded" on Main's rows, the card, the bin and the recording's page, and drawn on the timeline.
 
-How it is built, choices made in building it that the owner may revisit:
+How it is built, choices made in building it that may be revisited:
 
 - **The stream's period is learned from its first frame in the segment**, which the SDK stamps back
   from its own timestamp at the rate the stream was started with, and learned again only from a frame
@@ -110,7 +110,7 @@ monitor drawing a smeared frame across each hole.
 
 **Each hole a dropout of its own, or holes joined only where they overlap.** In
 `20261201T084344Z-5946`, nine stretches of holes in 2.2 s of frames arriving: "dropped out 9 times"
-for one burst, where the owner chose a run of holes to count once.
+for one burst, where a run of holes was chosen to count once.
 
 **Each hole placed on the device's clock by its own frame's arrival.** The frames after the holes
 arrived in a burst, catching up, each less late than the one before: so placed, `5946`'s holes

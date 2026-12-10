@@ -2,7 +2,7 @@
 
 Whether the small jumps in the ECG's sensor timestamps that
 `the-h10s-ecg-and-rr-against-polars-specification.md` counts as samples lost without a record lose
-samples, or only step the clock. Read on 2026-12-09 from every recording the owner keeps outside the
+samples, or only step the clock. Read on 2026-12-09 from every recording kept outside the
 repository: 202 segments from 2026-11-27 to 2026-12-08, 199 of them with ECG, one H10 with firmware
 5.0.0, SDK 9.0.0, schemas 1.0 to 2.1. Times are Bangkok's, UTC+7. The scripts, their logs and the
 SDK's disassembled classes are kept with the recordings (`analysis/ecg-jumps/`), not in the

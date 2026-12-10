@@ -62,7 +62,7 @@ back afterwards.
   recorded since 18:25" came at 18:26:53. The strap put on after that, the sensor was streaming by
   18:27:58, more than 2 minutes after the start, the notice went at 18:27:59, and 89 bpm came at
   18:28:04.
-- **The beat beep in the background**: heard by the owner with the app off screen after a start from
+- **The beat beep in the background**: heard with the app off screen after a start from
   the app, after the update before the app was opened, and after the restart before the app was
   opened, through the speaker and through Shokz OpenRun Pro 2 headphones. The beep's track read
   `mutedState:none` each time (`dumpsys audio`), while the audio service logged "AudioHardening
@@ -97,7 +97,7 @@ segment `20261208T115402Z-9553`, the H10 unclipped at about 18:55:01 and clipped
 - **The H10 reported the loss of contact about 10 s late.** From 18:55:01 to 18:55:10 every ECG
   sample was 19,597 µV, pinned there, while its `hr` records still said contact, repeating 79 bpm.
   From 18:55:11 they said no contact, and the ECG fell from that value into noise of 8 to 15 mV peak
-  to peak, 6 to 10 times the ECG's own, from 18:55:17: the jump the owner saw on the monitor, scaled
+  to peak, 6 to 10 times the ECG's own, from 18:55:17: the jump seen on the monitor, scaled
   by its automatic gain.
 - **The screens went by the contact reported**: from 18:55:17 the monitor read "No skin contact" and
   "No heart rate", and the notification "— bpm · Connected"; "No skin contact since 18:55" came at
@@ -119,5 +119,5 @@ segment `20261208T115402Z-9553`, the H10 unclipped at about 18:55:01 and clipped
 - **The beep failing** cannot be made to happen from outside the app.
 
 Do Not Disturb was on throughout, so the notices were most likely silent; decision `0044` expects
-that. Main showed no battery suggestion with the app taken off the exemption list, since the owner
-had answered it on 2026-12-07.
+that. Main showed no battery suggestion with the app taken off the exemption list, since it had
+been answered on 2026-12-07.

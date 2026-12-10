@@ -79,6 +79,6 @@ change.
 
 - Whether a change of the device's zone during a segment gets a record of its own, or the zone at
   the start is enough.
-- When it is built. It can share its schema change with storing the build's commit, if the owner
-  chooses that (`docs/backlog.md`, "Decide whether a segment's header names the commit of the build
+- When it is built. It can share its schema change with storing the build's commit, if that is
+  chosen (`docs/backlog.md`, "Decide whether a segment's header names the commit of the build
   that wrote it").

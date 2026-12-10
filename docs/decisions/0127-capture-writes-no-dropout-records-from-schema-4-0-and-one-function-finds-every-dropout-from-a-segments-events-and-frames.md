@@ -53,7 +53,7 @@ the events and frames before it already say, and two places, capture and the rea
   file through `DropoutTracker` (`AGENTS.md`, "Live is a reader tailing the raw file"), so it counts
   what has been written, as it did.
 
-How it is built, choices made in building it that the owner may revisit:
+How it is built, choices made in building it that may be revisited:
 
 - **One stream's dropout is a `StreamDropout`**, with the fields a `dropout` record had, which
   `DropoutTracker` reports as each stream comes back: the monitor draws the gap of an ECG or

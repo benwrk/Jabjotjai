@@ -3,7 +3,7 @@
 What the H10's ECG and RR intervals are, as delivered, set beside the one Polar document found that
 specifies the ECG. Prompted by a study-platform vendor's blog post about the H10 (weguide.health,
 updated 2026-10-21, read 2026-12-09), whose figures for the ECG cite no source; they turn out to be
-Polar's. Read on 2026-12-09 from every recording the owner keeps outside the repository: 202 segments
+Polar's. Read on 2026-12-09 from every recording kept outside the repository: 202 segments
 from 2026-11-27 to 2026-12-08, one H10 with firmware 5.0.0, SDK 9.0.0, schemas 1.0 to 2.1, 41.8 million
 ECG samples, about 89 h; with the beats found by the analysis behind
 `four-r-peak-detectors-on-the-h10s-ecg.md` and by a training analysis of the same recordings. The

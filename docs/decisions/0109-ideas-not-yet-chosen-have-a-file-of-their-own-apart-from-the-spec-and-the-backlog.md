@@ -31,8 +31,8 @@ the app will do, and an entry in the backlog as work ready to pick up; an idea i
 **An idea, something the app might do that has not been chosen, goes in `docs/ideas.md`**, one entry
 per idea: what it is, what a decision has already settled about it, what has to be decided or
 settled before it becomes work, and the decisions, observations and backlog entries related to it.
-It is curated as the backlog is, and read, like the backlog, when choosing what to do next. When the
-owner chooses an idea, it moves in the same change to `docs/spec.md` as a version's item or to
+It is curated as the backlog is, and read, like the backlog, when choosing what to do next. When an
+idea is chosen, it moves in the same change to `docs/spec.md` as a version's item or to
 `docs/backlog.md` as work.
 
 - The spec has no "Later"; one line in its introduction points at the file.

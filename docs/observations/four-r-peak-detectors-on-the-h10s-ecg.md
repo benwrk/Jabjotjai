@@ -1,7 +1,8 @@
 # Four R-peak detectors on the H10's ECG
 
-Four established R-peak detectors were run over the owner's recordings on 2026-12-09, to inform which
-one the app should find its own beats with (`docs/ideas.md`, "Detectors, as derived overlays"). The
+Four established R-peak detectors were run over the recordings kept outside the repository on
+2026-12-09, to inform which one the app should find its own beats with (`docs/ideas.md`, "Detectors,
+as derived overlays"). The
 sensor's own beat detection misses beats in movement and noise while the ECG keeps them
 (`the-h10-misses-beats-after-movement-and-in-noise.md`), and every measure planned from beats needs
 them found in the ECG. Nothing in the app was changed. The recordings are kept outside the

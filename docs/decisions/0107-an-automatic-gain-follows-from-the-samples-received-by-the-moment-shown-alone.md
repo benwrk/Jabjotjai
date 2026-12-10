@@ -18,7 +18,7 @@ A waveform's automatic gain (`AutoScale`, `docs/spec.md` 0.1 item 2) steps down 
 with every beat. The 8 s were timed by the screen's clock, as the screen looked at the trace every
 quarter second, and the step it had come to was carried on to whatever it showed next.
 
-On the test phone with the 0.13 build, the owner saw a gap at live redrawn at twice the gain about
+On the test phone with the 0.13 build, a gap at live was seen redrawn at twice the gain about
 7 s into it, the trace before it with it, while replaying the same gap left the gain alone. The
 segment was most likely `20261208T115402Z-9553`, whose phone's Bluetooth was off from 19:17:20 to
 19:17:48: one of the two gaps in the ECG recorded that day before the backlog had the entry, the other

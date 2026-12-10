@@ -39,8 +39,8 @@ require them.
   one. They list `!` changes under "Read first", `feat` under "Added" and `fix` under "Fixed", and
   count the project changes without listing them. A subject not in the form is listed under "Not
   in the usual form", so it is shown rather than lost.
-- The tag run puts the notes at the top of the draft release (decision `0011`), where the owner
-  can edit them before publishing. Nothing is committed per release.
+- The tag run puts the notes at the top of the draft release (decision `0011`), where they
+  can be edited before publishing. Nothing is committed per release.
 - `.githooks/commit-msg` rejects a subject not in the form, after stripping attribution lines as
   before (decision `0002`). It lets through git's own merge subjects and the `fixup!`, `squash!`
   and `amend!` subjects that `git rebase --autosquash` consumes.
@@ -52,7 +52,7 @@ require them.
 **GitHub's generated release notes.** They list merged pull requests, and there are none.
 
 **release-please or semantic-release.** Both decide version numbers and automate tagging or
-release pull requests. Here the owner sets the version by hand (decision `0005`) and tags it.
+release pull requests. Here the version is set by hand (decision `0005`) and tagged.
 
 **git-cliff.** It does this well, but it is a new dependency for what a short POSIX script does.
 

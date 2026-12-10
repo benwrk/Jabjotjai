@@ -53,5 +53,5 @@ it never recorded, in a README about keeping data honestly.
 
 - About 1 GB is copied to the emulator, from 186 files, which takes minutes, not seconds.
 - Main shows the early test captures of 27 November, made with 0.1 to 0.5, as they are.
-- The next release chooses its pictures again for what it adds, with the owner's say-so for any
+- The next release chooses its pictures again for what it adds, with explicit approval for any
   other recordings.

@@ -70,7 +70,7 @@ follow a stop battery optimisation may have made if the device restarts before M
 ## Rejected
 
 **The count in each segment's header and in its ending note, as raw schema 3.1.** Built first, and
-rejected by the owner: the count says nothing about the recording, and it is not even a clean marker of
+rejected on review: the count says nothing about the recording, and it is not even a clean marker of
 the monotonic clock's epoch, since it rises on a restart of only the system process while
 `elapsedRealtime` runs on. It serves only the app's own battery suggestion, so the app should hold it
 itself.

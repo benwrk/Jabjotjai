@@ -1,6 +1,6 @@
 # Three runs of 4 to 7 December against the watch
 
-Three runs, each recorded by the app with the H10 and by the owner's Garmin watch with the RD Pod
+Three runs, each recorded by the app with the H10 and by a Garmin watch with the RD Pod
 worn, compared on 2026-12-08 as the treadmill run of 28 November was
 (`the-treadmill-run-of-28-november.md`). The watch's FIT files are kept with the recordings,
 outside the repository. Times are Bangkok's, UTC+7.

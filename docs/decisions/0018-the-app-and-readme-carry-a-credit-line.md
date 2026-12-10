@@ -15,14 +15,14 @@ Amended by: `0038`, `0133`
 ## Context
 
 `AGENTS.md` keeps personal details out of committed files, and decision `0014` made the copyright
-line in `LICENSE`, which names the owner, the one exception. The credit "Made with ♥ in Bangkok
-by benwrk" is to appear in the app and in the documentation. It names the owner's GitHub handle,
-which the repository's address already shows, and the city they work in.
+line in `LICENSE`, which names the copyright holder, the one exception. The credit "Made with ♥ in
+Bangkok by benwrk" is to appear in the app and in the documentation. It names the holder's GitHub
+handle, which the repository's address already shows, and the city they work in.
 
 ## Decision
 
 - The README ends with the line "Made with ♥ in Bangkok by benwrk", centred, the handle linking
-  to the owner's GitHub profile.
+  to its GitHub profile.
 - The app shows it on the monitor's playback bar, with its name and version, as one line:
   "Jabjotjai 0.7.0 by benwrk · Made with ♥ in Bangkok". It is centred in the space between LIVE
   and the beep volume, at 9 sp in the secondary text colour at 35% strength, and drawn only when
@@ -35,7 +35,7 @@ which the repository's address already shows, and the city they work in.
 
 ## Rejected
 
-**The owner's full name**, as the copyright line has it. The handle was chosen instead.
+**The holder's full name**, as the copyright line has it. The handle was chosen instead.
 
 **The foot of the display settings**, under the app's version, and **two lines** on the playback
 bar, the version above the credit. Both were tried on the test phone; one faint line on the

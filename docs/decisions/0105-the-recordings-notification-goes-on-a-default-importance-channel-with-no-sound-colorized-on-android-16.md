@@ -29,7 +29,7 @@ notice that nothing is received, posted while the notification showed, was made 
 
 ## Decision
 
-Taken by an agent while the owner was away, so proposed, not accepted.
+Taken by an agent without review, so proposed, not accepted.
 
 - **A new channel, `recording`, at `IMPORTANCE_DEFAULT`, with no sound (`setSound(null, null)`) and no
   vibration.** The notification is posted on it, still with `setOnlyAlertOnce(true)` and without
@@ -69,8 +69,8 @@ Seen on the test phone on 2026-12-09, by the owner and in its log: a Samsung SM-
   bar with no pop-up, sound or vibration. Updated each second, it logged no `notification_alert` at all.
 - **Its heart showed** in the status bar and in the lock screen's row of icons.
 - **The notices were heard.** The notice that nothing is received (channel `stopped`, id 3) came at
-  19:01:10 and logged `notification_alert` with buzz 0 and beep 1; the owner heard Samsung's default
-  notification sound, and it did not pop up. One UI grouped it with the notification under
+  19:01:10 and logged `notification_alert` with buzz 0 and beep 1; Samsung's default notification
+  sound was heard, and it did not pop up. One UI grouped it with the notification under
   `g:Aggregate_NormalNotificationSection`, and it still sounded. On the lock screen it showed as a full
   card. It went by itself at 19:03:01, 2 s after the sensor connected. The notice of no skin contact
   came at 19:04:44, beep 1, and was heard, with no pop-up.

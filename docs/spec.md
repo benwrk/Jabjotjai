@@ -391,7 +391,7 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
 
 - a stream falling silent (item 8), seen only with the fake sensor on an emulator, since no stream
   has fallen silent on the test phone since it was built;
-- the steadier heart-rate and RR scales (item 7), checked by replaying two of the owner's
+- the steadier heart-rate and RR scales (item 7), checked by replaying two real
   recordings through them (decision `0027`), not watched on a device;
 - seen only on an emulator: the orientation held while locked (item 4), through an instrumented
   test; the offer to resume in the design system, with the day it names and the sensor's icon; and,

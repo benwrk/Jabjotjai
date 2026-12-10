@@ -23,7 +23,7 @@ details are under Evidence.
 
 ## Decision
 
-This was chosen after the owner heard each step.
+This was chosen after each step was heard.
 
 - **One streaming track plays for as long as the beep is wanted**, silent between beeps. A beep
   changes only what is written next: the tone from its start, in 10 ms chunks (`ToneStream`), cutting
@@ -54,11 +54,11 @@ while the beep is wanted, as it was.
 
 ## Evidence
 
-All on the test phone (Galaxy S25, Android 17, One UI 9) with the Sudio C8, heard by the owner.
+All heard on the test phone (Galaxy S25, Android 17, One UI 9) with the Sudio C8.
 
 - **2026-11-30:** each beep a little louder or quieter than the last, each crackling a little at its
   end; through the phone's speaker even, with no crackle heard, though the speaker's fidelity left
-  the owner unsure of the evenness. `dumpsys bluetooth_manager` gave the C8's last link as SBC at
+  the evenness uncertain. `dumpsys bluetooth_manager` gave the C8's last link as SBC at
   44.1 kHz, 16-bit stereo, SBC the only codec it offered, A2DP offload on.
 - **2026-12-01, 20:43 to 20:44, the tone from a file:** the app's exact tone (880 Hz, 80 ms, 5 ms in
   and 15 ms out, half of full scale, 16-bit mono) every 0.75 s for 30 s, written as WAV files at
@@ -73,5 +73,5 @@ All on the test phone (Galaxy S25, Android 17, One UI 9) with the Sudio C8, hear
   and a latency of 621 ms.
 - **21:13, writes held to 60 ms ahead:** the track's effective buffer 2,880 frames, latency 412 ms,
   no underruns after about 6.5 minutes of beeping; the A2DP output took 896 frames at 44.1 kHz at a
-  time. The owner heard it even and clean, better timed, still noticeably after the heart's flash,
+  time. It sounded even and clean, better timed, still noticeably after the heart's flash,
   and the phone's volume buttons and the beep-volume slider each changed its loudness.

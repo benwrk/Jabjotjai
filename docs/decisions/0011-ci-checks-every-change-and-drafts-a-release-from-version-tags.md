@@ -38,8 +38,8 @@ workflow-syntax, read 2026-11-27). No filter selects a tag on a particular branc
   commit it was built from.
 - A tag run fails unless the tag is `vMAJOR.MINOR.PATCH`, its commit is already on master, and
   the `versionName` read from both APKs equals the tag without its `v` (decision `0005`). It then
-  attaches both APKs to a **draft** release, marked as a prerelease before 1.0.0. The owner
-  publishes it.
+  attaches both APKs to a **draft** release, marked as a prerelease before 1.0.0. It is
+  published by hand.
 - The build job's token is read-only. Only the release job can write to the repository, and it
   runs none of the project's code: the build runs third-party Gradle plugins and dependencies,
   some built on request by JitPack (decision `0003`). The signing key is in the build job,
@@ -70,7 +70,7 @@ so it holds even if the signing configuration changes.
 
 **A workflow artifact instead of a release for tags.** A release was chosen.
 
-**Publishing the release directly.** A draft leaves the public step with the owner.
+**Publishing the release directly.** A draft keeps the public step a deliberate one, taken by hand.
 
 **One job with a write token.** The build would then run third-party code holding a token that
 can push to the repository.

@@ -20,8 +20,8 @@ Decision `0062` put a banner across the top of the running recording's chart whi
 "REPLAY", the playhead's time of day, how far behind live it is ("24m10s behind"), and "Go to live", a
 tap anywhere on it going live. The same decision has the top bar's clock give the moment shown, with
 the history icon, and the playback bar already gave the playhead's time, counted back from live unless
-set to count from the start (`docs/spec.md` 0.2). Using the 0.13 build on the test phone, the owner
-saw the moment shown three times over: in the banner, on the top bar's clock and on the playback bar.
+set to count from the start (`docs/spec.md` 0.2). On the test phone with the 0.13 build, the moment
+shown appeared three times over: in the banner, on the top bar's clock and on the playback bar.
 
 `0062` left open the options its backlog entry listed for after it had been used, whether the top
 bar's numbers take the muted colours too, and whether the banner is worth its height.
@@ -38,7 +38,7 @@ bar's numbers take the muted colours too, and whether the banner is worth its he
   colours in the past, and the banner keeps its height. The backlog's other options are not taken: the
   live heart rate shown small beside a replayed one, the waveforms scrolling with a playhead line at
   the right while in the past, and the timeline shaded from the knob to live. On the test phone the
-  owner told the past from live without them.
+  past was told from live without them.
 
 How an interruption between segments shows in the past stays with `docs/backlog.md`, "Decide how the
 monitor shows an interruption between segments in the past", as `0062` left it.

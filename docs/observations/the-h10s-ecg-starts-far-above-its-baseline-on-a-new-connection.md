@@ -2,11 +2,11 @@
 
 After a reconnection, and at about half of the segments' starts, the first ECG samples the H10 sends
 lie 1.5 to 6 mV above the baseline they settle onto, falling by about 20 to 30 % every quarter second
-at first and reaching it over 2 to 6 s. The monitor draws that stretch clipped, as the owner saw on the test phone
+at first and reaching it over 2 to 6 s. The monitor draws that stretch clipped, as seen on the test phone
 with the 0.13 build, and goes on drawing it so (decision `0116`). The raw file holds the samples as sent: the app writes the SDK's microvolts and
 changes none of them (`docs/raw-format.md`).
 
-Read on 2026-12-09 from every recording the owner keeps outside the repository, 319 raw files from
+Read on 2026-12-09 from every recording kept outside the repository, 319 raw files from
 2026-11-27 to 2026-12-08, all from one H10, with a probe of the raw files that is not kept.
 For each start of the ECG, the baseline is the median of its samples 7 to 12 s on, and how far above
 it the stream starts is the median of its first 0.25 s, so a QRS in either does not count; "settled"
