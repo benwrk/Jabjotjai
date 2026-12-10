@@ -402,7 +402,7 @@ fun MainScreen(
             }
             FastScroller(
                 listState,
-                labelAt = { index -> RecordingText.dayAt(itemDays, index)?.let { RecordingText.dayShort(context, it, today) } },
+                labelAt = { index -> RecordingText.dayAt(itemDays, index)?.let { RecordingText.dayHeading(context, it, today) } },
                 Modifier.align(Alignment.TopEnd),
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))

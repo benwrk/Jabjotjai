@@ -35,7 +35,7 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 
 /**
  * The bar across the top of the monitor while it plays back a finished recording, naming it by
- * the date and time it started in the device's formats ("Viewing 28 Nov 2026, 04:51"), so it is
+ * the day and time it started in the device's formats ("Viewing Sat, 28/11/2026 22:11"), so it is
  * never taken for live (`docs/spec.md` 0.8 item 11). Back returns to the recording's page. If part
  * of the recording could not be read, it says so here too, whichever rows the chart shows, so the
  * time that part would have filled never passes for a quiet one: [unreadable] segments, and
@@ -46,11 +46,11 @@ import com.benwrk.jabjotjai.ui.theme.MonitorColors
 internal fun ViewingBar(startWallMs: Long, unreadable: Int, onBack: () -> Unit, modifier: Modifier = Modifier, unreadableLines: Int = 0) {
     val context = LocalContext.current
     val timeSettings = rememberTimeSettings()
-    val (date, time) = remember(context, startWallMs, timeSettings) {
+    val started = remember(context, startWallMs, timeSettings) {
         // Without the marks that would turn the date round in the monitor's left-to-right line (see MonitorText).
-        RecordingText.date(context, startWallMs).withoutDirectionMarks() to RecordingText.time(context, startWallMs).withoutDirectionMarks()
+        RecordingText.weekdayDateAndTime(context, startWallMs).withoutDirectionMarks()
     }
-    val title = stringResource(R.string.monitor_viewing, date, time)
+    val title = stringResource(R.string.monitor_viewing, started)
     Row(modifier.fillMaxWidth().background(MonitorColors.Viewing).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         // As tall as every other target on the monitor's bars: Material keeps 48 dp clear around a text button,
         // but the button itself is 40 dp tall.

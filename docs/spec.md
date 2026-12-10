@@ -376,7 +376,8 @@ it on an emulator (Android 37) too, except:
     recording ("Viewing 28 Nov 2026, 04:51"), so it is never taken for live. Until its segments have
     been read, which takes a few seconds for a night, the monitor shows how far that has got. Back
     returns to the recording's page. A recording can be viewed while another is being recorded;
-    the beat beep does not follow a viewed recording. (It does since 0.13 item 67.)
+    the beat beep does not follow a viewed recording. (It does since 0.13 item 67. The bar names the
+    day the recording started, "Viewing Sat, 28/11/2026 22:11", since 0.14 item 1.)
 
 ## 0.9: the chart as a list of traces, a row for every recording, and one design around the monitor
 
@@ -486,7 +487,8 @@ Built and seen working on the test phone (Galaxy S25, at a font scale of 0.8) an
     recordings. Dragging it moves the list to the same place, and a bubble beside it names the day
     reached: "Today", "Yesterday", or the date in the device's form, such as "28 Nov 2026". Only the
     thumb takes touches, and only while it shows, so each row's buttons at the same edge stay
-    reachable. A list that fits on the screen has none. A screen reader scrolls the list itself.
+    reachable. A list that fits on the screen has none. A screen reader scrolls the list itself. (The
+    bubble names the day as its heading does, "Sat, 28/11/2026", since 0.14 item 1.)
 11. **Every duration is written the same way**, in d, h, m and s: its two largest units, the second
     with two digits and left out when zero, and below a second, tenths after a point. This covers a
     recording's length and the time an interruption lost, on Main, its page and the bin, the heart-rate
@@ -1529,3 +1531,14 @@ items replaced, are left out. Not seen on a device:
 ## 0.14: the next version
 
 The current scope.
+
+1. **Every date is the device's short form, with the weekday where it names a day** (decision
+   `0132`): the date the monitor's clock already writes, Android's short form for the user's language
+   and region, in place of the medium form ("28 Nov 2026") and Main's headings' full form. Main's day
+   headings and the fast scroller's bubble read "Today", "Yesterday", or the day, "Tue, 08/12/2026";
+   the viewer's bar, and a recording's page for when it started and its last moment, give the day and
+   the time, "Sat, 28/11/2026 22:11"; the bin, the dialog before deleting permanently, the offer to
+   resume, the suggestion after a stop and the notification of a stop give a date without a weekday,
+   being moments, "28/11/2026 23:50" and "on 28/11/2026 at 23:50". The weekday and the date are put
+   together as the language puts them: "Sat, 11/28/26" in US English, "เสาร์ 28/11/26" in Thai. Seen in
+   tests on an emulator; not yet on the test phone.

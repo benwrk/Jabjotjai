@@ -2,6 +2,8 @@ package com.benwrk.jabjotjai.ui.recordings
 
 import android.content.Context
 import android.content.res.Resources
+import android.icu.text.DateTimePatternGenerator
+import android.icu.util.ULocale
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.annotation.StringRes
@@ -11,11 +13,11 @@ import com.benwrk.jabjotjai.capture.StopCause
 import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawStreams
 import com.benwrk.jabjotjai.recordings.SegmentEnding
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.util.Date
 
@@ -55,11 +57,40 @@ internal object RecordingText {
         return names.dropLast(2).joinToString("") { "$it, " } + resources.getString(lastTwo, names[names.size - 2], names.last())
     }
 
-    /** The date [wallMs] falls on, in the device's medium form, such as "28 Nov 2026". */
-    fun date(context: Context, wallMs: Long): String = DateFormat.getMediumDateFormat(context).format(Date(wallMs))
+    /**
+     * The date [wallMs] falls on, in Android's short form for the device's language and region, as the
+     * monitor's clock writes it: "28/11/2026" in British English (decision `0132`).
+     */
+    fun date(context: Context, wallMs: Long): String = DateFormat.getDateFormat(context).format(Date(wallMs))
 
-    /** [wallMs] as a date and a time of day, in the device's formats. */
+    /**
+     * The day [wallMs] falls on: the same short date with the weekday abbreviated, put together as the
+     * language puts the two, "Sat, 28/11/2026" in British English (see [weekdayDateFormat]).
+     */
+    fun weekdayDate(context: Context, wallMs: Long): String = weekdayDateFormat(context).format(Date(wallMs))
+
+    /** [wallMs] as a short date and a time of day, in the device's formats: "28/11/2026 22:11". */
     fun dateAndTime(context: Context, wallMs: Long): String = date(context, wallMs) + " " + time(context, wallMs)
+
+    /** [wallMs] as the day it falls on and a time of day: "Sat, 28/11/2026 22:11". */
+    fun weekdayDateAndTime(context: Context, wallMs: Long): String = weekdayDate(context, wallMs) + " " + time(context, wallMs)
+
+    /**
+     * The short date with the abbreviated weekday, in the device's language. The weekday is not put
+     * before the short date's pattern by hand, since where it goes, and what stands between them,
+     * differs by language: the short pattern is read back as a skeleton, its fields and their widths,
+     * the weekday is added, and Android's `getBestDateTimePattern` gives that skeleton's pattern from
+     * CLDR, which "will automatically correct for grammatical necessity" and keeps the fields' lengths
+     * "where meaningful" (`android.text.format.DateFormat`, API 37.0 sources, read 2026-12-10). The
+     * short date then reads the same with or without its weekday: "dd/MM/y" becomes "EEE, dd/MM/y" in
+     * British English and "M/d/yy" becomes "EEE, M/d/yy" in US English.
+     */
+    private fun weekdayDateFormat(context: Context): java.text.DateFormat {
+        val locale = context.resources.configuration.locales[0]
+        val short = (DateFormat.getDateFormat(context) as? SimpleDateFormat)?.toPattern()
+        val skeleton = short?.let { DateTimePatternGenerator.getInstance(ULocale.forLocale(locale)).getSkeleton(it) } ?: "yMd"
+        return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton + "EEE"), locale)
+    }
 
     /** The day [wallMs] falls on, in the device's time zone. */
     fun day(wallMs: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(wallMs).atZone(zone).toLocalDate()
@@ -80,8 +111,8 @@ internal object RecordingText {
 
     /**
      * [wallMs] for the middle of a sentence, its day as well as its time: "today at 03:12",
-     * "yesterday at 23:50" or "on 28 Nov 2026 at 23:50", the time in the 12- or 24-hour format the
-     * device is set to.
+     * "yesterday at 23:50" or "on 28/11/2026 at 23:50", the time in the 12- or 24-hour format the
+     * device is set to. A moment, not a day, so its date has no weekday (decision `0132`).
      */
     fun moment(context: Context, wallMs: Long, today: LocalDate): String = when (relativeDay(wallMs, today)) {
         RelativeDay.TODAY -> context.getString(R.string.moment_today, time(context, wallMs))
@@ -109,18 +140,15 @@ internal object RecordingText {
             ?: itemDays.subList(0, from).lastOrNull { it != null }
     }
 
-    /** A day put shortly, for the fast scroller's bubble: today, yesterday, or its date in the device's medium form. */
-    fun dayShort(context: Context, day: LocalDate, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = when (day) {
+    /**
+     * A day as Main names it, over its recordings and in the fast scroller's bubble: "Today",
+     * "Yesterday", or its [weekdayDate], "Sat, 28/11/2026". The date is written for the day's noon in [zone],
+     * which no change of the clocks moves onto another day.
+     */
+    fun dayHeading(context: Context, day: LocalDate, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): String = when (day) {
         today -> context.getString(R.string.main_today)
         today.minusDays(1) -> context.getString(R.string.main_yesterday)
-        else -> date(context, day.atStartOfDay(zone).toInstant().toEpochMilli())
-    }
-
-    /** A day as a heading: today, yesterday, or its date in full. */
-    fun dayHeading(context: Context, day: LocalDate, today: LocalDate): String = when (day) {
-        today -> context.getString(R.string.main_today)
-        today.minusDays(1) -> context.getString(R.string.main_yesterday)
-        else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
+        else -> weekdayDate(context, day.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli())
     }
 
     fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)

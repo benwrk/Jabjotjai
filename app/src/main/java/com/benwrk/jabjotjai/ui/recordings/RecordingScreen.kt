@@ -89,7 +89,7 @@ fun RecordingScreen(
     val nothingRecorded = recording != null && recording.id in nothingRecordedIds
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenTopBar(title = recording?.let { RecordingText.dateAndTime(context, it.startWallMs) }.orEmpty(), onBack = onBack) {
+            ScreenTopBar(title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(), onBack = onBack) {
                 if (recording != null) {
                     IconActionButton(
                         R.drawable.ic_monitor,
@@ -158,8 +158,8 @@ private fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
     }
     val lostToDropouts = dropouts is RecordingDropouts.Failed || (dropouts is RecordingDropouts.Counted && dropouts.dropouts.count > 0)
     val facts = listOf(
-        Fact(stringResource(R.string.recording_started), RecordingText.dateAndTime(context, recording.startWallMs)),
-        Fact(stringResource(R.string.recording_last), RecordingText.dateAndTime(context, recording.lastWallMs)),
+        Fact(stringResource(R.string.recording_started), RecordingText.weekdayDateAndTime(context, recording.startWallMs)),
+        Fact(stringResource(R.string.recording_last), RecordingText.weekdayDateAndTime(context, recording.lastWallMs)),
         Fact(
             stringResource(R.string.recording_length),
             Durations.short(resources, recording.durationMs),

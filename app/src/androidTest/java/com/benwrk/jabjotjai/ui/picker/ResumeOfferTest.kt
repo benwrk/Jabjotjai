@@ -95,7 +95,7 @@ class ResumeOfferTest {
     fun anEarlierOneGivesItsDate() {
         val stopped = at(3, 23, 50)
         show(stopped)
-        val date = DateFormat.getMediumDateFormat(context).format(Date(stopped))
+        val date = DateFormat.getDateFormat(context).format(Date(stopped))
         rule.onNodeWithText("stopped on $date at ${time(stopped)}:", substring = true).assertExists()
     }
 

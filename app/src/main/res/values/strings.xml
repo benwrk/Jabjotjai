@@ -35,7 +35,7 @@
     <string name="picker_rssi">Signal %1$d dBm</string>
 
     <string name="resume_title">The last recording stopped</string>
-    <!-- %2$s is a moment_ string: "today at 03:12", "yesterday at 23:50" or "on 28 Nov 2026 at 23:50". -->
+    <!-- %2$s is a moment_ string: "today at 03:12", "yesterday at 23:50" or "on 28/11/2026 at 23:50". -->
     <string name="resume_body_when">The recording with %1$s stopped %2$s: %3$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
     <string name="resume_body">The recording with %1$s stopped: %2$s. Resume it with the same sensor? What it recorded is kept, and the time between is shown as a gap.</string>
     <string name="resume_why_operating_system">the operating system stopped the app</string>
@@ -117,8 +117,8 @@
         <item quantity="one">%d line of this recording could not be read</item>
         <item quantity="other">%d lines of this recording could not be read</item>
     </plurals>
-    <!-- Across the top of the monitor playing back a finished recording: the date and the time it started. -->
-    <string name="monitor_viewing">Viewing %1$s, %2$s</string>
+    <!-- Across the top of the monitor playing back a finished recording: the day and the time it started, "Sat, 28/11/2026 22:11". -->
+    <string name="monitor_viewing">Viewing %1$s</string>
     <string name="monitor_viewing_reading">Reading this recording · %1$d%%</string>
     <string name="monitor_auto">· auto</string>
     <string name="monitor_read_error">Cannot read this recording: %1$s</string>

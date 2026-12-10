@@ -64,7 +64,7 @@ class RecordingScreenTest {
         val gone = context.getString(R.string.recording_gone)
         rule.onNodeWithText(gone).assertDoesNotExist()
 
-        val started = RecordingText.dateAndTime(context, startWallMs)
+        val started = RecordingText.weekdayDateAndTime(context, startWallMs)
         rule.waitUntil(READ_MS) { rule.onAllNodes(hasText(started)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(gone).assertDoesNotExist()
     }
