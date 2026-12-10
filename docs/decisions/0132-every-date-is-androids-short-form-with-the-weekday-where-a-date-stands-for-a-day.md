@@ -62,8 +62,8 @@ The app wrote a date in three forms:
     above the time, so two lines at most and never cut. The bar is as tall as its title and stays so as
     the page scrolls.
   - **A recording's facts each go under their label** where the column left beside the widest label is
-    narrower than the widest word of any value, a day, a time, a length or the sensor's address, and
-    beside it otherwise.
+    narrower than the widest word of that fact's value, a day, a time, a length or the sensor's address,
+    and beside it otherwise, each fact on its own, as decision `0135` has every other word kept whole.
   - **A recording's row puts the bin's two buttons, or Main's ⋮, under it** where beside them it is
     narrower than its date, its times or its length whole.
   - **The monitor's top bar gives its clock a row of its own**, the device's battery under it, where the

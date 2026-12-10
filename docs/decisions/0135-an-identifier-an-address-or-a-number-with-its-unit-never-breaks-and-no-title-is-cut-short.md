@@ -19,8 +19,10 @@ density` and the text size, found text broken inside a token or cut short:
 - in a window 229 dp wide, as a phone's screen split in two the long way gives: the monitor's top bar
   broke the sensor's id into "0FA4" over "E001", squeezed beside Stop and the lock; Main's card for the
   running recording broke the sensor's battery into "90" and "%", with skin contact's OK drawn over it;
-  Main's rows broke a size into "249" and, under it, "kB"; and the top bars cut their titles with an
+  Main's rows broke a size into "249" and, under it, "kB"; the top bars cut their titles with an
   ellipsis, "Jabjo…" beside the bin, "1 se…" while selecting and "Third-party…" on the licences;
+  and a recording's page broke its facts inside words, "Neve" over "r" and "1h03" over "m58s", in the
+  column beside its labels;
 - at a text size of 2.0, on the test phone's 411 dp and a foldable's 466 dp cover screen: a recording's
   page broke the sensor's address into "00:11:22", ":33:44:5" and "5", in the column beside its labels,
   and the licences' title was cut to "Third-party lic…".
@@ -55,8 +57,12 @@ around it gives way, in each place as follows.
   fit on one beside the heart rate.
 - **A recording's size**, on Main, on its page and in the warning about space, keeps its number and its
   unit together.
-- **A recording's page** puts the sensor's value under its label, across the panel, where its address
-  or id does not fit in the column beside the labels.
+- **A recording's page** puts a fact's value under its label, across the panel, where a word, a length,
+  an identifier or an address in it does not fit in the column beside the labels. Its two dates do the
+  same, a date and a time each one word (decision `0132`): each fact goes under its label where any word
+  of it does not fit whole beside it, judged fact by fact. Where the panel itself is narrower than a word,
+  as than the address in a window 229 dp wide at a text size above 1.0, the value is drawn smaller just
+  enough to fit (`UnbrokenText`, decision `0132`).
 - **A top app bar's title is never cut short.** Each bar but a recording page's, which is Material's
   medium flexible app bar (decision `0132`), stays Material's small app bar, so nothing on any page
   moves and selecting still starts with nothing moving (decision `0037`). Where a title does not
@@ -100,9 +106,7 @@ for now, and open below.
 
 ## Open
 
-- **Where even a line of its own is too narrow, a token still breaks.** A recording's page in a window
-  229 dp wide at a text size above 1.0 is narrower than the address; Main's title beside the bin in a
-  window 220 dp wide at a text size of 2.0 is wider than its room. Neither has a fallback yet.
-- **Dates and times** are left as they are here: how a date breaks is being settled with decision
-  `0132`'s dates.
+- **Where even a line of its own is too narrow, a token still breaks** but on a recording's page, which
+  draws a value smaller (above). Main's title beside the bin in a window 220 dp wide at a text size of
+  2.0 is wider than its room, and has no fallback yet.
 - **Main's version in a narrow window**: left out, or under the title (see Rejected).

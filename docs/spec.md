@@ -1557,10 +1557,10 @@ The current scope.
    and its time or not at all, and where a window is too narrow for one of them whole, it is drawn
    smaller just enough to fit. A recording's page is named in Material's medium flexible top app bar,
    its day and time on a row of their own under Back and the page's actions, on two lines at most; its
-   facts go under their labels where a value does not fit whole beside them; a recording's row puts the
-   bin's buttons, or Main's ⋮, under it where beside them its date, times or length do not fit whole;
-   and the monitor's top bar gives its clock a row of its own where beside the device's battery it would
-   be squeezed. Seen in tests on an emulator; not yet on the test phone.
+   facts each go under their label where a word of it does not fit whole beside it; a recording's row
+   puts the bin's buttons, or Main's ⋮, under it where beside them its date, times or length do not fit
+   whole; and the monitor's top bar gives its clock a row of its own where beside the device's battery it
+   would be squeezed. Seen in tests on an emulator; not yet on the test phone.
 2. **A steel-blue bar across the very top says the past is shown** (decision `0133`): the viewer's
    bar, as before, and the running recording's REPLAY banner, which moves there from between the top
    bar and the chart, keeping its height, its colour and its tap anywhere that goes live. The banner
@@ -1604,9 +1604,10 @@ The current scope.
    the sensor on a row of its own, under Stop and the lock, where its id does not fit beside them, taking
    five rows in the narrowest windows, and six where the clock has a row of its own as well (item 1);
    Main's card for the running recording wraps its readings onto another line; a size keeps its number
-   and its unit together, "249 kB"; and a recording's page puts the sensor's value under its label,
-   across the panel, where its address does not fit beside it. Each
-   top bar keeps one line and its title whole, with a shorter title where the whole one does not fit,
-   heard as the whole one: the count alone while selecting several, "1", and "Licences" for
-   "Third-party licences". Main's version and "by benwrk" stand beside its title only where they fit
-   whole. Seen in tests and screenshots on an emulator; not yet on the test phone.
+   and its unit together, "249 kB"; and a recording's page puts a fact's value under its label, across
+   the panel, where a word, a length or an address in it does not fit beside it, as it does a date or a
+   time (item 1). Each top bar but a recording page's (item 1) keeps one line, and every top bar its
+   title whole, with a shorter title where the whole one does not fit, heard as the whole one: the count
+   alone while selecting several, "1", and "Licences" for "Third-party licences". Main's version and "by
+   benwrk" stand beside its title only where they fit whole. Seen in tests and screenshots on an
+   emulator; not yet on the test phone.
