@@ -81,7 +81,9 @@ place of the heart on API 34 and 35:
 Emulators started for it, fresh, never the test phone, run without audio, with silent notifications
 hidden from the status bar and the lock screen: Google's "Google APIs" x86_64 images of API 33
 (`TE1A.240213.009`), API 34 (`UE1A.230829.050`) and API 35 (`AE3A.240806.043`), and AOSP's "default"
-x86_64 images of API 36 (`BE2A.250530.026.D1`) and API 37 (`CE2A.260420.051.A3`). A probe in the app's
+x86_64 images of API 36 (`BE2A.250530.026.D1`) and API 37 (`CE2A.260420.051.A3`); later, Google APIs
+images of API 36 (`BE2A.250530.026.F3`, the newest API 36.0 image) and API 36.1 (`BE4B.251210.005`,
+Android 16 QPR2), there with 0.13.0, which has this decision, and with it taken out. A probe in the app's
 process ran a recording with the fake sensor and posted the notices around it as decision `0123`'s did,
 plus an update of a notice beside another, and a second notice beside the first, unlocked, after the
 recording stopped; it read which notification icons SystemUI showed in the status bar by their
@@ -89,18 +91,18 @@ descriptions, and the event log gave `notification_alert` and `sysui_heads_up_st
 
 With the change built, against the app as released where it differs:
 
-| | API 33 | API 34 | API 35 | API 36 | API 37 |
-| --- | --- | --- | --- | --- | --- |
-| The heart in the status bar while a notice showed | yes, changing; was a heart frozen at 74 for 2 minutes while the notification said 73 | yes, beside the notices' icons; was the notices' ECG trace alone | yes; was the ECG trace alone | yes, as before | the Live Update's chip, as before |
-| A notice posted with the screen off beside another, heard | yes | yes | yes | **yes**; was beep 0, mute reason 2048 | yes |
-| Heard unlocked and on the lock screen, a 96 kb/s stream each | yes | yes | yes | yes | yes |
-| Popped up unlocked and on the lock screen with the screen on | yes | yes | yes | yes, but for 3 s when beside another notice; as released, a new one beside another did not pop up at all | yes |
-| Popped up with the screen off | no | no | no | no | no |
-| With Do Not Disturb on | held back | held back | held back | held back | held back |
-| The recording's notification alerted | never | never | never | never | never |
-| On the lock screen, silent notifications hidden | yes | yes | yes | yes | yes |
-| Promoted | | | | | yes |
-| Grouped by the system | never | never | never | the notices with each other, 3 s after each is posted | the notices with the notification, as before |
+| | API 33 | API 34 | API 35 | API 36 | API 36.1 | API 37 |
+| --- | --- | --- | --- | --- | --- | --- |
+| The heart in the status bar while a notice showed | yes, changing; was a heart frozen at 74 for 2 minutes while the notification said 73 | yes, beside the notices' icons; was the notices' ECG trace alone | yes; was the ECG trace alone | yes, as before | the Live Update's chip, as before | the Live Update's chip, as before |
+| A notice posted with the screen off beside another, heard | yes | yes | yes | **yes**; was beep 0, mute reason 2048 | yes | yes |
+| Heard unlocked and on the lock screen, a 96 kb/s stream each | yes | yes | yes | yes | yes | yes |
+| Popped up unlocked and on the lock screen with the screen on | yes | yes | yes | yes, but for 3 s when beside another notice; as released, a new one beside another did not pop up at all | yes, 5.7 s, beside another notice too | yes |
+| Popped up with the screen off | no | no | no | no | no | no |
+| With Do Not Disturb on | held back | held back | held back | held back | held back | held back |
+| The recording's notification alerted | never | never | never | never | never | never |
+| On the lock screen, silent notifications hidden | yes | yes | yes | yes | yes | yes |
+| Promoted | | | | | yes | yes |
+| Grouped by the system | never | never | never | the notices with each other, 3 s after each is posted | the notices with the notification as each is posted, never `SILENT` | the notices with the notification, as before |
 
 - **On API 36 the pop-up of a notice posted beside another ended when the system grouped it**, 3 s
   after the post (`notification_autogrouped`, then `sysui_heads_up_status` 0 within 0.3 s), where a
@@ -109,11 +111,31 @@ With the change built, against the app as released where it differs:
   again in the app's group, and groups it again 3 s later.
 - **A notice 7 s after another** logged mute reason 32768, `MUTE_REASON_COOLDOWN`, on API 36 and 37, and
   popped up: Android's cooldown, as decision `0123` saw, not the grouping.
+- **The newest API 36.0 image, `BE2A.250530.026.F3`, behaved as `BE2A.250530.026.D1`** in every row, with
+  the change and with it taken out; taken out, a notice posted beside another was grouped as it was
+  posted and not heard (beep 0, mute reason 2048).
+- **No image of Android 16 QPR1 is published**: every API 36.0 image in Google's SDK repository is a
+  `BE2A.250530` build with the security patch of 2025-07-05, built by 2025-08-06, where QPR1 is
+  `BP3A.250905.014` (`BUILD_ID` on AOSP's android16-qpr1-release and at tag `android-16.0.0_r3`; the
+  first release `BP2A.250605.031.A2`, QPR2 `BP4A.251205.006`), read 2026-12-10
+  (`docs/observations/the-heart-in-the-status-bar-and-a-second-notice-on-android-13-to-17-emulators.md`).
+  `F3` behaved as a build without QPR1's commit `831d5dc`.
+- **The API 36.1 image with the groups put on there too stands in for QPR1**, which decides the same way
+  by AOSP's source where it matters (`addAutogroupKeyLocked`, the post path, `GroupHelper`; SystemUI not
+  compared; the same observation). A notice posted with the screen off beside another notice was heard
+  with the groups and without them (beep 1, mute reason 0). With them it was grouped 3.0 s after it
+  sounded and marked `SILENT`, and an update of a notice beside another popped up for 2.95 s and a new
+  notice beside another for 2.98 s, each pop-up ending as the system grouped it, where in no group each
+  popped up for 5.70 s.
 - **The tests**: `RecordingWithFakeSensorTest.aNoticePostedWhileTheNotificationShowsIsNotGroupedWithIt`
   passed on API 33 to 36 and failed on API 33 to 35 with the change taken out, a `ranker_group` summary
   showing; `NoticeChannelTest.aNoticePostedWhileAnotherShowsIsNotMadeSilent` passed on all five images,
   three times on API 36, and failed on API 36 with the change taken out, the notice `SILENT`. The tests
-  decisions `0105` and `0123` rest on passed on all five.
+  decisions `0105` and `0123` rest on passed on all five. On `F3` both passed, and with the change taken
+  out the second-notice one failed, as on API 36. On API 36.1 the second-notice one passed with the
+  change, without it and with the groups put on there too, and the grouping one was skipped; with the
+  groups there, `RecordingWithFakeSensorTest.aNoticePostedWhileTheNotificationShowsIsNotMadeSilent`
+  failed, the recording's notification, not colorized on API 36.1, grouped with the notice.
 
 ## Rejected
 
@@ -162,8 +184,10 @@ not known.
 
 ## Open
 
-- **Android 16 QPR1**, which reports API 36.0: by its source it marks silent only what it takes out of
-  the app's groups, 3 s after the post, so a second notice is heard there too, but no QPR1 image was run.
+- **Android 16 QPR1**, which reports API 36.0, was not run: Google publishes no image of it (Evidence).
+  On the API 36.1 image standing in for it, a notice posted beside another notice was heard with the
+  groups and without them, and with them its pop-up ended at 3 s, as the system grouped it, where in no
+  group it lasted 5.7 s. Not seen on a QPR1 build itself.
 - **Device makers' builds of Android 13 to 16**, such as One UI 5 to 8, may group notifications their own
   way, as One UI 9 does (decision `0105`, Evidence). Not seen.
 
