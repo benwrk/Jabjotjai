@@ -1,5 +1,7 @@
 package com.benwrk.jabjotjai.ui.monitor
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,7 +45,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import org.junit.Assert.assertEquals
@@ -53,6 +57,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -231,7 +236,7 @@ class ViewingBarTest {
      * lines than below the camera. Only the banner's own surface, which a tap anywhere on goes live, reaches
      * behind it. The camera's bounding rect as the test phone gives it, from the screen's top edge, and as an
      * emulator gave a punch hole's, around the hole alone: taken for one on the bar's sides, that kept the
-     * viewer's title to one letter a line.
+     * viewer's title to one letter a line. In British English (see [BRITISH]).
      */
     @Test
     fun theBarsGoBesideACameraInTheMiddleWithNothingUnderIt() {
@@ -239,9 +244,8 @@ class ViewingBarTest {
         var cameraTop by mutableStateOf(0.dp)
         var windowOffset = Offset.Zero
         rule.setContent {
-            val context = LocalContext.current
-            val density = remember(fontScale) { densityAt(context, fontScale) }
-            CompositionLocalProvider(LocalDensity provides density) {
+            val density = remember(fontScale) { densityAt(BRITISH, fontScale) }
+            CompositionLocalProvider(LocalContext provides BRITISH, LocalDensity provides density) {
                 // The camera in the window's coordinates, where the bars look for it, from where this sits in the window.
                 var offset by remember { mutableStateOf<Offset?>(null) }
                 val camera = with(density) { Rect(CAMERA_LEFT.toPx(), cameraTop.toPx(), CAMERA_RIGHT.toPx(), CAMERA_BOTTOM.toPx()) }
@@ -292,7 +296,7 @@ class ViewingBarTest {
                     fun named(test: (String) -> Boolean) = words.single { node -> node.config[SemanticsProperties.Text].any { test(it.text) } }
                         .boundsInWindow(windowOffset).translate(-windowOffset)
                     val playback = named { it == "PLAYBACK" }
-                    val day = named { "2026" in it }
+                    val day = named { it == DAY }
                     assertTrue("$case: PLAYBACK at $playback is not left of the camera at $camera", playback.right <= camera.left)
                     assertTrue("$case: the day at $day is not right of the camera at $camera", day.left >= camera.right)
                 }
@@ -308,11 +312,14 @@ class ViewingBarTest {
      * Each width from the smallest window Android allows, 220 dp, to a tablet's, at the default text size. The
      * sweep began at 280 dp until PLAYBACK came 8 dp nearer Back, as a top app bar's title is to its
      * navigation icon, which left the day room beside PLAYBACK there, so only narrower windows put it under.
+     * In British English (see [BRITISH]).
      */
     @Test
     fun theDayAndTimeBreakBetweenThemAndNowhereElse() {
         rule.setContent {
-            Box(Modifier.requiredWidth(width).testTag(BAR)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
+            CompositionLocalProvider(LocalContext provides BRITISH) {
+                Box(Modifier.requiredWidth(width).testTag(BAR)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
+            }
         }
         val seen = mutableSetOf<String>()
         for (across in (220..900 step 8).map { it.dp } + listOf(1230.dp)) {
@@ -321,8 +328,8 @@ class ViewingBarTest {
             val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             fun named(test: (String) -> Boolean) = texts.single { node -> node.config[SemanticsProperties.Text].any { test(it.text) } }.boundsInRoot
             val playback = named { it == "PLAYBACK" }
-            val day = named { "2026" in it }
-            val time = named { Regex("""\d+:\d\d""").containsMatchIn(it) && "2026" !in it }
+            val day = named { it == DAY }
+            val time = named { it == TIME }
             val case = "$across: PLAYBACK at $playback, the day at $day, the time at $time"
             val oneLine = time.left > day.right && abs(time.center.y - day.center.y) < 1f
             val broken = abs(time.left - day.left) < 1f && time.top >= day.bottom - 1f
@@ -367,6 +374,20 @@ class ViewingBarTest {
 
         /** 2026-12-28, a Monday, at 23:59 in the device's time zone. */
         val LONGEST_DAY_MS = Calendar.getInstance().apply { set(2026, 11, 28, 23, 59, 0) }.timeInMillis
+
+        /**
+         * British English, which the tests of where the day goes lay the bar out in whatever the device's
+         * language: where the day fits depends on how long the language writes it. US English, the language
+         * of CI's emulator, writes "Mon, 12/28/26" where British English writes "Mon, 28/12/2026", so there a
+         * search for "2026" found no day, and at a text size of 2.0 the day fitted beside the camera.
+         */
+        val BRITISH: Context = InstrumentationRegistry.getInstrumentation().targetContext.let { context ->
+            context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.UK) })
+        }
+
+        /** The day and the time the viewer's bar writes for [LONGEST_DAY_MS] in [BRITISH] English, to find them by. */
+        val DAY: String = RecordingText.weekdayDate(BRITISH, LONGEST_DAY_MS).withoutDirectionMarks()
+        val TIME: String = RecordingText.time(BRITISH, LONGEST_DAY_MS).withoutDirectionMarks()
 
         /** The test phone upright, 1080 px across at 420 dpi, and its camera's bounding rect, x 511 to 569 and y 0 to 103 px. */
         val TEST_PHONE_WIDTH = (1080 / 2.625).dp
