@@ -69,6 +69,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -246,29 +247,7 @@ fun MainScreen(
                 )
             }
         } else {
-            ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { Signature() }) {
-                // The bin as its icon, with how many recordings it holds as a badge, and only while it
-                // holds any: an empty bin has nothing to show. It appears with the snackbar that says a
-                // recording was moved there. Material's badge is red by default; red is kept for alarms
-                // and destructive actions (docs/rules/ui.md).
-                if (inBin.isNotEmpty()) {
-                    val binDescription = pluralStringResource(R.plurals.main_bin_holding, inBin.size, inBin.size)
-                    Tooltipped(stringResource(R.string.main_bin)) {
-                        IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    ) {
-                                        Text("${inBin.size}", modifier = Modifier.clearAndSetSemantics {})
-                                    }
-                                },
-                            ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                    }
-                }
-            }
+            MainTopBar(binned = inBin.size, onOpenBin = onOpenBin)
         }
         // What goes above the list: a failure to start, the warning that the app is restricted in the
         // background, the warning that space is running out, the warning that notifications are
@@ -411,6 +390,35 @@ fun MainScreen(
                 Modifier.align(Alignment.TopEnd),
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
+        }
+    }
+}
+
+/**
+ * Main's top bar: the app's name with its version and credit beside it (decision `0038`), and the bin as
+ * its icon, with how many recordings it holds, [binned], as a badge, and only while it holds any: an
+ * empty bin has nothing to show. It appears with the snackbar that says a recording was moved there.
+ * Material's badge is red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
+ */
+@Composable
+internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit) {
+    ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { room -> Signature(room) }) {
+        if (binned > 0) {
+            val binDescription = pluralStringResource(R.plurals.main_bin_holding, binned, binned)
+            Tooltipped(stringResource(R.string.main_bin)) {
+                IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
+                    BadgedBox(
+                        badge = {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ) {
+                                Text("$binned", modifier = Modifier.clearAndSetSemantics {})
+                            }
+                        },
+                    ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
         }
     }
 }
@@ -811,15 +819,23 @@ private const val NS_PER_MS = 1_000_000L
 
 /**
  * Beside the app's name on Main's top bar, small and in the grey of secondary text: the version
- * running, above "by benwrk" (decision `0038`).
+ * running, above "by benwrk" (decision `0038`); and nothing where the [room] the name leaves is too
+ * narrow for both whole, as in a window 229 dp wide with the bin showing, where the name was cut short
+ * to make room for them (decision `0135`).
  */
 @Composable
-private fun Signature() {
+private fun Signature(room: Dp) {
     val style = MaterialTheme.typography.labelSmall
     val colour = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.padding(start = MaterialTheme.spacing.small)) {
-        Text(rememberAppVersion(), style = style, color = colour, maxLines = 1)
-        Text(stringResource(R.string.main_by), style = style, color = colour, maxLines = 1)
+    val version = rememberAppVersion()
+    val by = stringResource(R.string.main_by)
+    val measurer = rememberTextMeasurer()
+    val gap = MaterialTheme.spacing.small
+    val needs = with(LocalDensity.current) { listOf(version, by).maxOf { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width }.toDp() } + gap
+    if (needs > room) return
+    Column(Modifier.padding(start = gap)) {
+        Text(version, style = style, color = colour, maxLines = 1)
+        Text(by, style = style, color = colour, maxLines = 1)
     }
 }
 

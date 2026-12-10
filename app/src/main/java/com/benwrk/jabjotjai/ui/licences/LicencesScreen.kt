@@ -33,7 +33,7 @@ fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val spacing = MaterialTheme.spacing
     val notices by produceState<Notices?>(null) { value = withContext(Dispatchers.IO) { readNotices(context) } }
     Column(modifier.fillMaxSize()) {
-        ScreenTopBar(title = stringResource(R.string.licences_title), onBack = onBack)
+        ScreenTopBar(title = stringResource(R.string.licences_title), onBack = onBack, shortTitle = stringResource(R.string.licences_title_short))
         when (val read = notices) {
             null -> Unit
 

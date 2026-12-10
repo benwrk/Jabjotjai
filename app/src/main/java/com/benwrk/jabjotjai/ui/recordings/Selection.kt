@@ -63,7 +63,9 @@ internal data class Selection(val ids: Set<String> = emptySet()) {
 
 /**
  * A list's top bar while selecting: a cross in place of Back that stops, a checkbox that chooses
- * every item and shows a dash when only some are, how many are chosen, and [actions] for them.
+ * every item and shows a dash when only some are, how many are chosen, and [actions] for them. Where
+ * "3 selected" does not fit whole, as in a window 229 dp wide, it is the count alone, "3", heard as
+ * "3 selected" (decision `0135`).
  */
 @Composable
 internal fun SelectingTopBar(
@@ -76,6 +78,7 @@ internal fun SelectingTopBar(
     val selectAll = stringResource(R.string.selection_all)
     ScreenTopBar(
         title = pluralStringResource(R.plurals.selection_count, chosen, chosen),
+        shortTitle = "$chosen",
         onBack = onStop,
         backIcon = R.drawable.ic_close,
         backDescription = stringResource(R.string.selection_stop),

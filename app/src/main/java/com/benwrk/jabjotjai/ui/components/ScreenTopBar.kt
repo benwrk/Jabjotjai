@@ -1,18 +1,25 @@
 package com.benwrk.jabjotjai.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.benwrk.jabjotjai.R
 
 /**
@@ -21,25 +28,48 @@ import com.benwrk.jabjotjai.R
  * black of the screen. While a screen is in a mode that Back leaves, such as selecting, the
  * navigation icon is [backIcon], named [backDescription], in place of the arrow, and [beforeTitle]
  * can put a control before the title, such as the checkbox that selects every item. [afterTitle]
- * puts something small after it, such as the version and credit beside the app's name on Main.
+ * puts something small after it, such as the version and credit beside the app's name on Main, given
+ * the room the title leaves it.
+ *
+ * The title is never cut short: Material 3 says "Don't truncate the headline text" and "Don't wrap text
+ * in a small app bar" (m3.material.io/components/app-bars/guidelines, Headline, read 2026-12-10). Where
+ * it does not fit whole, [shortTitle] stands in for it, heard as the whole title; what is after it has
+ * only the room left. Only a title with no shorter one, too long even alone, still ends in an ellipsis.
  */
 @Composable
 fun ScreenTopBar(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    shortTitle: String? = null,
     @DrawableRes backIcon: Int = R.drawable.ic_arrow_back,
     backDescription: String = stringResource(R.string.back),
     beforeTitle: (@Composable () -> Unit)? = null,
-    afterTitle: (@Composable () -> Unit)? = null,
+    afterTitle: (@Composable (room: Dp) -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 beforeTitle?.invoke()
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                afterTitle?.invoke()
+                // The room the title has after what stands before it, to choose the title that fits in it.
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    val measurer = rememberTextMeasurer()
+                    val style = LocalTextStyle.current
+                    fun widthOf(text: String) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+                    val across = constraints.maxWidth
+                    val shown = if (shortTitle != null && widthOf(title) > across) shortTitle else title
+                    val room = with(LocalDensity.current) { (across - widthOf(shown)).coerceAtLeast(0).toDp() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            shown,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (shown == title) Modifier else Modifier.semantics { contentDescription = title },
+                        )
+                        afterTitle?.invoke(room)
+                    }
+                }
             }
         },
         modifier = modifier,

@@ -211,6 +211,8 @@
     <string name="display_rr_ceiling">Longest RR on the scale (ms)</string>
     <string name="display_rr_ceiling_none">None</string>
     <string name="licences_title">Third-party licences</string>
+    <!-- The licences page's title where the whole one does not fit on its bar (decision 0135). -->
+    <string name="licences_title_short">Licences</string>
     <string name="licences_unreadable">The licences could not be read: %1$s</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>

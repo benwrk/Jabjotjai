@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 
 // What the tests of text that must never break ask of it (`docs/rules/ui.md`): an identifier, an address,
-// or a number with its unit or percent sign, drawn whole on one line.
+// or a number with its unit or percent sign, drawn whole on one line; and text never cut short.
 
 /**
  * That each of [tokens] is drawn, and wherever it is, on one line and whole: no line breaks inside it,
@@ -44,6 +44,27 @@ internal fun ComposeContentTestRule.assertUnbroken(case: String, vararg tokens: 
             val box = layout.getBoundingBox(end)
             assertTrue("$case: \"$token\" runs to ${box.right}, past the edge of \"$text\" at ${layout.size.width}", box.right <= layout.size.width + 1)
         }
+    }
+}
+
+/**
+ * That no text drawn is cut short: none ends in an ellipsis, none has lines left out for a limit, and
+ * none runs past its own edge. There is text to check, so a screen that drew none does not pass. [case]
+ * names what was shown.
+ */
+internal fun ComposeContentTestRule.assertNothingCut(case: String) {
+    waitForIdle()
+    val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+    assertTrue("$case: no text is drawn", texts.isNotEmpty())
+    for (node in texts) {
+        val results = mutableListOf<TextLayoutResult>()
+        assertTrue("$case: no layout for ${node.config}", node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results))
+        val layout = results.single()
+        val text = layout.layoutInput.text.text
+        for (line in 0 until layout.lineCount) assertFalse("$case: \"$text\" is cut short with an ellipsis", layout.isLineEllipsized(line))
+        assertFalse("$case: \"$text\" is cut to ${layout.lineCount} lines", layout.multiParagraph.didExceedMaxLines)
+        val right = (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
+        assertTrue("$case: \"$text\" runs to $right, past its edge at ${layout.size.width}", right <= layout.size.width + 1)
     }
 }
 
