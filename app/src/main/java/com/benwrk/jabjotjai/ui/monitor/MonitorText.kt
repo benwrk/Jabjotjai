@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.benwrk.jabjotjai.ui.WindowClass
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
@@ -28,21 +29,26 @@ import java.util.Locale
  *   numbers that were not.
  * - **Text size:** the device's, but on a screen as low as a phone's on its side no more than
  *   [LOW_SCREEN_FONT_SCALE]. At the largest, the bars above and below left each trace a sliver (seen
- *   on the test phone, 2026-12-01). Held upright, a phone has room for it.
+ *   on the test phone, 2026-12-01). Held upright, a phone has room for it. In a window with room for
+ *   larger text, as a tablet's either way up ([WindowClass.largeMonitorText]), [LARGE_WINDOW_FONT_SCALE]
+ *   times the device's, to Android's largest (decision `0136`): text is the same size on every screen,
+ *   while the chart is drawn to scale and grows with it, so on a large screen the labels and numbers
+ *   were a phone's beside a chart several times taller.
  *
  * Lint's AppBundleLocaleChanges warns that an app bundle split by language may lack the resources of a
  * language set at run time. The language set here is the device's own, with only its digits changed,
  * whose resources any split for the device holds; and the app is distributed as APKs, not as a bundle.
  *
  * @param height the height the monitor has on the screen
+ * @param window the class of the window the monitor is in
  */
 @SuppressLint("AppBundleLocaleChanges")
 @Composable
-internal fun MonitorText(height: Dp, content: @Composable () -> Unit) {
+internal fun MonitorText(height: Dp, window: WindowClass, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val device = LocalConfiguration.current
     val locale = device.locales[0].withWesternDigits()
-    val fontScale = monitorFontScale(device.fontScale, height)
+    val fontScale = monitorFontScale(device.fontScale, height, window)
     // A theme wrapper takes a configuration of its own and still leads to the activity, where a context
     // made for a configuration does not. The configuration holds only what differs from the device's.
     val monitorContext = remember(context, device, locale, fontScale) {
@@ -62,8 +68,16 @@ internal fun MonitorText(height: Dp, content: @Composable () -> Unit) {
     )
 }
 
-/** The text size the monitor uses where it is [height] tall, from the device's: see [MonitorText]. */
-internal fun monitorFontScale(device: Float, height: Dp): Float = if (height < LOW_SCREEN) device.coerceAtMost(LOW_SCREEN_FONT_SCALE) else device
+/**
+ * The text size the monitor uses where it is [height] tall in a window of [window]'s class, from the
+ * device's: see [MonitorText]. Never smaller than the device's, so text set larger than this would make
+ * it stays as set.
+ */
+internal fun monitorFontScale(device: Float, height: Dp, window: WindowClass): Float = when {
+    height < LOW_SCREEN -> device.coerceAtMost(LOW_SCREEN_FONT_SCALE)
+    window.largeMonitorText -> (device * LARGE_WINDOW_FONT_SCALE).coerceAtMost(LARGEST_FONT_SCALE).coerceAtLeast(device)
+    else -> device
+}
 
 /** This language and region, with its numbers written in the digits 0 to 9. */
 internal fun Locale.withWesternDigits(): Locale =
@@ -88,3 +102,16 @@ private val LOW_SCREEN = 480.dp
 
 /** The largest text on a low screen, against the default. */
 private const val LOW_SCREEN_FONT_SCALE = 1.3f
+
+/**
+ * How much larger the monitor's text is in a window with room for it than the device's setting makes it.
+ * A judgement from screenshots of a tablet either way up and of a large desktop window, which decision
+ * `0136` leaves open.
+ */
+internal const val LARGE_WINDOW_FONT_SCALE = 1.3f
+
+/**
+ * Android's largest text size: "Starting in Android 14, the system supports font scaling up to 200%"
+ * (developer.android.com/about/versions/14/features, read 2026-12-10).
+ */
+private const val LARGEST_FONT_SCALE = 2f

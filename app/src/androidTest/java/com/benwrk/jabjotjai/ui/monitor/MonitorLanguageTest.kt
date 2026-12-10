@@ -24,6 +24,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.MonitorSnapshot
 import com.benwrk.jabjotjai.monitor.Playback
+import com.benwrk.jabjotjai.ui.WindowClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,7 +61,7 @@ class MonitorLanguageTest {
                 LocalConfiguration provides arabic,
                 LocalLayoutDirection provides LayoutDirection.Rtl,
             ) {
-                MonitorText(height = 800.dp) {
+                MonitorText(height = 800.dp, window = WindowClass.of(411.dp, 891.dp)) {
                     Column(Modifier.requiredWidth(411.dp)) {
                         // Seen on an emulator in Arabic (Egypt) on 2026-12-05 as "Viewing 30م 11:02 ,2026/11/", the date in
                         // its medium form, before decision 0132 gave the short form with its weekday.

@@ -38,6 +38,13 @@ internal data class WindowClass(val width: WidthClass, val height: HeightClass) 
      */
     val twoPanes: Boolean get() = width >= WidthClass.Expanded && height >= HeightClass.Medium
 
+    /**
+     * Room for the monitor's text to be larger than the device's setting makes it: a large width or wider
+     * and an expanded height, as a tablet has either way up and a large desktop window has; a foldable's
+     * inner screen and a smaller window do not.
+     */
+    val largeMonitorText: Boolean get() = width >= WidthClass.Large && height == HeightClass.Expanded
+
     companion object {
         /** A window [width] by [height]. */
         fun of(width: Dp, height: Dp): WindowClass = WindowClass(

@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.ui.monitor
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.monitor.elapsedText
+import com.benwrk.jabjotjai.ui.WindowClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -15,10 +16,32 @@ class MonitorTextTest {
     /** The test phone, upright and on its side, less its system bars. */
     @Test
     fun onAPhoneOnItsSideTextGrowsToAThirdLargerAtMost() {
-        assertEquals(2f, monitorFontScale(device = 2f, height = 830.dp))
-        assertEquals(1.3f, monitorFontScale(device = 2f, height = 387.dp))
-        assertEquals(1.15f, monitorFontScale(device = 1.15f, height = 387.dp))
-        assertEquals(0.8f, monitorFontScale(device = 0.8f, height = 387.dp))
+        val upright = WindowClass.of(411.dp, 891.dp)
+        val onItsSide = WindowClass.of(891.dp, 411.dp)
+        assertEquals(2f, monitorFontScale(device = 2f, height = 830.dp, window = upright))
+        assertEquals(1f, monitorFontScale(device = 1f, height = 830.dp, window = upright))
+        assertEquals(1.3f, monitorFontScale(device = 2f, height = 387.dp, window = onItsSide))
+        assertEquals(1.15f, monitorFontScale(device = 1.15f, height = 387.dp, window = onItsSide))
+        assertEquals(0.8f, monitorFontScale(device = 0.8f, height = 387.dp, window = onItsSide))
+    }
+
+    /**
+     * A tablet on its side and a large desktop window, where the text the device's setting gives was a
+     * phone's beside a chart several times taller (decision `0136`): larger, but never past Android's
+     * largest, and never smaller than the device's.
+     */
+    @Test
+    fun inALargeWindowTextIsLargerToAndroidsLargestAtMost() {
+        val tablet = WindowClass.of(1973.dp, 1232.dp)
+        assertEquals(1.3f, monitorFontScale(device = 1f, height = 1180.dp, window = tablet))
+        assertEquals(1.3f * 1.3f, monitorFontScale(device = 1.3f, height = 1180.dp, window = tablet), 1e-6f)
+        assertEquals(2f, monitorFontScale(device = 1.8f, height = 1180.dp, window = tablet))
+        assertEquals(2f, monitorFontScale(device = 2f, height = 1180.dp, window = tablet))
+        assertEquals(0.85f * 1.3f, monitorFontScale(device = 0.85f, height = 1180.dp, window = tablet), 1e-6f)
+        // A device that offers larger text than Android's own keeps its own.
+        assertEquals(2.2f, monitorFontScale(device = 2.2f, height = 1180.dp, window = tablet))
+        // A foldable's inner screen, as wide as an expanded window, keeps the device's.
+        assertEquals(1f, monitorFontScale(device = 1f, height = 900.dp, window = WindowClass.of(855.dp, 949.dp)))
     }
 
     @Test

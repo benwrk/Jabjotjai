@@ -52,10 +52,13 @@ class WindowClassTest {
 
     /** Compact width upright, and on its side as wide as an expanded window but a compact height. */
     @Test
-    fun aPhoneEitherWayUpGetsOnePane() {
+    fun aPhoneEitherWayUpGetsOnePaneAndTheDevicesTextSize() {
         assertEquals(WindowClass(WidthClass.Compact, HeightClass.Medium), phoneUpright)
         assertEquals(WindowClass(WidthClass.Expanded, HeightClass.Compact), phoneOnItsSide)
-        for (phone in listOf(phoneUpright, phoneOnItsSide)) assertFalse("$phone", phone.twoPanes)
+        for (phone in listOf(phoneUpright, phoneOnItsSide)) {
+            assertFalse("$phone", phone.twoPanes)
+            assertFalse("$phone", phone.largeMonitorText)
+        }
     }
 
     @Test
@@ -71,5 +74,19 @@ class WindowClassTest {
         assertTrue(WindowClass.of(840.dp, 480.dp).twoPanes)
         assertFalse(WindowClass.of(839.dp, 480.dp).twoPanes)
         assertFalse(WindowClass.of(840.dp, 479.dp).twoPanes)
+    }
+
+    @Test
+    fun largerMonitorTextFromALargeWidthAndAnExpandedHeight() {
+        assertTrue(tabletUpright.largeMonitorText)
+        assertTrue(tabletOnItsSide.largeMonitorText)
+        assertTrue(desktopWindow.largeMonitorText)
+        for (foldable in listOf(foldUpright, foldOnItsSide, foldUltraUpright, foldUltraOnItsSide)) {
+            assertFalse("$foldable", foldable.largeMonitorText)
+        }
+        // Either side of each edge: wide but not tall enough, as a short desktop window, and tall but not wide enough.
+        assertTrue(WindowClass.of(1200.dp, 900.dp).largeMonitorText)
+        assertFalse(WindowClass.of(1920.dp, 899.dp).largeMonitorText)
+        assertFalse(WindowClass.of(1199.dp, 1920.dp).largeMonitorText)
     }
 }

@@ -122,6 +122,7 @@ import com.benwrk.jabjotjai.recordings.Recording
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.rememberFrameClock
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
+import com.benwrk.jabjotjai.ui.currentWindowClass
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -373,7 +374,7 @@ private fun Monitor(
         } else {
             Modifier
         }
-        MonitorText(maxHeight) {
+        MonitorText(maxHeight, currentWindowClass()) {
             CompositionLocalProvider(LocalCutout provides cutout) {
                 // While locked, a screen reader cannot reach the controls under the lock either.
                 Column(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
