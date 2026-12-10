@@ -1,7 +1,7 @@
 # Jabjotjai
 
 <p align="center">
-  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape: an ECG trace folded across two rows, 15-minute heart-rate and RR traces broken where the night's recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above" width="900">
+  <img src="docs/screenshots/monitor-landscape.gif" alt="The live monitor in landscape: an ECG trace folded across two rows, 15-minute heart-rate and RR traces broken where the night's recording resumed, and the accelerometer's Z axis, with the sensor's status in the bar above and the device's battery beside Stop" width="900">
 </p>
 
 **A Holter-style recorder for a chest-strap ECG sensor.**
@@ -23,13 +23,13 @@ because uninstalling deletes them.
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, then dragging the timeline back to before a recording resumed while the monitor follows, and playing on from there" width="400"></td>
+    <td><img src="docs/screenshots/rewinding.gif" alt="Pausing, which brings up the REPLAY banner and mutes the traces, then dragging the timeline back to before a recording resumed while the monitor follows, and playing on from there" width="400"></td>
     <td><img src="docs/screenshots/ecg-two-ways.png" alt="One ECG drawn two ways, each trace at its own speed and gain: at 25 mm/s and ×0.5 above, and at 12.5 mm/s and ×0.25 folded across two rows below" width="400"></td>
-    <td rowspan="3"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: ECG folded across two rows above an hour of the night's heart rate and RR, broken where the recording resumed" width="170"></td>
+    <td rowspan="3"><img src="docs/screenshots/monitor-portrait.png" alt="The monitor in portrait: ECG folded across two rows above an hour of the night's heart rate and RR, broken where the recording resumed, and the playback bar in two rows" width="170"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/chart-readout.png" alt="A finger held on the chart reads every row under it: the ECG in µV and motion in mG to the millisecond, heart rate and RR to the second" width="400"></td>
-    <td><img src="docs/screenshots/viewing.png" alt="Viewing a treadmill run, paused an hour in: its ECG, the accelerometer's strides, and its heart rate and RR" width="400"></td>
+    <td><img src="docs/screenshots/viewing.png" alt="Viewing a treadmill run, paused an hour in: its ECG, the accelerometer's strides, and its heart rate and RR, the clock at the moment shown, and the beep's speaker and volume on the playback bar" width="400"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/monitor-lock.png" alt="The locked monitor after a touch: dimmed, with a track down from the lock to a ring and the hint to slide it there" width="400"></td>
@@ -39,12 +39,12 @@ because uninstalling deletes them.
 
 <table align="center">
   <tr>
-    <td><img src="docs/screenshots/main.png" alt="Main titled Jabjotjai with its version: the running recording's card, its start, length, sensor and size over its interruption in amber, then a strip of its ECG, then the sensor's readings and its heart rate; then Past recordings, each on a row with when it started and ended, a raised +1 for one that ran past midnight, how long it ran and a menu, a line under it for its sensor and size, and one in amber for what it lost" width="260"></td>
+    <td><img src="docs/screenshots/main.png" alt="Main titled Jabjotjai with its version: the running recording's card, its start, length, sensor and size over its interruption in amber, then a strip of its ECG, then the sensor's readings and its heart rate; then Past recordings, each on a row with when it started and ended, a raised +1 for one that ran past midnight, how long it ran, to the second, and a menu, a line under it for its sensor and size, and one in amber for what it lost, its interruptions and dropouts" width="260"></td>
     <td><img src="docs/screenshots/fast-scroller.gif" alt="Dragging the thumb at the edge of Main's list, its bubble naming each day it reaches" width="260"></td>
-    <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, its sensor, its interruptions, how it ended and its size, with Open in the monitor and Move to bin as icons on its top bar" width="260"></td>
+    <td><img src="docs/screenshots/recording-page.png" alt="The treadmill run's page: when it started and ended, how long it ran, to the second, its sensor, its interruptions and dropouts, how it ended and its size, with Open in the monitor and Move to bin as icons on its top bar" width="260"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed and gain" width="260"></td>
+    <td><img src="docs/screenshots/traces.png" alt="The cog menu's list of traces, the first opened to its own signal, rows, height, sweep or scroll, speed, gain and baseline" width="260"></td>
     <td><img src="docs/screenshots/resume-offer.png" alt="The offer to resume a recording the app did not end, saying on which day and at what time it stopped and why, above New recording, greyed until the offer is answered, and the stopped recording's row, Stopped unexpectedly (cause unknown) in amber" width="260"></td>
     <td><img src="docs/screenshots/restricted-warning.png" alt="Main's warning, in amber, that recordings stop when you leave the app, since the battery settings restrict it in the background, with Let it run unrestricted, above the running recording's card" width="260"></td>
   </tr>
