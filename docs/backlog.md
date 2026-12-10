@@ -525,3 +525,24 @@ the service composes a live reader and a notifier, each plain Kotlin and tested;
 to `monitor`; one class names the raw directory's files; the SDK is supplied from outside the
 service (a decision says how, under `AGENTS.md`'s rule against switches in shipped builds); and
 that main-thread and capture-thread work moves off them.
+
+## Find whether a start asked while a Stop is ending begins a second segment in the same service
+
+A Stop sets `running` false as its segment begins ending (`CaptureService.stop`), and a start goes
+ahead whenever `running` is false (`CaptureService.start`). Only an ending left by a service already
+destroyed makes a start wait (`onStartCommand`), so a start that reaches the service while a Stop's own
+ending is still under way might begin a second segment in the same service, beside the one ending,
+and the Stop's `finish` then stop the service under it. A lead from reading the code in a review of
+the service's endings: not tried on a device or an emulator, and no test covers it. Done when a test
+with the fake sensor asks for a start while a Stop's ending is held, and either shows the start
+going ahead cleanly or fails until it waits for that ending.
+
+## Find whether the sensor's time can jump between frames without the SDK stamping it across
+
+The dropout finder counts frames the sensor lost from the frame after them, which SDK 9.0.0 stamps
+back to the frame before, so its samples read as steps of at least 1.5 periods (`FrameHoles`,
+decision `0126`). A jump in the sensor's time between two frames whose own samples are evenly spaced
+is not counted as a dropout, and readers join across it. The fake sensor makes one between passes of
+its looped recording, of about 2.5 s. Whether a real H10 can deliver one through the SDK is not
+known. Done when the SDK's source and the raw files kept show whether one can arrive from a real
+sensor, and, if one can, the finder counts it as a dropout, with a test that fails without it.
