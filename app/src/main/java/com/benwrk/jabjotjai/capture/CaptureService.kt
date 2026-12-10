@@ -244,7 +244,7 @@ class CaptureService : Service() {
                 resumedNotice = intent.getStringExtra(EXTRA_RESUMED_NOTICE),
             )
 
-            ACTION_STOP -> stop(STOP_BY_USER)
+            ACTION_STOP -> stop(STOP_BY_USER, startId)
             // A null intent is the operating system re-creating the service after killing its
             // process (START_STICKY, below): resume if nobody chose that stop (decision 0013).
             //
@@ -451,12 +451,18 @@ class CaptureService : Service() {
     // The reason written into the end record is named where each stop is handled, though Stop is
     // the only caller today, which the IDE's SameParameterValue reports.
     @Suppress("SameParameterValue")
-    private fun stop(reason: String) {
+    private fun stop(reason: String, startId: Int) {
         // A second Stop leaves the first to finish, which stops the service. Stopped here, the service
         // would be destroyed, its notification gone while the segment is still ending ([onDestroy]).
         if (stopping) return
         if (!running) {
-            stopSelf()
+            // Only if nothing has been asked of the service since this Stop: "Stop the service if the most
+            // recent time it was started was startId" (`Service.stopSelfResult`, developer.android.com/
+            // reference/android/app/Service, read 2026-12-11). A start asked after it, both having waited for
+            // an earlier ending ([onStartCommand]), would otherwise begin its segment in a service already
+            // stopped, which the operating system then destroys, ending the new recording at once as
+            // `service_destroyed`.
+            stopSelf(startId)
             return
         }
         running = false

@@ -17,8 +17,10 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.raw.EndRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RawDecoders
+import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
+import com.benwrk.jabjotjai.recordings.RecordingStorage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -209,6 +211,38 @@ class CaptureOffTheMainThreadTest {
     }
 
     /**
+     * A Stop and then a start, both asked while a destroyed service's segment is still ending, as when Stop
+     * is tapped then Resume on the notice that the recording stopped before that ending is over: the Stop
+     * finds nothing running, and the start goes ahead as asked. Had the Stop stopped the service outright,
+     * the start would begin its segment in a service about to be destroyed, which ends it at once as the
+     * operating system's doing.
+     */
+    @Test
+    fun aStopAndThenAStartWaitingForAnEndingLeaveTheNewRecordingRunning() {
+        val first = startRecording()
+        await("heart rate in the file") { records(first).count { it is HrRecord }.takeIf { it >= 1 } }
+        sensor.disconnectMs = ENDING_MS
+        assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
+        val before = rawFiles()
+        Capture.stop(context)
+        Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+        val second = await("the next recording's file") { (rawFiles() - before).singleOrNull() }
+        sensor.disconnectMs = 0L
+        val outcome = await("the next recording to record heart rate, or to end") {
+            val records = records(second)
+            when {
+                // A recording that ends with nothing recorded goes to the bin with its file.
+                !second.isFile -> "ended, its file gone to the bin"
+                records.any { it is EndRecord } -> "ended: ${records.last { it is EndRecord }}"
+                records.count { it is HrRecord } >= 2 -> RUNNING
+                else -> null
+            }
+        }
+        assertEquals("the next recording", RUNNING, outcome)
+        assertEquals("the recording published as running", second, (Capture.state.value as? CaptureState.Running)?.file)
+    }
+
+    /**
      * Starts the service while a destroyed one's segment is ending, waits until the start, waiting for that
      * ending, has put the service in the foreground, and destroys it then.
      */
@@ -222,6 +256,9 @@ class CaptureOffTheMainThreadTest {
         await("the waiting start in the foreground, saying it is starting") { notificationText()?.takeIf { it == starting } }
         assertTrue("the waiting service was running", context.stopService(Intent(context, CaptureService::class.java)))
     }
+
+    /** The raw files there are now. */
+    private fun rawFiles(): Set<File> = RecordingStorage.rawDirectory(context).listFiles().orEmpty().filter(RawFiles::isRawFile).toSet()
 
     /**
      * Runs [whileHeld] on the test's thread while the main thread is held, as a frozen screen holds it, for
@@ -303,5 +340,8 @@ class CaptureOffTheMainThreadTest {
 
         /** The recording's length as the notification counts it while the screen is on, to the second. */
         val COUNTED = Regex("""^(\d+m )?\d+s · """)
+
+        /** What a recording still running after it has recorded heart rate is said to be. */
+        const val RUNNING = "running"
     }
 }

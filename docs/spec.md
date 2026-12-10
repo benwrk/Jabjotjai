@@ -1615,3 +1615,10 @@ The current scope.
    whole one: the count alone while selecting several, "1", and "Licences" for "Third-party licences".
    Main's version and "by benwrk" stand beside its title only where they fit whole. Seen in tests and
    screenshots on an emulator; not yet on the test phone.
+6. **A Stop asked while the operating system's stop of a recording is still ending no longer ends a
+   recording resumed after it**, where the resumed recording was ended as soon as it began and said
+   to have been stopped by the operating system. Tapping Stop while that ending was under way, then
+   Resume on the notice that the recording stopped before the ending was over, had both wait for it;
+   the Stop, finding nothing running, stopped the service, and the resume began its segment in it.
+   The Stop now stops the service only if nothing has been asked of it since. Seen in a test on an
+   API 37 emulator with the fake sensor; not yet on the test phone.
