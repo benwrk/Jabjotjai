@@ -2,7 +2,6 @@ package com.benwrk.jabjotjai.ui.components
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -56,15 +55,12 @@ fun rememberBackgroundRestricted(): Boolean {
  * Opens the operating system's request to let this app ignore battery optimisation, a dialog the
  * `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission allows (`Settings` in the SDK 37 source, read
  * 2026-11-28). Where a device does not offer it, the list of apps and their battery optimisation
- * opens instead. Lint's BatteryLife says the request goes against Google Play's policy on acceptable
- * uses; the app is not distributed on Google Play, and decision `0017` chose this request.
+ * opens instead, and where it has neither, the app's own page in the settings ([openFirstOf]). Lint's
+ * BatteryLife says the request goes against Google Play's policy on acceptable uses; the app is not
+ * distributed on Google Play, and decision `0017` chose this request.
  */
 @SuppressLint("BatteryLife")
 fun askToRunUnrestricted(context: Context) {
     val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
-    try {
-        context.startActivity(request)
-    } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-    }
+    openFirstOf(context, request, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appSettings(context))
 }

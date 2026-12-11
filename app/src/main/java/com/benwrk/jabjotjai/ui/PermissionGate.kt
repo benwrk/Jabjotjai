@@ -7,8 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +44,7 @@ import com.benwrk.jabjotjai.capture.CapturePermissions
 import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.TextActionButton
+import com.benwrk.jabjotjai.ui.components.openAppSettings
 import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
@@ -90,11 +89,7 @@ fun BluetoothPermissionGate(content: @Composable () -> Unit) {
         // (developer.android.com/training/permissions/requesting, read 2026-12-01).
         TextActionButton(
             stringResource(R.string.permission_settings),
-            onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                )
-            },
+            onClick = { openAppSettings(context) },
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = MaterialTheme.spacing.small),
         )
     }

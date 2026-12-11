@@ -102,7 +102,10 @@ fun rememberTurnOnNotifications(): (off: NotificationsOff) -> Unit {
     }
 }
 
-/** The settings page for what is off: a channel's own, when only one is, otherwise the app's notifications. */
+/**
+ * The settings page for what is off: a channel's own, when only one is, otherwise the app's notifications;
+ * where the device has neither, the app's own page in the settings ([openFirstOf]).
+ */
 internal fun openNotificationSettings(context: Context, off: NotificationsOff) {
     val channel = when {
         off.permission || (off.running && off.stopped) -> null
@@ -114,7 +117,7 @@ internal fun openNotificationSettings(context: Context, off: NotificationsOff) {
     } else {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
     }
-    context.startActivity(intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    openFirstOf(context, intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName), appSettings(context))
 }
 
 /** How often the user has refused the notification permission when the app asked, kept across launches. */
