@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.assertUnbroken
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
@@ -344,6 +345,41 @@ class ViewingBarTest {
         rule.assertTextIsWhole(BAR, "the widest")
         // Each way has been seen, so a layout that never breaks, or always does, fails.
         assertEquals(setOf("one line", "broken", "beside", "under"), seen)
+    }
+
+    /**
+     * Where no line of the bar is wide enough for the day whole, it is drawn smaller, just enough to fit, and
+     * never broken (decision `0132`): in a window 229 dp wide at a text size of 2.0 it broke inside its year,
+     * "Mon, 28/12/2" over "026". The day and the time are each whole on one line, as every text on the bar
+     * is, from a window 229 dp wide, the narrowest the page check used, to a narrow phone's 360, at the
+     * default text size, a larger one and the largest. In British English (see [BRITISH]), whose day is longer
+     * than US English's.
+     */
+    @Test
+    fun whereNoLineIsWideEnoughForTheDayItIsDrawnSmallerRatherThanBroken() {
+        rule.setContent {
+            val density = remember(fontScale) { densityAt(BRITISH, fontScale) }
+            CompositionLocalProvider(LocalContext provides BRITISH, LocalDensity provides density) {
+                Box(Modifier.requiredWidth(width).testTag(BAR)) { ViewingBar(startWallMs = LONGEST_DAY_MS, unreadable = 0, onBack = {}) }
+            }
+        }
+        var drawnSmaller = false
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            for (across in listOf(229.dp, 300.dp, 360.dp)) {
+                width = across
+                fontScale = scale
+                val case = "$across at a text size of $scale"
+                // Each space in the day a no-break one, which the check reads as a space.
+                rule.assertUnbroken(case, DAY.replace('\u00A0', ' '), TIME.replace('\u00A0', ' '))
+                rule.assertTextIsWhole(BAR, case)
+                val texts = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+                fun named(text: String) = texts.single { node -> node.config[SemanticsProperties.Text].any { it.text == text } }.boundsInRoot
+                // Drawn smaller, its line is lower than the time's, which keeps its size.
+                if (named(DAY).height < named(TIME).height - 1) drawnSmaller = true
+            }
+        }
+        // The day has been drawn smaller somewhere, so a sweep that never reached a window too narrow for it fails.
+        assertTrue("the day was never drawn smaller", drawnSmaller)
     }
 
     /** A screen reader hears "Playback" and the day and time in words, once, not the capitals or the digits one by one. */

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.components.NavigationIconButton
+import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.appBarSpacing
@@ -191,7 +192,9 @@ private fun BarTitle(@DrawableRes icon: Int, @StringRes word: Int, modifier: Mod
 
 /**
  * A recording's [day] and [time] on one line, a space apart, where they fit; and otherwise the day above the
- * time, both from the same left edge, so the line breaks between them and never inside the day.
+ * time, both from the same left edge, so the line breaks between them and never inside the day. Where even
+ * one of them alone is wider than the room, as the day in a window 229 dp wide at the largest text size, it
+ * is drawn smaller, just enough to fit whole, rather than broken (decision `0132`).
  */
 @Composable
 private fun DayAndTime(day: String, time: String, modifier: Modifier = Modifier) {
@@ -202,8 +205,8 @@ private fun DayAndTime(day: String, time: String, modifier: Modifier = Modifier)
     val space = remember(measurer, style) { measurer.measure("0 0", style).size.width - measurer.measure("00", style).size.width }
     Layout(
         content = {
-            Text(day, color = MonitorColors.Text, style = style)
-            Text(time, color = MonitorColors.Text, style = style)
+            UnbrokenText(day, style = style, color = MonitorColors.Text)
+            UnbrokenText(time, style = style, color = MonitorColors.Text)
         },
         modifier = modifier,
         measurePolicy = remember(space) { DayAndTimePolicy(space) },
@@ -218,7 +221,7 @@ private class DayAndTimePolicy(private val space: Int) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val oneLine = oneLineWidth(measurables) <= constraints.maxWidth
         // Each within the room, so a room narrower than either, which a bar gives only where the window has
-        // no more, wraps it rather than drawing it past the edge.
+        // no more, draws it smaller rather than past the edge.
         val within = Constraints(maxWidth = constraints.maxWidth)
         val (day, time) = measurables.map { it.measure(within) }
         return if (oneLine) {
@@ -248,7 +251,9 @@ private class DayAndTimePolicy(private val space: Int) : MeasurePolicy {
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int = heightAt(measurables, width)
 
     private fun heightAt(measurables: List<IntrinsicMeasurable>, width: Int): Int {
-        val heights = measurables.map { it.minIntrinsicHeight(width) }
+        // Each as tall as one line of it at its full size: each is one word, which a room narrower than it draws
+        // smaller on one line rather than breaks, where a text's own intrinsic height is that of the word broken.
+        val heights = measurables.map { it.minIntrinsicHeight(Constraints.Infinity) }
         return if (oneLineWidth(measurables) <= width) heights.max() else heights.sum()
     }
 }

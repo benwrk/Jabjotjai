@@ -11,6 +11,11 @@ date: 2026-12-10
 
 Amends: `0018`, `0022`, `0062`, `0076`
 
+Corrected: in a window too narrow for the day on a line of its own, the day is drawn smaller, just enough
+to fit whole, as decision `0132`, accepted with this one, has every day, where this entry said it wraps:
+wrapped, it broke inside its date, "Thu, 10/12" over "/2026", in a window 229 dp wide at a text size of
+2.0 (emulator screenshot, 2026-12-11; `ViewingBarTest`).
+
 ## Context
 
 Two bars on the monitor say that what it shows is not live, both in the steel blue `MonitorColors.Viewing`
