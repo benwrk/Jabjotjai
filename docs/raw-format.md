@@ -176,8 +176,8 @@ A recording is resumed into a new segment, whose header names the one it continu
 that is always a segment without an `end` record; later apps also continue one whose `end` has the
 reason `error` or `service_destroyed` (decision `0058`), never one with `user_stop`.
 
-From app 0.8, a recording the user deletes, the files of every segment it was resumed into with
-their ending notes, is moved unchanged to the bin, `files/bin/<segment>/`, named by its first
+From app 0.8, a recording the user moves to the bin, the files of every segment it was resumed into
+with their ending notes, is moved there unchanged, to `files/bin/<segment>/`, named by its first
 segment, beside a `deleted.json` that says when; it is moved back if restored, and deleted for good
 30 days later (decisions `0020`, `0022`).
 

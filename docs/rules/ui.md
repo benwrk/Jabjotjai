@@ -95,7 +95,7 @@ means one thing across the app.
 
 **A list item's tap does what the item is for; the rest goes in a menu at its end.** A recording's
 tap opens it in the monitor, and where there are two panes also puts its page beside Main's list
-(decision `0136`); Details and Delete sit in the ⋮ menu at the end of its row. Every target is at
+(decision `0136`); Details and Move to bin sit in the ⋮ menu at the end of its row. Every target is at
 least 48dp.
 
 **A top app bar holds at most two icon actions**, each acting on the whole screen, and no ⋮ menu.
