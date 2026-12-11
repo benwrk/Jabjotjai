@@ -23,8 +23,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Asking, from the monitor's battery warning, to be let off battery optimisation, so an
-         overnight recording is not stopped (decision 0017). -->
+    <!-- Asking to be let off battery optimisation, so an overnight recording is not stopped
+         (decision 0017): from Main's suggestion to run unrestricted, its warning that the app is
+         restricted in the background, and the offer to resume a recording. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- The recording's notification, and asking for it to be shown as a Live Update (a promoted
