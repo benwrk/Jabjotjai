@@ -26,9 +26,10 @@ development machine:
 
 1. **Make the new key**, outside the Android user home: `keytool -genkeypair -keystore <new>.p12
    -storetype PKCS12 -alias <alias> -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=<name>"`,
-   with a strong password. Back up the keystore and its password as the entry above says, and note its
-   certificate's SHA-256 from `keytool -list -v`. Keep the old keystore and its backup too: it is
-   needed to make the lineage again.
+   with a strong password. Back up the keystore and its password somewhere that survives losing the
+   machine (decision `0125`), and note its certificate's SHA-256 from `keytool -list -v`, which a copy
+   restored from the backup must show. Keep the old keystore and its backup too: it is needed to make
+   the lineage again.
 2. **Make the lineage from the old key**, the keystore the four signing properties name today:
    `apksigner rotate --out jabjotjai.lineage --old-signer --ks <old keystore> --ks-key-alias <old alias>
    --new-signer --ks <new>.p12 --ks-key-alias <alias>`. Without `--ks-pass`, `apksigner` asks for each
