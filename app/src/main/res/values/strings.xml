@@ -32,7 +32,7 @@
     <!-- After "The last recording stopped:", when a start or resume waiting for an earlier recording's
          ending was dropped because the operating system stopped the service first. -->
     <string name="capture_failed_not_started">the operating system stopped the app\'s service before it could start. Start again.</string>
-    <string name="picker_rssi">Signal %1$d dBm</string>
+    <string name="picker_rssi">Signal %1$d\u00A0dBm</string>
 
     <string name="resume_title">The last recording stopped</string>
     <!-- %2$s is a moment_ string: "today at 03:12", "yesterday at 23:50" or "on 28/11/2026 at 23:50". -->
@@ -143,7 +143,7 @@
     <string name="tip_device_battery_plugged">Device battery %1$s, plugged in but not charging</string>
     <string name="tip_sensor_battery">Sensor battery %1$s</string>
     <string name="tip_dropouts">Dropouts in this recording: %1$d</string>
-    <string name="tip_rr">Last RR interval: %1$s ms</string>
+    <string name="tip_rr">Last RR interval: %1$s\u00A0ms</string>
     <string name="tip_hr">Heart rate as the sensor reports it, in beats per minute</string>
     <string name="tip_heart">The heart flashes at each beat the sensor reports</string>
     <plurals name="spoken_heart_rate">
@@ -203,7 +203,7 @@
     <string name="display_auto">Auto</string>
     <string name="display_gain_step">×%1$s</string>
     <string name="display_pulse">Calibration pulse</string>
-    <string name="display_pulse_hint">A 1 mV pulse at the left of the ECG, rising from the line where the trace draws 0 mV.</string>
+    <string name="display_pulse_hint">A 1\u00A0mV pulse at the left of the ECG, rising from the line where the trace draws 0\u00A0mV.</string>
     <string name="display_under_cutout">Use the space around the camera</string>
     <string name="display_under_cutout_hint">The monitor fills the screen to every edge. Waveforms and graphs may pass behind the camera.</string>
     <string name="display_trend_robust">RR scaled to its usual values</string>
@@ -247,8 +247,8 @@
     <string name="display_trace_speed">Speed (mm/s)</string>
     <string name="display_trace_span">Across</string>
     <string name="display_trace_gain">Gain</string>
-    <string name="display_trace_mm_per_second">%1$s mm/s</string>
-    <string name="display_trace_mm_per_g">%1$s mm/g</string>
+    <string name="display_trace_mm_per_second">%1$s\u00A0mm/s</string>
+    <string name="display_trace_mm_per_g">%1$s\u00A0mm/g</string>
     <!-- Where a waveform's band sits at a fixed gain: following the trace's own level, or with its middle line at zero. -->
     <string name="display_trace_baseline">Baseline</string>
     <string name="display_trace_baseline_follows">Follows trace</string>
@@ -257,7 +257,7 @@
     <string name="display_trace_fixed">Fixed</string>
     <string name="display_trace_low">Low</string>
     <string name="display_trace_high">High</string>
-    <string name="display_trace_range_value">%1$d %2$s</string>
+    <string name="display_trace_range_value">%1$d\u00A0%2$s</string>
     <string name="display_trace_up">Move up</string>
     <string name="display_trace_down">Move down</string>
     <string name="display_trace_remove">Remove</string>
@@ -280,7 +280,7 @@
     <string name="display_unavailable_low_floor">The low end cannot go below 0.</string>
     <string name="display_unavailable_low_high">The low end must stay below the high end.</string>
     <string name="display_unavailable_high_low">The high end must stay above the low end.</string>
-    <string name="display_unavailable_high_ceiling">The high end cannot go above %1$d %2$s.</string>
+    <string name="display_unavailable_high_ceiling">The high end cannot go above %1$d\u00A0%2$s.</string>
     <string name="display_unavailable_baseline_auto">An automatic gain always follows the trace. Choose a fixed gain to keep the baseline at zero.</string>
     <string name="display_unavailable_beep">The beep is off. Turn it on with the speaker on the playback bar.</string>
     <string name="signal_ecg">ECG</string>
