@@ -22,6 +22,22 @@ class RawDecodersTest {
         }
     }
 
+    /**
+     * A part too large for an Int, as only a damaged or foreign header could hold, is no schema, and its
+     * file one that cannot be read. It threw NumberFormatException, which no reader catches as such.
+     */
+    @Test
+    fun aPartTooLargeForAnIntIsNoSchema() {
+        for (text in listOf("12345678901.0", "1.12345678901", "2147483648.0")) {
+            assertNull("<$text> should not parse", RawSchema.parse(text))
+        }
+        assertEquals(RawSchema(Int.MAX_VALUE, 0), RawSchema.parse("2147483647.0"))
+        assertNull(RawDecoders.schemaOf("""{"type":"header","schema":"12345678901.0"}"""))
+        assertThrows(UnreadableRawFileException::class.java) {
+            RawDecoders.forHeaderLine("""{"type":"header","schema":"12345678901.0"}""", "test file")
+        }
+    }
+
     @Test
     fun theCurrentSchemaIsTheOneTheWriterStamps() {
         assertEquals(RAW_SCHEMA, RawSchema.CURRENT.toString())

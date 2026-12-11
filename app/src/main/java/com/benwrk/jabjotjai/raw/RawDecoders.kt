@@ -19,9 +19,15 @@ data class RawSchema(val major: Int, val minor: Int) {
         /** The schema this build writes. */
         val CURRENT: RawSchema = requireNotNull(parse(RAW_SCHEMA)) { "RAW_SCHEMA is not major.minor" }
 
-        /** Parses `"major.minor"`, or returns null for anything else. */
+        /**
+         * Parses `"major.minor"`, or returns null for anything else, a part too large for an Int among it:
+         * only a damaged or foreign header holds one, and its file is one that cannot be read, not one whose
+         * reading throws.
+         */
         fun parse(text: String): RawSchema? = FORMAT.matchEntire(text)?.let {
-            RawSchema(it.groupValues[1].toInt(), it.groupValues[2].toInt())
+            val major = it.groupValues[1].toIntOrNull() ?: return null
+            val minor = it.groupValues[2].toIntOrNull() ?: return null
+            RawSchema(major, minor)
         }
     }
 }
