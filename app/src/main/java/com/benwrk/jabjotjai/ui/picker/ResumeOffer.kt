@@ -1,7 +1,7 @@
 package com.benwrk.jabjotjai.ui.picker
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -100,10 +100,13 @@ fun ResumeOffer(
             })
         }
         if (noSpace != null) Text(stringResource(R.string.resume_no_space), modifier = Modifier.padding(top = spacing.small))
-        Row(
+        // A row that wraps, so both buttons stay whole where they do not fit side by side, as in a window
+        // 229 dp wide: in a plain row Resume took its full width and Dismiss broke inside the word.
+        FlowRow(
             Modifier.padding(top = spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(spacing.small),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             FilledActionButton(stringResource(R.string.resume_resume), onClick = onResume, unavailable = noSpace)
             TextActionButton(stringResource(R.string.resume_dismiss), onClick = onDismiss)
