@@ -224,13 +224,9 @@ fun MainScreen(
     val today = rememberToday()
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
-    // The day of each of the list's items, in the order the list below emits them, for the fast
-    // scroller's bubble: the top, then each day's heading and its recordings, then any unreadable files.
-    val itemDays = buildList {
-        add(null)
-        for ((day, ofDay) in days) repeat(1 + ofDay.size) { add(day) }
-        if (list.unreadable.isNotEmpty()) add(null)
-    }
+    // The list's items, which the list below emits in order, and the day of each for the fast scroller's bubble.
+    val items = mainItems(days, list.unreadable.isNotEmpty())
+    val itemDays = items.map { it.day }
     var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
     // Only what is still listed counts, so one moved to the bin since it was picked drops out.
     val ids = recordings.map { it.id }
@@ -354,50 +350,48 @@ fun MainScreen(
                     contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = SNACKBAR_CLEARANCE),
                     verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
                 ) {
-                    item(key = "top") { top() }
-                    if (days.isNotEmpty()) {
-                        item(key = "past") {
-                            Text(
+                    val firstDay = days.keys.firstOrNull()
+                    items(items, key = { it.key }) { item ->
+                        when (item) {
+                            MainItem.Top -> top()
+                            MainItem.Past -> Text(
                                 stringResource(R.string.main_past),
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(top = spacing.large).semantics { heading() },
                             )
-                        }
-                    }
-                    val firstDay = days.keys.firstOrNull()
-                    for ((day, ofDay) in days) {
-                        item(key = "day-$day") {
+
                             // A day, "Sat, 28/11/2026", never broken (decision 0132).
-                            UnbrokenText(
-                                RecordingText.dayHeading(context, day, today),
+                            is MainItem.DayHeading -> UnbrokenText(
+                                RecordingText.dayHeading(context, item.day, today),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 // Close under Past recordings for the first day, apart for each after it.
-                                modifier = Modifier.padding(top = if (day == firstDay) spacing.small else spacing.large, bottom = spacing.extraSmall),
+                                modifier = Modifier.padding(top = if (item.day == firstDay) spacing.small else spacing.large, bottom = spacing.extraSmall),
                             )
+
+                            // Every recording its own row, however short, in place of 0.8's one row of short
+                            // recordings per day (docs/spec.md 0.9 item 5).
+                            is MainItem.Entry -> {
+                                val recording = item.recording
+                                val nothingRecorded = recording.id in nothingRecordedIds
+                                MainEntry(
+                                    recording,
+                                    RecordingDropouts.of(recording, segmentCounts),
+                                    nothingRecorded = nothingRecorded,
+                                    selecting = selection.selecting,
+                                    selected = recording.id in selection,
+                                    onToggle = { picked = selection.toggled(recording.id) },
+                                    // Nothing to watch in a recording with nothing recorded, so its page opens.
+                                    onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
+                                    onDetails = { onOpenRecording(recording.id) },
+                                    onMoveToBin = { viewModel.delete(listOf(recording)) },
+                                    // Not while selecting, whose checkboxes say which rows are chosen.
+                                    pageBeside = recording.id == pageBeside && !selection.selecting,
+                                )
+                            }
+
+                            MainItem.Unreadable -> UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large))
                         }
-                        // Every recording its own row, however short, in place of 0.8's one row of short
-                        // recordings per day (docs/spec.md 0.9 item 5).
-                        items(ofDay, key = { it.id }) { recording ->
-                            val nothingRecorded = recording.id in nothingRecordedIds
-                            MainEntry(
-                                recording,
-                                RecordingDropouts.of(recording, segmentCounts),
-                                nothingRecorded = nothingRecorded,
-                                selecting = selection.selecting,
-                                selected = recording.id in selection,
-                                onToggle = { picked = selection.toggled(recording.id) },
-                                // Nothing to watch in a recording with nothing recorded, so its page opens.
-                                onOpen = { if (nothingRecorded) onOpenRecording(recording.id) else onViewRecording(recording.id) },
-                                onDetails = { onOpenRecording(recording.id) },
-                                onMoveToBin = { viewModel.delete(listOf(recording)) },
-                                // Not while selecting, whose checkboxes say which rows are chosen.
-                                pageBeside = recording.id == pageBeside && !selection.selecting,
-                            )
-                        }
-                    }
-                    if (list.unreadable.isNotEmpty()) {
-                        item(key = "unreadable") { UnreadableRow(list.unreadable, Modifier.padding(top = spacing.large)) }
                     }
                 }
             }
@@ -410,6 +404,58 @@ fun MainScreen(
         }
     }
 }
+
+/** One of the items of Main's list, by its [key], with the [day] the fast scroller's bubble names for it. */
+internal sealed interface MainItem {
+    val key: String
+    val day: LocalDate?
+
+    /** What goes above the list: warnings, the running recording's card, or the offer and the buttons to start one. */
+    data object Top : MainItem {
+        override val key = "top"
+        override val day: LocalDate? = null
+    }
+
+    /** "Past recordings", over the first day. */
+    data object Past : MainItem {
+        override val key = "past"
+        override val day: LocalDate? = null
+    }
+
+    data class DayHeading(override val day: LocalDate) : MainItem {
+        override val key get() = "day-$day"
+    }
+
+    data class Entry(val recording: Recording, override val day: LocalDate) : MainItem {
+        override val key get() = recording.id
+    }
+
+    /** The files that cannot be read. */
+    data object Unreadable : MainItem {
+        override val key = "unreadable"
+        override val day: LocalDate? = null
+    }
+}
+
+/**
+ * Main's list's items, in order: the top, then, where there are any [days], "Past recordings" and each
+ * day's heading and its recordings, then the files that cannot be read, where there are [unreadable]
+ * ones. The list and the fast scroller's days ([mainItemDays]) are both drawn from it, so they cannot
+ * drift apart, as when the heading was left out of the days and the bubble named the next day.
+ */
+internal fun mainItems(days: Map<LocalDate, List<Recording>>, unreadable: Boolean): List<MainItem> = buildList {
+    add(MainItem.Top)
+    if (days.isNotEmpty()) add(MainItem.Past)
+    for ((day, ofDay) in days) {
+        add(MainItem.DayHeading(day))
+        ofDay.mapTo(this) { MainItem.Entry(it, day) }
+    }
+    if (unreadable) add(MainItem.Unreadable)
+}
+
+/** The day of each of Main's list's items, in order, for the fast scroller's bubble ([RecordingText.dayAt]). */
+internal fun mainItemDays(days: Map<LocalDate, List<Recording>>, unreadable: Boolean): List<LocalDate?> =
+    mainItems(days, unreadable).map { it.day }
 
 /**
  * Main's top bar: the app's name with its version and credit beside it (decision `0038`), and the bin as
