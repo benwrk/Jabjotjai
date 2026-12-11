@@ -64,7 +64,8 @@ came at 130.047 Hz and motion at 200.956 Hz, and no step between frames was long
    raw file"). The waveforms are read from near the end of the file, so a sweep fills at once;
    connection, heart rate, battery, gaps and beats come from one reader that starts at the file's
    first line, shared by the monitor, the notification and the beep, so all three agree whenever
-   they start looking. The files are kept. There is no list of recordings yet, and no export.
+   they start looking. The files are kept. There is no list of recordings yet (Main lists them
+   since 0.8 item 3), and no export.
 4. **The connection stays up when the app is in the background**, in a foreground service, until
    the user stops it. Its notification shows the sensor's heart rate (a dash while the sensor
    reports no skin contact since 0.13 item 55), the connection, the gap
