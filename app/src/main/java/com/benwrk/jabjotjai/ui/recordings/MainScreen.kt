@@ -169,8 +169,8 @@ fun MainScreen(
     val live by Capture.live.collectAsState()
     val snackbar = remember { SnackbarHostState() }
 
-    // Read again on arrival, and whenever a recording starts or ends.
-    LaunchedEffect(running?.file) { viewModel.refresh() }
+    // Read again on arrival; the view model reads again whenever a recording starts or ends.
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     ShowNotices(viewModel, snackbar)
     // A recording just started says so once its card is there; a screen reader reads the snackbar out.

@@ -12,6 +12,7 @@ import com.benwrk.jabjotjai.capture.CaptureRecovery
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.capture.Recovery
 import com.benwrk.jabjotjai.capture.StoppedNotification
+import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.recordings.DeletedRecording
 import com.benwrk.jabjotjai.recordings.Recording
@@ -30,7 +31,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -182,6 +186,11 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
                 Log.w(TAG, "could not empty the bin of old recordings", e)
             }
         }
+        // Read again as a recording starts or ends, whichever page shows: a recording's page holds the
+        // recording as the list was last read, which only Main read again then.
+        viewModelScope.launch {
+            Capture.state.map { (it as? CaptureState.Running)?.file }.distinctUntilChanged().drop(1).collect { refresh() }
+        }
         viewModelScope.launch {
             Capture.nothingRecorded.filterNotNull().collect { recordingId ->
                 Capture.clearNothingRecorded()
@@ -203,13 +212,23 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         readAll()
     }
 
-    /** Moves [recordings] to the bin; never the one being captured. */
+    /**
+     * Moves [recordings] to the bin, each as it is now rather than as a screen last read it, and never one
+     * being captured. A recording resumed since its page read it has a segment being written that the page's
+     * copy does not hold: moved as the page has it, its segments went to the bin while the one continuing
+     * them was written. One no longer listed under its id is left alone.
+     */
     fun delete(recordings: List<Recording>) = launchIo {
-        val running = (Capture.state.value as? CaptureState.Running)?.file
         val deleted = mutableListOf<DeletedRecording>()
         try {
-            for (recording in recordings) {
-                if (running != null && recording.holds(running)) continue
+            val now = RecordingIndex.read(rawDirectory, UnwrittenEnds.all(getApplication())).recordings.associateBy { it.id }
+            // After the read, so that a segment started during it is known, by the segment it continues
+            // where the read missed it.
+            val running = (Capture.state.value as? CaptureState.Running)?.file
+            val continued = running?.let { RawReader(it).header()?.continues }
+            for (asked in recordings) {
+                val recording = now[asked.id] ?: continue
+                if (running != null && (recording.holds(running) || recording.segments.any { it.id == continued })) continue
                 withdrawOfferFor(recording)
                 deleted += bin.delete(recording)
             }
