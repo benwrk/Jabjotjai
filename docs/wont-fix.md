@@ -136,10 +136,10 @@ Found by a review of the workflow, traced from it and from the SDK tools' reposi
 ## No real low-end phone is tried
 
 A recording has run only on the test phone, a flagship (Galaxy S25), and on emulators. Whether one holds
-up where the CPU, memory and storage are slow, the screen lagging before the recording does, is to be
-shown on emulators constrained to one core and about 2 GB, under load (`docs/backlog.md`, "Prove a
-recording holds up on a constrained emulator, and keep a frozen screen from ending it"). Left because no
-low-end phone will be available to try it on. What an emulator leaves out, such as a slow phone's own
+up where the CPU, memory and storage are slow, the screen lagging before the recording does, was tried
+on an emulator constrained to one core and 750 to 790 MB of memory available, under load (decision
+`0119`), and what that left of a screen ending capture went to the backlog's "Decide whether capture
+runs in a process of its own". Left because no low-end phone will be available to try it on. What an emulator leaves out, such as a slow phone's own
 storage and its maker's battery management, stays untried. Would change if someone on a budget phone
 reports trouble recording.
 
