@@ -187,8 +187,9 @@ would give:
   a filter recovers it in motion is not known.
 - **Which wave is which.** The largest peak moves with posture, so the vibration's waves have to be
   identified before any timing is.
-- **The delay between the two streams inside the sensor**, not documented as far as checked, which
-  would put any electrical-to-mechanical time off by a constant.
+- **The delay between the two streams inside the sensor**, which Polar's page for the H10 does not
+  document and which would put any electrical-to-mechanical time off by a constant: the backlog's
+  "Measure the delay between the H10's ECG and its accelerometer".
 - **Live as a reader of the raw file**: like a detector, worked out from what raw already holds.
 
 **Related**: "A beat model" and "Leaving out ECG too poor to use", above; decisions `0072` and `0108`.

@@ -34,9 +34,12 @@ its minute's average.
 - **The largest peak after R moves with posture**: about 40 ms after R lying down, 52 to 55 ms
   sitting, 95 to 100 ms standing. Which of the SCG's waves is largest changes, so it is not a timing
   measure as it stands. A second complex 340 to 400 ms after R shows at rest.
-- **Timing between the two streams.** Both are stamped on the sensor's clock, but how long each
-  waits inside the sensor before it is stamped is not documented as far as checked, so the delay
-  from R to a wave of the SCG may be off by a constant.
+- **Timing between the two streams.** Both are stamped on the sensor's clock. Polar's page for the H10
+  documents no filter, delay or shared clock for either (polar-ble-sdk
+  `documentation/products/PolarH10.md`, read 2026-12-12), and the SDK's issue 674, which asks whether a
+  sensor's streams share a clock, had no answer when read on 2026-12-12. So the delay from R to a wave of
+  the SCG may be off by a constant; the backlog's "Measure the delay between the H10's ECG and its
+  accelerometer" would find it.
 
 ## Through the ECG at its limits at night
 

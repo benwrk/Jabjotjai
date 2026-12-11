@@ -556,3 +556,31 @@ minute so it can be found without a mark:
 Measured beat by beat: the R and S waves' height and the shape against the median beat, with heart rate
 and the accelerometer to rule out movement. Done when the recording has been analysed and the
 observation says whether soaking the strap shrinks the ECG and drying it brings it back.
+
+## Measure the delay between the H10's ECG and its accelerometer
+
+The time from an R wave to the heart's vibration in the accelerometer is a measure of its own
+(`docs/ideas.md`, "The heartbeat in the accelerometer"), but only once the two streams' timing is
+known. Both are stamped on the sensor's clock. Polar's page for the H10 gives their rates and ranges
+and no filter, delay or shared clock (polar-ble-sdk `documentation/products/PolarH10.md`, read
+2026-12-12). In the SDK's issue 674 a user asks whether a sensor's accelerometer and its other streams
+share one clock, and the thread read on 2026-12-12 has no answer. In issue 580, a reply from an account
+named for Polar says only that a timestamp is the sensor's time for the last ECG sample before the
+packet is sent. Nothing found measures the offset between the two streams of one H10.
+
+A test sitting still, in one recording of about 6 minutes, each step starting on a round minute:
+
+1. **Minute 0 to 1**: still.
+2. **Minutes 1 to 3**: about 30 sharp taps with a knuckle on the sensor itself, 3 to 6 s apart and
+   irregular, so that they cannot be taken for heartbeats. A tap, not a blow that would take either
+   stream to its limits.
+3. **Minutes 3 to 5**: about 15 taps on the strap over the left electrode, then 15 over the right.
+4. **Minute 5 to 6**: still.
+
+A tap moves the accelerometer and the electrodes at the same instant, so the time between its onset
+in the two streams is their offset as the sensor stamps them. Averaged over the taps, aligned on the
+interpolated onsets, it should come to a few milliseconds. The ECG's own filter may delay a tap's
+artifact differently from a QRS, so the result is a correction good to a few milliseconds, not exact.
+It can share a recording with "See whether a drenched strap shrinks the H10's ECG", taps first. Done
+when the offset and its spread are in an observation, and
+`docs/observations/the-h10s-accelerometer-carries-the-heartbeat-when-still.md` uses it.
