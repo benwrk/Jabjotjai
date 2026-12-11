@@ -289,8 +289,10 @@ The build stops if any is missing, rather than signing with another key. A build
 own key will not install over one from Releases. See decision
 [`0010`](docs/decisions/0010-every-build-is-signed-with-one-stable-key.md).
 
-After cloning, run `git config core.hooksPath .githooks` once. The hook keeps commit subjects in
-the form `type(scope): description`, which the release notes are generated from.
+After cloning, run `git config core.hooksPath .githooks` once. The commit-msg hook keeps commit
+subjects in the form `type(scope): description`, which the release notes are generated from. The
+pre-commit hook runs `./gradlew spotlessCheck` on a commit that holds Kotlin, as CI does, and
+`./gradlew spotlessApply` formats what it finds.
 
 ## Releases
 
@@ -312,11 +314,15 @@ See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
 | Where                                      | What                                                           |
 | ------------------------------------------ | -------------------------------------------------------------- |
 | [`AGENTS.md`](AGENTS.md)                   | The principles every change follows, and how work is done here |
+| [`docs/rules/`](docs/rules/)               | What to follow when working in one area of the tree            |
+| [`docs/memories/`](docs/memories/)         | Durable facts that are not tied to one area                    |
 | [`docs/spec.md`](docs/spec.md)             | What the app does, version by version                          |
 | [`docs/raw-format.md`](docs/raw-format.md) | The recording file format, every schema                        |
 | [`docs/decisions/`](docs/decisions/)       | Each decision, and the options it rejected                     |
 | [`docs/backlog.md`](docs/backlog.md)       | Work known to be outstanding                                   |
 | [`docs/ideas.md`](docs/ideas.md)           | What the app might do, not yet chosen                          |
+| [`docs/wont-fix.md`](docs/wont-fix.md)     | Faults left as they are, and why                               |
+| [`docs/observations/`](docs/observations/) | Dated findings about the sensor, devices and data              |
 
 ## License
 
