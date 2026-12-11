@@ -466,10 +466,10 @@ recording (`docs/spec.md` 0.13 item 16, decision `0056`). Seen on 2026-12-09
 
 - **Google's API 37.0 image enforces it**: the beep of a recording resumed after an update or a
   restart was silenced until the app was opened, and after a restart even then, until its track was
-  opened again. Decision `0110` proposes moving the beep onto a new track when the app comes on screen,
-  tried there: nothing cut off and the hum unbroken, for a second track for under 0.2 s and, once, a
-  beep up to about 55 ms late (its Evidence). The app cannot tell whether its track is silenced: no
-  public API says so, up to API 37.2.
+  opened again. Decision `0110` moves the beep onto a new track when the app comes on screen
+  (`docs/spec.md` 0.13 item 83), tried there: nothing cut off and the hum unbroken, for a second track
+  for under 0.2 s and, once, a beep up to about 55 ms late (its Evidence). The app cannot tell whether
+  its track is silenced: no public API says so, up to API 37.2.
 - **Its API 37.2 image and Android's released source exempt an app holding `BLUETOOTH_CONNECT`**, as
   this one does while recording, logging "would be muted … level: full, reason: 2" and playing on. The
   test phone's lines of 2026-12-08 are that pattern. The exemption is not in the documentation.
@@ -477,9 +477,8 @@ recording (`docs/spec.md` 0.13 item 16, decision `0056`). Seen on 2026-12-09
   any type started on screen, with a note to limit it "to specific FGS types" later, and under the
   exemption a foreground service of any type but `SHORT_SERVICE` will do.
 
-Still open: whether to accept `0110`, and whether a later Android drops the exemption or limits the
-types. Done when `0110` is accepted or rejected and the beep has been tried after a restart on the
-first API 38 image, the reason in its `AudioHardening` line read.
+Still open: whether a later Android drops the exemption or limits the types. Done when the beep has
+been tried after a restart on the first API 38 image, the reason in its `AudioHardening` line read.
 
 ## See the data kept through uninstalling come back on the test phone
 
