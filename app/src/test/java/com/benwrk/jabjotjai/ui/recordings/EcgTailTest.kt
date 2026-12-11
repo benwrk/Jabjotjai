@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /**
  * The last seconds of ECG behind Main's live strip (`docs/spec.md` 0.10): drawn only from samples
@@ -55,6 +56,38 @@ class EcgTailTest {
         tail.add(frame(firstNs = 4 * second, count = 130 * 3, arrivedNs = 101 * second))
         val runs = requireNotNull(tail.runsAt(101 * second))
         assertEquals(2, runs.runs.size)
+    }
+
+    /**
+     * A frame lost while the sensor stayed connected: the SDK spreads the frame after it back over the
+     * hole, so its samples step by two periods, 15 ms, well under the step that breaks the trace. Found as
+     * the monitor finds it ([com.benwrk.jabjotjai.raw.FrameHoles]), the trace breaks at the hole, and the
+     * frame after it is drawn as its samples were taken, a period apart, up to its own timestamp, not slowed
+     * across the hole.
+     */
+    @Test
+    fun aFrameSpreadOverAHoleBreaksTheTraceAndIsDrawnAsTaken() {
+        val tail = EcgTail()
+        val samples = 73
+        tail.add(frame(firstNs = 0, count = samples, arrivedNs = 100 * second))
+        val beforeHole = (samples - 1) * step
+        // One frame of 73 samples lost; the next stamped back over both, two periods apart.
+        val spread = List(samples) { beforeHole + (it + 1) * 2 * step }
+        tail.add(EcgRecord(wallMs = 0, monoNs = 101 * second, tNs = spread, uV = List(samples) { 100 }))
+        // Then two seconds as they came, so the strip, a second behind the newest, shows the hole.
+        val after = spread.last()
+        tail.add(EcgRecord(wallMs = 0, monoNs = 103 * second, tNs = List(260) { after + (it + 1) * step }, uV = List(260) { 100 }))
+        val runs = requireNotNull(tail.runsAt(103 * second)).runs
+        assertEquals("runs ${runs.map { it.first().first to it.last().first }}", 2, runs.size)
+        val (before, from) = runs
+        assertEquals(beforeHole, before.last().first)
+        // The frame after the hole, retimed: a period apart, ending at its own timestamp.
+        val retimed = from.take(samples)
+        assertEquals(after, retimed.last().first)
+        assertTrue(
+            "steps ${retimed.zipWithNext { a, b -> b.first - a.first }.distinct()}",
+            retimed.zipWithNext().all { (a, b) -> abs(b.first - a.first - step) <= 1 },
+        )
     }
 
     @Test

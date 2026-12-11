@@ -72,6 +72,8 @@ import com.benwrk.jabjotjai.capture.LiveReading
 import com.benwrk.jabjotjai.capture.NotificationContent
 import com.benwrk.jabjotjai.monitor.dropoutGoingOnAt
 import com.benwrk.jabjotjai.raw.EcgRecord
+import com.benwrk.jabjotjai.raw.FrameHoles
+import com.benwrk.jabjotjai.raw.FrameStamps
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
@@ -536,7 +538,14 @@ internal class EcgTail {
 
     private val times = ArrayDeque<Long>()
     private val values = ArrayDeque<Int>()
+
+    /** Whether each sample held is the first after a hole in the stream, where the trace breaks. */
+    private val afterHole = ArrayDeque<Boolean>()
     private var newestArrivalNs: Long? = null
+
+    /** The stream's sample period as learned so far, and the last stamp of the frame before, to find holes by. */
+    private var periodNs: Long? = null
+    private var lastTNs: Long? = null
 
     /** What [runsAt] last drew, which the next drawing moves on from. */
     private var shown: Shown? = null
@@ -548,30 +557,45 @@ internal class EcgTail {
      * later than the newest sample held is the file read again from further back, as when reading
      * starts again after the app was away, or the sensor's clock gone back: the tail starts again
      * from it, rather than draw a line back in time.
+     *
+     * A frame after a hole, whole frames the stream lost while connected, is found as the monitor finds
+     * it, by the period the stream had before it ([FrameHoles], decision `0126`): its samples are placed
+     * as they were taken, contiguous up to its own timestamp ([FrameHoles.retimed]), rather than spread
+     * back over the hole as the SDK stamped them, and the trace breaks before it.
      */
     fun add(record: EcgRecord) {
         val first = record.tNs.firstOrNull() ?: return
         if (times.isNotEmpty() && first <= times.last()) {
             times.clear()
             values.clear()
+            afterHole.clear()
             shown = null
+            lastTNs = null
         }
-        for (i in record.tNs.indices) {
-            times.addLast(record.tNs[i])
+        val stamps = FrameStamps.of(record.tNs)
+        val hole = FrameHoles.holeBefore(stamps, periodNs)
+        periodNs = FrameHoles.periodAfter(periodNs, stamps, lastTNs)
+        lastTNs = record.tNs.last()
+        val tNs = hole?.let { FrameHoles.retimed(record.tNs, it) } ?: record.tNs
+        for (i in tNs.indices) {
+            times.addLast(tNs[i])
             values.addLast(record.uV[i])
+            afterHole.addLast(hole != null && i == 0)
         }
         newestArrivalNs = record.monoNs
         val newest = times.last()
         while (times.first() < newest - KEEP_NS) {
             times.removeFirst()
             values.removeFirst()
+            afterHole.removeFirst()
         }
     }
 
     /**
      * What to draw at [nowNs] on the monotonic clock: the samples of the [SPAN_NS] ending about
-     * [DELAY_NS] behind the newest, in runs that break wherever two samples are further apart than
-     * [MAX_STEP_NS]; or null if nothing has arrived for [STALE_NS], or there is nothing to draw.
+     * [DELAY_NS] behind the newest, in runs that break at each hole in the stream (see [add]) and
+     * wherever two samples are further apart than [MAX_STEP_NS]; or null if nothing has arrived for
+     * [STALE_NS], or there is nothing to draw.
      *
      * The newest sample plus the time since its frame arrived, less the delay, is where the strip's
      * end belongs, but frames arrive unevenly: on the test phone that sum moved by 22 ms from one
@@ -608,7 +632,7 @@ internal class EcgTail {
         for (i in times.indices) {
             val t = times[i]
             if (t < start || t > end) continue
-            if (run.isNotEmpty() && t - run.last().first > MAX_STEP_NS) {
+            if (run.isNotEmpty() && (afterHole[i] || t - run.last().first > MAX_STEP_NS)) {
                 runs += run
                 run = mutableListOf()
             }
@@ -637,7 +661,10 @@ internal class EcgTail {
         const val KEEP_NS = SPAN_NS + DELAY_NS + 1_000_000_000L
         const val STALE_NS = 3_000_000_000L
 
-        /** Well over one ECG sample at the H10's 130 Hz, and well under a lost frame of them. */
+        /**
+         * Well over one ECG sample at the H10's 130 Hz: a longer step is time not recorded that is no hole
+         * [FrameHoles] finds, as across a disconnection, after which the SDK stamps the first frame afresh.
+         */
         const val MAX_STEP_NS = 50_000_000L
 
         /** The least height of the strip in µV, so the flat stretch between beats is not blown up into noise. */
