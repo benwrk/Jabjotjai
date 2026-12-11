@@ -60,6 +60,15 @@ at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:
 icons), and what a screen reader would misread gets a spoken form. Trying a screen with TalkBack is
 not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud.
 
+**Plan by the room the window gives, never by the device.** A phone, a foldable's screens, a tablet, half
+of any of them in split screen and a desktop's window are each only a size (decisions `0133`, `0137`).
+Where the window's height is compact, under 480 dp, a page's small top app bar scrolls away with its
+content: give its `ScreenTopBar` the behaviour of `rememberPageTopBarScroll()` and what holds it
+`topBarScroll`, and keep it shown while selecting (`ShowTopBarWhileSelecting`). The monitor's chart keeps
+a row of ECG at least `LEAST_ROW` tall in any window, and what does not fit beside it gives way in the
+order decision `0137` sets; a chart row's label never runs over what is written at the row's end, and
+where it does not fit whole at its smallest a shorter one stands in, never one cut inside a number.
+
 **Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
 while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as
 asking something of the window, showing a notice or opening a page by itself, checks

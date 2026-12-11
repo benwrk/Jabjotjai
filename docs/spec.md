@@ -1649,3 +1649,25 @@ The current scope.
    the same size on every screen while the chart grows with the screen, so on a tablet the labels and
    numbers were a phone's beside a chart several times taller. Seen in tests and screenshots on an
    emulator; not yet on a large screen.
+10. **In a window too short for the whole monitor, the ECG keeps a row and the rest gives way in turn**
+    (decision `0137`). Every row of the chart is at least 48 dp tall. Where the chart has less for each
+    row, its traces give way: heart rate and RR first, whose latest values the top bar gives, then the
+    accelerometer's, then a second ECG, each from the bottom of the chart up; then the ECG folds onto
+    fewer rows, down to one. They are only left out, not changed in the cog menu, and come back as the
+    window grows. Where even one row of 48 dp is more than the bars leave, the top bar keeps only the
+    sensor and its connection, heart rate, a warning, and Stop and the lock, wherever that makes it
+    lower; and where even that is not enough, as in the smallest window Android allows, the chart keeps
+    its 48 dp and the monitor scrolls, so that every control can be reached. Nothing scrolls otherwise.
+    A heart-rate or RR row's label ends where its scale's ends begin, which it ran over in a window
+    229 dp wide at a text size of 2.0; and a row's label too long for its row even at its smallest
+    stands as a shorter one, heard as the whole: the ECG's without its gain as a multiple, which its
+    mm/mV gives, then without "auto", and the accelerometer's without "auto". The rows are planned from
+    the height the window leaves the chart, never from the device; on a phone, upright or on its side,
+    nothing changes. Seen in tests and screenshots on an emulator; not yet on the test phone.
+11. **Where the window's height is compact, a page's top bar scrolls away with its content** (decision
+    `0137`): under 480 dp tall, as a phone held on its side or a window wide and short, the top bars of
+    Main, the bin, the licences and the picker go as the content is pulled up and come back as soon as
+    it is pulled down, wherever it is, in the same colour. While selecting, the bar stays, and where it
+    was away as selecting starts, it comes back as the list moves on by as much, so nothing under the
+    finger moves. A recording's page keeps its bar, and taller windows keep every bar as before.
+    Seen in screenshots on an emulator; not yet on the test phone.
