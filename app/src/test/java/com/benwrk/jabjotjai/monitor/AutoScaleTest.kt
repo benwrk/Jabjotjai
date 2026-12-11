@@ -41,6 +41,22 @@ class AutoScaleTest {
         assertEquals(-1_000..5_000, AutoScale.robustRange(listOf(trace)))
     }
 
+    /**
+     * A sample later than its trace's last, as a frame whose own times do not ascend would leave, is passed
+     * over: the scale bins by seconds before the last sample, and one after it was a bin before the first,
+     * which threw ArrayIndexOutOfBoundsException on the monitor's thread and ended the app with the recording.
+     */
+    @Test
+    fun aSampleLaterThanItsTracesLastIsPassedOver() {
+        val trace = beats(8, peak = 2_000, trough = -1_000)
+        trace.tNs[300] = 20 * second
+        trace.values[300] = 9_000
+        assertEquals(-1_000..2_000, AutoScale.robustRange(listOf(trace)))
+        assertEquals(-1_000..2_000, AutoScale.recentRanges(listOf(trace)).first())
+        // Through the scale itself, as the monitor reaches it.
+        AutoScale(ScaleLadder.ECG).update(listOf(trace), 25f)
+    }
+
     @Test
     fun theRangeOfSeveralTracesIsTheirUnion() {
         val x = beats(8, baseline = -200, peak = -100, trough = -300)

@@ -208,6 +208,9 @@ class AutoScale(private val ladder: ScaleLadder, initial: BandScale = BandScale(
             for (trace in traces) {
                 for (i in trace.size - 1 downTo 0) {
                     val back = newestSecond - Math.floorDiv(trace.tNs[i], BIN_NS)
+                    // Later than the newest second, as a sample after its trace's last would be, it has no
+                    // bin, and indexing one before the first would end the app, and the recording with it.
+                    if (back < 0) continue
                     if (back >= bins) break
                     val bin = back.toInt()
                     val value = trace.values[i]
