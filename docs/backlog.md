@@ -68,35 +68,6 @@ emulator job, and fails if an APK carries the stable key (decisions `0059`, `007
 yet run on GitHub. Done when a pull request, such as one of Dependabot's, has been built so there,
 its APKs checked and none kept but that one.
 
-## See R8's mapping attached to a release on GitHub
-
-The release build's R8 mapping, compressed, is attached to the draft release at the next version
-tag; nothing has tagged since it was added. The other checks added with it ran green on GitHub on
-2026-12-08, the emulator job driving the release build through `scripts/interruptions.sh`, restart
-included, in 14 minutes (decision `0060`). Done when the next tag's draft release carries it.
-
-## See CI's emulator job close an error dialog shown while the emulator booted
-
-`MonitorPlaybackTest` failed all three of its tests on CI's emulator, "waited 20000 ms for the running
-recording's card", in runs 48120781953, 48170379905 and 48242651549. In each, System UI had not started
-a service of its own within 20 s, 18 to 20 s after the emulator booted ("ANR in com.android.systemui"
-in logcat), and the dialog saying so stayed in front of every app until after those tests. Runs
-48038802558, 48166189159 and 48240653935, which passed them, had no such dialog. On a local API 36
-emulator made as CI's, whose boot had put up the same dialog, the class failed 9 tests of 9, each
-failed wait saying that the dialog was the active window and that the last walk found no node:
-UiAutomation reported the dialog, the navigation bar and a window with no title, none of the app's.
-With the dialog closed, it passed 9 of 9 (2026-12-09). Why each of those tests took 41 to 323 s on
-CI, where here a whole run of the class took 102 to 145 s, is unconfirmed; a failed wait now says
-how long its walks took.
-
-The emulator job now hides the system's error dialogs before the tests, so an ANR kills the app rather
-than showing one, and ends the process an ANR dialog already showing names, which closes it
-(`.github/workflows/ci.yml`). On the local emulator that step closed a dialog of System UI, held
-stopped, in 4 s, after which the class passed 15 tests of 15; and with error dialogs hidden, a System
-UI made not to respond was killed and started again with no dialog. Not yet run on GitHub, where such
-a dialog showed in 3 of the 8 runs whose logcat was kept. Done when a run there has closed one in that
-step, saying so in a warning, and passed `MonitorPlaybackTest`.
-
 ## Measure how long a write and a sync take on the test phone
 
 Up to app 0.8.0 a frame was stamped only when the capture thread took it, after any write or sync

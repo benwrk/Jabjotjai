@@ -199,7 +199,8 @@ above, which agreed with the runner's own listing for all 144 tests:
 | 6      | 26% at most                            | 28% at most                 |
 
 Run 48166189159 (2026-12-08) is the latest CI run at hand, from the reports a failed run keeps, whose
-tests did not wait out System UI's error dialog (`docs/backlog.md` names the runs that did). One of
+tests did not wait out System UI's error dialog (`.github/workflows/ci.yml` names the runs that did,
+above the step that closes one). One of
 its 119 tests failed, in under 2 s. Its JUnit results give each test's time. The
 local run, on 2026-12-10, used an API 36 `default` x86_64 emulator, revision 2 as CI's, made with
 CI's cores, memory and data partition, on Windows, with error dialogs hidden. It ran the four shards
