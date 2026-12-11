@@ -47,7 +47,9 @@ A beat model, as derived output, works in three steps:
   - by shape, such as its correlation with the median beat and the depth of its S wave as a share of
     the median's;
   - by timing, such as how early it comes against the beats around it, and whether a longer interval
-    than usual follows it (a compensatory pause).
+    than usual follows it (a compensatory pause);
+  - by the sensor's own intervals: whether one of them spans two beats found in the ECG, as one did
+    across each of the observation's five beats (below).
 
 A beat that differs is flagged, never removed. The model is a version-stamped overlay that references
 raw by time, never written into raw, with one implementation of each finder and score (`AGENTS.md`).
@@ -111,19 +113,85 @@ with what else changes it:
 Without them, a change of shape over weeks could be read as the heart's when it is the strap's or
 the posture's.
 
+What the recordings show so far
+(`docs/observations/the-h10s-ecg-shrinks-to-a-third-to-a-half-early-in-exercise.md`): heights do not
+carry across sessions, since they fall by half early in exercise and move with lying position, while
+timing and shape at a matched heart rate do. Candidates from that:
+
+- **Timing against the wearer's own heart-rate curve.** R to T peak shortens 67 ms over 99 to 174 bpm
+  in these recordings. A curve fitted to the wearer, and the residual from it at a matched rate, would
+  be tracked rather than a textbook correction; so would how far timing lags a change of heart rate.
+- **Shape with height scaled out**, each beat scaled to its own QRS before it is compared, so a
+  strap's fall in height does not read as a change of shape.
+- **A standard beat in standard conditions**, such as the first half hour asleep in one position, or a
+  short seated check tagged as one, so that like is compared with like.
+- **Flagged beats an hour** ("A beat model", above), against heart rate, time into exercise and time
+  of day, as a trend.
+
 **Open**:
 
-- What is measured: correlation with a reference beat, the heights of the R and S waves, or widths,
-  which 130 Hz resolves only coarsely.
+- What is measured, among the candidates above and correlation with a reference beat. 130 Hz
+  resolves widths only coarsely.
 - What the reference beat is.
 - Posture from the accelerometer, which "Sleep from the accelerometer" (below) also needs.
 - How a change is shown.
 
-An analysis of beat shape across the recordings, by heart rate, posture, skin contact and day, is
-pending in the observation above.
-
 **Related**: "A beat model", above; decision `0072`, by which time without skin contact is left out;
-`docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`.
+`docs/observations/five-on-time-beats-of-a-different-shape-in-a-treadmill-run.md`; the backlog's
+"See whether a drenched strap shrinks the H10's ECG".
+
+## Leaving out ECG too poor to use, where the contact flag stays on
+
+Decision `0072` leaves out time the sensor reports without skin contact. The flag missed the
+stretches that matter most in the recordings so far: the start of a run before the strap was wet,
+with the sensor's own heart rate wrong, and minutes at night with the ECG at its limits
+(`docs/observations/detector-agreement-finds-where-the-h10s-ecg-is-too-poor-to-use.md`). Agreement
+between six R-peak finders told those from clean ECG, where a noise threshold did not. Uses:
+
+- **Leaving the time out of analysis**, as a derived overlay, beside time without skin contact.
+- **A strap check at the start of a recording**: if the finders disagree in the first minute, the
+  app says so, such as to wet the strap.
+- **A night's lost signal, said in the morning**, with how long and in which lying position, since
+  waking the wearer for it would cost more than it gains.
+
+**Open**:
+
+- Which finders, as "A beat model" (above) also asks. The rule tried ran offline; a check at the start
+  of a recording needs finders that work forward only.
+- The threshold, chosen from one run's 16 poor windows.
+- Whether it is one overlay with the beat model's vote, or separate.
+
+**Related**: decisions `0072` and `0108`; "A beat model", above.
+
+## The heartbeat in the accelerometer
+
+While the wearer is still, each heartbeat shows in the sensor's accelerometer as a vibration of the
+chest (a seismocardiogram), beat by beat
+(`docs/observations/the-h10s-accelerometer-carries-the-heartbeat-when-still.md`). With the ECG it
+would give:
+
+- **A second source of beats at rest and asleep**: a heart rate through minutes when the ECG fails,
+  marked as from the accelerometer; and a check on each source, since the two fail for different
+  reasons.
+- **Telling what failed**: the vibration as strong as usual with the ECG gone points at an
+  electrode's contact; both gone, at the sensor itself.
+- **Electrical against mechanical timing**: the time from R to the heart's ejection, and to the second
+  complex about 340 to 400 ms after R at rest, tracked within a session, such as through recovery.
+- **Whether a flagged beat moved the heart as the others did**, at rest.
+- **Breathing**, from how the vibration's size swings with each breath, beside the chest's movement and
+  the ECG ("What the app works out from the H10's own data first", below).
+
+**Open**:
+
+- **Movement.** Walking shows it only averaged over many beats, and running not beat by beat. Whether
+  a filter recovers it in motion is not known.
+- **Which wave is which.** The largest peak moves with posture, so the vibration's waves have to be
+  identified before any timing is.
+- **The delay between the two streams inside the sensor**, not documented as far as checked, which
+  would put any electrical-to-mechanical time off by a constant.
+- **Live as a reader of the raw file**: like a detector, worked out from what raw already holds.
+
+**Related**: "A beat model" and "Leaving out ECG too poor to use", above; decisions `0072` and `0108`.
 
 ## Events in a recording: a list, strips at ECG scale, a beat against the median, and their context
 
@@ -141,6 +209,9 @@ wearer's own marks (below).
   a few samples, and straight lines between them cut off peaks that fall between samples. So the view
   would draw with band-limited interpolation, with the samples themselves marked. The interpolation
   is for drawing only and never stored.
+- **Find more like this**: from one beat, such as one felt and marked, every beat of a similar shape
+  in the recording and in others, by grouping beats into families by their shape with height scaled
+  out.
 - **Context for each event**: heart rate, pace, cadence, effort and minutes since the start, from the
   chest's accelerometer and a watch's FIT file.
 
