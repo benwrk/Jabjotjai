@@ -96,9 +96,10 @@ version's meaning.
   the 572,108 ECG frames kept, read 2026-12-09). The hole runs from the stamp the frame was spread back
   to, its first stamp less one step, which in every hole seen was the last stamp of the stream's frame
   before it, to its first sample placed back from its own timestamp at its step divided by that whole
-  number. The app's readers (`FrameHoles` in the `raw` package) learn the period from the stream's first
-  frame in the segment, stamped at the rate it was started with, and count holes within 2 s of one
-  another, in either stream, or whose frames after them came within 2 s of each other, as one dropout.
+  number. The app's readers find each hole with `FrameHoles`, in the `raw` package, which learns the
+  period from the stream's first frame in the segment, stamped at the rate it was started with, and
+  `DropoutTracker` counts holes within 2 s of one another, in either stream, or whose frames after them
+  came within 2 s of each other, as one dropout.
 - **Every dropout is found from the events and frames, in every schema; the app reads no `dropout`
   record** (decision `0127`). The `dropout` records of schema 3.0, `gap` before it, and the `end`
   record's `open_dropouts`, `open_gaps` before 3.0, say what the events and frames before them say, by
