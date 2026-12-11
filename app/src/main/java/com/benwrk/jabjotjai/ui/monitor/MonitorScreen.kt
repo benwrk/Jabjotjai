@@ -371,10 +371,10 @@ private fun Monitor(
         // time and left the cog in the screen's rounded corner. With gesture navigation the test phone
         // reports no navigation bar, only a gesture area at the bottom, 84 px high, with the handle drawn
         // 15 to 25 px above the bottom edge (`dumpsys window` and a screenshot, One UI 9, 2026-11-28).
-        // Half that area clears the handle with room to spare; the whole of it left a gap the owner found
-        // too wide. With navigation buttons the device reports a navigation bar, 126 px high, which the
-        // root's padding already keeps clear, so it is taken off and the bar is not lifted again. Landscape
-        // keeps the height for the traces.
+        // Half that area clears the handle with room to spare; the whole of it left a gap too wide. With
+        // navigation buttons the device reports a navigation bar, 126 px high, which the root's padding
+        // already keeps clear, so it is taken off and the bar is not lifted again. Landscape keeps the
+        // height for the traces.
         val density = LocalDensity.current
         val navigationBottom =
             WindowInsets.mandatorySystemGestures.getBottom(density) / 2 - WindowInsets.navigationBars.getBottom(density)

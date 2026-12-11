@@ -39,7 +39,7 @@ import kotlin.math.sin
  * A static track stopped, rewound and started again at each beat made each beep a little louder or
  * quieter than the last and crackle at its end on Bluetooth headphones (a Sudio C8, SBC at 44.1 kHz)
  * on the test phone, while the same tone played as one continuous stream, from a file or from a
- * track kept playing, was even and clean (heard by the owner, 2026-11-30 and 2026-12-01).
+ * track kept playing, was even and clean (heard on the test phone, 2026-11-30 and 2026-12-01).
  * Why restarting does that is unconfirmed. A track kept playing is a music track active for as long
  * as the beeper is open, which `AudioManager.isMusicActive` ("true if any music tracks are active",
  * SDK 37 source, read 2026-12-01) may report to other apps, so it is opened only while the beep is

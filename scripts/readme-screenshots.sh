@@ -12,8 +12,8 @@
 # such as a 24-hour clock and Bangkok time, outlast it, and on 2026-11-30 they reached that emulator
 # and failed a test that needs a 12-hour clock.
 #
-# The pictures show the owner's real recordings, every one from 27 November 2026 to the night of
-# 30 November (decision 0029), each copied with the sensor's identity replaced by the fake
+# The pictures show real recordings from the test phone, every one from 27 November 2026 to the
+# night of 30 November (decision 0029), each copied with the sensor's identity replaced by the fake
 # sensor's, so the real sensor's ID, serial number and address never leave the folder. Main lists
 # them, enough days for its fast scroller; a treadmill run is viewed; and the night of 30 November,
 # cut short at 06:30, is resumed live with the fake sensor on the emulator's clock, so its
