@@ -122,9 +122,10 @@ class MainActivity : ComponentActivity() {
                 App(scanViewModel, monitorViewModel, viewerViewModel, recordingsViewModel)
             }
         }
-        askToStopIf(intent)
-        // Not when recreated: the intent it was started with comes back, already acted on.
-        resumeIf(intent, recreated = savedInstanceState != null)
+        // Neither when recreated: the intent it was started with comes back, already acted on.
+        val recreated = savedInstanceState != null
+        askToStopIf(intent, recreated)
+        resumeIf(intent, recreated)
         // Each time the app comes on screen during a recording, and when one starts while it is. The block
         // is cancelled when the activity stops, which runs the finally.
         lifecycleScope.launch {
@@ -142,17 +143,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        askToStopIf(intent)
+        askToStopIf(intent, recreated = false)
         resumeIf(intent, recreated = false)
     }
 
     /**
      * The notification's Stop opens the app with [EXTRA_ASK_TO_STOP], so the monitor asks before
      * stopping, as its own stop does. Only while a recording runs: there is nothing to stop otherwise.
+     * Taken only from the tap itself, as [resumeIf] takes its request: not when the activity is
+     * [recreated], nor when it is reopened from Recents, which hands it the intent its task was started
+     * with, so a question already answered is not asked again. A question not yet answered as the activity
+     * is recreated is still asked, being kept in the process ([StopQuestion]).
      */
-    private fun askToStopIf(intent: Intent?) {
+    private fun askToStopIf(intent: Intent?, recreated: Boolean) {
         if (intent?.getBooleanExtra(EXTRA_ASK_TO_STOP, false) != true) return
         intent.removeExtra(EXTRA_ASK_TO_STOP)
+        if (recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         (Capture.state.value as? CaptureState.Running)?.let(StopQuestion::ask)
     }
 
