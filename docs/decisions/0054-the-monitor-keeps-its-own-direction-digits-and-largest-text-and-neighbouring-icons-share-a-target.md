@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0054 — The monitor keeps its own direction, digits and largest text, and neighbouring icons share a target
 
+Amended by: `0136`
+
 ## Context
 
 Four things the monitor was asked to do work against one another on a phone's screen:

@@ -61,13 +61,17 @@ icons), and what a screen reader would misread gets a spoken form. Trying a scre
 not part of finishing it: the monitor's traces are what it is for, and they cannot be read aloud.
 
 **Plan by the room the window gives, never by the device.** A phone, a foldable's screens, a tablet, half
-of any of them in split screen and a desktop's window are each only a size (decisions `0133`, `0137`).
-Where the window's height is compact, under 480 dp, a page's small top app bar scrolls away with its
-content: give its `ScreenTopBar` the behaviour of `rememberPageTopBarScroll()` and what holds it
-`topBarScroll`, and keep it shown while selecting (`ShowTopBarWhileSelecting`). The monitor's chart keeps
-a row of ECG at least `LEAST_ROW` tall in any window, and what does not fit beside it gives way in the
-order decision `0137` sets; a chart row's label never runs over what is written at the row's end, and
-where it does not fit whole at its smallest a shorter one stands in, never one cut inside a number.
+of any of them in split screen and a desktop's window are each only a size (decisions `0133`, `0136`,
+`0137`). Lay a page out by the window's class (`WindowClass`), never by which way up the device is held,
+and keep a phone either way up as it is: where there is room for two panes (`WindowClass.twoPanes`), a
+recording's page stands beside Main's list, and every other page that covers the window keeps to a
+readable width in its middle (`readableWidth`, decision `0136`). Where the window's height is compact,
+under 480 dp, a page's small top app bar scrolls away with its content: give its `ScreenTopBar` the
+behaviour of `rememberPageTopBarScroll()` and what holds it `topBarScroll`, and keep it shown while
+selecting (`ShowTopBarWhileSelecting`). The monitor's chart keeps a row of ECG at least `LEAST_ROW` tall
+in any window, and what does not fit beside it gives way in the order decision `0137` sets; a chart
+row's label never runs over what is written at the row's end, and where it does not fit whole at its
+smallest a shorter one stands in, never one cut inside a number.
 
 **Expect two pages to be composed at once** (decision `0055`): while one gives way to another, and
 while a back gesture previews the one it leads to. Whatever only one page may do at a time, such as
@@ -90,8 +94,9 @@ only marks a toggle that is off. Every icon is credited in the third-party notic
 means one thing across the app.
 
 **A list item's tap does what the item is for; the rest goes in a menu at its end.** A recording's
-tap opens it in the monitor, and Details and Delete sit in the ⋮ menu at the end of its row. Every
-target is at least 48dp.
+tap opens it in the monitor, and where there are two panes also puts its page beside Main's list
+(decision `0136`); Details and Delete sit in the ⋮ menu at the end of its row. Every target is at
+least 48dp.
 
 **A top app bar holds at most two icon actions**, each acting on the whole screen, and no ⋮ menu.
 

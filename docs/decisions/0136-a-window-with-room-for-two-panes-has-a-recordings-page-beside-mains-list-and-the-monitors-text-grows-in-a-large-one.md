@@ -1,7 +1,7 @@
 ---
 number: 0136
 title: "A window with room for two panes has a recording's page beside Main's list, and the monitor's text grows in a large one"
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-10
@@ -9,8 +9,7 @@ date: 2026-12-10
 
 # 0136 — A window with room for two panes has a recording's page beside Main's list, and the monitor's text grows in a large one
 
-Proposed, not accepted: built, and waiting to be judged from before and after screenshots at each size
-below.
+Amends: `0054`, `0055`
 
 ## Context
 

@@ -1,16 +1,13 @@
 ---
 number: 0137
 title: 'In a window too short for the whole monitor the ECG keeps a row and the rest gives way in turn, and where the height is compact a page top bar scrolls away'
-status: Proposed
+status: Accepted
 component: app
 area: ui
 date: 2026-12-11
 ---
 
 # 0137 — In a window too short for the whole monitor the ECG keeps a row and the rest gives way in turn, and where the height is compact a page top bar scrolls away
-
-Proposed, not accepted: built by an agent on a branch of its own with before-and-after screenshots, nothing
-merged. What is still to be chosen is under Open.
 
 ## Context
 

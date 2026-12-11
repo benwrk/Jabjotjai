@@ -9,6 +9,8 @@ date: 2026-12-05
 
 # 0055 — Pages move along Material's shared axis, and a back gesture shows the page it leads to
 
+Amended by: `0136`
+
 ## Context
 
 A page replaced the one before it at once, and a back gesture acted only when it had finished.
