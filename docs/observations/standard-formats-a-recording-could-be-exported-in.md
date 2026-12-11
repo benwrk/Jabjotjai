@@ -62,8 +62,10 @@ What that means for any format:
 - **The beats have no timestamp of their own.** A heart-rate record carries no sensor time, so
   placing the sensor's beats on the ECG's time axis is worked out, which makes it derived output
   (`AGENTS.md`). So is the time of day at which a file starts, worked out from sensor time. The
-  time base for derived output is still open (decision `0108`; `docs/backlog.md`, "Choose the time
-  base for derived output before the first detector"), and an export needs it settled.
+  time base for derived output, which an export needs settled, is the segment's monotonic clock, each
+  sample's `t_ns` kept beside it, and the map from the sensor's clock to that clock is derived output
+  too, how it is worked out still open (decision `0108`). Corrected: this note first said the time
+  base was still open, as it was when this was researched; decision `0108` has since been accepted.
 - **Receive times, events, the header and ending notes have no place** in any signal format below,
   other than as free text in an annotation or a comment.
 
@@ -349,8 +351,9 @@ segment files themselves, zipped, are the only export that loses nothing.
    shows extra channels, such as acceleration, from the file it opened [Kubios], so two files lose
    that view there.
 4. **What the export says about time of day and about whom.** EDF+ and WFDB want a local start time,
-   worked out from sensor time (decision `0108`, open), and patient fields, while who a recording is
-   of is not yet decided (`docs/ideas.md`, "How recordings are stored and described").
+   worked out from sensor time (decision `0108`, whose map from it is open), and patient fields, while
+   who a recording is of is not yet decided (`docs/ideas.md`, "How recordings are stored and
+   described").
 5. **Beats.** The sensor's RR intervals go into any format exactly as text; its beats placed on the
    ECG are derived, and so are any found by a detector, version-stamped as `AGENTS.md` requires.
 6. **The licence.** EDF, WFDB, ISHNE and CSV can be written from their published specifications
@@ -373,8 +376,8 @@ derived, or kept with its delivered times in CSV or FIT. FIT can follow when upl
 platforms is wanted, once its licence has been read, and WFDB stays close behind EDF+ for research,
 holding a dropout better but reaching fewer readers.
 
-Before any of them, the time base of decision `0108` has to be chosen, since an export gives each
-file a start time and may place beats. And the raw segment files, zipped, remain the only lossless
+Before any of them, the map from the sensor's clock that decision `0108` leaves open has to be chosen,
+since an export gives each file a start time and may place beats. And the raw segment files, zipped, remain the only lossless
 copy: an export is derived output beside them, never a replacement.
 
 ## Sources
