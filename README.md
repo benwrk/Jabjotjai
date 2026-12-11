@@ -294,11 +294,14 @@ the form `type(scope): description`, which the release notes are generated from.
 
 ## Releases
 
-CI builds, tests and lints every push to master and every pull request, and checks that both APKs
-are signed with the project's key. To release, set the version in `app/version.txt`, push master,
-and once its CI run has passed, push a tag `vMAJOR.MINOR.PATCH` on that commit. CI runs again on
-the tag, and once its build and its tests on an emulator have both passed, drafts a GitHub Release
-with both APKs and notes generated from the commit subjects since the previous tag.
+CI builds, tests and lints every push to master and every pull request. It checks that both APKs of
+master and of a tag are signed with the project's key alone; a pull request is signed with a key made
+for its run, and fails if either APK carries the project's key (decision
+[`0073`](docs/decisions/0073-ci-signs-every-pull-request-with-a-key-made-for-its-run-and-the-stable-key-signs-only-what-is-kept.md)).
+To release, set the version in `app/version.txt`, push master, and once its CI run has passed, push
+a tag `vMAJOR.MINOR.PATCH` on that commit. CI runs again on the tag, and once its build and its tests
+on an emulator have both passed, drafts a GitHub Release with both APKs and notes generated from the
+commit subjects since the previous tag.
 See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
 [`0011`](docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md),
 [`0012`](docs/decisions/0012-release-notes-are-generated-from-commit-subjects.md) and
