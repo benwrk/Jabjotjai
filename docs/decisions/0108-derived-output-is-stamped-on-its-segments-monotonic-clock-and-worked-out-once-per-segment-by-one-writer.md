@@ -207,8 +207,8 @@ across a dropout: it is stitching across a gap, which `AGENTS.md` forbids.
 
 ## Consequences
 
-- Once accepted: decision `0034` gains `Resolved by: 0108` and this entry `Resolves: 0034`; the
-  backlog entry becomes the work, the mappings moved into one module in `raw` once schema 3.0 is in.
+- The backlog entry becomes the work, the mappings moved into one module in `raw` once schema 3.0 is
+  in.
 - Testing a step back of `t_ns` needs the fake sensor whose clock starts again on cue
   (`FakeSensor.restartClock`, which `RecordingWithFakeSensorTest` uses).
 - The sensor's clock running on across an interruption, as across the 1.2 pair's, could witness a

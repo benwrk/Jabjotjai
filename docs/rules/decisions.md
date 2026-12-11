@@ -127,7 +127,7 @@ rest of it as well, as `0019` did `0008`. Write both pointers every time: a miss
 makes a superseded entry look current at the place someone reads it. A proposed entry writes them
 once it is in force: when it is accepted, or as soon as what it proposes is built, since the old entry
 then no longer says what the app does, as `0106` did `0050`. Until then it says under Consequences
-which pointers it will add, as `0108` does, so the old entry does not read as answered or changed by a
+which pointers it will add, as `0125` does, so the old entry does not read as answered or changed by a
 proposal. Superseded entries are kept,
 not deleted.
 
