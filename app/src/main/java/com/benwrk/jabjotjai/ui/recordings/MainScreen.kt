@@ -162,6 +162,8 @@ fun MainScreen(
     val list by viewModel.list.collectAsState()
     val loaded by viewModel.loaded.collectAsState()
     val inBin by viewModel.inBin.collectAsState()
+    // A bin that cannot be read is said so in a notice as it is read, and on its own page; Main counts nothing in it.
+    val binned = inBin.listed
     val recovery by viewModel.recovery.collectAsState()
     val nothingRecordedIds by viewModel.nothingRecordedIds.collectAsState()
     val segmentCounts by viewModel.segmentCounts.collectAsState()
@@ -220,7 +222,7 @@ fun MainScreen(
     OnComingBack { if (viewModel.recovery.value is Recovery.Failed) viewModel.refresh() }
     // Notifications off (`docs/spec.md` 0.12 item 10): said for as long as they are, recording or not.
     val notificationsOff = rememberNotificationsOff()
-    val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, inBin.sumOf { binned -> binned.contents.recordings.sumOf { it.bytes } }) else null
+    val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, binned.sumOf { deleted -> deleted.contents.recordings.sumOf { it.bytes } }) else null
     val today = rememberToday()
     val days = recordings.groupBy { RecordingText.day(it.startWallMs) }
     val spacing = MaterialTheme.spacing
@@ -258,7 +260,7 @@ fun MainScreen(
                 )
             }
         } else {
-            MainTopBar(binned = inBin.size, onOpenBin = onOpenBin, scrollBehavior = topBarScroll)
+            MainTopBar(binned = binned.size, onOpenBin = onOpenBin, scrollBehavior = topBarScroll)
         }
         // What goes above the list: a failure to start, the warning that the app is restricted in the
         // background, the warning that space is running out, the warning that notifications are
@@ -341,8 +343,9 @@ fun MainScreen(
         // Not while the recording just stopped is left out: the list is about to be read again with it.
         val empty = loaded && recordings.isEmpty() && list.unreadable.isEmpty() && running == null && readWhileRunning == null
         Box(Modifier.weight(1f)) {
-            // Nothing to list: that there are no recordings, "yet" unless the bin holds some.
-            if (empty) EmptyMain(top, stringResource(if (inBin.isEmpty()) R.string.main_empty else R.string.main_empty_binned))
+            // Nothing to list: that there are no recordings, "yet" only where the bin is known to hold none.
+            val binEmpty = (inBin as? BinListing.Listed)?.deleted?.isEmpty() == true
+            if (empty) EmptyMain(top, stringResource(if (binEmpty) R.string.main_empty else R.string.main_empty_binned))
             if (!empty) {
                 LazyColumn(
                     Modifier.fillMaxSize(),

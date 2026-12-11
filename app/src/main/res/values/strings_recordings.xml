@@ -153,6 +153,8 @@
     <string name="bin_title">Bin</string>
     <string name="bin_hint">Recordings moved to the bin are kept here for 30\u00A0days, then deleted permanently. They still take the device\'s space until then.</string>
     <string name="bin_empty">The bin is empty.</string>
+    <!-- The bin's folder could not be listed; %1$s says why. -->
+    <string name="bin_list_failed">The bin could not be read: %1$s</string>
     <!-- A recording in the bin: when it was moved there, and until when it is kept before it is deleted permanently. -->
     <string name="bin_entry">Binned %1$s · kept until %2$s</string>
     <string name="bin_unreadable">Nothing in it can be read</string>

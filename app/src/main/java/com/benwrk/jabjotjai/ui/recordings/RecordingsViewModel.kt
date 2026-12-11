@@ -61,6 +61,22 @@ sealed interface Notice {
 }
 
 /**
+ * What the bin holds, as last listed, or that it could not be listed: never an empty bin for one that could not
+ * be read, which would say "The bin is empty." whatever it held (`AGENTS.md`, a failure never becomes the value
+ * that means nothing).
+ */
+sealed interface BinListing {
+    /** The recordings in the bin, the most recently deleted first. */
+    data class Listed(val deleted: List<DeletedRecording>) : BinListing
+
+    /** The bin could not be listed, and [message] says why. */
+    data class Unreadable(val message: String) : BinListing
+}
+
+/** What the bin holds, or nothing where it could not be listed, for what has nothing to say of a bin that cannot be read. */
+val BinListing.listed: List<DeletedRecording> get() = (this as? BinListing.Listed)?.deleted.orEmpty()
+
+/**
  * Feeds Main, a recording's page and the bin from the raw directory and the bin. Every read
  * and every move runs on one background thread, one after another, so a list is never read while
  * a recording is half moved.
@@ -153,8 +169,8 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
      */
     val nothingRecordedIds: StateFlow<Set<String>> = mutableNothingRecordedIds.asStateFlow()
 
-    private val mutableInBin = MutableStateFlow<List<DeletedRecording>>(emptyList())
-    val inBin: StateFlow<List<DeletedRecording>> = mutableInBin.asStateFlow()
+    private val mutableInBin = MutableStateFlow<BinListing>(BinListing.Listed(emptyList()))
+    val inBin: StateFlow<BinListing> = mutableInBin.asStateFlow()
 
     private val mutableNothingRecordedInBin = MutableStateFlow<Set<String>>(emptySet())
 
@@ -204,7 +220,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
                 Capture.clearNothingRecorded()
                 launchIo {
                     readAll()
-                    mutableInBin.value.firstOrNull { it.id == recordingId }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
+                    mutableInBin.value.listed.firstOrNull { it.id == recordingId }?.let { mutableNotice.value = Notice.NothingRecorded(it) }
                 }
             }
         }
@@ -339,12 +355,12 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         )
         mutableLoaded.value = true
         mutableInBin.value = try {
-            bin.list()
+            BinListing.Listed(bin.list())
         } catch (e: IOException) {
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
-            emptyList()
+            BinListing.Unreadable(e.message ?: e.toString())
         }
-        val binned = mutableInBin.value.flatMap { it.contents.recordings }
+        val binned = mutableInBin.value.listed.flatMap { it.contents.recordings }
         mutableNothingRecordedInBin.value = idsWithNothingRecorded(
             binned,
             onUnknown = { recording, e -> Log.w(TAG, "could not tell whether ${recording.id}, in the bin, holds anything", e) },

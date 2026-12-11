@@ -73,7 +73,10 @@ import java.io.File
 @Composable
 fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val inBin by viewModel.inBin.collectAsState()
+    val listing by viewModel.inBin.collectAsState()
+    // What the bin holds. One that cannot be listed shows nothing in it, and says why, never that it is empty.
+    val inBin = listing.listed
+    val unreadable = (listing as? BinListing.Unreadable)?.let { stringResource(R.string.bin_list_failed, it.message) }
     val segmentCounts by viewModel.segmentCounts.collectAsState()
     val nothingRecorded by viewModel.nothingRecordedInBin.collectAsState()
     var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
@@ -125,7 +128,11 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                     )
                 }
             } else {
-                val empty = if (inBin.isEmpty()) unavailableBecause(stringResource(R.string.bin_empty), explain) else null
+                val empty = when {
+                    unreadable != null -> unavailableBecause(unreadable, explain)
+                    inBin.isEmpty() -> unavailableBecause(stringResource(R.string.bin_empty), explain)
+                    else -> null
+                }
                 ScreenTopBar(title = stringResource(R.string.bin_title), onBack = onBack, scrollBehavior = topBarScroll) {
                     IconActionButton(
                         R.drawable.ic_delete_sweep,
@@ -145,7 +152,10 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                 item(key = "top") {
                     Column(Modifier.padding(bottom = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
                         Text(stringResource(R.string.bin_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (inBin.isEmpty()) Text(stringResource(R.string.bin_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        when {
+                            unreadable != null -> Text(unreadable, color = MaterialTheme.clinicalColors.warning)
+                            inBin.isEmpty() -> Text(stringResource(R.string.bin_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 items(inBin, key = { it.id }) { entry ->
