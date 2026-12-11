@@ -73,7 +73,7 @@ low on disk or memory:
 
 **Through a night**, on the same emulator with the screen off and no load, a recording with the fake
 sensor and a 10 s dropout every 2 hours ran 4 h 57 min (2026-12-10, 05:05 to 10:02), until the test
-harness's own memory ended it. The fake sensor keeps every frame it sends, for tests that compare them
+harness's own memory ended it. The fake sensor kept every frame it sent, for tests that compare them
 with the file, and it runs in the app's process: the capture thread then ran out of the app's heap
 (`OutOfMemoryError` at its 192 MiB limit). A heap dump taken after held exactly the frames the file
 held, 29,637 ECG, 93,690 accelerometer (93,693 sent) and 17,688 heart-rate frames, 170 of its 187 MB,
@@ -81,6 +81,17 @@ and about 17 MB besides. The app ended the segment with an end record, reason `e
 the failure; the process did not exit, and nothing says it was not responding. The file, in schema 3.0,
 has no hole in `t_ns` but the fake sensor's seams between passes, the same size at every pass, and the
 two dropouts, which its dropout records cover: no frame was lost.
+
+**Through a whole night**, once the fake sensor kept the frames it sends only for a test that compares
+them, between that test's mark and its end: on the same emulator, made the same way (835 MB available),
+both APKs compiled ahead of time, with the screen off, no load and a 10 s dropout every 2 hours, a
+recording ran 8 h 31 min (2026-12-11, 13:21 to 21:52) until its harness stopped it. Read with
+`dumpsys meminfo` every 20 minutes, the app's heap held 3.2 to 5.0 MiB of its 192 MiB, rising by about
+0.2 MiB an hour, why not looked into, and the process 39 to 42 MiB in all. The file, in schema 4.0, 302
+MB in 242,078 lines, ends with its end record, reason `user_stop`. The app finds in it the four dropouts
+made, 46.9 s lost in all; its `t_ns` has no hole but those and the fake sensor's seams between passes,
+one size in each stream and one a pass; and no ECG or accelerometer frame came more than 1 s after the
+one before but across them. The process's only exit record is the force stop that ended the harness.
 
 ## Decision
 
