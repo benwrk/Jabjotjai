@@ -93,6 +93,20 @@ class PageStackTest {
     }
 
     /**
+     * A recording's page beside the list closes itself once its recording has left the list (decision
+     * `0136`), and may do so again while it fades out, after its own Move to bin closed it or another
+     * recording's page took its place: closing it again leaves whatever is there.
+     */
+    @Test
+    fun aPageBesideTheListClosedAgainLeavesWhatTookItsPlace() {
+        val other = Page.Recording("b")
+        assertEquals(PageStack.Shown(stack(), null), stack(recording).closed(recording).shown(twoPanes = true))
+        assertEquals(stack(), stack().closed(recording))
+        assertEquals(stack(other), stack(other).closed(recording))
+        assertEquals(stack(other, Page.View("b")), stack(other, Page.View("b")).closed(recording))
+    }
+
+    /**
      * Where two panes show, a row's tap opens the recording in the monitor and puts its page beside Main's
      * list under it, so Back from the monitor comes back to that page beside the list (decision `0136`).
      * It first opened the monitor alone, as on one pane, and Back came back to the pane as it was.

@@ -1636,12 +1636,13 @@ The current scope.
    the whole window, as on a phone, and also puts its page beside the list, in place of any there, so Back
    from the monitor comes back to the list with that recording's details beside it. Details on a row puts
    its page beside the list without opening the monitor. The row whose page shows is edged in steel blue,
-   and a screen reader hears it as selected. The page has no Back arrow; Back closes it, as Move to bin
-   does. Until one is chosen the pane says "A recording's details show here when you open it, or choose
-   Details in the menu at the end of its row." Narrowed to one pane, the page covers the window, as Details
-   always did. In such a window the bin, the picker and the licences keep to 640 dp in the middle. A
-   phone, upright or on its side, and a foldable's inner screen upright are as before. Seen in tests and
-   screenshots on an emulator; not yet on a large screen.
+   and a screen reader hears it as selected. The page has no Back arrow; Back closes it, as moving its
+   recording to the bin does, on the page, from its row or among those selected. Until one is chosen the
+   pane says "A recording's details show here when you open it, or choose Details in the menu at the end
+   of its row." Narrowed to one pane, the page covers the window, as Details always did. In such a window
+   the bin, the picker and the licences keep to 640 dp in the middle. A phone, upright or on its side, and
+   a foldable's inner screen upright are as before. Seen in tests and screenshots on an emulator; not yet
+   on a large screen.
 9. **The monitor's text is larger in a large window** (decision `0136`): one at least 1200 dp wide and
    900 dp high, as a tablet either way up or a large desktop window. Its labels, numbers, scales and bars'
    words are 1.3 times the size the device's text size gives them, to Android's largest, 200%, and never

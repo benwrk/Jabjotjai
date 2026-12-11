@@ -144,8 +144,12 @@ five numbers. No dependency is added.
   controls' steel blue on a raised grey, and a screen reader hears it as selected. Material's selected
   colour, the secondary container, left the grey of a row's details at 4.0:1, under WCAG's 4.5:1. The page
   beside the list has no Back arrow; Back closes it, as it closes the page where it covers Main, and Move
-  to bin does too. With no page chosen the pane says where one comes from, while there are recordings to
-  choose from.
+  to bin does too. So does its recording leaving the list, as when it is moved to the bin from its row or
+  among those selected: once the list has been read without it, the page closes itself through that same
+  Back (`RecordingScreen`), rather than stay saying the recording is no longer on the device with only the
+  back gesture to close it. Not before the list is read, so a page brought back after the operating system
+  ended the app stays, and not while a back gesture only previews Main. Undo brings the row back, not the
+  page. With no page chosen the pane says where one comes from, while there are recordings to choose from.
 - **The pages remain a stack** (decision `0055`). A recording's page opened straight over Main is shown
   beside the list rather than over it (`PageStack.shown`), so what Back does is the same at every width:
   narrowed to one pane with a page beside the list, the page covers the window; widened with a page
@@ -211,6 +215,21 @@ beside the list.
 Details put a page beside the list. Back from the monitor came back to the pane as it was, the line saying
 where a page comes from or another recording's page, rather than to the recording just watched, which is
 how a recording is most often opened; its details came only through the ⋮ menu.
+
+**Leaving the page beside the list once its recording has left the list**, saying the recording is no
+longer on the device, as a page that covers the window does. That page has a Back arrow; beside the list
+only the back gesture closed it, and Main's own Move to bin, on a row or among those selected, left it so.
+
+**Closing the page where Main moves recordings to the bin**, from a row's menu and from selecting, through
+a callback from Main. It would close the page before the move was known to have worked, and miss a
+recording that leaves the list another way; the page already tells its recording gone, and tells a list
+not yet read from one read without it.
+
+**Closing it from the activity**, where the page stack is kept. As small, but only the whole activity in a
+window with room for two panes could test it, and CI's emulators are shaped as phones.
+
+**Opening the page again on Undo.** Each move would have to remember the page it closed; a tap on the row
+or Details opens it again.
 
 **The list and the page together in the middle of the window**, as first proposed, 24 dp apart: 448 dp
 empty either side of the pair on a tablet on its side and 422 on a 1920 dp desktop window, the window's
@@ -284,6 +303,9 @@ In tests, on the JVM, each seen failing once with the code broken:
   opens the monitor over that recording's page beside the list, in place of any there, and Back from the
   monitor comes back to the page; on one pane it opens the monitor alone. Failed with the tap opening the
   monitor alone on two panes, as first proposed, and with the page put under the monitor on one pane too.
+  A page beside the list closed again, as it may close itself while it fades out, leaves the page put
+  beside the list in its place. Failed with a recording's page closing whichever recording's page stood
+  there.
 - `MonitorTextTest`: 1.3 times the device's text in a large window, at most 2.0, never less than the
   device's, and the device's on a foldable. Failed with the cap at 2.0 left out (2.34) and with the floor
   left out (2.0 for a device set to 2.2).
@@ -300,6 +322,14 @@ On the emulator below, at the test phone's size:
   room before it in its pane where 448.5 dp were expected, 436.2 dp from the window's start where 514
   were, and 896.8 dp of room after it right to left. The first version of the test failed with the line
   shown with no recordings, with 16 dp between the panes, and with the line left empty.
+- `PageBesideTheListTest`: Main and a recording's page beside it in a window 1232 dp wide, the list read
+  from recordings written to the app's storage. The page Details put there closes once its recording is
+  moved to the bin from its row, and from selecting, and the empty pane's line shows; another recording
+  moved to the bin leaves it there; a page brought back before the list is read stays, and shows its
+  recording once it is. Run against the code before the page closed itself, the first two failed, the
+  page still beside the list saying its recording was no longer on the device. With the page closed
+  before the list was read, and also whenever the list lost any recording, the other two failed, the page
+  closed.
 - The instrumented tests of Main, the bin, a recording's page and its rows (`ui.recordings`, 34), and
   `PageHostTest`, `TopBarTitlesTest`, `TopBarBackTest`, `MonitorLanguageTest` and `MonitorWindowTest`
   (20), passed with both changes, on one pane.

@@ -49,6 +49,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
+import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
@@ -62,7 +63,8 @@ import kotlinx.coroutines.launch
  * when tapped, where it cannot be used: nothing was recorded to watch, or the recording is running.
  *
  * Shown beside Main's list ([besideList], decision `0136`), it has no Back arrow, as Material keeps
- * Back to a page that covers the list; [onBack] then closes it, as Move to bin does.
+ * Back to a page that covers the list; [onBack] then closes it, as Move to bin does, and as its
+ * recording leaving the list does, as when it is moved to the bin from its row there.
  */
 @Composable
 fun RecordingScreen(
@@ -86,6 +88,11 @@ fun RecordingScreen(
     val live by Capture.live.collectAsState()
     val nowMonoNs by rememberSecondsClock()
     val recording = list.recordings.firstOrNull { it.id == recordingId }
+    // Beside the list, with no Back arrow, the page closes once its recording has left the list rather than
+    // say it is gone. Only once the list has been read without it, so a page brought back before then stays,
+    // and not while a back gesture only previews Main, which would close what the gesture is over.
+    val goneBesideList = besideList && loaded && recording == null && LocalPageShown.current
+    LaunchedEffect(goneBesideList) { if (goneBesideList) onBack() }
     var filesOpen by remember { mutableStateOf(false) }
     val spacing = MaterialTheme.spacing
     val snackbar = remember { SnackbarHostState() }
