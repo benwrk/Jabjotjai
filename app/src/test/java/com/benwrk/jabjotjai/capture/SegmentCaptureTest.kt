@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
 /** These read back the file the segment wrote, because the file is what has to be right. */
@@ -221,6 +222,41 @@ class SegmentCaptureTest {
             StreamDropouts(ended = emptyList(), open = listOf(StreamDropout(RawStreams.ECG, RawEvents.DISCONNECTED, fromMonoNs = 1_000, fromTNs = 10))),
             dropouts(),
         )
+    }
+
+    /**
+     * As on a device that fills up just as the recording stops: the `end` record is not written, but the
+     * file is still closed, with its closing sync, so the frames before it reach storage and nothing more is
+     * written to it. It was left open, its last frames unsynced, and the capture loop ticked on.
+     */
+    @Test
+    fun anEndRecordThatCannotBeWrittenStillClosesTheFileWithItsSync() {
+        var opened: FileOutputStream? = null
+        var syncs = 0
+        val writer = RawWriter.createWithSync(
+            file,
+            monoNs = { 0L },
+            syncIntervalNs = Long.MAX_VALUE,
+            writeBytes = { out, bytes ->
+                if (bytes.decodeToString().startsWith("{\"type\":\"end\"")) throw IOException("No space left on device")
+                out.write(bytes)
+            },
+            open = { FileOutputStream(it, true).also { stream -> opened = stream } },
+            sync = { syncs++ },
+        )
+        val segment = SegmentCapture(writer)
+        segment.start(header)
+        segment.frame(ecg(1, 1))
+        assertThrows(IOException::class.java) { segment.end(Stamp(2, 2), "user_stop") }
+        assertFalse("ended, though its end record was not written", segment.ended)
+        assertEquals("closing syncs", 1, syncs)
+        assertFalse("the file is still open", requireNotNull(opened).channel.isOpen)
+        assertEquals(listOf(header, ecg(1, 1)), written())
+        // Nothing more is synced or written, as the capture loop's next tick and a late frame would try.
+        segment.syncIfDue()
+        assertThrows(IllegalStateException::class.java) { segment.frame(ecg(3, 3)) }
+        assertEquals(1, syncs)
+        assertEquals(listOf(header, ecg(1, 1)), written())
     }
 
     @Test

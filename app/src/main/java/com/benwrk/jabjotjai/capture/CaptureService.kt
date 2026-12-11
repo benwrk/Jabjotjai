@@ -420,7 +420,7 @@ class CaptureService : Service() {
             var sinceRenewalMs = 0L
             var sinceWatchdogMs = 0L
             var sinceWriteTimesMs = 0L
-            while (isActive && !newSegment.ended) {
+            while (isActive && !newSegment.closed) {
                 delay(SYNC_TICK_MS.milliseconds)
                 newSegment.syncIfDue()
                 // On the capture thread, as every write to the segment is.
@@ -508,7 +508,7 @@ class CaptureService : Service() {
         try {
             if (currentLink != null) {
                 currentLink.stop(reason)
-            } else if (currentSegment != null && !currentSegment.ended) {
+            } else if (currentSegment != null && !currentSegment.closed) {
                 currentSegment.end(SystemDeviceClock.stamp(), reason)
             }
         } catch (e: CancellationException) {

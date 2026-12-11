@@ -46,7 +46,12 @@ class SegmentCapture(private val writer: RawWriter) {
     /** The streams written as silent and not heard from since. */
     val silentStreams: Set<String> get() = silent
 
+    /** Whether the `end` record was written. */
     var ended: Boolean = false
+        private set
+
+    /** Whether the file is closed: once [end] has run, whether or not it could write the `end` record. */
+    var closed: Boolean = false
         private set
 
     fun start(header: HeaderRecord) = write(header)
@@ -87,15 +92,27 @@ class SegmentCapture(private val writer: RawWriter) {
 
     fun frame(record: HrRecord) = frame(RawStreams.HR, record.wallMs, record.monoNs, record)
 
-    /** Writes the `end` record and closes the file. */
+    /**
+     * Writes the `end` record and closes the file. The file is closed, with its closing sync, even where
+     * the record cannot be written, as on a device that has filled up: what was written before it reaches
+     * storage, and nothing more is written to it.
+     *
+     * @throws IOException if the record cannot be written, or the file cannot be closed
+     */
     fun end(stamp: Stamp, reason: String) {
-        write(EndRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, reason = reason))
-        ended = true
-        writer.close()
+        try {
+            // Closes the writer however the block ends, keeping the write's failure over the close's.
+            writer.use {
+                write(EndRecord(wallMs = stamp.wallMs, monoNs = stamp.monoNs, reason = reason))
+                ended = true
+            }
+        } finally {
+            closed = true
+        }
     }
 
     fun syncIfDue() {
-        if (!ended) writer.syncIfDue()
+        if (!closed) writer.syncIfDue()
     }
 
     /** How long the file's writes and syncs took since this was last called (see [RawWriter.takeTimes]). */
@@ -111,7 +128,7 @@ class SegmentCapture(private val writer: RawWriter) {
      * before that.
      */
     fun checkSilence(now: Stamp, arrivedNs: (String) -> Long?) {
-        if (ended) return
+        if (closed) return
         for ((stream, heardNs) in heardSince) {
             if (stream in silent) continue
             val sinceNs = maxOf(heardNs, arrivedNs(stream) ?: heardNs)
@@ -133,7 +150,7 @@ class SegmentCapture(private val writer: RawWriter) {
     }
 
     private fun write(record: RawRecord) {
-        check(!ended) { "the segment has ended; nothing more may be written" }
+        check(!closed) { "the segment has ended; nothing more may be written" }
         writer.write(record)
     }
 
