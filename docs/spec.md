@@ -788,6 +788,8 @@ device:
 
 ## 0.13: a recording that says what it is missing, every dropout counted, and notices that pop up
 
+There are no items 71, 72, 75, 80, 81, 88, 89, 92 and 94: those numbers were never used.
+
 Seen working on the test phone on 2026-12-08
 (`docs/observations/the-0.13-build-on-the-test-phone.md`): a recording waiting for its sensor saying
 so, and the notice that nothing is received coming after 5 minutes, then with a later build after a
