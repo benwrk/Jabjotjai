@@ -2,6 +2,7 @@ package com.benwrk.jabjotjai.ui.picker
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,15 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,10 +34,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.appendSensorIcon
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
@@ -49,6 +56,10 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * in the card, in amber (decision `0043`). Under the card, "Sensors in range" heads a row
  * for each sensor, as "Past recordings" heads Main's, and a tap on one chooses it and returns to
  * Main; with none found, a quiet "No H10 found" stands in the middle of the space left.
+ *
+ * All of it scrolls, the card and the heading with the sensors, as Main's list does, so that where the
+ * window's height is compact the top bar scrolls away with it (`docs/spec.md` 0.14 item 11). Only the
+ * sensors scrolled: in a window 891 by 229 dp the card and the heading left them no height.
  */
 @Composable
 fun DevicePickerScreen(
@@ -65,7 +76,7 @@ fun DevicePickerScreen(
 
     LaunchedEffect(Unit) { viewModel.open() }
 
-    Column(modifier.fillMaxSize().padding(horizontal = spacing.large)) {
+    val card: @Composable () -> Unit = {
         Panel(Modifier.fillMaxWidth()) {
             if (scanning) {
                 Box(Modifier.fillMaxWidth().height(MaterialTheme.liveStyle.stripHeight), contentAlignment = Alignment.Center) {
@@ -93,24 +104,80 @@ fun DevicePickerScreen(
             }
             error?.let { Text(it, color = MaterialTheme.clinicalColors.warning, modifier = Modifier.padding(top = spacing.small)) }
         }
-        if (found.isNotEmpty()) {
-            Text(
-                stringResource(R.string.picker_in_range),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = spacing.large, bottom = spacing.small).semantics { heading() },
-            )
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
-                contentPadding = PaddingValues(bottom = spacing.extraLarge),
-            ) {
-                items(found, key = { it.id }) { sensor -> SensorRow(sensor, onPick = { onPick(sensor) }) }
+    }
+    if (found.isNotEmpty()) {
+        LazyColumn(
+            modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = spacing.large, end = spacing.large, bottom = spacing.extraLarge),
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+        ) {
+            item(key = "scan") { card() }
+            item(key = "heading") {
+                // Less the list's spacing above and below it, so it stands where it did over a list of its own.
+                Text(
+                    stringResource(R.string.picker_in_range),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .padding(top = spacing.large - spacing.extraSmall, bottom = spacing.small - spacing.extraSmall)
+                        .semantics { heading() },
+                )
             }
-        } else if (!scanning) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.picker_none), style = MaterialTheme.typography.bodyMedium, color = secondary)
+            items(found, key = { it.id }) { sensor -> SensorRow(sensor, onPick = { onPick(sensor) }) }
+        }
+    } else {
+        CardOverSpaceLeft(
+            card,
+            saying = if (scanning) {
+                null
+            } else {
+                { Text(stringResource(R.string.picker_none), style = MaterialTheme.typography.bodyMedium, color = secondary) }
+            },
+            modifier = modifier.padding(horizontal = spacing.large),
+        )
+    }
+}
+
+/**
+ * [card] at the top and, under it, [saying] in the middle of the height left, scrolling where they do not
+ * fit, as the card does at a large text size in a short window: a plain column gave the words no height
+ * there, and could not scroll, so the top bar could not scroll away either.
+ */
+@Composable
+private fun CardOverSpaceLeft(card: @Composable () -> Unit, saying: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Inside the scroll there is no height to share out, so the window's is taken from here.
+        val height = constraints.maxHeight
+        Layout(
+            content = {
+                Box { card() }
+                Box { saying?.invoke() }
+            },
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+        ) { (top, words), limits ->
+            val width = limits.maxWidth
+            val placedCard = top.measure(Constraints(minWidth = width, maxWidth = width))
+            val placedWords = words.measure(Constraints(maxWidth = width))
+            val wordsTop = placedCard.height + ((height - placedCard.height - placedWords.height) / 2).coerceAtLeast(0)
+            layout(width, maxOf(height, wordsTop + placedWords.height)) {
+                placedCard.place(0, 0)
+                placedWords.place((width - placedWords.width) / 2, wordsTop)
             }
         }
     }
+}
+
+/**
+ * The picker's top app bar. Where "Choose a sensor" does not fit whole, as in a window 229 dp wide,
+ * "Sensors" stands in for it, heard as the whole title (decision `0135`).
+ */
+@Composable
+fun PickerTopBar(onBack: () -> Unit, scrollBehavior: TopAppBarScrollBehavior? = null) {
+    ScreenTopBar(
+        title = stringResource(R.string.picker_title),
+        onBack = onBack,
+        shortTitle = stringResource(R.string.picker_title_short),
+        scrollBehavior = scrollBehavior,
+    )
 }
 
 /**

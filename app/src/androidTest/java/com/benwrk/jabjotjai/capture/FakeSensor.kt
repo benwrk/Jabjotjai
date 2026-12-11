@@ -306,7 +306,11 @@ class FakeSensor(private val reference: ReferenceFrames) : SensorApi {
     var searches = 0
         private set
 
-    override fun searchForDevice(): Flow<PolarDeviceInfo> = flowOf(info).onStart { searches++ }
+    /**
+     * Reported twice, as a sensor in range is heard again and again during a scan: the picker lists one
+     * from its second report (`HeardSensors`).
+     */
+    override fun searchForDevice(): Flow<PolarDeviceInfo> = flowOf(info, info).onStart { searches++ }
 
     /**
      * Drops out, as when the device's Bluetooth is switched off: the app is told the sensor

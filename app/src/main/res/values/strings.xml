@@ -19,6 +19,8 @@
     <string name="bluetooth_turn_on">Turn on Bluetooth</string>
 
     <string name="picker_title">Choose a sensor</string>
+    <!-- The picker's title where the whole one does not fit on its bar (decision 0135). -->
+    <string name="picker_title_short">Sensors</string>
     <string name="picker_hint">Put the strap on with its electrodes moistened: an H10 wakes when it touches skin.</string>
     <string name="picker_scan">Scan again</string>
     <string name="picker_scanning">Scanning…</string>

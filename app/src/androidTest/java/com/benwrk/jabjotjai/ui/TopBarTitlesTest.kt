@@ -24,6 +24,7 @@ import com.benwrk.jabjotjai.ui.components.HeadlineTopBar
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.licences.LicencesScreen
 import com.benwrk.jabjotjai.ui.monitor.densityAt
+import com.benwrk.jabjotjai.ui.picker.PickerTopBar
 import com.benwrk.jabjotjai.ui.recordings.MainTopBar
 import com.benwrk.jabjotjai.ui.recordings.SelectingTopBar
 import com.benwrk.jabjotjai.ui.recordings.Selection
@@ -105,6 +106,16 @@ class TopBarTitlesTest {
     fun theLicencesTitleIsWhole() {
         show { LicencesScreen(onBack = {}) }
         for ((across, scale) in listOf(229.dp to 1f, 411.dp to 1f, 411.dp to 2f, 466.dp to 2f)) {
+            at(across, scale)
+            rule.assertNothingCut("$across at a text size of $scale")
+        }
+    }
+
+    /** The picker's, "Choose a sensor", which a window 229 dp wide cut short; "Sensors" stands in for it there. */
+    @Test
+    fun thePickersTitleIsWhole() {
+        show { PickerTopBar(onBack = {}) }
+        for ((across, scale) in listOf(229.dp to 1f, 411.dp to 1f, 411.dp to 2f)) {
             at(across, scale)
             rule.assertNothingCut("$across at a text size of $scale")
         }

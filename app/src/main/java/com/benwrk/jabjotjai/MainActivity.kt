@@ -32,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -51,7 +50,6 @@ import com.benwrk.jabjotjai.ui.BluetoothOnGate
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.StartQuestionsDialog
 import com.benwrk.jabjotjai.ui.StartRequest
-import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
 import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.currentWindowClass
@@ -64,6 +62,7 @@ import com.benwrk.jabjotjai.ui.pages.Page
 import com.benwrk.jabjotjai.ui.pages.PageHost
 import com.benwrk.jabjotjai.ui.pages.PageStack
 import com.benwrk.jabjotjai.ui.picker.DevicePickerScreen
+import com.benwrk.jabjotjai.ui.picker.PickerTopBar
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
 import com.benwrk.jabjotjai.ui.readableWidth
 import com.benwrk.jabjotjai.ui.recordings.BinScreen
@@ -434,7 +433,7 @@ private fun App(
                     // Where the window's height is compact, the top bar scrolls away with the sensors heard.
                     val topBarScroll = rememberPageTopBarScroll()
                     Column(clearOfBars.readableWidth(window).topBarScroll(topBarScroll)) {
-                        ScreenTopBar(title = stringResource(R.string.picker_title), onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
+                        PickerTopBar(onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
                         BluetoothPermissionGate {
                             // A scan with Bluetooth off would hear nothing; one under way when it goes off
                             // ends, and the picker scans afresh once it is on.
