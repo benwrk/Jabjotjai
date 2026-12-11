@@ -156,6 +156,14 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private val mutableInBin = MutableStateFlow<List<DeletedRecording>>(emptyList())
     val inBin: StateFlow<List<DeletedRecording>> = mutableInBin.asStateFlow()
 
+    private val mutableNothingRecordedInBin = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * The recordings in the bin in which nothing was recorded, by id, which the bin's rows say as Main's
+     * do ([nothingRecordedIds]). One that could not be read to tell is not among them.
+     */
+    val nothingRecordedInBin: StateFlow<Set<String>> = mutableNothingRecordedInBin.asStateFlow()
+
     private val dropoutCounts = RecordingStorage.dropoutCounts(application)
     private val mutableSegmentCounts = MutableStateFlow<Map<File, SegmentCount>>(emptyMap())
 
@@ -336,7 +344,12 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
             mutableNotice.value = Notice.Failed(e.message ?: e.toString())
             emptyList()
         }
-        countDropouts(read.recordings + mutableInBin.value.flatMap { it.contents.recordings }, running)
+        val binned = mutableInBin.value.flatMap { it.contents.recordings }
+        mutableNothingRecordedInBin.value = idsWithNothingRecorded(
+            binned,
+            onUnknown = { recording, e -> Log.w(TAG, "could not tell whether ${recording.id}, in the bin, holds anything", e) },
+        )
+        countDropouts(read.recordings + binned, running)
     }
 
     /**

@@ -107,6 +107,7 @@ class SelectingRowsTest {
             BinEntry(
                 binned,
                 segmentCounts = emptyMap(),
+                nothingRecorded = false,
                 keptUntilWallMs = startWallMs + lengthMs + 30 * 86_400_000L,
                 selecting = true,
                 selected = true,

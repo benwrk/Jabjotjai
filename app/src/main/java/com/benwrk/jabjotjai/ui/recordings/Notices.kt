@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.ui.recordings
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -22,8 +23,14 @@ fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
     val notice by viewModel.notice.collectAsState()
     // LocalResources, unlike LocalContext's, follows a configuration change such as the language.
     val resources = LocalResources.current
-    LaunchedEffect(notice) {
-        val shown = notice ?: return@LaunchedEffect
+    val activity = LocalActivity.current
+    // The effect shows the notice it was started for. Read inside it, the state may already hold one set
+    // since, as when the recording just stopped on the monitor goes to the bin as Main appears: the effect
+    // started for no notice showed that one, and was then cancelled as the notice recomposed this, which let
+    // it go unseen.
+    val current = notice
+    LaunchedEffect(current) {
+        val shown = current ?: return@LaunchedEffect
         val (text, action) = when (shown) {
             is Notice.Deleted -> resources.getQuantityString(R.plurals.notice_deleted, shown.deleted.size, shown.deleted.size) to
                 resources.getString(R.string.notice_undo)
@@ -39,8 +46,9 @@ fun ShowNotices(viewModel: RecordingsViewModel, snackbar: SnackbarHostState) {
         } finally {
             // Shown once, however it ends. Leaving the page while it shows cancels this; were it
             // kept, it would come back the next time the page appears, after whatever was done
-            // meanwhile, with an Undo that could name a recording already restored.
-            viewModel.dismissNotice(shown)
+            // meanwhile, with an Undo that could name a recording already restored. Not as the
+            // activity is recreated, as the device is turned: the recreated page shows it again.
+            if (activity?.isChangingConfigurations != true) viewModel.dismissNotice(shown)
         }
         if (result == SnackbarResult.ActionPerformed) {
             when (shown) {

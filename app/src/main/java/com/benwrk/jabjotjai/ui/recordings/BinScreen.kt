@@ -75,6 +75,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
     val context = LocalContext.current
     val inBin by viewModel.inBin.collectAsState()
     val segmentCounts by viewModel.segmentCounts.collectAsState()
+    val nothingRecorded by viewModel.nothingRecordedInBin.collectAsState()
     var picked by rememberSaveable(stateSaver = Selection.SAVER) { mutableStateOf(Selection()) }
     // Only what is still in the bin counts, so one restored or deleted since it was picked drops out.
     val ids = inBin.map { it.id }
@@ -151,6 +152,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                     BinEntry(
                         entry,
                         segmentCounts,
+                        nothingRecorded = entry.contents.recordings.firstOrNull()?.id in nothingRecorded,
                         keptUntilWallMs = viewModel.keptUntilWallMs(entry),
                         selecting = selection.selecting,
                         selected = entry.id in selection,
@@ -209,6 +211,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
 internal fun BinEntry(
     entry: DeletedRecording,
     segmentCounts: Map<File, SegmentCount>,
+    nothingRecorded: Boolean,
     keptUntilWallMs: Long,
     selecting: Boolean,
     selected: Boolean,
@@ -268,6 +271,7 @@ internal fun BinEntry(
                 RecordingDropouts.of(recording, segmentCounts),
                 onOpen = onTap,
                 withDate = true,
+                nothingRecorded = nothingRecorded,
                 onLongClick = onToggle,
                 leading = checkbox,
                 trailing = actions,
