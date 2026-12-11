@@ -61,6 +61,13 @@ Not known. Sweat, or a change in the electrodes' contact with the skin, would fi
 with little change of shape. Nothing recorded shows either: the sensor's contact flag stayed on, and
 nothing else in what the app records measures the contact. Mechanism unconfirmed.
 
+The likeliest explanation is the strap's fabric, drenched with sweat by then, conducting between the
+two electrodes and shunting part of the signal. A later treadmill run fits it from both ends. Its ECG
+was too poor to find beats for the first 2 min 39 s of running, with noise at the step rate and the
+QRS at full height, as a strap not yet wet would give; then its R wave fell by half about 11 minutes
+in (`detector-agreement-finds-where-the-h10s-ecg-is-too-poor-to-use.md`). The backlog's "See whether
+a drenched strap shrinks the H10's ECG" tests it.
+
 ## What else moves the beat
 
 - **Lying position at night.** Within one night, changes of lying position move S by 27 to 54% and

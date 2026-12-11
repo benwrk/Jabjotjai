@@ -533,3 +533,26 @@ is not counted as a dropout, and readers join across it. The fake sensor makes o
 its looped recording, of about 2.5 s. Whether a real H10 can deliver one through the SDK is not
 known. Done when the SDK's source and the raw files kept show whether one can arrive from a real
 sensor, and, if one can, the finder counts it as a dropout, with a test that fails without it.
+
+## See whether a drenched strap shrinks the H10's ECG
+
+In every exercise session recorded, the ECG's R and S waves fell to a third to a half of their height
+9 to 17 minutes in, with the beat's shape kept and the contact flag on
+(`docs/observations/the-h10s-ecg-shrinks-to-a-third-to-a-half-early-in-exercise.md`). The likeliest
+explanation is the strap's fabric, soaked with sweat, conducting between the two electrodes and
+shunting part of the signal: that would lower the height and keep the shape. It is untested, and until
+it is, nothing that compares beats' heights within an exercise session can tell the strap from the
+heart.
+
+A test sitting still at a desk, in one recording of about 8 minutes, each step starting on a round
+minute so it can be found without a mark:
+
+1. **Minutes 0 to 2**: only the electrodes moistened.
+2. **Minutes 2 to 4**: the whole strap soaked without taking it off, with water and a pinch of salt,
+   as wet as it is in a run.
+3. **Minutes 4 to 6**: the fabric dried with a towel, the electrodes left damp.
+4. **Minutes 6 to 8**: left as it is.
+
+Measured beat by beat: the R and S waves' height and the shape against the median beat, with heart rate
+and the accelerometer to rule out movement. Done when the recording has been analysed and the
+observation says whether soaking the strap shrinks the ECG and drying it brings it back.
