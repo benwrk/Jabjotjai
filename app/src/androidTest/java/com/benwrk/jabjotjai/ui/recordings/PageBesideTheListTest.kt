@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,7 +55,11 @@ import java.io.File
  * (decision `0136`). Beside the list the page has no Back arrow, and it used to stay, saying the
  * recording was no longer on the device, with only the back gesture to close it. Another recording
  * leaving the list leaves the page alone, and so does a page brought back before the list is read.
- * Recordings already on the device are left as they are, and may be listed with the two written here.
+ *
+ * Recordings already on the device are set aside while it runs, as `BinUnreadableTest` sets the bin aside,
+ * so the list holds the two written here alone, and each ⋮ is opened by its semantics action rather than by a
+ * touch. With many recordings on the device, a touch on a row's ⋮ found no Details after it, most likely
+ * taken by the fast scroller's thumb, which stands over the end of the rows where a list is long enough.
  */
 @RunWith(AndroidJUnit4::class)
 class PageBesideTheListTest {
@@ -63,6 +69,7 @@ class PageBesideTheListTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val raw = RecordingStorage.rawDirectory(context)
+    private val aside = File(context.filesDir, "raw-aside-for-PageBesideTheListTest")
     private val first = Written("20261127T091730Z-5a1e", startWallMs = 1795771050000, lengthMs = 607_000)
     private val second = Written("20261127T114330Z-5b2e", startWallMs = 1795779810000, lengthMs = 1_513_000)
     private lateinit var viewModel: RecordingsViewModel
@@ -74,9 +81,13 @@ class PageBesideTheListTest {
     /** A finished recording of one segment, [lengthMs] long, an odd length so that no other row has it. */
     private class Written(val segment: String, val startWallMs: Long, val lengthMs: Long)
 
-    /** Both recordings written to the app's raw directory, where Main reads them, and a new view model, as the app has on opening: nothing read yet. */
+    /**
+     * The recordings already on the device set aside, both recordings written to the app's raw directory, where
+     * Main reads them, and a new view model, as the app has on opening: nothing read yet.
+     */
     @Before
     fun writeTwoRecordings() {
+        if (raw.exists()) assertTrue("the recordings on the device set aside", raw.renameTo(aside))
         raw.mkdirs()
         for (written in listOf(first, second)) {
             val startMonoNs = 81_234_567_890_123
@@ -96,12 +107,15 @@ class PageBesideTheListTest {
         viewModel = RecordingsViewModel(context.applicationContext as Application)
     }
 
+    /** The two recordings removed, from the bin too, and the recordings set aside put back. */
     @After
     fun removeTheRecordings() {
         val ids = setOf(first.segment, second.segment)
-        for (id in ids) File(raw, "$id.jsonl").delete()
         val bin = RecordingStorage.bin(context)
         bin.list().filter { it.id in ids }.forEach(bin::deletePermanently)
+        // Only the two were written to it, and what Main read of them.
+        assertTrue("the test's recordings removed", raw.deleteRecursively())
+        if (aside.exists()) assertTrue("the recordings on the device put back", aside.renameTo(raw))
     }
 
     /**
@@ -175,7 +189,7 @@ class PageBesideTheListTest {
 
     private fun openBesideTheList(written: Written) {
         scrollTo(written)
-        rule.onNode(menu(written)).performClick()
+        rule.onNode(menu(written)).performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText(context.getString(R.string.main_details)).performClick()
         rule.waitUntil(READ_MS) { showsItsPage(written) }
         assertEquals(PageStack().besideMain(Page.Recording(written.segment)), stack)
@@ -183,7 +197,7 @@ class PageBesideTheListTest {
 
     private fun moveToBinFromItsRow(written: Written) {
         scrollTo(written)
-        rule.onNode(menu(written)).performClick()
+        rule.onNode(menu(written)).performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithText(context.getString(R.string.main_delete)).performClick()
         rule.waitUntil(READ_MS) { !listed(written) }
         rule.waitForIdle()
