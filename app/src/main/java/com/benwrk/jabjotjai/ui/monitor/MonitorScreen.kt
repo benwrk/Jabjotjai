@@ -146,7 +146,6 @@ fun MonitorScreen(
     viewModel: MonitorViewModel,
     running: CaptureState.Running,
     onStop: () -> Unit,
-    onOpenLicences: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Monitor(
@@ -157,7 +156,6 @@ fun MonitorScreen(
         viewed = null,
         onStop = onStop,
         onBack = {},
-        onOpenLicences = onOpenLicences,
         modifier,
     )
 }
@@ -174,7 +172,6 @@ fun ViewerScreen(
     viewModel: MonitorViewModel,
     recording: Recording,
     onBack: () -> Unit,
-    onOpenLicences: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(recording) { viewModel.view(recording) }
@@ -186,7 +183,6 @@ fun ViewerScreen(
         viewed = recording,
         onStop = null,
         onBack = onBack,
-        onOpenLicences = onOpenLicences,
         modifier,
     )
 }
@@ -205,7 +201,6 @@ private fun Monitor(
     viewed: Recording?,
     onStop: (() -> Unit)?,
     onBack: () -> Unit,
-    onOpenLicences: () -> Unit,
     modifier: Modifier,
 ) {
     val finished = viewed != null
@@ -498,11 +493,6 @@ private fun Monitor(
             stepInUse = { index -> scales.getOrNull(index)?.value?.index },
             rangeInUse = { index -> traces.getOrNull(index)?.let(bands::trendRangeOf) },
             onChange = viewModel::updateDisplaySettings,
-            onOpenLicences = {
-                // Closed first, as the sheet is a window of its own, over every page.
-                showDisplaySheet = false
-                onOpenLicences()
-            },
             onDismiss = { showDisplaySheet = false },
         )
     }

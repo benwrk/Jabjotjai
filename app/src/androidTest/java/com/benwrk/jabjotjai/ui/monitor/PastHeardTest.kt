@@ -64,7 +64,7 @@ class PastHeardTest {
                 activity.setContent {
                     JabjotjaiTheme {
                         CompositionLocalProvider(LocalPageShown provides pageShown) {
-                            ViewerScreen(viewer, recording, onBack = {}, onOpenLicences = {})
+                            ViewerScreen(viewer, recording, onBack = {})
                         }
                     }
                 }

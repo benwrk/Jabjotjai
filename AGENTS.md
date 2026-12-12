@@ -184,7 +184,7 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
 - **Nothing personal or machine-specific**: no personal names, no credentials, no absolute paths
   from anyone's machine, no chat-transcript voice, and no real sensor's id or Bluetooth address:
   write `A1B2C3D4` and `00:11:22:33:44:55`. The copyright line in `LICENSE`, the credit
-  "Made with ♥ in Bangkok by benwrk", worded in the app as decisions `0018` and `0038` set, and
+  "Made with ♥ in Bangkok by benwrk", worded in the app as decisions `0018`, `0038` and `0141` set, and
   the real recordings in `app/src/test/resources/raw-reference/`, the sensor's identifiers
   replaced, are the exceptions (decisions `0014`, `0018`, `0035`, `0038`).
 - **Never call the person directing the project "the owner"**, nor use the word in the project's

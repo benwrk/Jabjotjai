@@ -9,6 +9,8 @@ date: 2026-12-11
 
 # 0135 — An identifier, an address or a number with its unit never breaks, and no title is cut short
 
+Amended by: `0141`
+
 ## Context
 
 A check of every page at many screen and window sizes, on an emulator resized with `wm size`, `wm

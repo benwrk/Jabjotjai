@@ -218,6 +218,12 @@
     <!-- The licences page's title where the whole one does not fit on its bar (decision 0135). -->
     <string name="licences_title_short">Licences</string>
     <string name="licences_unreadable">The licences could not be read: %1$s</string>
+    <!-- The settings page reached from Main, which holds what applies to the whole app (decision 0141):
+         for now its About section, the app's name, the version running and the credit, the same in every
+         language as decision 0018 words it, the heart drawn as a glyph as the playback bar's is. -->
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_credit" translatable="false">Made with ♥&#xFE0E; in Bangkok by benwrk</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>
     <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>

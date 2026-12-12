@@ -21,6 +21,11 @@ sealed interface Page {
         override val key = "monitor"
     }
 
+    /** The settings for the whole app, reached from Main. */
+    data object Settings : Page {
+        override val key = "settings"
+    }
+
     /** The licences of the software the app includes. */
     data object Licences : Page {
         override val key = "licences"
@@ -49,7 +54,7 @@ sealed interface Page {
         internal fun of(key: String): Page? = when {
             key.startsWith(Recording.PREFIX) -> Recording(key.removePrefix(Recording.PREFIX))
             key.startsWith(View.PREFIX) -> View(key.removePrefix(View.PREFIX))
-            else -> listOf(Main, Picker, Bin, Monitor, Licences).firstOrNull { it.key == key }
+            else -> listOf(Main, Picker, Bin, Monitor, Settings, Licences).firstOrNull { it.key == key }
         }
     }
 }

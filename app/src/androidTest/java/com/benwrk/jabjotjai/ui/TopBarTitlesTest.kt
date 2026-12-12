@@ -66,7 +66,10 @@ class TopBarTitlesTest {
         rule.waitForIdle()
     }
 
-    /** With the bin showing, the app's name keeps its room, and its version and credit stand beside it where they fit whole. */
+    /**
+     * With the bin and the settings showing, the app's name keeps its room, drawn smaller where even that is too
+     * little, as at 229 dp, and its version and credit stand beside it where they fit whole.
+     */
     @Test
     fun mainsTitleIsWholeWithTheBinBesideIt() {
         show { MainTopBar(binned = 1, onOpenBin = {}) }

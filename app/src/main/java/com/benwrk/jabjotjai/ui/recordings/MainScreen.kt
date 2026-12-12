@@ -165,6 +165,7 @@ fun MainScreen(
     pageBeside: String? = null,
     justStopped: String? = null,
     onStopShown: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
@@ -272,7 +273,12 @@ fun MainScreen(
                 )
             }
         } else {
-            MainTopBar(binned = binned.size, onOpenBin = onOpenBin, scrollBehavior = topBarScroll)
+            MainTopBar(
+                binned = binned.size,
+                onOpenBin = onOpenBin,
+                onOpenSettings = onOpenSettings,
+                scrollBehavior = topBarScroll,
+            )
         }
         // What goes above the list: a failure to start, the warning that the app is restricted in the
         // background, the warning that space is running out, the warning that notifications are
@@ -523,14 +529,15 @@ internal fun mainItemDays(days: Map<LocalDate, List<Recording>>, unreadable: Boo
     mainItems(days, unreadable).map { it.day }
 
 /**
- * Main's top bar: the app's name with its version and credit beside it (decision `0038`), and the bin as
- * its icon, with how many recordings it holds, [binned], as a badge, and only while it holds any: an
- * empty bin has nothing to show. It appears with the snackbar that says a recording was moved there.
- * Material's badge is red by default; red is kept for alarms and destructive actions (docs/rules/ui.md).
+ * Main's top bar: the app's name with its version and credit beside it (decision `0038`), then its two
+ * actions (`docs/rules/ui.md`). The bin as its icon, with how many recordings it holds, [binned], as a badge,
+ * and only while it holds any: an empty bin has nothing to show. It appears with the snackbar that says a
+ * recording was moved there. Material's badge is red by default; red is kept for alarms and destructive
+ * actions (docs/rules/ui.md). Then the settings page's cog, always ([onOpenSettings], decision `0141`).
  * With [scrollBehavior], it scrolls away with the list where the window's height is compact.
  */
 @Composable
-internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit, scrollBehavior: TopAppBarScrollBehavior? = null) {
+internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit, onOpenSettings: () -> Unit = {}, scrollBehavior: TopAppBarScrollBehavior? = null) {
     ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { room -> Signature(room) }, scrollBehavior = scrollBehavior) {
         if (binned > 0) {
             val binDescription = pluralStringResource(R.plurals.main_bin_holding, binned, binned)
@@ -549,6 +556,7 @@ internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit, scrollBehavior: TopA
                 }
             }
         }
+        IconActionButton(R.drawable.ic_settings, stringResource(R.string.main_settings), onClick = onOpenSettings)
     }
 }
 

@@ -73,6 +73,7 @@ import com.benwrk.jabjotjai.ui.recordings.MainWithPage
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
 import com.benwrk.jabjotjai.ui.rememberStartQuestions
+import com.benwrk.jabjotjai.ui.settings.SettingsScreen
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -433,6 +434,7 @@ private fun App(
                             pageBeside = pageBeside,
                             justStopped = justStopped,
                             onStopShown = { justStopped = null },
+                            onOpenSettings = { stack = stack.opened(Page.Settings) },
                         )
                     }
                     if (window.twoPanes) {
@@ -515,7 +517,6 @@ private fun App(
                             viewModel = viewerViewModel,
                             recording = recording,
                             onBack = back,
-                            onOpenLicences = { stack = stack.opened(Page.Licences) },
                         )
                     } else if (loaded && LocalPageShown.current) {
                         // Gone meanwhile: its page says so. Not while a back gesture only previews this one.
@@ -538,10 +539,15 @@ private fun App(
                                 justStopped = it.file.path
                                 Capture.stop(context)
                             },
-                            onOpenLicences = { stack = stack.opened(Page.Licences) },
                         )
                     }
                 }
+
+                Page.Settings -> SettingsScreen(
+                    onBack = { stack = stack.closed(page) },
+                    onOpenLicences = { stack = stack.opened(Page.Licences) },
+                    modifier = clearOfBars.readableWidth(window),
+                )
 
                 Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth(window))
             }

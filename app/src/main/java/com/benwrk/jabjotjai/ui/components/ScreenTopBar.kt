@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -34,7 +35,9 @@ import com.benwrk.jabjotjai.R
  * The title is never cut short: Material 3 says "Don't truncate the headline text" and "Don't wrap text
  * in a small app bar" (m3.material.io/components/app-bars/guidelines, Headline, read 2026-12-10). Where
  * it does not fit whole, [shortTitle] stands in for it, heard as the whole title; what is after it has
- * only the room left. Only a title with no shorter one, too long even alone, still ends in an ellipsis.
+ * only the room left. A title with no shorter one that fits, too long even alone, is drawn smaller just
+ * enough to fit whole ([OneLineTitle]), as Main's name is beside the bin and the settings in a window
+ * 229 dp wide.
  *
  * With [scrollBehavior], as where the window's height is compact ([rememberPageTopBarScroll]), it scrolls
  * away with the page's content, in the same colour throughout: the content is below it, never behind it.
@@ -66,12 +69,8 @@ fun ScreenTopBar(
                     val shown = if (shortTitle != null && widthOf(title) > across) shortTitle else title
                     val room = with(LocalDensity.current) { (across - widthOf(shown)).coerceAtLeast(0).toDp() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            shown,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = if (shown == title) Modifier else Modifier.semantics { contentDescription = title },
-                        )
+                        val heard = if (shown == title) Modifier else Modifier.semantics { contentDescription = title }
+                        if (widthOf(shown) > across) OneLineTitle(shown, heard) else Text(shown, maxLines = 1, modifier = heard)
                         afterTitle?.invoke(room)
                     }
                 }
@@ -86,3 +85,27 @@ fun ScreenTopBar(
         scrollBehavior = scrollBehavior,
     )
 }
+
+/**
+ * A top app bar's title on one line, as a small bar's title is: at its style's own size where it fits, and
+ * otherwise smaller, by steps, just enough that it fits whole, never cut (decision `0135`). At its smallest,
+ * two fifths of that size, as [UnbrokenText]'s smallest, what still does not fit is clipped.
+ */
+@Composable
+internal fun OneLineTitle(text: String, modifier: Modifier = Modifier) {
+    val size = LocalTextStyle.current.fontSize
+    Text(
+        text,
+        modifier = modifier,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * SMALLEST_TITLE_SHARE, maxFontSize = size, stepSize = size * TITLE_STEP_SHARE),
+    )
+}
+
+/** The smallest [OneLineTitle] is drawn, as a share of its style's size: two fifths, as [UnbrokenText]'s smallest. */
+private const val SMALLEST_TITLE_SHARE = 0.4f
+
+/** How much smaller each size [OneLineTitle] tries is, as a share of its style's size. */
+private const val TITLE_STEP_SHARE = 0.025f

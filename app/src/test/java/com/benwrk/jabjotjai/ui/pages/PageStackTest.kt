@@ -130,7 +130,13 @@ class PageStackTest {
 
     @Test
     fun everyPageIsRestoredAsItWasSaved() {
-        for (saved in listOf(stack(), stack(Page.Picker), stack(Page.Bin), stack(recording, view, Page.Monitor, Page.Licences))) {
+        for (saved in listOf(
+            stack(),
+            stack(Page.Picker),
+            stack(Page.Bin),
+            stack(recording, view, Page.Monitor, Page.Licences),
+            stack(Page.Settings, Page.Licences),
+        )) {
             assertEquals(saved, PageStack.restore(saved.save()))
         }
     }

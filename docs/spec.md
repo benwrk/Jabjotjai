@@ -1025,7 +1025,7 @@ items replaced, are left out. Not seen on a device:
 30. **The app shows the licences of the software it includes**: "Third-party licences", at the end
     of the display settings, opens the notices each release carries. They are packaged into the app
     from the same file, so the two cannot differ (decision `0015`). Seen on an emulator (API 37) on
-    2026-12-05; not on a device.
+    2026-12-05; not on a device. (Moved to the settings page by 0.14 item 23.)
 31. **The picker goes on by itself once Bluetooth is allowed in Settings, and keeps its scan as the
     device is turned**, where it still asked for Bluetooth until Allow was tapped, and each turn
     started the scan again. Seen on an emulator (API 37) on 2026-12-05, and on the test phone on
@@ -1736,3 +1736,9 @@ The current scope.
     words, with Open, which opens it as a tap on its row does. A start said so and a stop said nothing. A
     recording in which nothing was recorded goes to the bin, which says so (0.8 item 8), and this is not said
     of it. Seen in tests and screenshots on an emulator; not yet on the test phone.
+23. **A settings page reached from Main holds About** (decision `0141`): a cog on Main's top bar, beside the
+    bin, opens Settings, whose About gives the app's name, the version running, the credit, "Made with ♥ in
+    Bangkok by benwrk", and Third-party licences, which opens the licences. They are no longer at the end of
+    the cog menu (0.13 item 30), where everything else stays. In a window too narrow for the name beside the
+    bin and the cog, as one 229 dp wide, the name is drawn smaller, just enough to fit whole. Seen in tests
+    and screenshots on an emulator; not yet on the test phone.

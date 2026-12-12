@@ -31,7 +31,6 @@ class DisplaySheetTest {
                     stepInUse = { null },
                     rangeInUse = { null },
                     onChange = {},
-                    onOpenLicences = {},
                     onDismiss = {},
                 )
             }

@@ -54,7 +54,8 @@ to work in (`assertUnbroken`).
 "Don't wrap text in a small app bar" (m3.material.io/components/app-bars/guidelines, Headline, read
 2026-12-10). Where a title does not fit whole, a shorter one stands in for it, heard as the whole one
 (`shortTitle`, on `ScreenTopBar` and on the medium `HeadlineTopBar` alike), and what stands beside it
-is left out before the title is touched.
+is left out before the title is touched. A title with no shorter one that fits is drawn smaller, just
+enough to fit whole (`OneLineTitle`), as Main's name is beside the bin and the settings at 229 dp.
 
 **Build to accessibility standards as a matter of course.** Every control is named, every target is
 at least 48dp, text and symbols meet WCAG's contrast minimum (4.5:1 for text, 3:1 for large text and

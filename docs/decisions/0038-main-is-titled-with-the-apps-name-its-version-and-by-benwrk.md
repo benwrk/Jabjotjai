@@ -10,6 +10,7 @@ date: 2026-12-01
 # 0038 — Main is titled with the app's name, its version and "by benwrk"
 
 Amends: `0018`
+Amended by: `0141`
 
 ## Context
 
