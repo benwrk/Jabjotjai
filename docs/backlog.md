@@ -108,10 +108,10 @@ operating system and the date, are in that note in place of "not yet measured".
 ## Find why an update sometimes leaves a recording stopped with the app not in front
 
 An update during a recording is meant to resume it by itself (decision `0013`). With the app in
-front, One UI sometimes skips telling the updated app, which `docs/spec.md` 0.12 item 3 handles.
+front, One UI sometimes skips telling the updated app, which `docs/spec.md` `update-resumes-within-an-hour` handles.
 With the app not in front, twice on 2026-11-28 the operating system started nothing after the
-update, and the recording stayed stopped until the app was opened. Since `docs/spec.md` 0.12 item 7
-the watchdog resumes such a recording where the app runs unrestricted, or says it stopped, 5 to
+update, and the recording stayed stopped until the app was opened. Now the watchdog (`docs/spec.md` `watchdog`)
+resumes such a recording where the app runs unrestricted, or says it stopped, 5 to
 about 9 minutes later. Why the app was not told is unconfirmed, and reinstalling with the launcher
 or Settings in front, or with the phone locked and its screen off, did not do it again. The cases
 and their logs:
@@ -128,7 +128,7 @@ app and README say when it does not.
 ## See the sensor link's recoveries on a phone
 
 Since decision `0057` the app keeps the sensor connected itself, and since decision `0080` connects it
-again for a stream that fails or falls silent (`docs/spec.md` 0.13 items 4 to 8 and 63), all tested
+again for a stream that fails or falls silent (`docs/spec.md` `keeps-trying-to-connect`, `missing-stream-reconnects`), all tested
 against the SDK's own connection handling or the fake sensor. Seen on the test phone on 2026-12-08
 (`docs/observations/the-0.13-build-on-the-test-phone.md`): a sensor asleep for over 2 minutes of a
 recording connected once put on, and New recording 4 s after Stop had ECG 6 s after its start, as
@@ -152,19 +152,19 @@ shown not to happen.
 
 ## Say plainly while a recording waits for its sensor
 
-Built (`docs/spec.md` 0.13 item 1, decision `0052`) and seen on an emulator with a fake sensor on
+Built (`docs/spec.md` `waiting-for-sensor`, decision `0052`) and seen on an emulator with a fake sensor on
 2026-12-05. Still open:
 
 - **Seen on the test phone** on 2026-12-08
   (`docs/observations/the-0.13-build-on-the-test-phone.md`): the H10 asleep from the start of a
-  recording, until the notice a minute later (`docs/spec.md` 0.13 item 54, decision `0071`); and the
+  recording, until the notice a minute later (`docs/spec.md` `nothing-received-notice`, decision `0071`); and the
   strap taken off during one, which the H10 answers by sending on without skin contact: the monitor
   and the notification showed dashes for the heart rate, the notice of no skin contact came a minute
-  later, and it went once the strap was on again (0.13 item 55, decision `0072`). Not noted there:
+  later, and it went once the strap was on again (`no-contact-notice`, decision `0072`). Not noted there:
   Main's card, the beep and the heart's flash while the sensor reported no skin contact.
 - **Seen on the test phone with the device's Bluetooth off**: the request to turn Bluetooth on
   before New recording, and the card, the monitor, the notification and the notice after a minute
-  while it is off (`docs/spec.md` 0.13 item 32, decision `0061`), each seen on an emulator only.
+  while it is off (`docs/spec.md` `waiting-for-sensor`, decision `0061`), each seen on an emulator only.
   Main's card after Bluetooth comes back on was not looked at there either. The notice was seen on
   the test phone on 2026-12-08, while it still came after 5 minutes (decision `0071`).
 - **The notice that nothing is received keeps the cause it was posted with**: switching Bluetooth on
@@ -183,9 +183,9 @@ been settled.
 
 `AGENTS.md` ("Capture") requires it: vendor battery management can end a recording silently, so
 the app has to guide the user through exempting it, with the settings paths verified on the
-actual device. Main suggests running unrestricted (`docs/spec.md` 0.11 item 5, decisions `0040`
+actual device. Main suggests running unrestricted (`docs/spec.md` `battery-suggestion`, decisions `0040`
 and `0041`), and warns while Restricted, Sleeping apps or Deep sleeping apps would end a recording,
-naming a stop deep sleep made (`docs/spec.md` 0.12 item 11, decision `0047`). What each of One UI
+naming a stop deep sleep made (`docs/spec.md` `background-restriction-warning`, decision `0047`). What each of One UI
 9's battery settings did to a recording on the test phone, where each is and the ways out of each
 are in decision `0047`'s Evidence.
 
@@ -193,14 +193,14 @@ Still open: **how long unused puts an app to sleep or deep sleep by itself** has
 
 A restart of only Android's system process, which was put down to battery optimisation, no longer is:
 Main's suggestion and the offer to resume tell a start-up by Android's count of them, which the app
-keeps for each segment, as resuming does (`docs/spec.md` 0.13 item 90, decision `0120`). Seen on an
+keeps for each segment, as resuming does (`docs/spec.md` `battery-suggestion`, decision `0120`). Seen on an
 emulator only.
 
 Done when how long unused puts an app to sleep has been tried on the test phone.
 
 ## Fit the monitor at the default text size and larger
 
-Built (`docs/spec.md` 0.13 item 24). On the test phone on 2026-12-08 the monitor and the viewer
+Built (`docs/spec.md` `monitor-nothing-cut`). On the test phone on 2026-12-08 the monitor and the viewer
 fitted in portrait and landscape at 1.0 and 2.0, in British and US English, Stop and the lock whole
 (`docs/observations/the-0.13-build-on-the-test-phone.md`); a tall trace crossing its label is left
 as it is (`docs/wont-fix.md`). Still open:
@@ -208,7 +208,7 @@ as it is (`docs/wont-fix.md`). Still open:
 - **The top bar with the beep failing**, whose warning takes room there, has not been seen, since
   the beep cannot be made to fail from outside the app.
 - **An RR scale end of five digits**, which stood one digit into the trace, is written smaller to fit
-  the room kept for the scale (`docs/spec.md` 0.13 item 78), seen in tests only. It takes an automatic
+  the room kept for the scale (`docs/spec.md` `monitor-nothing-cut`), seen in tests only. It takes an automatic
   range of 10,000 ms or more, as when values sent without skin contact are shown.
 
 Done when the top bar has been seen with the beep failing, and a five-digit RR end on the test phone.
@@ -255,7 +255,7 @@ gain went from ×0.25 to ×0.5, and the trace already drawn before the gap was d
 the height; replaying the same gap, the gain did not change. The likeliest cause, from the raw file:
 the 8 s a larger step had to fit before it was taken were timed by the screen's clock, which ran on
 through the gap with no samples to judge. The gain now follows from the samples received by the
-moment shown alone (decision `0107`, `docs/spec.md` 0.13 item 77), seen in tests only. Where the
+moment shown alone (decision `0107`, `docs/spec.md` `automatic-gain`), seen in tests only. Where the
 playhead lands in the past, the gain now fits what the screen shows rather than what live drew there
 (decision `0118`), so the REPLAY banner's taking height from the rows (`0107`, "Open") changes only
 how much the rows show. Done when a gap has been watched at live and played on through on the test
@@ -265,7 +265,7 @@ phone without the gain changing within it.
 
 The monitor's readers now take their lines in and copy what the screen shows on a thread of their
 own, at the main thread's priority, and the past played back is copied at most once a frame
-(decision `0122`, `docs/spec.md` 0.13 item 93). Before, each line reached the main thread as a
+(decision `0122`, `docs/spec.md` `monitor-own-thread`). Before, each line reached the main thread as a
 message of its own between frames, and each snapshot copied all the waveform kept, about 700 KB at
 the default traces. Measured on API 37 emulators with the fake sensor and the debug build, the host
 busy with other work, so runs of one build differ (decision `0122`, Evidence, has the method and
@@ -294,10 +294,10 @@ Still found by reading, not measured:
   row moves about a pixel every few seconds. The review's figures (1.3 ms a row, 6.5 ms a frame for
   5 rows of 60 min with 40,000 RR values, on a desktop JVM) were for the scale and no longer apply.
 - The playback bar is composed again whenever the monitor is, about once a second, since the
-  timeline's gaps arrive as a new list each time (`docs/spec.md` 0.13 item 47). Not measured.
+  timeline's gaps arrive as a new list each time (`docs/spec.md` `timeline-gaps`). Not measured.
 - Reading a recording to view it, and a resumed recording's earlier segments, checks each waveform
   frame's text with `isWholeObject`, so a damaged line is counted rather than left as a silent
-  blank (0.13 item 44). On a desktop JVM that check took about as long as the rest of the read: 114
+  blank (`docs/spec.md` `unreadable-lines`). On a desktop JVM that check took about as long as the rest of the read: 114
   to 190 ms against 85 to 100 ms for 89 MB, about 2.3 h of recording (2026-12-05), so it roughly
   doubles the wait before a night plays in the viewer. Checking only the braces and for a zero byte
   with `String.indexOf` took about 10 ms. It still catches zero bytes, two lines run together, a
@@ -310,7 +310,7 @@ now what holds a slow phone's screen back. Opening the monitor has one frame of 
 main thread busy inside the frame rather than between frames; most likely the page composed for the
 first time, not traced.
 
-Nothing is read for the monitor while it is not on screen any more (`docs/spec.md` 0.13 item 22).
+Nothing is read for the monitor while it is not on screen any more (`docs/spec.md` `monitor-not-read-offscreen`).
 Done when a CPU and allocation trace of the monitor on the test phone, live and replaying at 8×, has
 been recorded and compared with these figures, and says whether the drawing above is worth the work.
 
@@ -383,7 +383,7 @@ permission (decisions `0017` and `0040`). Play's policy and Android's documentat
   permission, so nothing can be argued in advance, and Google decides what is eligible. No row of
   the Doze page's table of acceptable uses fits the app.
 - **Doze is not what stops a recording.** A night held on the test phone with battery optimisation
-  on (`docs/spec.md` 0.1), and Android's source keeps a foreground service's wake lock in Doze. What
+  on (`docs/observations/what-each-version-0.1-to-0.14-was-seen-doing.md`), and Android's source keeps a foreground service's wake lock in Doze. What
   the exemption buys is recovery after a stop:
   - the watchdog's exact alarm, and its right to start the capture service from the background
     (decision `0044`);
@@ -439,13 +439,13 @@ released only on GitHub.
 Android 17 silences what an app plays in the background unless its foreground service was started
 by the user or while the app was on screen (developer.android.com/about/versions/17/changes/bg-audio,
 read 2026-12-09), and the app starts the capture service again whenever it comes on screen during a
-recording (`docs/spec.md` 0.13 item 16, decision `0056`). Seen on 2026-12-09
+recording (`docs/spec.md` `beep-after-resume`, decision `0056`). Seen on 2026-12-09
 (`docs/observations/the-beep-in-the-background-on-android-17.md`):
 
 - **Google's API 37.0 image enforces it**: the beep of a recording resumed after an update or a
   restart was silenced until the app was opened, and after a restart even then, until its track was
   opened again. Decision `0110` moves the beep onto a new track when the app comes on screen
-  (`docs/spec.md` 0.13 item 83), tried there: nothing cut off and the hum unbroken, for a second track
+  (`docs/spec.md` `beep-after-resume`), tried there: nothing cut off and the hum unbroken, for a second track
   for under 0.2 s and, once, a beep up to about 55 ms late (its Evidence). The app cannot tell whether
   its track is silenced: no public API says so, up to API 37.2.
 - **Its API 37.2 image and Android's released source exempt an app holding `BLUETOOTH_CONNECT`**, as
@@ -462,7 +462,7 @@ been tried after a restart on the first API 38 image, the reason in its `AudioHa
 
 One UI's uninstall dialog offers Keep app data, unticked, as seen on the test phone (decision `0088`),
 and on an API 37 emulator the data kept was there once the app was installed again (`docs/spec.md`
-0.13 item 17). Not seen on the test phone: the data kept coming back once the app is installed again,
+`keep-data-on-uninstall`). Not seen on the test phone: the data kept coming back once the app is installed again,
 and an uninstall during a recording, kept and installed again, which by the code offers that recording
 rather than resuming it. Try both in the Dual Messenger copy, apart from the recordings
 (`docs/memories/a-dual-messenger-copy-cannot-ask-for-permissions.md`): data kept needs a reinstall
@@ -561,3 +561,74 @@ artifact differently from a QRS, so the result is a correction good to a few mil
 It can share a recording with "See whether a drenched strap shrinks the H10's ECG", taps first. Done
 when the offset and its spread are in an observation, and
 `docs/observations/the-h10s-accelerometer-carries-the-heartbeat-when-still.md` uses it.
+
+## Decide whether a recording's page shows an unreadable ending note in amber
+
+`docs/spec.md` `amber-for-faults` has a file or an ending note that cannot be read marked in amber, as a
+technical fault. A row on Main and in the bin does that: "Stopped unexpectedly (its note cannot be read)"
+is in amber (`MainScreen.kt`, the ending line). A recording's page does not: its Ended fact carries no
+amber, and its files' section draws each segment's ending in grey (`RecordingScreen.kt`). Found while
+the spec was checked against the code; the spec keeps its statement, marked "Unsettled" under
+`recording-page`.
+
+The options:
+
+- **Amber on the page too**, on the Ended fact and on that file's line, as the rule says and as the row
+  has it.
+- **Leave the page as it is**, and narrow the rule to the rows: the page's facts are read one by one,
+  and the files' section is for looking into what happened, not for warning.
+
+Done when one is chosen, the spec says it without the mark, and the code matches.
+
+## Decide whether a row's text may move as selecting starts
+
+`docs/spec.md` `selecting` says, after Material 3, that nothing on the screen moves when selecting
+starts (decision `0037`). On Main and in the bin each recording's checkbox comes in before its row and
+moves the row's text along, and its own icons are hidden (`MainScreen.kt`, `BinScreen.kt`); only the
+list's scroll is held. `bin-page` already has the bin's date stand in line with its row "while selecting
+too". Found while the spec was checked against the code; the spec keeps its statement, marked
+"Unsettled".
+
+The options:
+
+- **Keep the text still**: the checkbox takes the place of something already there at the row's start,
+  or room is kept for it, so the rows do not move.
+- **Let the text move**, and narrow the rule to the list and the screen: nothing scrolls, and nothing
+  but the rows' own contents moves.
+
+Done when one is chosen, the spec and `docs/rules/ui.md` say it without the mark, and the code matches.
+
+## Decide whether the accelerometer's label is muted in replay
+
+`docs/spec.md` `chart-replay-muted` has the traces, their labels and the reading under a finger take
+their own colours, muted, while the running recording's monitor shows its past (decision `0062`). The
+accelerometer's label keeps its words and its scale in full white, and only its X, Y and Z are muted,
+while the ECG's and the RR row's labels are muted whole (`MonitorScreen.kt`, the accelerometer's
+label). Found while the spec was checked against the code; the spec keeps its statement, marked
+"Unsettled".
+
+The options:
+
+- **Mute the whole label**, as every other label is, so the past reads the same across the chart.
+- **Keep its words in white**, and say in the rule that the axis letters carry the signals' colours
+  and only they are muted.
+
+Done when one is chosen, the spec says it without the mark, and the code matches.
+
+## Decide whether the monitor's clock is drawn smaller where its row is too narrow
+
+`docs/spec.md` `dates` has a date, a day or a time drawn smaller, just enough to fit, where a window is
+too narrow for it whole (decision `0132`). Playback's bar and the pages do that; the monitor's clock does
+not: it takes a row of its own where it would be squeezed beside the device's battery
+(`monitor-top-bar-rows`), and its text has no smaller size (`MonitorTopBar.kt`, the clock's value).
+Whether any window is narrow enough to cut it on its own row is not known. Found while the spec was
+checked against the code; the spec keeps its statement, marked "Unsettled".
+
+The options:
+
+- **Give the clock the smaller size too**, as every other date and time has, whether or not a window is
+  found that needs it.
+- **Leave it**, after measuring the clock on its own row in the narrowest window Android allows at the
+  largest text size, and narrow the rule to say its own row is its way of fitting.
+
+Done when one is chosen, the spec says it without the mark, and the code matches.

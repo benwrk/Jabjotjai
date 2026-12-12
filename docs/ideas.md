@@ -1,6 +1,6 @@
 # Ideas
 
-What the app might do that has not been chosen: neither what a version must do, which is in
+What the app might do that has not been chosen: neither what the app does, which is in
 `docs/spec.md`, nor work known to be outstanding, which is in `docs/backlog.md` (decision `0109`).
 None is scheduled. **Curated, not accumulated**, as the backlog is: delete an idea that stops being
 wanted (git keeps the history), so every idea here is still open.
@@ -8,8 +8,8 @@ wanted (git keeps the history), so every idea here is still open.
 Each idea says what it is; under **Settled**, what a decision has already settled about it, if
 anything; under **Open**, what has to be decided or settled before it becomes work; and under
 **Related**, the decisions, observations and backlog entries that bear on it. When one is chosen,
-it leaves this file in the same change: to `docs/spec.md` as a version's item, or to
-`docs/backlog.md` as work.
+it leaves this file in the same change: to `docs/spec.md`, as a rule in its Next or, built in
+the same change, in its section (decision `0145`), or to `docs/backlog.md` as work.
 
 ## Detectors, as derived overlays
 
@@ -413,7 +413,7 @@ speed and how much elevation matters; and whether a map is wanted beyond the rou
 these are chosen.
 
 **Related**: "More sources than the H10", which counts the phone's own satellite position among live
-sources (below); schema 3.0 (`docs/spec.md` 0.13 items 73 and 74, decision `0079`), which a stream for
+sources (below); schema 3.0 (`docs/spec.md` `header-zone-and-build`, decision `0079`), which a stream for
 it would extend as a minor version;
 `docs/observations/three-runs-of-4-to-7-december-against-the-watch.md`, whose outdoor runs hold the
 watch's satellite positions.
@@ -466,7 +466,7 @@ recording to the bin, a backup or a cloud. Schema 3.0 keeps its single sensor in
 shape is not known yet, and a new source can come as a new stream, an additive change, or a later
 major once it is. Done when the first source beyond the H10 is chosen, and how it is stored.
 
-**Related**: decision `0079` and `docs/spec.md` 0.13 items 73 and 74, which brought in schema 3.0 with
+**Related**: decision `0079` and `docs/spec.md` `header-zone-and-build`, which brought in schema 3.0 with
 its single sensor in the header; "A watch's record of the same workout on the
 recording's timeline" and "Whether the app logs the phone's satellite position during a recording",
 above; "Several people recorded at once, live and replayed side by side", below.
@@ -614,7 +614,7 @@ Sharing a recording with another user of the app.
 **Open**: not discussed beyond that line, but for who a recording is of, which it will need ("How
 recordings are stored and described, reach the user's own cloud, and stream live", above).
 
-**Related**: `docs/spec.md` 0.8 item 6, whose recording page leaves sharing for later.
+**Related**: `docs/spec.md` `recording-page`, which has no sharing yet.
 
 ## Exporting a recording in standard formats
 
@@ -628,8 +628,8 @@ user's own cloud, and stream live", above).
 WFDB, CSV, FIT and the clinical formats each keep of a recording and who reads them; decisions `0068`
 and `0075`, on the debug APK as the way to copy recordings off a phone before and after the app can
 export; decision `0042`, which leaves keeping recordings past a change
-of phone to export or sync; `docs/spec.md` 0.8 item 6, whose recording page leaves exporting for
-later.
+of phone to export or sync; `docs/spec.md` `recording-page`, which has no exporting
+yet.
 
 ## How the recording shows outside the app: a widget, picture-in-picture, or over other apps
 
@@ -658,5 +658,5 @@ Start and one tap to the monitor.
 tried, and whether a widget's tap can start the recording without opening the app has not been
 checked. Done when that is chosen.
 
-**Related**: `docs/spec.md` 0.1 item 4, whose notification asks to be shown as a Live Update, and
+**Related**: `docs/spec.md` `recording-notification`, whose notification asks to be shown as a Live Update, and
 decision `0065`, which keeps it on Android's template so that it can be one.

@@ -263,7 +263,7 @@ your recordings.
   you through the battery management a device's maker adds on top of it.
 - **No beat detection of its own.** The flash and the beep follow the beats the sensor reports.
 
-What each version does is in [`docs/spec.md`](docs/spec.md).
+What the app does, feature by feature, is in [`docs/spec.md`](docs/spec.md).
 
 Jabjotjai is not affiliated with, endorsed by or sponsored by Polar Electro Oy. Polar and Polar
 product names are trademarks of Polar Electro Oy.
@@ -316,7 +316,7 @@ See [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and decisions
 | [`AGENTS.md`](AGENTS.md)                   | The principles every change follows, and how work is done here |
 | [`docs/rules/`](docs/rules/)               | What to follow when working in one area of the tree            |
 | [`docs/memories/`](docs/memories/)         | Durable facts that are not tied to one area                    |
-| [`docs/spec.md`](docs/spec.md)             | What the app does, version by version                          |
+| [`docs/spec.md`](docs/spec.md)             | What the app does now, feature by feature                      |
 | [`docs/raw-format.md`](docs/raw-format.md) | The recording file format, every schema                        |
 | [`docs/decisions/`](docs/decisions/)       | Each decision, and the options it rejected                     |
 | [`docs/backlog.md`](docs/backlog.md)       | Work known to be outstanding                                   |
