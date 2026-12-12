@@ -330,6 +330,12 @@ written on. Two exposures remain, both from sharing the process with the screens
 - **A held main thread delays reconnecting**: a dropout during a 4 s hold ended 0.85 to 1.4 s after the
   hold, since the SDK calls `deviceConnected` there. The dropout is longer by as much, and the file
   shows all of it.
+- **Any crash of a screen ends the recording**: the screens and the capture service share the process,
+  so an uncaught exception in either ends both, as does an ANR closed through Android's dialog. Until
+  decision `0139` such a stop was offered, never resumed, so a crash at night left the recording stopped
+  until morning. Since `0139` the operating system's creating the service again, or the watchdog,
+  resumes it once, though not after a second crash in a row; the time until then is an interruption all
+  the same.
 
 The options:
 
