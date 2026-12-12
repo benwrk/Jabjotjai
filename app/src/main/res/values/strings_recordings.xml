@@ -119,8 +119,7 @@
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
 
-    <!-- A recording's page. -->
-    <string name="recording_started">Started</string>
+    <!-- A recording's page, whose title says when it started. -->
     <string name="recording_last">Last moment</string>
     <string name="recording_length">Length</string>
     <string name="recording_sensor">Sensor</string>

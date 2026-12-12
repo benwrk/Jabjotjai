@@ -1750,3 +1750,5 @@ The current scope.
     "Waiting for the sensor" over "Put the strap on, electrodes moistened", and with Bluetooth off over
     "Bluetooth is off on this device, turn it on", where it said "Put the strap on to start recording" and
     "Turn on Bluetooth to record". Seen in tests and screenshots on an emulator; not yet on the test phone.
+26. **A recording's page no longer gives when it started among its facts**: its title says it (0.14 item 1),
+    and the fact repeated it. Seen in tests and screenshots on an emulator; not yet on the test phone.

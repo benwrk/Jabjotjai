@@ -92,8 +92,8 @@ class RecordingFactsTest {
         }
         rule.assertUnbroken(
             "229 dp",
-            RecordingText.weekdayDate(context, recording.startWallMs).replace('\u00A0', ' '),
-            RecordingText.time(context, recording.startWallMs).replace('\u00A0', ' '),
+            // Its last moment; when it started is the page's title, not one of its facts.
+            RecordingText.weekdayDate(context, recording.lastWallMs).replace('\u00A0', ' '),
             RecordingText.time(context, recording.lastWallMs).replace('\u00A0', ' '),
             Durations.short(context.resources, recording.durationMs),
             context.getString(R.string.recording_not_interrupted),
@@ -156,7 +156,6 @@ class RecordingFactsTest {
             }
         }
         val labels = listOf(
-            R.string.recording_started,
             R.string.recording_last,
             R.string.recording_length,
             R.string.recording_sensor,

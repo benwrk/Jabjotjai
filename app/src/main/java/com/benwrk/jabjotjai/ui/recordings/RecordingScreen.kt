@@ -178,7 +178,6 @@ internal fun Facts(recording: com.benwrk.jabjotjai.recordings.Recording, isRunni
     }
     val lostToDropouts = dropouts is RecordingDropouts.Failed || (dropouts is RecordingDropouts.Counted && dropouts.dropouts.count > 0)
     val facts = listOf(
-        Fact(stringResource(R.string.recording_started), RecordingText.weekdayDateAndTime(context, recording.startWallMs)),
         Fact(stringResource(R.string.recording_last), RecordingText.weekdayDateAndTime(context, recording.lastWallMs)),
         Fact(
             stringResource(R.string.recording_length),
