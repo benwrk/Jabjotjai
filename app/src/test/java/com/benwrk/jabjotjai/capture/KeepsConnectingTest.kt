@@ -589,8 +589,8 @@ class KeepsConnectingTest {
             hasSAGRFCFileSystem = false,
         )
 
-        fun BDDeviceSessionImpl.setPrivate(owner: Class<*>, field: String, value: Any) =
-            owner.getDeclaredField(field).apply { isAccessible = true }.set(this, value)
+        fun BDDeviceSessionImpl.setPrivate(declaringClass: Class<*>, field: String, value: Any) =
+            declaringClass.getDeclaredField(field).apply { isAccessible = true }.set(this, value)
 
         fun BDDeviceSessionImpl.setReason(reason: BleDeviceSession.DisconnectReason) = setPrivate(BleDeviceSession::class.java, "disconnectReason", reason)
 

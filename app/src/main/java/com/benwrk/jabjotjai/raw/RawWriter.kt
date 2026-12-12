@@ -10,13 +10,13 @@ import java.util.Locale
  * Appends records to a new raw file, one line each. Each record is written through to the OS
  * with one write call and no buffer in the app, so a reader tailing the file sees it at once. A
  * sync to storage follows once [syncIntervalNs] has passed since the last one, checked as each
- * record is written and whenever the owner calls [syncIfDue]: with the owner calling it every
+ * record is written and whenever the caller calls [syncIfDue]: with the caller calling it every
  * interval, a record waits at most about twice the interval, which bounds what a power cut can lose.
  *
- * How long each write call and each sync took is kept, on [monoNs], until the owner takes it
+ * How long each write call and each sync took is kept, on [monoNs], until the caller takes it
  * ([takeTimes]).
  *
- * Not thread-safe: the owner serialises calls.
+ * Not thread-safe: the caller serialises calls.
  */
 class RawWriter private constructor(
     private val out: FileOutputStream,

@@ -140,11 +140,11 @@ object BeatBeep {
     val error: StateFlow<String?> = mutableError.asStateFlow()
 
     /**
-     * What the screen of [owner] shows of the past, while it is in front: the beats it plays, on the real
+     * What [screen] shows of the past, while it is in front: the beats it plays, on the real
      * clock, or none while they are not to be heard; null once it is not in front or shows live.
      */
-    fun showPast(owner: Any, beats: List<Long>?) {
-        pasts.update { shown -> if (beats == null) shown - owner else shown + (owner to beats) }
+    fun showPast(screen: Any, beats: List<Long>?) {
+        pasts.update { shown -> if (beats == null) shown - screen else shown + (screen to beats) }
     }
 
     /** Starts following what is to be heard, once in the process; later calls do nothing. */

@@ -67,7 +67,7 @@ class AskBeforeStartingTest {
             launched += requestCode to input
         }
     }
-    private val owner = object : ActivityResultRegistryOwner {
+    private val registryHolder = object : ActivityResultRegistryOwner {
         override val activityResultRegistry: ActivityResultRegistry get() = registry
     }
 
@@ -98,7 +98,7 @@ class AskBeforeStartingTest {
         // when it is recreated.
         var shown by mutableStateOf(true)
         rule.setContent {
-            CompositionLocalProvider(LocalContext provides device, LocalActivityResultRegistryOwner provides owner) {
+            CompositionLocalProvider(LocalContext provides device, LocalActivityResultRegistryOwner provides registryHolder) {
                 val saved = rememberSaveableStateHolder()
                 if (shown) {
                     saved.SaveableStateProvider("screen") {

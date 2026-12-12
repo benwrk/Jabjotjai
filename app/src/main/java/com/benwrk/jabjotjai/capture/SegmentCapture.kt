@@ -24,7 +24,7 @@ import java.io.IOException
  * stream's failure is written as an event, and its next frame as a frame, from which every reader
  * finds it ([com.benwrk.jabjotjai.raw.DropoutTracker], decision `0127`).
  *
- * Not thread-safe: the owner calls it from one thread.
+ * Not thread-safe: the caller calls it from one thread.
  */
 class SegmentCapture(private val writer: RawWriter) {
 
@@ -120,7 +120,7 @@ class SegmentCapture(private val writer: RawWriter) {
 
     /**
      * Writes `stream_silent` for each watched stream that has delivered nothing for [SILENCE_NS] by
-     * [now], once, as soon as that runs out (decision `0028`). The owner calls it every second or so.
+     * [now], once, as soon as that runs out (decision `0028`). The caller calls it every second or so.
      *
      * Delivered means arrived, as [arrivedNs] gives it for a stream, not written: frames that
      * arrived while a slow write or sync held the capture thread are still waiting to be written,
