@@ -905,10 +905,11 @@ class CaptureService : Service() {
         // Every minute (DiskSpace.CHECK_EVERY_MS) the space left is looked at and published for
         // Main's card too.
         var spaceLookedAtMonoNs: Long? = null
-        while (true) {
+        everyPass(onFirstFailure = { Log.e(TAG, "a pass keeping the notification current failed; the next goes on", it) }) {
             val live = Capture.live.value
             val nowMonoNs = SystemDeviceClock.monoNs()
-            if (spaceLookedAtMonoNs == null || nowMonoNs - spaceLookedAtMonoNs >= DiskSpace.CHECK_EVERY_MS * 1_000_000) {
+            val lookedAtMonoNs = spaceLookedAtMonoNs
+            if (lookedAtMonoNs == null || nowMonoNs - lookedAtMonoNs >= DiskSpace.CHECK_EVERY_MS * 1_000_000) {
                 Capture.publishFreeSpace(withContext(Dispatchers.IO) { DiskSpace.allocatableBytes(this@CaptureService) })
                 spaceLookedAtMonoNs = nowMonoNs
             }
@@ -958,7 +959,7 @@ class CaptureService : Service() {
      */
     private suspend fun sayWhenNothingIsReceived() {
         val watch = NothingReceived()
-        while (true) {
+        everyPass(onFirstFailure = { Log.e(TAG, "a pass saying what is not received failed; the next goes on", it) }) {
             val nowMonoNs = SystemDeviceClock.monoNs()
             fun wallMsAt(monoNs: Long) = SystemDeviceClock.wallMs() - (nowMonoNs - monoNs) / 1_000_000
             val step = watch.look(Capture.live.value, nowMonoNs)

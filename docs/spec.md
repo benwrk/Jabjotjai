@@ -1675,3 +1675,8 @@ The current scope.
     was away as selecting starts, it comes back as the list moves on by as much, so nothing under the
     finger moves. A recording's page keeps its bar, and taller windows keep every bar as before.
     Seen in screenshots on an emulator; not yet on the test phone.
+12. **The recording's notification and its notices that nothing is received go on after a failure.**
+    Each is kept up by a loop that looks once a second; one failure, such as a notification the
+    operating system would not take, ended its loop for the rest of the segment, so the notification
+    stood still and a sensor gone quiet went unsaid. Now a failed look is logged, the first only, and
+    the next goes on a second later. Seen in a unit test; not yet on the test phone.
