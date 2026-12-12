@@ -823,8 +823,21 @@ jobs:
       # 2026-12-10), which developer.android.com does not document; a run of shard 1 of 4 on a local
       # emulator of this image ran exactly the 31 tests of 144 the runner listed for it (2026-12-10).
       # The check below compares what ran with what the runner lists for the shard.
+      #
+      # A shard that hangs is stopped by the step's own limit, well inside the job's 45 minutes, so that
+      # the job's `if: failure()` steps still record the emulator and keep the reports. Stopped by the
+      # job's limit instead, the job is cancelled and those steps do not run: one shard hung until then
+      # on 2026-12-11 and left nothing to read. A step past its limit is marked failed, not cancelled,
+      # and so is its job, which is what failure() reads ("The action ... has timed out after ...
+      # minutes" and `Result = TaskResult.Failed` in `StepsRunner.RunStepAsync`, and
+      # `FailureFunction.EvaluateCore`, actions/runner main, read 2026-12-12; GitHub's pages say only
+      # that the limit is "The maximum number of minutes to run the step before killing the process",
+      # docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read 2026-12-12).
+      # In the three runs before, the step took 4.5 to 10 minutes and began about 3.5 minutes into the
+      # job.
       - name: Run the instrumented tests
         if: startsWith(matrix.part, 'tests-')
+        timeout-minutes: 25
         env:
           ANDROID_SERIAL: ${{ env.SERIAL }}
         run: |
