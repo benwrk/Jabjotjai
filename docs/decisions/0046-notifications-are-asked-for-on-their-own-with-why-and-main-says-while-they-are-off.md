@@ -9,6 +9,8 @@ date: 2026-12-01
 
 # 0046 — Notifications are asked for on their own, with why, and Main says while they are off
 
+Amended by: `0142`
+
 ## Context
 
 Notifications were asked for together with Bluetooth, and only while Bluetooth was missing: someone

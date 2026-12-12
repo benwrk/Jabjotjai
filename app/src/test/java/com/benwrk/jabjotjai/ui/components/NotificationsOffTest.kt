@@ -36,4 +36,24 @@ class NotificationsOffTest {
         val both = NotificationsOff.of(permitted = true, runningImportance = IMPORTANCE_NONE, stoppedImportance = IMPORTANCE_NONE)
         assertEquals(R.string.notifications_off_both, both?.loss)
     }
+
+    /**
+     * On a new install, before the permission has been refused when the app asked or seen given, and with no
+     * channel turned off, notifications are a first ask, which Main shows as a neutral step rather than the
+     * warning that they are off (decision `0142`); once answered, the warning.
+     */
+    @Test
+    fun theFirstAskIsOnlyNotificationsNeverAnswered() {
+        assertEquals(true, NotificationsOff.of(permitted = false, runningImportance = null, stoppedImportance = null, answeredBefore = false)?.firstAsk)
+        assertEquals(false, NotificationsOff.of(permitted = false, runningImportance = null, stoppedImportance = null, answeredBefore = true)?.firstAsk)
+        // A channel turned off is an answer, whatever else was.
+        assertEquals(
+            false,
+            NotificationsOff.of(permitted = false, runningImportance = IMPORTANCE_NONE, stoppedImportance = null, answeredBefore = false)?.firstAsk,
+        )
+        assertEquals(
+            false,
+            NotificationsOff.of(permitted = true, runningImportance = IMPORTANCE_LOW, stoppedImportance = IMPORTANCE_NONE, answeredBefore = false)?.firstAsk,
+        )
+    }
 }

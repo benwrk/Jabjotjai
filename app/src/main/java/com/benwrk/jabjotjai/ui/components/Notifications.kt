@@ -27,9 +27,17 @@ import kotlinx.serialization.Serializable
  * What of the app's notifications is off (`docs/spec.md` 0.12 item 10, decision `0046`): the
  * permission, which hides every one, or the channel of the running recording, or of the notices
  * that a recording stopped. A channel not made yet is on: it is made on its first notification.
+ * [answered] says whether the user has answered about notifications at all: refused the permission when
+ * the app asked, been seen to give it, or turned a channel off (decision `0142`).
  */
 @Serializable
-data class NotificationsOff(val permission: Boolean, val running: Boolean, val stopped: Boolean) {
+data class NotificationsOff(val permission: Boolean, val running: Boolean, val stopped: Boolean, val answered: Boolean = true) {
+    /**
+     * Whether these are a new install's notifications, never answered: Main then asks for them as a neutral
+     * step, not with the warning that they are off, since nothing has been lost yet (decision `0142`).
+     */
+    val firstAsk: Boolean get() = !answered
+
     /** Whether a recording is not seen while it runs. */
     val hidesRunning: Boolean get() = permission || running
 
@@ -45,12 +53,17 @@ data class NotificationsOff(val permission: Boolean, val running: Boolean, val s
     }
 
     companion object {
-        /** What is off, given whether notifications are [permitted] and the channels' importances; null when nothing is. */
-        fun of(permitted: Boolean, runningImportance: Int?, stoppedImportance: Int?): NotificationsOff? = NotificationsOff(
-            permission = !permitted,
-            running = runningImportance == NotificationManager.IMPORTANCE_NONE,
-            stopped = stoppedImportance == NotificationManager.IMPORTANCE_NONE,
-        ).takeIf { it.permission || it.running || it.stopped }
+        /**
+         * What is off, given whether notifications are [permitted] and the channels' importances, and whether the
+         * permission was [answeredBefore], refused when the app asked or seen given; null when nothing is. A
+         * channel turned off is an answer, whatever else was.
+         */
+        fun of(permitted: Boolean, runningImportance: Int?, stoppedImportance: Int?, answeredBefore: Boolean = true): NotificationsOff? {
+            val running = runningImportance == NotificationManager.IMPORTANCE_NONE
+            val stopped = stoppedImportance == NotificationManager.IMPORTANCE_NONE
+            return NotificationsOff(permission = !permitted, running = running, stopped = stopped, answered = answeredBefore || running || stopped)
+                .takeIf { it.permission || it.running || it.stopped }
+        }
 
         /** What is off for this app now; null when nothing is. */
         fun of(context: Context): NotificationsOff? {
@@ -61,17 +74,23 @@ data class NotificationsOff(val permission: Boolean, val running: Boolean, val s
                 permitted,
                 manager.getNotificationChannel(CaptureService.CHANNEL_ID)?.importance,
                 manager.getNotificationChannel(StoppedNotification.CHANNEL_ID)?.importance,
+                answeredBefore = NotificationRefusals.of(context) > 0 || NotificationRefusals.everAllowed(context),
             )
         }
     }
 }
 
-/** What of the app's notifications is off, looked at again whenever the screen comes back, as from the settings. */
+/**
+ * What of the app's notifications is off, looked at again whenever the screen comes back, as from the settings.
+ * The permission seen given is remembered, so that taken back later it is warned of, not asked for as on a new
+ * install.
+ */
 @Composable
 fun rememberNotificationsOff(): NotificationsOff? {
     val context = LocalContext.current
     var off by remember { mutableStateOf(NotificationsOff.of(context)) }
     LifecycleResumeEffect(context) {
+        if (NotificationsOff.of(context)?.permission != true) NotificationRefusals.allowed(context)
         off = NotificationsOff.of(context)
         onPauseOrDispose {}
     }
@@ -120,10 +139,14 @@ internal fun openNotificationSettings(context: Context, off: NotificationsOff) {
     openFirstOf(context, intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName), appSettings(context))
 }
 
-/** How often the user has refused the notification permission when the app asked, kept across launches. */
+/**
+ * How often the user has refused the notification permission when the app asked, and whether it was ever seen
+ * given, kept across launches.
+ */
 internal object NotificationRefusals {
     private const val FILE = "notifications"
     private const val KEY = "refusals"
+    private const val KEY_ALLOWED = "allowed"
 
     /** Android shows its dialog until it has been refused this often. */
     const val SHOWN_UNTIL = 2
@@ -131,4 +154,12 @@ internal object NotificationRefusals {
     fun of(context: Context): Int = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt(KEY, 0)
 
     fun count(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putInt(KEY, of(context) + 1) }
+
+    /** Whether the permission was ever seen given. */
+    fun everAllowed(context: Context): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(KEY_ALLOWED, false)
+
+    /** The permission seen given: once is enough. */
+    fun allowed(context: Context) {
+        if (!everAllowed(context)) context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(KEY_ALLOWED, true) }
+    }
 }

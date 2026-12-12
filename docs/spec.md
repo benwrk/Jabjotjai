@@ -756,7 +756,8 @@ device:
     notifications are refused or either channel is turned off, a dialog says what is lost, with
     Allow, which opens Android's dialog while it still shows and the settings otherwise, and Not
     now; either starts the recording. Main shows "Notifications are off", in amber, with what is
-    lost and Turn on, for as long as they are.
+    lost and Turn on, for as long as they are. (Main's panel until they are answered
+    replaced by 0.14 item 27.)
 11. **Main warns while battery settings restrict the app in the background** (decision `0047`), as
     One UI's Sleeping apps, Deep sleeping apps and a Restricted battery setting do, each of which
     ended a recording on the test phone: Restricted and deep sleep about a minute after the app left
@@ -1784,3 +1785,7 @@ The current scope.
 34. **Where the bin cannot be read, Main shows its icon with an amber mark**, heard as "Bin, could not be
     read", so its page, which says why, can be reached; Main hid it, as for an empty bin. Seen in tests and
     screenshots on an emulator; not yet on the test phone.
+35. **A new install asks for notifications as a neutral step** (decision `0142`): until they have been
+    answered, refused or seen given, with no channel turned off, Main's panel is "Allow notifications", what
+    they are for and Allow, in place of 0.12 item 10's warning titled in amber, which follows once they are
+    answered. Seen in tests and screenshots on an emulator; not yet on the test phone.
