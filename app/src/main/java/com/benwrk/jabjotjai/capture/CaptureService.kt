@@ -1059,11 +1059,12 @@ class CaptureService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         // Stop opens the app to ask first, as the monitor's own stop does, so a stray tap in the
-        // notification shade cannot end a recording.
+        // notification shade cannot end a recording; through the name only the app can open, the only one
+        // the app takes the question from (decision `0144`).
         val stop = PendingIntent.getActivity(
             this,
             STOP_REQUEST_CODE,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true),
+            MainActivity.notificationAction(this).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true),
             PendingIntent.FLAG_IMMUTABLE,
         )
         // Sets the beep as its label says, at once and without opening the app: muting ends nothing,

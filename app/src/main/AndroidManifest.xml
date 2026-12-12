@@ -75,6 +75,18 @@
             </intent-filter>
         </activity>
 
+        <!-- MainActivity under the name the app's own notifications open it by, for their Stop and
+             Resume (decision 0144). Not exported, so only the app, through its notifications' pending
+             intents, and the operating system can start it: an unexported component "can be launched
+             only by components of the same application, applications with the same user ID, or
+             privileged system components" (developer.android.com/guide/topics/manifest/activity-element,
+             read 2026-12-08). MainActivity, exported as the launcher's entry, takes its Stop and Resume
+             extras only from an intent to this name. -->
+        <activity-alias
+            android:name=".NotificationAction"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
         <service
             android:name=".capture.CaptureService"
             android:exported="false"

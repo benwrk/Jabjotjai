@@ -85,11 +85,12 @@ class NoticeResumeTest {
     @Test
     fun aResumeUnderWayOutlivesTheActivityBeingRecreated() {
         val stopped = stoppedRecording()
-        // Opened by an intent with no action, as the notice's is: the scenario follows the activity by its
-        // intent, which the tap's replaces, and stops following it where the two differ in their action
-        // or categories, as the launcher's would (`ActivityScenario.activityMatchesIntent`, androidx.test
-        // core 1.7.0 source, read 2026-12-09).
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use { scenario ->
+        // Opened through the notification's own name of the app, with nothing asked: the scenario follows the
+        // activity by its intent, which the tap's replaces, and stops following it where the two differ in their
+        // action, categories or component, as the launcher's intent and one naming `MainActivity` would
+        // (`ActivityScenario.activityMatchesIntent`, androidx.test core 1.7.0 source, read 2026-12-09 and
+        // 2026-12-12).
+        ActivityScenario.launch<MainActivity>(MainActivity.notificationAction(context)).use { scenario ->
             // The request waits for the recordings to be read, which looks for the stopped one too.
             await("the recordings to be read") {
                 val loaded = AtomicBoolean()
@@ -233,7 +234,7 @@ class NoticeResumeTest {
 
     /** The intent the notice's Resume opens the app with, as `StoppedNotification` builds it. */
     private fun noticesResume(segment: String): Intent =
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_RESUME, segment)
+        MainActivity.notificationAction(context).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_RESUME, segment)
 
     /** Whether a look of the app's, from its activity, waits for the lock that [CaptureRecovery.guard] holds. */
     private fun appLookWaiting(): Boolean = Thread.getAllStackTraces().any { (thread, frames) ->

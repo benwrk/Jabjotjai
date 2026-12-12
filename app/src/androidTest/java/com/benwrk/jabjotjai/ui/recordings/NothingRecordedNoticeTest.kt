@@ -106,7 +106,7 @@ class NothingRecordedNoticeTest {
     fun stoppedOnTheMonitorItSaysSoAndStillDoesOnceTheDeviceIsTurned() {
         val file = recordingOfNothing()
         // The notification's Stop: the monitor, asking.
-        val activity = OpenedApp.open(context, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true))
+        val activity = OpenedApp.open(context, MainActivity.notificationAction(context).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true))
         assertEquals("asked", file, StopQuestion.askedAbout.value)
         OpenedApp.onMain {
             StopQuestion.answered()

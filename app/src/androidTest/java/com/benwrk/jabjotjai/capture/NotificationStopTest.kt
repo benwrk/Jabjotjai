@@ -56,7 +56,7 @@ class NotificationStopTest {
     }
 
     /** What the tap opens the app with, as the notification builds it; the recording being made. */
-    private fun stopTap(): Intent = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true)
+    private fun stopTap(): Intent = MainActivity.notificationAction(context).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true)
 
     private fun recording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)

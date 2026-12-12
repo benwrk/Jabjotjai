@@ -194,11 +194,12 @@ object StoppedNotification {
             builder.setOnlyAlertOnce(true)
         }
         if (resume != null) {
-            // Updated with each notice, as its extra names the segment to resume.
+            // Updated with each notice, as its extra names the segment to resume; through the name only the app
+            // can open, the only one the app takes a resume from (decision `0144`).
             val resumeIntent = PendingIntent.getActivity(
                 context,
                 RESUME_REQUEST_CODE,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_RESUME, resume),
+                MainActivity.notificationAction(context).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_RESUME, resume),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             builder.addAction(Notification.Action.Builder(null, context.getString(R.string.resume_resume), resumeIntent).build())

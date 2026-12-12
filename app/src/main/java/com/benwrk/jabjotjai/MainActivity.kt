@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -147,8 +148,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The notification's Stop opens the app with [EXTRA_ASK_TO_STOP], so the monitor asks before
-     * stopping, as its own stop does. Only while a recording runs: there is nothing to stop otherwise.
+     * The notification's Stop opens the app through [NOTIFICATION_ACTION] with [EXTRA_ASK_TO_STOP], so the
+     * monitor asks before stopping, as its own stop does; the extra in an intent to the activity under its own
+     * name, which other apps can open, is dropped. Only while a recording runs: there is nothing to stop otherwise.
      * Taken only from the tap itself, as [resumeIf] takes its request: not when the activity is
      * [recreated], nor when it is reopened from Recents, which hands it the intent its task was started
      * with, so a question already answered is not asked again. A question not yet answered as the activity
@@ -157,13 +159,14 @@ class MainActivity : ComponentActivity() {
     private fun askToStopIf(intent: Intent?, recreated: Boolean) {
         if (intent?.getBooleanExtra(EXTRA_ASK_TO_STOP, false) != true) return
         intent.removeExtra(EXTRA_ASK_TO_STOP)
-        if (recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (!fromNotification(intent) || recreated || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         (Capture.state.value as? CaptureState.Running)?.let(StopQuestion::ask)
     }
 
     /**
-     * The stopped recording's notification's Resume opens the app with [EXTRA_RESUME], naming the
-     * segment whose recording to resume (decisions `0044` and `0045`). Taken only from the tap
+     * The stopped recording's notification's Resume opens the app through [NOTIFICATION_ACTION] with
+     * [EXTRA_RESUME], naming the segment whose recording to resume (decisions `0044` and `0045`); the extra in an
+     * intent to the activity under its own name, which other apps can open, is dropped. Taken only from the tap
      * itself: not when the activity is [recreated], nor when it is reopened from Recents, which hands
      * it the intent its task was started with ("set for you by the system if this activity is being
      * launched from history", `Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, SDK 37 source, read
@@ -176,6 +179,7 @@ class MainActivity : ComponentActivity() {
     private fun resumeIf(intent: Intent?, recreated: Boolean) {
         val segment = intent?.getStringExtra(EXTRA_RESUME) ?: return
         intent.removeExtra(EXTRA_RESUME)
+        if (!fromNotification(intent)) return
         if (recreated) {
             ResumeRequest.asked.value?.takeIf { it.segment == segment }?.let { resumeRequestTaken.request = it }
             return
@@ -194,6 +198,26 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ASK_TO_STOP = "com.benwrk.jabjotjai.extra.ASK_TO_STOP"
         const val EXTRA_RESUME = "com.benwrk.jabjotjai.extra.RESUME"
+
+        /**
+         * This activity under the name the app's own notifications open it by, for their Stop and Resume: an
+         * `<activity-alias>` in the manifest that is not exported, so only the app, through its notification's
+         * pending intent, and the operating system can open it (decision `0144`). [EXTRA_ASK_TO_STOP] and
+         * [EXTRA_RESUME] are taken only from an intent to it. The activity itself is exported, as the
+         * launcher's entry, so another app could open it with either extra, and so ask to stop a recording or
+         * resume one.
+         */
+        const val NOTIFICATION_ACTION = "com.benwrk.jabjotjai.NotificationAction"
+
+        /** An intent to [NOTIFICATION_ACTION], for a notification's Stop or Resume to put its extra in. */
+        fun notificationAction(context: Context): Intent = Intent().setComponent(ComponentName(context, NOTIFICATION_ACTION))
+
+        /**
+         * Whether [intent] came through [NOTIFICATION_ACTION]. An intent started through an alias keeps the
+         * alias's name as its component, as the activity receives it, whether in `onCreate` or `onNewIntent`
+         * (`NotificationActionTest`).
+         */
+        private fun fromNotification(intent: Intent): Boolean = intent.component?.className == NOTIFICATION_ACTION
 
         private const val VIEWER_KEY = "viewer"
     }

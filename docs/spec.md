@@ -1724,3 +1724,7 @@ The current scope.
     way, resumes again. To end a recording that resumed, tap Stop. After a restart of the device, after
     an update and on Main, crashes are said and offered as before (0.3 item 3, 0.13 item 12). Seen in
     tests on an emulator; not yet on the test phone.
+20. **Only the app's own notifications can ask to stop a recording or resume one**: their Stop and Resume open
+    the app through a name of it that other apps cannot open (decision `0144`), and the app takes neither
+    from an intent to the name it is opened by from the launcher, which another app could send. Seen in tests
+    on an emulator; not yet on the test phone.
