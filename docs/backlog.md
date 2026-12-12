@@ -632,3 +632,29 @@ The options:
   largest text size, and narrow the rule to say its own row is its way of fitting.
 
 Done when one is chosen, the spec says it without the mark, and the code matches.
+
+## Find why the interruptions script once saw no ending note the watchdog had written
+
+In one of 20 local runs of `scripts/interruptions.sh` on an API 36 emulator, the step after the
+watchdog's alarm failed with "the watchdog wrote no ending note". The app's log shows the note written
+before the notice was posted. The script's `adb shell ls` check took about 21 s and then failed, which
+looks like adb stalling rather than a missing file; mechanism unconfirmed. `has_ending_note` throws away
+adb's standard error, so a repeat could not be told apart. Done when the check keeps adb's standard
+error and exit status in the log, retries once on an adb failure as distinct from a missing file, and a
+repeat, if any, says which it was.
+
+## See a page's top bar come back when selecting starts in a tablet-sized window
+
+`PageTopBarScrollTest`'s test that selecting brings a page's scrolled-away top bar back fails 0 of 3 in a
+1848x2960 window at density 240, on master as on later builds. It passes in CI's phone-sized window, so
+CI does not show it. Whether the bar fails to come back there, or the test's gesture does not scroll it
+away first, is not known. Done when a tablet-sized run shows which, and the bar comes back, or the test
+says why a window with room for two panes needs no scroll at all.
+
+## Let three instrumented tests close the view models they make
+
+`PageBesideTheListTest`, `RecordingScreenTest` and `WholeDatesTest` each make a `RecordingsViewModel`
+that outlives the test. A view model left alive can take the next test's nothing-recorded event, so
+`NothingRecordedNoticeTest` fails when it runs after them in an order other than CI's alphabetical one.
+The `OwnedViewModels` rule that newer tests use closes them. Done when those three use it, and the notice
+test passes after them in a hand-ordered run.
