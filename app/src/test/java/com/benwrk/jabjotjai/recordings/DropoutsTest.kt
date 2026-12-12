@@ -15,6 +15,7 @@ import com.benwrk.jabjotjai.raw.RAW_SCHEMA
 import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.raw.RawRecord
@@ -526,5 +527,42 @@ class DropoutsTest {
         }
         assertEquals(1, counted.count)
         assertTrue("looked $looks times through the whole file", looks > 3)
+    }
+
+    /**
+     * A count kept in the cache is used again only while [DropoutCounts.VERSION] is the one it was kept
+     * under, so a change to how dropouts are counted that leaves the version as it was leaves every count
+     * kept by the old rules standing, on Main, on a recording's page and in the bin, until the cache is
+     * cleared. This pins the version together with what [dropoutsIn] finds in every reference recording,
+     * so that a change to any count fails here, beside the version.
+     *
+     * If a count below changes because the way dropouts are counted changed on purpose, move
+     * [DropoutCounts.VERSION] on, say why in its comment, and write both here. If the version moved
+     * without any count here changing, a reference recording that the new rule changes belongs here.
+     */
+    @Test
+    fun theVersionOfTheCountingRulesMovesWithWhatTheyFindInTheReferenceRecordings() {
+        val counted = reference.walkTopDown()
+            .filter { it.isFile && RawFiles.isRawFile(it) }
+            .associate { it.relativeTo(reference).invariantSeparatorsPath to dropoutsIn(it) }
+            .toSortedMap()
+        assertEquals(
+            4 to sortedMapOf(
+                "1.0/20261127T100423Z-3cf1.jsonl" to Dropouts(count = 1, lostNs = 179_836_434_098),
+                "1.1/20261127T112124Z-4b29.jsonl" to Dropouts.NONE,
+                "1.2/20261127T131351Z-3af1.jsonl" to Dropouts.NONE,
+                "1.2/20261127T131715Z-5794.jsonl" to Dropouts.NONE,
+                "1.2/20261127T152036Z-31fd.jsonl" to Dropouts.NONE,
+                "1.2/20261128T121407Z-ea1f.jsonl" to Dropouts(count = 2, lostNs = 569_068_903_377),
+                "2.0/20261128T140100Z-abc8.jsonl" to Dropouts.NONE,
+                "2.0/20261128T151143Z-88c6.jsonl" to Dropouts(count = 1, lostNs = 3_799_692_934_019),
+                "2.1/20261130T160236Z-f075.jsonl" to Dropouts(count = 2, lostNs = 24_886_410_407),
+                "3.0/20261209T012900Z-4171.jsonl" to Dropouts(count = 2, lostNs = 4_603_137_400),
+                "4.0/20261209T221503Z-9008.jsonl" to Dropouts(count = 2, lostNs = 5_736_087_300),
+                "4.0/20261210T092504Z-1ef0.jsonl" to Dropouts.NONE,
+                "lost-frames/1.2/20261128T121407Z-ea1f.jsonl" to Dropouts(count = 2, lostNs = 1_360_170_350_662),
+            ),
+            DropoutCounts.VERSION to counted,
+        )
     }
 }

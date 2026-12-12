@@ -181,6 +181,8 @@ class DropoutCounts(private val directory: File) {
          * wait for a stream's first frame of [MISSING_AFTER_NS] or more (decision `0078`); 3 the runs
          * of holes in the waveform streams' frames (decision `0126`); 4 every dropout from the events
          * and frames alone, an older schema's `dropout` records passed over (decision `0127`).
+         * `DropoutsTest` pins it beside what [dropoutsIn] finds in every reference recording, so a change
+         * to a count fails there until this moves with it.
          */
         const val VERSION = 4
 
