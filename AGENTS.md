@@ -146,9 +146,10 @@ discussed". A subject can only be fixed by rewriting history, so read it back be
 **Stage explicit paths; run `git status` before any `git add -A`.** Commit with the pathspec
 form, `git commit -m "…" -- <paths>`, so nothing someone else staged rides along.
 
-**Commit only what a real build has passed.** Before committing code, run `gradlew assembleDebug
-testDebugUnitTest assembleDebugAndroidTest lintDebug` in the background: the third so the
-instrumented tests still compile, the last since a lint warning fails CI's build. The IDE's
+**Commit only what a real build has passed.** Before committing code, run `gradlew spotlessCheck
+assembleDebug testDebugUnitTest assembleDebugAndroidTest lintDebug` in the background: the first
+since CI's build and the pre-commit hook check the formatting, the fourth so the instrumented tests
+still compile, the last since a lint warning fails CI's build. The IDE's
 highlighting is not the build. Commit each green logical change before moving on, rather than
 holding verified work in the tree.
 
