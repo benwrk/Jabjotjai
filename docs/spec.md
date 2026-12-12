@@ -651,7 +651,7 @@ why when tapped (item 6). Not seen on a device:
    when held, opens the picker. With no sensor known, "New recording" alone opens it. Once a
    recording has started, its card comes in where the start was, growing down from the top, and
    "Recording started" shows, as it does after Resume; a recording already running when Main opens
-   is simply there.
+   is simply there. (After Resume, "Recording resumed" by 0.14 item 21.)
 3. **New recording is the one way to start**: the picker only chooses the sensor, kept between
    runs, and returns to Main, whose New recording then names it, where a tap in the picker started
    a recording before.
@@ -1728,3 +1728,6 @@ The current scope.
     the app through a name of it that other apps cannot open (decision `0144`), and the app takes neither
     from an intent to the name it is opened by from the launcher, which another app could send. Seen in tests
     on an emulator; not yet on the test phone.
+21. **A recording resumed is said to be "Recording resumed"**, in place of 0.11 item 2's "Recording started"
+    after Resume, which New recording keeps: by Resume in the offer or in a notice, or by the app itself after
+    an update. Seen in tests and screenshots on an emulator; not yet on the test phone.

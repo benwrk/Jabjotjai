@@ -134,8 +134,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * @param onOpenRecording opens a recording's page, by its id
  * @param onViewRecording opens a recording in the monitor, by its id; where the window has room for two
  *   panes, it also puts the recording's page beside the list (decision `0136`)
- * @param justStarted that a recording was just started, here or in the picker, so its card comes in
- *   where the start was and says so; [onStartShown] once it has
+ * @param justStarted how a recording was just started, if one was: new, here or in the picker, or
+ *   resumed; its card comes in where the start was and says which; [onStartShown] once it has
  * @param listState where the list is scrolled to, kept while another page is open
  * @param pageBeside the id of the recording whose page shows beside the list, where the window has
  *   room for two panes (decision `0136`); its row is marked as the one chosen
@@ -152,7 +152,7 @@ fun MainScreen(
     onViewRecording: (String) -> Unit,
     onOpenBin: () -> Unit,
     onResume: (RunningCapture) -> Unit,
-    justStarted: Boolean,
+    justStarted: JustStarted?,
     onStartShown: () -> Unit,
     listState: LazyListState,
     modifier: Modifier = Modifier,
@@ -175,14 +175,14 @@ fun MainScreen(
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     ShowNotices(viewModel, snackbar)
-    // A recording just started says so once its card is there; a screen reader reads the snackbar out.
-    // Shown in a scope of its own: letting the mark go changes this effect's key, which cancels the
-    // effect, and with it a snackbar shown from inside it.
-    val started = stringResource(R.string.main_recording_started)
+    // A recording just started says so once its card is there, "Recording resumed" where it was resumed;
+    // a screen reader reads the snackbar out. Shown in a scope of its own: letting the mark go changes
+    // this effect's key, which cancels the effect, and with it a snackbar shown from inside it.
+    val started = stringResource(if (justStarted == JustStarted.RESUMED) R.string.main_recording_resumed else R.string.main_recording_started)
     val noticeScope = rememberCoroutineScope()
     val pageShown = LocalPageShown.current
     LaunchedEffect(justStarted, running != null, pageShown) {
-        if (justStarted && running != null && pageShown) {
+        if (justStarted != null && running != null && pageShown) {
             noticeScope.launch { snackbar.showSnackbar(started) }
             onStartShown()
         }
@@ -276,7 +276,7 @@ fun MainScreen(
                 if (running != null) {
                     // Just started, here or in the picker, the card comes in where the start was,
                     // growing down from the top; one already running when Main opens is simply there.
-                    val shown = remember { MutableTransitionState(!justStarted) }.apply { targetState = true }
+                    val shown = remember { MutableTransitionState(justStarted == null) }.apply { targetState = true }
                     val enter = tween<IntSize>(MaterialTheme.liveStyle.enterMs)
                     AnimatedVisibility(
                         visibleState = shown,
@@ -406,6 +406,15 @@ fun MainScreen(
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
     }
+}
+
+/** How the recording Main has just seen start was started, which it says as its card comes in. */
+enum class JustStarted {
+    /** By New recording, on Main or after the picker. */
+    NEW,
+
+    /** By Resume, in the offer or in a notice, or by the app itself after an update. */
+    RESUMED,
 }
 
 /** One of the items of Main's list, by its [key], with the [day] the fast scroller's bubble names for it. */

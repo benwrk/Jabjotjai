@@ -19,8 +19,9 @@
     <string name="main_space_bin">Emptying the bin would free %1$s.</string>
     <string name="main_space_free_up">Free up space</string>
     <string name="main_start_after_offer">Resume or dismiss the stopped recording first</string>
-    <!-- On Main once a recording started there or in the picker, as its card comes in. -->
+    <!-- On Main once a recording started there or in the picker, as its card comes in; and once one was resumed. -->
     <string name="main_recording_started">Recording started</string>
+    <string name="main_recording_resumed">Recording resumed</string>
     <!-- Main's panel for the running recording: what a screen reader hears for its red live mark, and
          the sensor's battery level beside its icon. -->
     <string name="main_live_mark">Recording now</string>

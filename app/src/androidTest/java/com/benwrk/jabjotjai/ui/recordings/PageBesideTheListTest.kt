@@ -145,7 +145,7 @@ class PageBesideTheListTest {
                                 onViewRecording = {},
                                 onOpenBin = {},
                                 onResume = {},
-                                justStarted = false,
+                                justStarted = null,
                                 onStartShown = {},
                                 listState = rememberLazyListState(),
                                 pageBeside = beside?.recordingId,

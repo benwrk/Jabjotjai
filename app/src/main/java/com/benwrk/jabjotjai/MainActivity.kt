@@ -67,6 +67,7 @@ import com.benwrk.jabjotjai.ui.picker.PickerTopBar
 import com.benwrk.jabjotjai.ui.picker.ScanViewModel
 import com.benwrk.jabjotjai.ui.readableWidth
 import com.benwrk.jabjotjai.ui.recordings.BinScreen
+import com.benwrk.jabjotjai.ui.recordings.JustStarted
 import com.benwrk.jabjotjai.ui.recordings.MainScreen
 import com.benwrk.jabjotjai.ui.recordings.MainWithPage
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
@@ -291,9 +292,9 @@ private fun App(
     // Kept here, so that Main comes back, and is previewed by a back gesture, where it was left.
     val mainList = rememberLazyListState()
     // A recording just started, by New recording or by Resume, until Main has shown its card coming in
-    // and said so; let go if the start fails instead.
-    var justStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state) { if (state is CaptureState.Failed) justStarted = false }
+    // and said which; let go if the start fails instead.
+    var justStarted by rememberSaveable { mutableStateOf<JustStarted?>(null) }
+    LaunchedEffect(state) { if (state is CaptureState.Failed) justStarted = null }
     val runningPath = running?.file?.path
     LaunchedEffect(runningPath) {
         if (runningPath != null) {
@@ -326,11 +327,17 @@ private fun App(
     val startQuestions = rememberStartQuestions(
         onRefused = { stack = PageStack().opened(Page.Picker) },
         onStart = { request ->
-            when (request) {
-                is StartRequest.New -> Capture.start(context, request.sensorId, request.sensorName, request.sensorAddress)
-                is StartRequest.Resume -> Capture.resume(context, request.previous)
+            justStarted = when (request) {
+                is StartRequest.New -> {
+                    Capture.start(context, request.sensorId, request.sensorName, request.sensorAddress)
+                    JustStarted.NEW
+                }
+
+                is StartRequest.Resume -> {
+                    Capture.resume(context, request.previous)
+                    JustStarted.RESUMED
+                }
             }
-            justStarted = true
         },
     )
     StartQuestionsDialog(startQuestions)
@@ -417,7 +424,7 @@ private fun App(
                                 startQuestions.ask(StartRequest.Resume.of(stopped), turnOnBluetooth = true, askNotifications = true)
                             },
                             justStarted = justStarted,
-                            onStartShown = { justStarted = false },
+                            onStartShown = { justStarted = null },
                             listState = mainList,
                             modifier = modifier,
                             pageBeside = pageBeside,
