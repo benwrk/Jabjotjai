@@ -9,9 +9,11 @@ import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.ui.components.NotificationsOff
+import com.benwrk.jabjotjai.ui.components.SettingsNotOpened
 import com.benwrk.jabjotjai.ui.components.askToRunUnrestricted
 import com.benwrk.jabjotjai.ui.components.openAppSettings
 import com.benwrk.jabjotjai.ui.components.openNotificationSettings
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +29,10 @@ import org.junit.runner.RunWith
 class SettingsScreensTest {
 
     private val target = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** What these leave unsaid, with no screen composed to say it, would otherwise be said by the next test's Main. */
+    @After
+    fun forgetTheFailures() = SettingsNotOpened.said()
 
     /** A device without the screens of [missing] actions, which keeps what it is asked to open rather than open it. */
     private class Device(base: Context, private val missing: Set<String?>) : ContextWrapper(base) {

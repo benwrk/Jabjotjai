@@ -95,6 +95,7 @@ import com.benwrk.jabjotjai.ui.components.ExpandIcon
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.SaySettingsNotOpened
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting
@@ -186,6 +187,7 @@ fun MainScreen(
     LaunchedEffect(Unit) { viewModel.refresh() }
 
     ShowNotices(viewModel, snackbar)
+    SaySettingsNotOpened(snackbar)
     // A recording just started says so once its card is there, "Recording resumed" where it was resumed;
     // a screen reader reads the snackbar out. Shown in a scope of its own: letting the mark go changes
     // this effect's key, which cancels the effect, and with it a snackbar shown from inside it.

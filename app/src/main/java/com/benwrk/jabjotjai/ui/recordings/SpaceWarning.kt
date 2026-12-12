@@ -24,6 +24,7 @@ import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.DiskSpace
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.SettingsNotOpened
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.spacing
@@ -139,6 +140,7 @@ internal fun SpaceWarningPanel(warning: SpaceWarning, modifier: Modifier = Modif
                     freeUp.launch(DiskSpace.freeUpSpace(context))
                 } catch (e: ActivityNotFoundException) {
                     Log.w(TAG, "no screen to free space", e)
+                    SettingsNotOpened.happened()
                 }
             },
             modifier = Modifier.padding(top = spacing.medium),

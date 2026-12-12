@@ -1777,3 +1777,7 @@ The current scope.
     hidden on the lock screen. Playing back a finished recording leaves that last group out, since neither
     touches playback. Restore defaults still puts every setting back. Seen in tests and screenshots on an
     emulator; not yet on the test phone.
+33. **Where the device has no settings screen a button asks for, the screen that asked says so**: "The
+    settings for this could not be opened on this device.", on Main, for battery optimisation, notifications
+    and freeing space, and in the picker, for the app's own page, where the tap did nothing. Seen in tests on
+    an emulator; not yet on the test phone.

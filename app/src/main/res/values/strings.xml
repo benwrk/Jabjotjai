@@ -226,6 +226,9 @@
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_credit" translatable="false">Made with ♥&#xFE0E; in Bangkok by benwrk</string>
+    <!-- Said on the screen that asked, where the device has none of the operating system's settings screens
+         a button opens, as battery optimisation's or the app's notifications'. -->
+    <string name="settings_not_opened">The settings for this could not be opened on this device.</string>
     <string name="display_restore">Restore defaults</string>
     <string name="display_restore_title">Restore the defaults?</string>
     <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>

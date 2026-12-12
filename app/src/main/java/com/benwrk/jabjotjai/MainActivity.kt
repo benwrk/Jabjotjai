@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -51,6 +55,7 @@ import com.benwrk.jabjotjai.ui.BluetoothOnGate
 import com.benwrk.jabjotjai.ui.BluetoothPermissionGate
 import com.benwrk.jabjotjai.ui.StartQuestionsDialog
 import com.benwrk.jabjotjai.ui.StartRequest
+import com.benwrk.jabjotjai.ui.components.SaySettingsNotOpened
 import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
 import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.currentWindowClass
@@ -76,6 +81,7 @@ import com.benwrk.jabjotjai.ui.recordings.sensorToStartWith
 import com.benwrk.jabjotjai.ui.rememberStartQuestions
 import com.benwrk.jabjotjai.ui.settings.SettingsScreen
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
+import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -471,27 +477,34 @@ private fun App(
                     DisposableEffect(Unit) { onDispose { if (Page.Picker !in stack.pages) scanViewModel.close() } }
                     // Where the window's height is compact, the top bar scrolls away with the sensors heard.
                     val topBarScroll = rememberPageTopBarScroll()
+                    // Where the device has no page in its settings for the app, which Open app settings opens
+                    // while Bluetooth is not allowed, the picker says so.
+                    val snackbar = remember { SnackbarHostState() }
+                    SaySettingsNotOpened(snackbar)
                     val chosen by recordingsViewModel.chosenSensor.collectAsState()
                     val listed by recordingsViewModel.list.collectAsState()
-                    Column(clearOfBars.readableWidth(window).topBarScroll(topBarScroll)) {
-                        PickerTopBar(onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
-                        BluetoothPermissionGate {
-                            // A scan with Bluetooth off would hear nothing; one under way when it goes off
-                            // ends, and the picker scans afresh once it is on.
-                            BluetoothOnGate(onOff = scanViewModel::close) {
-                                DevicePickerScreen(
-                                    viewModel = scanViewModel,
-                                    failure = (state as? CaptureState.Failed)?.message,
-                                    onPick = { sensor ->
-                                        // The picker chooses the sensor; New recording on Main starts with it, the
-                                        // one way to start (`docs/spec.md` 0.11 item 3).
-                                        recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
-                                        stack = stack.closed(page)
-                                    },
-                                    startsWith = sensorToStartWith(chosen, listed.recordings),
-                                )
+                    Box(clearOfBars.readableWidth(window)) {
+                        Column(Modifier.topBarScroll(topBarScroll)) {
+                            PickerTopBar(onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
+                            BluetoothPermissionGate {
+                                // A scan with Bluetooth off would hear nothing; one under way when it goes off
+                                // ends, and the picker scans afresh once it is on.
+                                BluetoothOnGate(onOff = scanViewModel::close) {
+                                    DevicePickerScreen(
+                                        viewModel = scanViewModel,
+                                        failure = (state as? CaptureState.Failed)?.message,
+                                        onPick = { sensor ->
+                                            // The picker chooses the sensor; New recording on Main starts with it, the
+                                            // one way to start (`docs/spec.md` 0.11 item 3).
+                                            recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
+                                            stack = stack.closed(page)
+                                        },
+                                        startsWith = sensorToStartWith(chosen, listed.recordings),
+                                    )
+                                }
                             }
                         }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(MaterialTheme.spacing.large))
                     }
                 }
 
