@@ -12,7 +12,7 @@ import android.util.Log
 
 /**
  * Notices a recording that stopped while nothing of the app was running to notice (`docs/spec.md`
- * 0.12 item 7, decisions `0044` and `0045`). While a segment is captured, an alarm is kept
+ * `watchdog`, decisions `0044` and `0045`). While a segment is captured, an alarm is kept
  * [ARM_AHEAD_MS] ahead, moved on every [MOVE_EVERY_MS] by the capture loop; any end the capture
  * service sees cancels it, and so does a force-stop: "the system also cancels all pending intents
  * when the app enters the stopped state" (developer.android.com/about/versions/15/

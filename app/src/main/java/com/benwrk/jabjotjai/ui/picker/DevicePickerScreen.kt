@@ -52,7 +52,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 
 /**
  * The H10 sensors in range, to choose the one New recording on Main starts with (`docs/spec.md`
- * 0.11 item 3), under the top app bar the activity gives it. A card at the top holds the scan: while
+ * `one-way-to-start`), under the top app bar the activity gives it. A card at the top holds the scan: while
  * it scans, a spinner with Scanning… in its main action's place, and once it has, Scan again there,
  * filled while no sensor was found, tonal once one was, when choosing one is the main action; under
  * it, centred, how to wake a sensor. Why the last recording stopped and why the scan failed follow
@@ -61,7 +61,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * Main; with none found, a quiet "No H10 found" stands in the middle of the space left.
  *
  * All of it scrolls, the card and the heading with the sensors, as Main's list does, so that where the
- * window's height is compact the top bar scrolls away with it (`docs/spec.md` 0.14 item 11). Only the
+ * window's height is compact the top bar scrolls away with it (`docs/spec.md` `compact-height-top-bars`). Only the
  * sensors scrolled: in a window 891 by 229 dp the card and the heading left them no height.
  *
  * Where New recording has a sensor to start with, [startsWith], the card says which, as New recording names

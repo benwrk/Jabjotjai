@@ -108,7 +108,7 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * The running recording on Main (`docs/spec.md` 0.10, laid out as 0.12 item 1 has it): as a list row
+ * The running recording on Main (`docs/spec.md` `running-card`): as a list row
  * has it, when it started, with a red mark that flashes before it, and for how long, and its sensor,
  * size and what it lost, with a chevron at the top right for the monitor a tap opens; then a strip
  * of the last seconds of ECG from edge to edge; and under it the connection, the dropouts, the
@@ -171,7 +171,7 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
         }
         Box(contentAlignment = Alignment.Center) {
             // Kept in their place, unseen and unheard, while the recording waits for its sensor, so the
-            // card holds still as they come (`docs/spec.md` 0.12 item 2).
+            // card holds still as they come (`docs/spec.md` `running-card`).
             Column(if (content.readingsGiveWay) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
                 LiveEcgStrip(tail, frameClock, Modifier.padding(vertical = spacing.medium))
                 RunningReadings(content, beats = { live.snapshot.beats }, frameClock, inset)
@@ -184,13 +184,13 @@ internal fun RunningPanel(running: CaptureState.Running, recording: Recording?, 
 }
 
 /**
- * Main's start while nothing records (`docs/spec.md` 0.11 item 2): a connected button group, large,
+ * Main's start while nothing records (`docs/spec.md` `start-button-group`): a connected button group, large,
  * in place of a card. Its wide part starts a recording with the sensor to start with, named by its
  * icon and id ("New recording with ⦿ A1B2C3D4"); its narrow part opens the picker to choose another,
  * drawn as the sensor's mark with a cog, the setting of which sensor to use, at the size of an icon
  * beside text, and named "Use another sensor" when held and to a screen reader. Both take the app's
  * own button shape, rounded as every other button is. New recording is filled as the [main] action;
- * while it is [unavailable], as it is while the offer to resume shows (0.11 item 6), it is greyed and
+ * while it is [unavailable], as it is while the offer to resume shows (`offer-answered-first`), it is greyed and
  * its tap explains why. The narrow part is always tonal and available, as choosing a sensor is never
  * the main action and starts nothing. Where they meet, the corners are the theme's extra small, so
  * the two read as one control. With no sensor known there is none to name, so New recording alone
@@ -246,8 +246,8 @@ internal fun StartButtons(lastSensor: Sensor?, onStartWith: (Sensor) -> Unit, on
 }
 
 /**
- * The running recording's details, as a row's are but for how it ended (`docs/spec.md` 0.12 item
- * 2): its sensor and its size on one line, which never wraps, so the size growing does not move
+ * The running recording's details, as a row's are but for how it ended (`docs/spec.md`
+ * `running-card`): its sensor and its size on one line, which never wraps, so the size growing does not move
  * the card; and, in amber, which streams have been missing for a minute (decision `0078`), what it
  * lost as a row words it ([runningLostParts]), its [dropouts] as the capture service's reader has read
  * them, [dropoutGoingOn] while one is, and a file that cannot be read, on a line of its own under it,
@@ -273,8 +273,8 @@ private fun runningDetails(
     }
 
     // Which streams are missing now (decision `0078`), what it lost, written by [lostOf], a file that
-    // cannot be read, a technical fault, and the space left once it runs low (`docs/spec.md` 0.12 item
-    // 6): each in amber, a warning (docs/rules/ui.md, decision `0043`).
+    // cannot be read, a technical fault, and the space left once it runs low (`docs/spec.md`
+    // `space-warning`): each in amber, a warning (docs/rules/ui.md, decision `0043`).
     fun lost(lostOf: (Recording) -> List<String>): List<Pair<String, Color>> = buildList {
         content.missingText(context)?.let { add(it to clinical.warning) }
         if (recording != null) addAll(lostOf(recording).map { it to clinical.warning })

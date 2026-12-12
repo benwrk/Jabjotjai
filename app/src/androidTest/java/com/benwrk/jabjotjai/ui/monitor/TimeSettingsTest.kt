@@ -19,7 +19,7 @@ import java.util.TimeZone
 /**
  * The monitor's clock and the viewer's title follow the device's time settings, looked at once a
  * second while the screen is started, and not at all while it is not: nothing is read for the monitor
- * while it is not on screen (`docs/spec.md` 0.13 item 22). The time zone stands for both settings
+ * while it is not on screen (`docs/spec.md` `monitor-not-read-offscreen`). The time zone stands for both settings
  * here, being one the test can change without touching the device's.
  */
 @RunWith(AndroidJUnit4::class)

@@ -35,7 +35,7 @@ import java.io.File
 
 /**
  * A recording in which nothing was recorded goes to the bin when it stops, and says so with Restore
- * (`docs/spec.md` 0.8 item 8). Stopped on the monitor, it went with nothing said: its notice came as Main
+ * (`docs/spec.md` `nothing-recorded-to-bin`). Stopped on the monitor, it went with nothing said: its notice came as Main
  * appeared, and the effect Main had started for no notice showed it, was cancelled as the notice recomposed
  * Main, and let it go. That depended on timing this test does not reproduce: seen on every try on an emulator,
  * stopping on the monitor by hand. Let go as the activity is recreated too, as the device is turned, the

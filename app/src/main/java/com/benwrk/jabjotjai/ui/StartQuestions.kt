@@ -88,8 +88,9 @@ interface StartAsking {
 }
 
 /**
- * Asks what a start needs before it starts (`docs/spec.md` 0.11 and 0.12 item 10): the Bluetooth
- * permissions, without which nothing starts; Bluetooth turned on, with the operating system's own
+ * Asks what a start needs before it starts (`docs/spec.md` `start-asks-bluetooth` and
+ * `start-asks-notifications`): the Bluetooth permissions, without which nothing starts; Bluetooth
+ * turned on, with the operating system's own
  * request, where [PendingStart.turnOnBluetooth] (decision `0061`); and, where
  * [PendingStart.askNotifications], whether to turn on notifications that are off (decision `0046`).
  * The recording starts whatever is answered to the last two.

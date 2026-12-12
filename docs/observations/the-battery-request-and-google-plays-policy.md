@@ -2,7 +2,7 @@
 
 What Google Play's policy and Android's documentation say, read on 2026-12-09, about three things: the
 app's request to run unrestricted (`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, decisions `0017`,
-`0040`, `0041` and `0047`, `docs/spec.md` 0.11 item 5), its capture service's type, `connectedDevice`,
+`0040`, `0041` and `0047`, `docs/spec.md` `battery-suggestion`), its capture service's type, `connectedDevice`,
 and what Play asks of a health app. It also covers how Android vitals counts the capture's wake lock,
 and what a refusal by Play's review costs the developer account.
 Nothing was submitted to the Play Console, since the app is not published there, so no reviewer's
@@ -148,7 +148,7 @@ keeps this rule is unconfirmed; One UI kept it on the one night seen.
 
 - **The watchdog's alarm is exact** only through the allowlist, since the app holds neither
   exact-alarm permission. Otherwise it fired 4 to about 9 minutes after the stop on the test phone,
-  and fires later in Doze (`Watchdog.arm`, `docs/spec.md` 0.12 item 7).
+  and fires later in Doze (`Watchdog.arm`, `docs/spec.md` `watchdog`).
 - **The watchdog starts the capture service from the background only on the allowlist**
   (`Watchdog.mayStartCapture`). The documented exemption is "The user turns off battery
   optimizations for your app" (developer.android.com/develop/background-work/services/fgs/

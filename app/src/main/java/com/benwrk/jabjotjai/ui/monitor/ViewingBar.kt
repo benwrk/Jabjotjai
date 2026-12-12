@@ -57,7 +57,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 /**
  * The bar across the very top of the monitor while it plays back a finished recording, which has no
  * live: one of the two steel-blue bars that say the past is shown (decision `0133`, see [StateBar]), so
- * it is never taken for live (`docs/spec.md` 0.8 item 11). Back, Android's back arrow, returns to the
+ * it is never taken for live (`docs/spec.md` `replay-banner`). Back, Android's back arrow, returns to the
  * recording's page. Then the page icon and PLAYBACK, and the day and time the recording started in the
  * device's formats, "Sat, 28/11/2026 22:11", which break between the day and the time where they do not
  * fit on one line, and nowhere else. If part of the recording could not be read, it says so here too,

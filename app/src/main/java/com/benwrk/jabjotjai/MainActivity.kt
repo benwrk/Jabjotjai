@@ -91,8 +91,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The only screen host. It shows Main, the list of recordings, and the pages reached from it
- * (`docs/spec.md` 0.8 items 3 to 7), one of which plays a finished recording back in the monitor
- * (item 11), and over them the running recording's monitor once it is asked for (0.11 item 1).
+ * (`docs/spec.md` `main-list`, `recording-page`, `bin-page`), one of which plays a finished recording
+ * back in the monitor (`playback`), and over them the running recording's monitor once it is asked
+ * for (`opens-as-left`).
  * Capturing itself runs in [com.benwrk.jabjotjai.capture.CaptureService] and does not depend on
  * this activity existing.
  */
@@ -312,7 +313,7 @@ private fun App(
             wasRunning = true
         } else if (wasRunning) {
             // The recording ended: back to Main, whichever page it was started from, unless another
-            // recording is being viewed, which goes on (`docs/spec.md` 0.8 item 11).
+            // recording is being viewed, which goes on (`docs/spec.md` `playback`).
             wasRunning = false
             stack = stack.afterRecording()
         }
@@ -353,7 +354,7 @@ private fun App(
     )
     StartQuestionsDialog(startQuestions)
 
-    // An update resumes the recording it stopped by itself (`docs/spec.md` 0.3 item 2, 0.12 item 3),
+    // An update resumes the recording it stopped by itself (`docs/spec.md` `update-resumes-within-an-hour`),
     // through UpdateReceiver. When the operating system skipped telling the updated app, as One UI
     // did with the app in front on the test phone on 2026-12-01 (`mBroadcastConsumerSkip`), the
     // app, once opened, resumes it here, as Resume would. Any other stop is offered, not resumed, and
@@ -495,7 +496,7 @@ private fun App(
                                         failure = (state as? CaptureState.Failed)?.message,
                                         onPick = { sensor ->
                                             // The picker chooses the sensor; New recording on Main starts with it, the
-                                            // one way to start (`docs/spec.md` 0.11 item 3).
+                                            // one way to start (`docs/spec.md` `one-way-to-start`).
                                             recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
                                             stack = stack.closed(page)
                                         },

@@ -5,7 +5,7 @@ import org.junit.Test
 
 /**
  * Where the fast scroller's thumb sits for the list's position, and which item dragging it brings
- * to the top (`docs/spec.md` 0.9 item 10): the two are each other's inverse, so the thumb lands
+ * to the top (`docs/spec.md` `main-fast-scroller`): the two are each other's inverse, so the thumb lands
  * where it was let go.
  */
 class FastScrollerTest {

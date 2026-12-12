@@ -8,7 +8,7 @@ import java.io.IOException
 
 /**
  * How much space is left for recordings, and when the app warns that it is running out
- * (`docs/spec.md` 0.12 item 6): before a recording starts with under [WARN_BEFORE_START_BYTES] left,
+ * (`docs/spec.md` `space-warning`): before a recording starts with under [WARN_BEFORE_START_BYTES] left,
  * and during one under [WARN_WHILE_RECORDING_BYTES], thresholds wide because the device writes other
  * things meanwhile.
  */

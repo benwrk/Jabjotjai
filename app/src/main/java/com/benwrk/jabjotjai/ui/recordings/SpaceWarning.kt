@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Main's warning that the device is running out of space for recordings, before one starts
- * (`docs/spec.md` 0.12 item 6): what is left, under [DiskSpace.WARN_BEFORE_START_BYTES].
+ * (`docs/spec.md` `space-warning`): what is left, under [DiskSpace.WARN_BEFORE_START_BYTES].
  *
  * @param freeBytes the space left, or null if it could not be told, when nothing is said
  * @param binBytes what the recordings in the bin take, which emptying it would free
@@ -55,8 +55,8 @@ class SpaceWarning(val freeBytes: Long, val binBytes: Long) {
 }
 
 /**
- * The space left where recordings are kept, as Main says it while nothing records (`docs/spec.md` 0.12
- * item 6): what [look] found the last time it looked, off the main thread; null before the first look
+ * The space left where recordings are kept, as Main says it while nothing records (`docs/spec.md`
+ * `space-warning`): what [look] found the last time it looked, off the main thread; null before the first look
  * answers, while a recording runs, and where the operating system could not tell.
  *
  * @param look the bytes left, as [DiskSpace.allocatableBytes] gives them

@@ -73,7 +73,7 @@ trace height at large text sizes. Would change if a label is found unreadable.
 
 ## TalkBack has not been walked through the monitor
 
-Every control on the monitor is named (`docs/spec.md` 0.13 item 25), as the accessibility tree read
+Every control on the monitor is named (`docs/spec.md` `monitor-screen-reader`), as the accessibility tree read
 on the test phone on 2026-12-08 showed, but whether TalkBack's swipes reach each has not been
 tried: adb could not drive TalkBack's gestures there. Left because the monitor is for reading
 traces, which a screen reader cannot convey, so screens are built to accessibility standards

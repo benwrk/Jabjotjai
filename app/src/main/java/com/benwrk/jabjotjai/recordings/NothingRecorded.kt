@@ -13,7 +13,7 @@ import java.io.IOException
 
 /**
  * Whether nothing was recorded in [recording]: none of its segments holds an ECG, accelerometer or
- * heart-rate frame (`docs/spec.md` 0.8 item 8). Only a segment whose file is read to its end with
+ * heart-rate frame (`docs/spec.md` `nothing-recorded-to-bin`). Only a segment whose file is read to its end with
  * nothing but its header, events and end, and an older schema's dropout records, counts as empty; a
  * line that cannot be read, or of a type this build does not know, counts as something recorded, so a
  * recording is never taken for empty because a line could not be read. Each file is read only as far

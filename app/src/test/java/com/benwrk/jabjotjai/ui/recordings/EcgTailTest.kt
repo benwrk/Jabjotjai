@@ -9,7 +9,7 @@ import org.junit.Test
 import kotlin.math.abs
 
 /**
- * The last seconds of ECG behind Main's live strip (`docs/spec.md` 0.10): drawn only from samples
+ * The last seconds of ECG behind Main's live strip (`docs/spec.md` `running-card`): drawn only from samples
  * that arrived, broken where samples are missing, and empty, never flat, once frames stop.
  */
 class EcgTailTest {

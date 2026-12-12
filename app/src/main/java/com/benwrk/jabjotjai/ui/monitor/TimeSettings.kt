@@ -28,7 +28,7 @@ internal data class TimeSettings(val is24Hour: Boolean, val timeZone: String) {
 /**
  * The device's [TimeSettings], looked at again every second while the screen is started, for as long
  * as what shows them does. Nothing is read for the monitor while it is not on screen (`docs/spec.md`
- * 0.13 item 22), so with the app in the background they are not looked at, and coming back looks
+ * `monitor-not-read-offscreen`), so with the app in the background they are not looked at, and coming back looks
  * again at once.
  */
 @Composable

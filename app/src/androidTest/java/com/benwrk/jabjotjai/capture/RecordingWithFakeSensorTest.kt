@@ -162,7 +162,7 @@ class RecordingWithFakeSensorTest {
         )
 
         // Each stream was started with the settings the file says were selected, the accelerometer's
-        // the highest of the several it offers (`docs/spec.md`).
+        // the highest of the several it offers (`docs/spec.md` `capture-streams`).
         val selected = written.filterIsInstance<EventRecord>().filter { it.event == RawEvents.SETTINGS }.associate { it.stream to it.selected }
         assertEquals(sensor.startedWith.toMap(), selected)
         assertEquals(mapOf("rate_hz" to 200, "bits" to 16, "range_g" to 8), selected[RawStreams.ACC])
@@ -775,7 +775,7 @@ class RecordingWithFakeSensorTest {
         await("the first frame read") { Capture.live.value.snapshot.takeUnless { it.waitingForSensor } }
         sensor.bluetoothOff()
         await("Bluetooth off read from the file") { Capture.live.value.snapshot.takeIf { it.bluetoothOff } }
-        // In the words Main's card and the monitor use while a recording waits (`docs/spec.md` 0.14 item 25).
+        // In the words Main's card and the monitor use while a recording waits (`docs/spec.md` `notification-waiting`).
         await("the notification to say so") { notificationText()?.takeIf { it == "Bluetooth is off on this device, turn it on" } }
         assertEquals("Waiting for the sensor", notificationTitle())
 
@@ -938,8 +938,8 @@ class RecordingWithFakeSensorTest {
         assertNull("the retired channel", manager.getNotificationChannel(CaptureService.RETIRED_CHANNEL_ID))
         val posted = appNotifications(CaptureService.CHANNEL_ID).single().notification
         assertTrue("alerts each time it is posted", posted.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
-        // A recording that holds no frame goes to the bin when it stops (docs/spec.md, 0.8 item 8), where
-        // stopAndWait does not look.
+        // A recording that holds no frame goes to the bin when it stops (`docs/spec.md`
+        // `nothing-recorded-to-bin`), where stopAndWait does not look.
         await("a frame") { records(file).firstOrNull { it is EcgRecord } }
         stopAndWait(file)
     }

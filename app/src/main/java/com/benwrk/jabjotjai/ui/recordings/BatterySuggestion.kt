@@ -27,7 +27,7 @@ import java.time.LocalDate
 
 /**
  * Main's suggestion to let the app run unrestricted while battery optimisation is on
- * (`docs/spec.md` 0.11 item 5, decisions `0040` and `0041`): once, the first time Main opens, and
+ * (`docs/spec.md` `battery-suggestion`, decisions `0040` and `0041`): once, the first time Main opens, and
  * again after the app is stopped during a recording by the operating system or for a cause unknown.
  */
 sealed interface BatterySuggestion {

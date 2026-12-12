@@ -146,8 +146,8 @@ data class NotificationContent(
      * The notification: the heart rate, the last RR interval and the connection, then which streams are
      * missing, how long the recording has run (decision `0085`), the dropouts, the sensor's battery and
      * skin contact; or, while [readingsGiveWay], that the recording waits for its sensor and what to do
-     * about it. Space running out comes before those, as what most needs doing (`docs/spec.md` 0.12
-     * item 6).
+     * about it. Space running out comes before those, as what most needs doing (`docs/spec.md`
+     * `recording-notification`).
      */
     fun words(context: Context): NotificationWords {
         val resources = context.resources

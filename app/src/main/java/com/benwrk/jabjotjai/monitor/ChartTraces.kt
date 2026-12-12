@@ -239,7 +239,7 @@ data class ChartHistory(val keepNs: Long, val shownNs: Long) {
 
 /**
  * The traces a fresh install shows, and Restore defaults brings back: two rows of ECG as one sweep at
- * 25 mm/s, then heart rate and RR at 15 minutes a row, sweeping (`docs/spec.md` 0.7 item 2).
+ * 25 mm/s, then heart rate and RR at 15 minutes a row, sweeping (`docs/spec.md` `chart-defaults`).
  */
 val DEFAULT_CHART_TRACES = listOf(
     ChartTrace(TraceSignal.ECG, rows = 2, speed = SweepSpeed.MM_25),

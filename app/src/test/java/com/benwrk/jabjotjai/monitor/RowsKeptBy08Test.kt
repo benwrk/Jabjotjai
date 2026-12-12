@@ -13,8 +13,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The chart rows 0.8 and earlier kept, made into traces that draw what they drew (`docs/spec.md` 0.9
- * item 2). Each case is one that 0.8's own tests of its rows pinned, read now as traces.
+ * The chart rows 0.8 and earlier kept, made into traces that draw what they drew (`docs/spec.md`
+ * `chart-defaults`). Each case is one that 0.8's own tests of its rows pinned, read now as traces.
  */
 class RowsKeptBy08Test {
 

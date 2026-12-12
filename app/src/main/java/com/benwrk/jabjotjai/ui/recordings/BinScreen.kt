@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * The bin (`docs/spec.md` 0.8 item 7, 0.10; decisions `0020`, `0022`, `0037`): what it holds, each on
+ * The bin (`docs/spec.md` `bin-page`; decisions `0020`, `0022`, `0037`): what it holds, each on
  * a panel with when it was deleted and until when it is kept, and icons to restore it or delete it
  * permanently. Select and Empty the bin are the top bar's two actions. Selecting, started from Select
  * or by holding a recording, shows a checkbox on each and, on the top bar, a cross in place of Back,

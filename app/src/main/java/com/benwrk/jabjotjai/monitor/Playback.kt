@@ -31,7 +31,7 @@ sealed interface Playback {
 
         /**
          * A finished recording at [startNs], where viewing it begins: [paused] while it is read, and
-         * playing from there once it has been (`docs/spec.md` 0.10). It is never live.
+         * playing from there once it has been (`docs/spec.md` `playback`). It is never live.
          */
         fun finished(startNs: Long, endNs: Long, nowNs: Long, paused: Boolean = true): Past = Past(startNs, nowNs, 1f, paused, endNs = endNs)
     }
@@ -99,8 +99,8 @@ fun Playback.togglePause(nowNs: Long): Playback = when (this) {
 /**
  * Live once playback at real time or faster is within a second of live; otherwise unchanged.
  * Slower playback stays in the past even there: 0.5× chosen at live starts at live and falls
- * behind it from then on (`docs/spec.md` 0.2 item 2). A finished recording played to its end is
- * paused there instead, at any speed (`docs/spec.md` 0.8 item 11).
+ * behind it from then on (`docs/spec.md` `play-pause-speed`). A finished recording played to its end is
+ * paused there instead, at any speed (`docs/spec.md` `playback`).
  */
 fun Playback.caughtUp(nowNs: Long): Playback {
     if (this !is Playback.Past || paused) return this

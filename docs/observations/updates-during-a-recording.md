@@ -17,7 +17,7 @@ the app's task behind, the broadcast was delivered and started the app for `Upda
 after the kill; at 16:15, with Main in front, One UI's `CorePackageUpdate` handled the update
 itself, started the app for `MainActivity` (`top-activity`) 288 ms after the kill, and the
 broadcast was skipped. The app then took a cut-short start's exit, `OTHER` "[INVALID START]", for
-the stop and offered to resume. Since `docs/spec.md` 0.12 item 3 the app names the stop by the
+the stop and offered to resume. Now the app (`docs/spec.md` `stop-named`) names the stop by the
 capturing process's own exit and, opened, resumes a stop an update made: at 16:23:54 an install
 with Main in front was skipped the same way and the recording resumed by itself within 15 s. The
 cases on 2026-11-27 (twice), 2026-11-28 at 19:12:29 and 2026-12-01 at 02:22:28, each with the app

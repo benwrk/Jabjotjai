@@ -57,7 +57,7 @@ import com.benwrk.jabjotjai.ui.theme.spacing
 import kotlinx.coroutines.launch
 
 /**
- * A recording's page (`docs/spec.md` 0.8 item 6, 0.10): when it ran, its sensor, its interruptions,
+ * A recording's page (`docs/spec.md` `recording-page`): when it ran, its sensor, its interruptions,
  * its dropouts and how it ended, with what it lost in amber; its files only in a section that stays
  * closed until opened (decision `0022`). Its top bar holds the page's two actions as icons (decision `0037`):
  * Open in the monitor, which plays a finished recording back from its start or shows the running

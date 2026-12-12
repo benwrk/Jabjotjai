@@ -102,7 +102,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     val readWhileRunning: StateFlow<File?> = mutableReadWhileRunning.asStateFlow()
 
     // The sensor chosen in the picker, which New recording starts with until another is chosen,
-    // kept between runs (`docs/spec.md` 0.11 item 3). Until one is, Main names the newest recording's.
+    // kept between runs (`docs/spec.md` `one-way-to-start`). Until one is, Main names the newest recording's.
     private val sensorPreferences = application.getSharedPreferences(SENSOR_PREFERENCES, Context.MODE_PRIVATE)
     private val mutableChosenSensor = MutableStateFlow(readChosenSensor())
     val chosenSensor: StateFlow<Sensor?> = mutableChosenSensor.asStateFlow()
@@ -125,7 +125,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     // When the user last answered the suggestion to let the app run unrestricted (`docs/spec.md`
-    // 0.11 item 5); absent until they first do. A file of its own, which the backup rules leave
+    // `battery-suggestion`); absent until they first do. A file of its own, which the backup rules leave
     // out: whether battery optimisation is on is the device's own setting, not one to carry over.
     private val batteryPreferences = application.getSharedPreferences(BATTERY_PREFERENCES, Context.MODE_PRIVATE)
     private val mutableBatteryAnsweredWallMs = MutableStateFlow(
@@ -164,7 +164,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private val mutableNothingRecordedIds = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * The listed recordings in which nothing was recorded (`docs/spec.md` 0.8 item 8), by id, which Main
+     * The listed recordings in which nothing was recorded (`docs/spec.md` `nothing-recorded-marked`), by id, which Main
      * marks and whose View it greys out. One that could not be read to tell is not among them, and
      * neither is the one being recorded.
      */

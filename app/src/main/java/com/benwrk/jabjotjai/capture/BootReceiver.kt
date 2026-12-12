@@ -72,7 +72,7 @@ data class StartUp(val count: Int?, val deviceWallMs: Long, val nowWallMs: Long)
 
 /**
  * What to do, once the device is unlocked after starting up, about a recording found stopped
- * (`docs/spec.md` 0.12 item 7, decisions `0044`, `0045` and `0058`), decided apart from Android so it
+ * (`docs/spec.md` `restart-resumes`, decisions `0044`, `0045` and `0058`), decided apart from Android so it
  * can be tested.
  */
 sealed interface BootAction {

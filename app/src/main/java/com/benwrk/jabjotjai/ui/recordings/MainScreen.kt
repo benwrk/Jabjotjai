@@ -129,7 +129,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Main: the start, or the running recording's card, above the list of recordings by day, newest
- * first (`docs/spec.md` 0.8 items 3 to 5, 0.9 item 5, 0.10, 0.11). Nothing here needs Bluetooth,
+ * first (`docs/spec.md` `main-list`, `running-card`, `start-button-group`). Nothing here needs Bluetooth,
  * which the start asks for.
  *
  * Its one filled button is its main action (`docs/rules/ui.md`): New recording, or Resume while the
@@ -211,10 +211,10 @@ fun MainScreen(
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
     val lastSensor = sensorToStartWith(chosenSensor, list.recordings)
-    // A restriction in the background (`docs/spec.md` 0.12 item 11): said for as long as it lasts,
+    // A restriction in the background (`docs/spec.md` `background-restriction-warning`): said for as long as it lasts,
     // recording or not, since it ends every recording once the app leaves the screen.
     val backgroundRestricted = rememberBackgroundRestricted()
-    // Battery optimisation (`docs/spec.md` 0.11 item 5): said in the offer to resume when it may be
+    // Battery optimisation (`docs/spec.md` `battery-suggestion`): said in the offer to resume when it may be
     // why that recording stopped, and otherwise suggested in a panel of its own, once the list is
     // read, since a stop it follows is found there. Neither while the warning about a restriction
     // shows, which already says what the battery settings must be.
@@ -228,7 +228,7 @@ fun MainScreen(
     val batteryInOffer = offered != null && batterySaid && offered.unclean.batteryMayBeWhy(startUps[offered.unclean.running.segment], bootWallMs)
     val batterySuggestion =
         if (loaded && offered == null) BatterySuggestion.of(list.recordings, batterySaid, batteryAnsweredWallMs, bootWallMs, startUps) else null
-    // The space left (`docs/spec.md` 0.12 item 6): looked at off the main thread whenever Main shows
+    // The space left (`docs/spec.md` `space-warning`): looked at off the main thread whenever Main shows
     // with nothing recording, as the list is read again, and on coming back to the front, as from
     // freeing space. During a recording the card says it, from what the capture service looks at.
     val space = rememberSpaceLeft(nothingRecording = running == null, listed = list) { DiskSpace.allocatableBytes(context) }
@@ -237,7 +237,7 @@ fun MainScreen(
     // it is looked for again on coming back to the front too, so that space freed anywhere brings the
     // offer to resume it (decisions `0081` and `0099`).
     OnComingBack { if (viewModel.recovery.value is Recovery.Failed) viewModel.refresh() }
-    // Notifications off (`docs/spec.md` 0.12 item 10): said for as long as they are, recording or not.
+    // Notifications off (`docs/spec.md` `notifications-panel`): said for as long as they are, recording or not.
     val notificationsOff = rememberNotificationsOff()
     val spaceWarning = if (running == null) SpaceWarning.of(freeBytes, binned.sumOf { deleted -> deleted.contents.recordings.sumOf { it.bytes } }) else null
     val today = rememberToday()
@@ -351,7 +351,7 @@ fun MainScreen(
                         is Recovery.Failed -> RecoveryFailure(offer.message, onDismiss = viewModel::dismissRecovery, noSpace = freeSpaceFirst(offer, tooFull))
                         Recovery.None -> Unit
                     }
-                    // While the offer shows, it is answered first (`docs/spec.md` 0.11 item 6): New
+                    // While the offer shows, it is answered first (`docs/spec.md` `offer-answered-first`): New
                     // recording is unavailable, and a tap on it says so.
                     val answerFirst = if (offer is Recovery.Found) {
                         unavailableBecause(stringResource(R.string.main_start_after_offer)) { reason -> noticeScope.launch { snackbar.showSnackbar(reason) } }
@@ -396,7 +396,7 @@ fun MainScreen(
                             )
 
                             // Every recording its own row, however short, in place of 0.8's one row of short
-                            // recordings per day (docs/spec.md 0.9 item 5).
+                            // recordings per day (`docs/spec.md` `main-list`).
                             is MainItem.Entry -> {
                                 val recording = item.recording
                                 val nothingRecorded = recording.id in nothingRecordedIds
@@ -591,7 +591,7 @@ internal fun MainTopBar(
 }
 
 /**
- * Main with nothing to list (`docs/spec.md` 0.10 item 16): [top], the card, in the middle of the
+ * Main with nothing to list (`docs/spec.md` `main-empty`): [top], the card, in the middle of the
  * screen, and under it, in the middle of the space left, [saying]. Where they do not fit, as with a
  * first run's warnings above New recording in landscape or at a large text size, they stand one under
  * the other and scroll. A plain column gave what came last, New recording, only the height left over,
@@ -754,7 +754,7 @@ internal fun MainEntry(
 }
 
 /**
- * One recording: when it started, on Main when it ended too (`docs/spec.md` 0.9 item 9), and for
+ * One recording: when it started, on Main when it ended too (`docs/spec.md` `main-row`), and for
  * how long, then its sensor, how it ended, its size and what it lost, in amber: its interruptions,
  * its [dropouts], a missing beginning, and nothing recorded where [nothingRecorded]. Never its files
  * (decision `0022`). A tap does [onOpen] and holding it [onLongClick]; with no [onOpen] it takes
@@ -885,7 +885,7 @@ private fun RowOrEndUnder(
 
 /**
  * When [recording] ran, from [started] to its last moment, in the device's time format (`docs/spec.md`
- * 0.9 item 9): "17:44–17:46". One that ended on a later day than it started, as Main's days are
+ * `main-row`): "17:44–17:46". One that ended on a later day than it started, as Main's days are
  * counted, has the number of days raised after the end, as a flight's arrival does: "23:50–01:10⁺¹".
  * A screen reader hears it in words, "23:50 to 01:10 the next day", never the dash or "plus one".
  */
@@ -924,7 +924,7 @@ private fun TimeRange(recording: Recording, started: String) {
 }
 
 /**
- * A recording's details under its time, a line each (`docs/spec.md` 0.12 item 4), as the running
+ * A recording's details under its time, a line each (`docs/spec.md` `main-row`), as the running
  * recording's card has them: its sensor and size; how it ended, only when it was not stopped as a
  * recording usually is, by Stop, in amber as a warning, as a note that cannot be read, a technical
  * fault, is too (docs/rules/ui.md); and what it lost, in amber: what [lostParts] names,

@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 
 /**
  * In a window wide and short, as decision `0137`'s 891 by 229 dp, the picker's top bar scrolls away with
- * what is under it, and a sensor heard can be scrolled to (`docs/spec.md` 0.14 item 11). Only the list of
+ * what is under it, and a sensor heard can be scrolled to (`docs/spec.md` `compact-height-top-bars`). Only the list of
  * sensors scrolled: the scan's card and the heading left it no height, and the bar stayed.
  */
 @RunWith(AndroidJUnit4::class)

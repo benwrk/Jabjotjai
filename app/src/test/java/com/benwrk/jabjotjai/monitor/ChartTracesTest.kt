@@ -13,7 +13,7 @@ class ChartTracesTest {
 
     @Test
     fun theDefaultIsTwoRowsOfEcgAboveHeartRateAndRr() {
-        // As 0.7 set it (`docs/spec.md` 0.7 item 2), and 0.9 keeps it (0.9 item 2).
+        // As `docs/spec.md` `chart-defaults` sets it.
         assertEquals(
             listOf(
                 ChartTrace(ECG, rows = 2, height = 1, TraceDisplay.SWEEP, SweepSpeed.MM_25, scale = TraceScale.Auto),

@@ -25,7 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Main with nothing to list (`docs/spec.md` 0.10 item 16): its card in the middle of the screen and
+ * Main with nothing to list (`docs/spec.md` `main-empty`): its card in the middle of the screen and
  * "No recordings yet" in the middle of the space under it, and, where the warnings above New recording
  * are taller than the screen, as on a first run in landscape, a page that scrolls to New recording,
  * which a plain column squeezed to nothing.

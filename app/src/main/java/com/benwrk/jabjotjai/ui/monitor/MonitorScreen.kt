@@ -162,7 +162,7 @@ fun MonitorScreen(
 
 /**
  * The monitor playing back the finished [recording] from [viewModel], the viewer's (`docs/spec.md`
- * 0.8 item 11): as the running recording's past is played, from its start to its end, under a bar
+ * `playback`): as the running recording's past is played, from its start to its end, under a bar
  * that names it. It has no LIVE and no Stop. The beat beep follows it as it does the running
  * recording's past, while it is on screen, and the running recording's beep waits meanwhile (decision
  * `0096`). Until its segments have been read, it shows how far that has got.

@@ -81,7 +81,7 @@ private const val MAX_MALFORMED_LOGGED = 20
  * by the capture service.
  *
  * Another, made by [VIEWER_FACTORY], plays back a finished recording given to [view]
- * (`docs/spec.md` 0.8 item 11): it reads every segment first, then shows it from its start, paused,
+ * (`docs/spec.md` `playback`): it reads every segment first, then shows it from its start, paused,
  * and is never live. It does not touch the capture, so the running recording, if there is one, carries
  * on as before.
  *

@@ -588,9 +588,10 @@ class CaptureService : Service() {
 
     /**
      * Moves the recording that [file] ends to the bin if nothing was recorded in it, and says so
-     * (`docs/spec.md` 0.8 item 8). If whether anything was recorded cannot be told, it stays. The recording
-     * is found from [file]'s header and those beside it, as Main lists it ([RecordingIndex.chainOf]), where
-     * reading the end of every recording on the device would cost far more at every Stop.
+     * (`docs/spec.md` `nothing-recorded-to-bin`). If whether anything was recorded cannot be told, it
+     * stays. The recording is found from [file]'s header and those beside it, as Main lists it
+     * ([RecordingIndex.chainOf]), where reading the end of every recording on the device would cost far
+     * more at every Stop.
      */
     private fun binIfNothingRecorded(file: File) {
         try {
@@ -813,7 +814,7 @@ class CaptureService : Service() {
      */
     private suspend fun readLive(file: File) = coroutineScope {
         // The heart-rate and RR history of the segments this one continues, read alongside, so the
-        // trend rows reach back through a resumed recording (`docs/spec.md` 0.6 item 1).
+        // trend rows reach back through a resumed recording (`docs/spec.md` `trend-rows-reach-back`).
         Capture.publishEarlierTrends(EarlierTrends.None)
         launch(Dispatchers.IO) { readEarlierTrendsOf(file) }
         // Mapped as it is read, so the monitor can jump back to any moment.

@@ -37,7 +37,7 @@ import java.time.LocalDate
  *
  * A panel titled in amber, as a warning, whose Resume is Main's filled button while it shows.
  * With [onBattery], it also says battery optimisation may have caused the stop, and offers the
- * request to let the app run unrestricted (`docs/spec.md` 0.11 item 5): [onBattery] is called
+ * request to let the app run unrestricted (`docs/spec.md` `battery-suggestion`): [onBattery] is called
  * when that is tapped, before the request opens. With [noSpace], the device is too full to resume in
  * (decision `0081`): the panel says that space must be freed first, and Resume is unavailable, saying
  * so when tapped.

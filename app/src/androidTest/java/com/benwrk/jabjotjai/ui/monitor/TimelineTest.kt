@@ -141,8 +141,8 @@ class TimelineTest {
 
     /**
      * A finished recording plays on for a second past its last line, so its waveforms draw the last of
-     * it, but its line and its length stop at that line, as Main's length does (`docs/spec.md` 0.13
-     * item 69): the knob is at the line's end from the last line on, and the time shown and heard never
+     * it, but its line and its length stop at that line, as Main's length does (`docs/spec.md`
+     * `playback`): the knob is at the line's end from the last line on, and the time shown and heard never
      * passes the length. Counted to where playing ends, the bar said 0:02:01 of a recording Main called 2m.
      */
     @Test

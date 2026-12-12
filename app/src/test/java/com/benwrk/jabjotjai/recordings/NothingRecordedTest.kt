@@ -84,7 +84,7 @@ class NothingRecordedTest {
         return recordings.single { it.segments.first().header.segment == first } to recordings.single { it.segments.first().header.segment == second }
     }
 
-    /** Main marks only these, and greys out their View (`docs/spec.md` 0.9 item 5). */
+    /** Main marks only these, and greys out their View (`docs/spec.md` `nothing-recorded-marked`). */
     @Test
     fun onlyTheRecordingsThatHoldNothingAreMarked() {
         val (empty, framed) = anEmptyAndAFramedRecording()

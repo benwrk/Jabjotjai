@@ -16,9 +16,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Main's start buttons (`docs/spec.md` 0.11 items 2 and 6): New recording starts with the sensor it
- * names, and while the offer to resume shows, it is unavailable: a tap explains why and starts
- * nothing, and a screen reader hears why.
+ * Main's start buttons (`docs/spec.md` `start-button-group` and `offer-answered-first`): New
+ * recording starts with the sensor it names, and while the offer to resume shows, it is unavailable:
+ * a tap explains why and starts nothing, and a screen reader hears why.
  */
 @RunWith(AndroidJUnit4::class)
 class StartButtonsTest {

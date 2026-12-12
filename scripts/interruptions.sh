@@ -336,7 +336,7 @@ has_ending_note "$fourth" || die "no ending note for $fourth"
 printf '%s NO_EXIT_RECORD\n' "$fourth" >> "$expected"
 fifth=$(newest_segment)
 
-# No sensor sent a frame, so stopping puts the recording in the bin (docs/spec.md, 0.8 item 8).
+# No sensor sent a frame, so stopping puts the recording in the bin (docs/spec.md nothing-recorded-to-bin).
 say "stopping it, which puts it in the bin"
 shell "$stop_intent" > /dev/null
 wait_for 20 in_bin "$first" "$fifth" || die "stopping did not put the recording in the bin"

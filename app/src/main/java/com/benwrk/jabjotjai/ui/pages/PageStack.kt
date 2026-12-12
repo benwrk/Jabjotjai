@@ -83,7 +83,7 @@ data class PageStack(val pages: List<Page> = listOf(Page.Main)) {
     /**
      * With the running recording's monitor opened over Main, never over the page it was asked for
      * from, so Back from it goes to Main (decision `0039`); but over a recording being viewed, which
-     * goes on (`docs/spec.md` 0.8 item 11).
+     * goes on (`docs/spec.md` `playback`).
      */
     fun withMonitor(): PageStack {
         val viewed = pages.take(pages.indexOfLast { it is Page.View } + 1)

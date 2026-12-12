@@ -144,9 +144,9 @@ class TopBarPlanTest {
     }
 
     /**
-     * Whichever is chosen, the layout finds a place for everything, in no more than four rows (`docs/spec.md`
-     * 0.13 item 23), but for the last three: five where the sensor or the clock has a row of its own, and
-     * six where both do (0.14 items 1 and 5, decisions `0132` and `0135`).
+     * Whichever is chosen, the layout finds a place for everything, in no more than four rows, but for the
+     * last three: five where the sensor or the clock has a row of its own, and six where both do
+     * (`docs/spec.md` `monitor-top-bar-rows`, decisions `0132` and `0135`).
      */
     @Test
     fun everyPlanPlacesEveryPartOnceInFourRowsAtMostButTheLastThree() {

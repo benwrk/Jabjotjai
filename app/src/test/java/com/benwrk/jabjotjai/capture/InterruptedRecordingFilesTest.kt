@@ -18,7 +18,7 @@ import java.io.File
  * Checks the files `scripts/interruptions.sh` copied off an emulator after driving one recording
  * through an update, Force stop, a kill, a swipe away from recent apps and a restart of the device,
  * then stopping it (decision `0021`). No sensor sent it anything, so stopping put it in the bin
- * (`docs/spec.md`, 0.8 item 8), and the script copied it from there: the bin holds it alone, its
+ * (`docs/spec.md` `nothing-recorded-to-bin`), and the script copied it from there: the bin holds it alone, its
  * segments read as one recording, each ended as the script expected, and each continues the one before.
  *
  * The script writes `build/interruptions/expected` last, once every step has passed, then fails

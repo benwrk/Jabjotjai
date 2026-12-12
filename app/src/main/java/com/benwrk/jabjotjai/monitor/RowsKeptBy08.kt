@@ -2,7 +2,7 @@ package com.benwrk.jabjotjai.monitor
 
 /**
  * The chart's rows as 0.8 and earlier kept them, read only to turn them into traces that look the
- * same (`docs/spec.md` 0.9 item 2, decision `0023`).
+ * same (`docs/spec.md` `chart-defaults`, decision `0023`).
  *
  * The rows were text, comma separated, top to bottom: each row's signal, after `>` if cascaded or
  * `+` if joined to the row above, and after `@` its speed, or for a heart-rate or RR row its span

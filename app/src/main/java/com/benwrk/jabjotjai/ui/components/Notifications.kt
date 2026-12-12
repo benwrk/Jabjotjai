@@ -24,7 +24,7 @@ import com.benwrk.jabjotjai.capture.StoppedNotification
 import kotlinx.serialization.Serializable
 
 /**
- * What of the app's notifications is off (`docs/spec.md` 0.12 item 10, decision `0046`): the
+ * What of the app's notifications is off (`docs/spec.md` `notifications-panel`, decision `0046`): the
  * permission, which hides every one, or the channel of the running recording, or of the notices
  * that a recording stopped. A channel not made yet is on: it is made on its first notification.
  * [answered] says whether the user has answered about notifications at all: refused the permission when

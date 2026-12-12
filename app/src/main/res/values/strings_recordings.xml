@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Main, a recording's page and the bin (docs/spec.md 0.8 items 3 to 8). -->
+<!-- Main, a recording's page and the bin (docs/spec.md main-list, recording-page, bin-page). -->
 <resources>
     <!-- Beside the app's name on Main's top bar, under its version, the same in every language
          (decision 0038). -->
@@ -11,7 +11,7 @@
     <string name="main_start_with">New recording with %1$s</string>
     <string name="main_start">New recording</string>
     <string name="main_another_sensor">Use another sensor</string>
-    <!-- The warning that the device is running out of space, before a recording starts (docs/spec.md 0.12 item 6). -->
+    <!-- The warning that the device is running out of space, before a recording starts (docs/spec.md space-warning). -->
     <string name="main_space_title">Little space left</string>
     <string name="main_space_body">This device has %1$s free, about %2$s of recording.</string>
     <!-- Under an hour's worth, %2$s being an hour, written "1h". -->
@@ -202,7 +202,7 @@
         <item quantity="other">All %1$d recordings in the bin will be removed from this device and cannot be restored.</item>
     </plurals>
 
-    <!-- The suggestion to let the app run unrestricted while battery optimisation is on (docs/spec.md 0.11 item 5). -->
+    <!-- The suggestion to let the app run unrestricted while battery optimisation is on (docs/spec.md battery-suggestion). -->
     <string name="battery_title">Battery optimisation is on</string>
     <string name="battery_first_run">The operating system may then stop a long recording, or not let the app resume it, so a night\'s recording can end early. Running unrestricted also lets the app resume, by itself, more of the recordings that stop unexpectedly.</string>
     <string name="battery_after_stop">The app was stopped during a recording %1$s, which battery optimisation may have caused. Running unrestricted also lets the app resume, by itself, more of the recordings that stop unexpectedly.</string>
@@ -225,8 +225,8 @@
     <string name="notifications_allow_body">They show a recording while it runs, and tell you if one stops.</string>
     <string name="notifications_allow">Allow</string>
     <!-- The warning that the battery settings restrict the app in the background, as One UI's
-         Sleeping apps, Deep sleeping apps and a Restricted battery setting do (docs/spec.md 0.12
-         item 11). -->
+         Sleeping apps, Deep sleeping apps and a Restricted battery setting do (docs/spec.md
+         background-restriction-warning). -->
     <string name="restricted_title">Recordings stop when you leave the app</string>
     <string name="restricted_body">The battery settings restrict this app in the background, as Restricted and, on Samsung devices, Sleeping apps and Deep sleeping apps do. A recording then stops soon after you leave the app or turn the screen off. Letting it run unrestricted lifts this, and so does setting its battery to Optimised.</string>
 </resources>

@@ -37,7 +37,7 @@ class UpdateReceiver : BroadcastReceiver() {
                 Log.i(TAG, "updated; recording to resume: ${unclean.running.segment}, by itself: $resumes, stop said: ${unclean.running.stopSaid}")
                 if (!resumes) return
                 // A stop said already, as the watchdog says one it may not resume, is said to have
-                // resumed, as the watchdog's own resumes are (`docs/spec.md` 0.13 item 66). Without
+                // resumed, as the watchdog's own resumes are (`docs/spec.md` `stop-said-once`). Without
                 // this notice, the capture service, starting, takes the one that it stopped away
                 // without a word.
                 val notice = if (unclean.running.stopSaid) StoppedNotification.resumedText(context, unclean) else null

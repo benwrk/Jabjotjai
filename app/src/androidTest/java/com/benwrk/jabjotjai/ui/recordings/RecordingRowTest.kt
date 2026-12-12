@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * A recording's row, as Main and the bin draw it (`docs/spec.md` 0.10 items 2 and 8): a tap does
+ * A recording's row, as Main and the bin draw it (`docs/spec.md` `main-row-tap` and `selecting`): a tap does
  * what the row is for and holding it starts selecting, and a recording that holds nothing says so,
  * for a recording read from a raw file written here. Main's ⋮ menu and the bin's buttons are their
  * own, passed in beside the row.

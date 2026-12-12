@@ -18,7 +18,7 @@ import com.benwrk.jabjotjai.ui.recordings.RecordingText
 import java.time.LocalDate
 
 /**
- * Says that a recording stopped by any way but Stop (`docs/spec.md` 0.12 item 7, decisions `0044`
+ * Says that a recording stopped by any way but Stop (`docs/spec.md` `watchdog`, decisions `0044`
  * and `0045`), on a channel of its own, apart from the running recording's quiet one, so that it is
  * heard, and pops up while the screen is on, with a sound of the app's own (decision `0123`). A tap
  * opens the app; where the stopped recording can be resumed, Resume opens it and resumes that

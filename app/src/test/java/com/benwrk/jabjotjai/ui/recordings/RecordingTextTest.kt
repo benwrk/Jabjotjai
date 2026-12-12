@@ -9,7 +9,7 @@ import java.time.ZoneOffset
 
 /**
  * How many days after its start a recording ended, as the raised number after its end on Main
- * (`docs/spec.md` 0.9 item 9): counted in calendar days of the zone given, not in 24-hour spans.
+ * (`docs/spec.md` `main-row`): counted in calendar days of the zone given, not in 24-hour spans.
  */
 class RecordingTextTest {
 
@@ -61,7 +61,7 @@ class RecordingTextTest {
         assertEquals(23 * 3_600_000L, RecordingText.untilNextDayMs(wallMs("2026-03-29T00:00Z"), london))
     }
 
-    // The day the fast scroller's bubble names for an item of Main's list (docs/spec.md 0.9 item 10).
+    // The day the fast scroller's bubble names for an item of Main's list (`docs/spec.md` `main-fast-scroller`).
 
     private val nov27 = LocalDate.of(2026, 11, 27)
     private val nov28 = LocalDate.of(2026, 11, 28)

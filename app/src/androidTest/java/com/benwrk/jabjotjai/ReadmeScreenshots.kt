@@ -90,7 +90,7 @@ class ReadmeScreenshots {
 
             click(await("the offer to resume") { find("Resume") })
             await("a recording running") { Capture.state.value as? CaptureState.Running }
-            // Resuming stays on Main (`docs/spec.md` 0.11 item 1); the running recording's card,
+            // Resuming stays on Main (`docs/spec.md` `start-stays-on-main`); the running recording's card,
             // found by its red mark, opens the monitor.
             click(await("the running recording") { find(RECORDING_NOW) })
             // Long enough for the heart-rate and RR rows to show the live side of the break, short
@@ -164,8 +164,8 @@ class ReadmeScreenshots {
             // through the action a screen reader is offered, since the locked monitor takes no Back.
             click(await("the locked monitor") { find(context.getString(R.string.monitor_locked)) })
             // Main's warning that the battery settings restrict the app in the background (`docs/spec.md`
-            // 0.12 item 11), above the running recording. Restricted while the monitor shows, so that
-            // Main reads it as it comes back, and lifted once the picture is taken.
+            // `background-restriction-warning`), above the running recording. Restricted while the monitor
+            // shows, so that Main reads it as it comes back, and lifted once the picture is taken.
             restrictInBackground(true)
             portrait()
             back()
