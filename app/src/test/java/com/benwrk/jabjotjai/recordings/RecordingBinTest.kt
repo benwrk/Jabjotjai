@@ -199,11 +199,17 @@ class RecordingBinTest {
         assertEquals(emptyList<String>(), kept())
     }
 
+    /**
+     * The segments moved later take the later time, so that none is deleted permanently sooner than 30
+     * days after it went to the bin. Under the first time, kept until a change to this, a recording whose
+     * later segments followed its first into the bin a month on was deleted with the first, the moment
+     * the later segments arrived.
+     */
     // The note's JSON in a raw string, followed by the newline a raw string cannot escape, reads
     // better than the string template the IDE's ConvertToStringTemplate would make of it.
     @Suppress("ConvertToStringTemplate")
     @Test
-    fun aDeleteFinishedLaterKeepsTheTimeTheRecordingFirstWent() {
+    fun aDeleteFinishedLaterCountsTheWholeRecordingFromTheLaterMove() {
         // A delete cut short after the first file: the rest is listed with its start missing.
         val directory = File(binDirectory, first).apply { mkdirs() }
         File(directory, RecordingBin.NOTE).writeText("""{"type":"deleted","recording":"$first","deleted_wall_ms":42}""" + "\n")
@@ -211,10 +217,28 @@ class RecordingBinTest {
         val rest = recording(second)
         assertTrue(rest.beginningMissing)
 
-        // Deleting what is left puts it with the rest, under the first time.
+        // Deleting what is left puts it with the rest, under the later time.
         val deleted = bin.delete(rest)
-        assertEquals(42L, deleted.deletedWallMs)
+        assertEquals(now, deleted.deletedWallMs)
         assertEquals(listOf(listOf(first, second)), deleted.contents.recordings.map { r -> r.segments.map { it.id } })
+        assertEquals(now, bin.list().single().deletedWallMs)
+
+        // Thirty days after the first move, nothing goes; thirty days after the later one, all of it does.
+        now = 42 + keepMs
+        assertEquals(0, bin.purge())
+        now = deleted.deletedWallMs + keepMs
+        assertEquals(1, bin.purge())
+    }
+
+    /** Moved in again under an earlier time, as the Undo of a restore moves it, a recording keeps the later time. */
+    @Suppress("ConvertToStringTemplate")
+    @Test
+    fun aRecordingMovedInUnderAnEarlierTimeKeepsTheLaterOne() {
+        val directory = File(binDirectory, first).apply { mkdirs() }
+        File(directory, RecordingBin.NOTE).writeText("""{"type":"deleted","recording":"$first","deleted_wall_ms":${now + 5}}""" + "\n")
+        RecordingBin.filesOf(raw, first).forEach { it.renameTo(File(directory, it.name)) }
+
+        assertEquals(now + 5, bin.delete(recording(second), deletedWallMs = 42).deletedWallMs)
     }
 
     @Test

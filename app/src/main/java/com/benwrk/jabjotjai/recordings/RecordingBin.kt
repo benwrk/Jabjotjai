@@ -58,7 +58,9 @@ class RecordingBin(
      * Moves every file of [recording] to the bin, oldest segment first, so that a move cut short
      * leaves the rest listed as a recording whose beginning is missing, and restoring joins them
      * again. It counts as deleted at [deletedWallMs]: now, or for the Undo of a restore, when it
-     * first went to the bin, so its 30 days run on as before.
+     * first went to the bin, so its 30 days run on as before. Moved in beside segments of its own already
+     * in the bin, as a delete cut short leaves them, the whole recording counts from the later of the two
+     * times, so that no segment is deleted permanently sooner than [keepMs] after it went there.
      *
      * @throws IOException if a directory cannot be listed, or a file cannot be moved; those already
      *   moved stay in the bin
@@ -67,9 +69,11 @@ class RecordingBin(
         val directory = directoryFor(recording)
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot make $directory")
         val note = File(directory, NOTE)
-        // A recording deleted again after a delete was cut short keeps the time it first went.
-        if (!note.isFile) {
-            note.writeText(json.encodeToString(DeletedNote.serializer(), DeletedNote(recording = recording.id, deletedWallMs = deletedWallMs)) + "\n")
+        val earlier = readNote(note)
+        if (earlier == null || earlier.deletedWallMs < deletedWallMs) {
+            // Named by the recording's first segment, which is the earlier note's where there is one.
+            val written = DeletedNote(recording = earlier?.recording ?: recording.id, deletedWallMs = deletedWallMs)
+            note.writeText(json.encodeToString(DeletedNote.serializer(), written) + "\n")
         }
         val segments = recording.segments.map { it.id }
         for (segment in segments) {
@@ -138,17 +142,19 @@ class RecordingBin(
     }
 
     private fun read(directory: File): DeletedRecording {
-        val note = File(directory, NOTE)
         // Without a readable note, which a delete cut short before writing it could leave, the
-        // directory's own time stands in. A SerializationException is an IllegalArgumentException.
-        val deletedWallMs = try {
-            json.decodeFromString(DeletedNote.serializer(), note.readText().trim()).deletedWallMs
-        } catch (e: IOException) {
-            directory.lastModified()
-        } catch (e: IllegalArgumentException) {
-            directory.lastModified()
-        }
+        // directory's own time stands in.
+        val deletedWallMs = readNote(File(directory, NOTE))?.deletedWallMs ?: directory.lastModified()
         return DeletedRecording(directory, deletedWallMs, RecordingIndex.read(directory, endedByApp()))
+    }
+
+    /** What [note] says, or null if it is not there or cannot be read. A SerializationException is an IllegalArgumentException. */
+    private fun readNote(note: File): DeletedNote? = try {
+        if (note.isFile) json.decodeFromString(DeletedNote.serializer(), note.readText().trim()) else null
+    } catch (e: IOException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
     }
 
     private fun move(from: File, to: File) {

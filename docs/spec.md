@@ -1680,3 +1680,8 @@ The current scope.
     operating system would not take, ended its loop for the rest of the segment, so the notification
     stood still and a sensor gone quiet went unsaid. Now a failed look is logged, the first only, and
     the next goes on a second later. Seen in a unit test; not yet on the test phone.
+13. **A recording whose later segments follow its first into the bin is kept 30 days from the later
+    move.** A Move to bin cut short leaves the recording's first segments in the bin and the rest on
+    Main, whose own Move to bin puts them with the first. They counted from the first move, so a
+    recording finished moving a month later was deleted permanently as soon as it arrived. Each move
+    now gives the bin's note the later of the two times. Seen in a unit test.
