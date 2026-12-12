@@ -1752,3 +1752,6 @@ The current scope.
     "Turn on Bluetooth to record". Seen in tests and screenshots on an emulator; not yet on the test phone.
 26. **A recording's page no longer gives when it started among its facts**: its title says it (0.14 item 1),
     and the fact repeated it. Seen in tests and screenshots on an emulator; not yet on the test phone.
+27. **Move to bin is drawn in the controls' own colours**, in a row's ⋮ menu, on the top bar while selecting
+    and on a recording's page, where it was red: it can be undone. Red stays for Delete permanently and Empty
+    the bin, which cannot. Seen in tests and screenshots on an emulator; not yet on the test phone.

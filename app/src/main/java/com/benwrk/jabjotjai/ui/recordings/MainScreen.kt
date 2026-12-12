@@ -90,7 +90,6 @@ import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.AppSnackbarHost
-import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
@@ -262,6 +261,7 @@ fun MainScreen(
                 onStop = { picked = Selection() },
                 scrollBehavior = topBarScroll,
             ) {
+                // In the controls' own colour, not red: moving to the bin can be undone (docs/rules/ui.md).
                 IconActionButton(
                     R.drawable.ic_delete,
                     stringResource(R.string.main_selected_move),
@@ -269,7 +269,6 @@ fun MainScreen(
                         picked = Selection()
                         viewModel.delete(chosen)
                     },
-                    destructive = true,
                 )
             }
         } else {
@@ -695,10 +694,11 @@ internal fun MainEntry(
                         menu = false
                         onDetails()
                     })
-                    DestructiveMenuItem(stringResource(R.string.main_delete)) {
+                    // In the menu's own colour, not red: moving to the bin can be undone (docs/rules/ui.md).
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_delete)) }, onClick = {
                         menu = false
                         onMoveToBin()
-                    }
+                    })
                 }
             }
         }

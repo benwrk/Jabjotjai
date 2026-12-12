@@ -121,7 +121,6 @@ fun RecordingScreen(
                             viewModel.delete(listOf(recording))
                             onBack()
                         },
-                        destructive = true,
                         unavailable = if (isRunning) unavailableBecause(stringResource(R.string.recording_running_stays), explain) else null,
                     )
                 }
