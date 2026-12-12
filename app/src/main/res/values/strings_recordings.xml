@@ -43,6 +43,10 @@
         <item quantity="one">Bin, %1$d recording</item>
         <item quantity="other">Bin, %1$d recordings</item>
     </plurals>
+    <!-- The same while the bin could not be read, its icon marked as a warning. -->
+    <string name="main_bin_unreadable">Bin, could not be read</string>
+    <!-- The mark on the bin's icon while the bin could not be read. -->
+    <string name="main_bin_unreadable_mark" translatable="false">!</string>
     <!-- The icon on Main's top bar that opens the settings page, and that page's title. -->
     <string name="main_settings">Settings</string>
     <string name="main_today">Today</string>

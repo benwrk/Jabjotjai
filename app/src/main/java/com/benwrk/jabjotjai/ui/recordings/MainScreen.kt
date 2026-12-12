@@ -280,6 +280,7 @@ fun MainScreen(
             MainTopBar(
                 binned = binned.size,
                 onOpenBin = onOpenBin,
+                binUnreadable = inBin is BinListing.Unreadable,
                 onOpenSettings = onOpenSettings,
                 scrollBehavior = topBarScroll,
             )
@@ -544,23 +545,41 @@ internal fun mainItemDays(days: Map<LocalDate, List<Recording>>, unreadable: Boo
  * actions (`docs/rules/ui.md`). The bin as its icon, with how many recordings it holds, [binned], as a badge,
  * and only while it holds any: an empty bin has nothing to show. It appears with the snackbar that says a
  * recording was moved there. Material's badge is red by default; red is kept for alarms and destructive
- * actions (docs/rules/ui.md). Then the settings page's cog, always ([onOpenSettings], decision `0141`).
+ * actions (docs/rules/ui.md). Where the bin could not be read ([binUnreadable]), its icon shows with a
+ * warning's amber mark in place of the count, and is heard so, so that the bin's page, which says why, can
+ * still be reached; hidden then, as an empty bin is, a bin that could not be read looked empty. Then the
+ * settings page's cog, always ([onOpenSettings], decision `0141`).
  * With [scrollBehavior], it scrolls away with the list where the window's height is compact.
  */
 @Composable
-internal fun MainTopBar(binned: Int, onOpenBin: () -> Unit, onOpenSettings: () -> Unit = {}, scrollBehavior: TopAppBarScrollBehavior? = null) {
+internal fun MainTopBar(
+    binned: Int,
+    onOpenBin: () -> Unit,
+    binUnreadable: Boolean = false,
+    onOpenSettings: () -> Unit = {},
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+) {
     ScreenTopBar(title = stringResource(R.string.app_name), onBack = null, afterTitle = { room -> Signature(room) }, scrollBehavior = scrollBehavior) {
-        if (binned > 0) {
-            val binDescription = pluralStringResource(R.plurals.main_bin_holding, binned, binned)
+        if (binned > 0 || binUnreadable) {
+            val binDescription = if (binUnreadable) {
+                stringResource(R.string.main_bin_unreadable)
+            } else {
+                pluralStringResource(R.plurals.main_bin_holding, binned, binned)
+            }
+            val (badgeColour, onBadge) = if (binUnreadable) {
+                MaterialTheme.clinicalColors.warning to MaterialTheme.clinicalColors.onWarning
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+            }
             Tooltipped(stringResource(R.string.main_bin)) {
                 IconButton(onClick = onOpenBin, modifier = Modifier.semantics { contentDescription = binDescription }) {
                     BadgedBox(
                         badge = {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            ) {
-                                Text("$binned", modifier = Modifier.clearAndSetSemantics {})
+                            Badge(containerColor = badgeColour, contentColor = onBadge) {
+                                Text(
+                                    if (binUnreadable) stringResource(R.string.main_bin_unreadable_mark) else "$binned",
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
                             }
                         },
                     ) { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }

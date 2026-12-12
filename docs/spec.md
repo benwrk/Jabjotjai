@@ -1781,3 +1781,6 @@ The current scope.
     settings for this could not be opened on this device.", on Main, for battery optimisation, notifications
     and freeing space, and in the picker, for the app's own page, where the tap did nothing. Seen in tests on
     an emulator; not yet on the test phone.
+34. **Where the bin cannot be read, Main shows its icon with an amber mark**, heard as "Bin, could not be
+    read", so its page, which says why, can be reached; Main hid it, as for an empty bin. Seen in tests and
+    screenshots on an emulator; not yet on the test phone.
