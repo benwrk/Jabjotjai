@@ -5,9 +5,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.capture.CaptureState
@@ -21,6 +23,8 @@ import com.benwrk.jabjotjai.raw.Stamp
 import com.benwrk.jabjotjai.recordings.RecordingStorage
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -30,8 +34,10 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * What Main says as a recording starts. A recording resumed is said to be "Recording resumed", where it was
- * "Recording started" as a new one is. Recordings already on the device are set aside while it runs.
+ * What Main says as a recording starts and stops. A recording resumed is said to be "Recording resumed", where
+ * it was "Recording started" as a new one is; and the recording the user stopped with Stop, once its row is
+ * listed, is said to be "Recording stopped" with how long it is, and Open, which opens it as a tap on its row
+ * does, where a stop used to say nothing. Recordings already on the device are set aside while it runs.
  */
 @RunWith(AndroidJUnit4::class)
 class MainSaysStartsAndStopsTest {
@@ -54,6 +60,10 @@ class MainSaysStartsAndStopsTest {
 
     private var running by mutableStateOf<CaptureState.Running?>(null)
     private var justStarted by mutableStateOf<JustStarted?>(null)
+    private var justStopped by mutableStateOf<String?>(null)
+    private var stopShown = 0
+    private val viewed = mutableListOf<String>()
+    private val pagesOpened = mutableListOf<String>()
 
     @Before
     fun writeOneRecording() {
@@ -91,16 +101,25 @@ class MainSaysStartsAndStopsTest {
                     onStartWith = {},
                     onScan = {},
                     onOpenMonitor = {},
-                    onOpenRecording = {},
-                    onViewRecording = {},
+                    onOpenRecording = { pagesOpened += it },
+                    onViewRecording = { viewed += it },
                     onOpenBin = {},
                     onResume = {},
                     justStarted = justStarted,
                     onStartShown = { justStarted = null },
                     listState = rememberLazyListState(),
+                    justStopped = justStopped,
+                    onStopShown = {
+                        stopShown++
+                        justStopped = null
+                    },
                 )
             }
         }
+    }
+
+    private fun awaitShown(text: String) {
+        rule.waitUntil(SAID_WITHIN_MS) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /**
@@ -115,6 +134,31 @@ class MainSaysStartsAndStopsTest {
             rule.mainClock.advanceTimeBy(FRAME_MS)
             Thread.sleep(FRAME_MS)
         }
+    }
+
+    @Test
+    fun theRecordingStoppedIsSaidWithItsLengthAndOpenOpensIt() {
+        justStopped = file.path
+        show()
+        awaitShown("Recording stopped · 10m07s")
+        // A screen reader hears the length in words, not "m" for metres.
+        rule.onNode(hasContentDescription("Recording stopped, 10 minutes 7 seconds")).assertExists()
+        assertEquals("said once", 1, stopShown)
+        rule.onNodeWithText("Open").performClick()
+        rule.waitForIdle()
+        // Its page, as a tap on its row opens it: nothing was recorded in it, and it holds nothing to watch.
+        assertEquals(listOf(segment), pagesOpened)
+        assertEquals(emptyList<String>(), viewed)
+    }
+
+    /** Read without it, as when nothing was recorded and it went to the bin: nothing is said, and the mark goes. */
+    @Test
+    fun aStoppedRecordingNotListedIsNotSaid() {
+        justStopped = File(raw, "20261127T114330Z-5b2e.jsonl").path
+        show()
+        rule.waitUntil(SAID_WITHIN_MS) { stopShown > 0 }
+        assertNull(justStopped)
+        rule.onNodeWithText("Recording stopped", substring = true).assertDoesNotExist()
     }
 
     @Test

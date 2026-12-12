@@ -295,6 +295,9 @@ private fun App(
     // and said which; let go if the start fails instead.
     var justStarted by rememberSaveable { mutableStateOf<JustStarted?>(null) }
     LaunchedEffect(state) { if (state is CaptureState.Failed) justStarted = null }
+    // The segment the user just stopped with Stop on the monitor, until Main has said so once its recording
+    // is listed, or read the list without it.
+    var justStopped by rememberSaveable { mutableStateOf<String?>(null) }
     val runningPath = running?.file?.path
     LaunchedEffect(runningPath) {
         if (runningPath != null) {
@@ -428,6 +431,8 @@ private fun App(
                             listState = mainList,
                             modifier = modifier,
                             pageBeside = pageBeside,
+                            justStopped = justStopped,
+                            onStopShown = { justStopped = null },
                         )
                     }
                     if (window.twoPanes) {
@@ -528,7 +533,11 @@ private fun App(
                         MonitorScreen(
                             viewModel = monitorViewModel,
                             running = it,
-                            onStop = { Capture.stop(context) },
+                            onStop = {
+                                // Main says so, once the recording is listed.
+                                justStopped = it.file.path
+                                Capture.stop(context)
+                            },
                             onOpenLicences = { stack = stack.opened(Page.Licences) },
                         )
                     }

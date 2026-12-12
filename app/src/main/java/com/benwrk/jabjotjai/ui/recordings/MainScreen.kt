@@ -35,8 +35,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -89,6 +89,7 @@ import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.components.AppSnackbarHost
 import com.benwrk.jabjotjai.ui.components.DestructiveMenuItem
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.IconActionButton
@@ -96,6 +97,7 @@ import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting
+import com.benwrk.jabjotjai.ui.components.SpokenSnackbar
 import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.appendSensor
@@ -115,6 +117,7 @@ import com.benwrk.jabjotjai.ui.picker.freeSpaceFirst
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -136,6 +139,9 @@ import kotlin.time.Duration.Companion.milliseconds
  *   panes, it also puts the recording's page beside the list (decision `0136`)
  * @param justStarted how a recording was just started, if one was: new, here or in the picker, or
  *   resumed; its card comes in where the start was and says which; [onStartShown] once it has
+ * @param justStopped the path of the segment the user just stopped with Stop, if they did: once its
+ *   recording is listed, a snackbar says so with how long it is and Open; [onStopShown] once it has,
+ *   or once the list is read without it, as when nothing was recorded and it went to the bin
  * @param listState where the list is scrolled to, kept while another page is open
  * @param pageBeside the id of the recording whose page shows beside the list, where the window has
  *   room for two panes (decision `0136`); its row is marked as the one chosen
@@ -157,6 +163,8 @@ fun MainScreen(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     pageBeside: String? = null,
+    justStopped: String? = null,
+    onStopShown: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val list by viewModel.list.collectAsState()
@@ -190,6 +198,10 @@ fun MainScreen(
 
     val readWhileRunning by viewModel.readWhileRunning.collectAsState()
     val recordings = listedOnMain(list.recordings, running?.file, readWhileRunning)
+    SayStopped(justStopped, recordings, gone = loaded && running == null && readWhileRunning == null, snackbar, noticeScope, onStopShown) { stopped ->
+        // As a tap on its row: nothing to watch in a recording with nothing recorded, so its page opens.
+        if (stopped.id in viewModel.nothingRecordedIds.value) onOpenRecording(stopped.id) else onViewRecording(stopped.id)
+    }
     // The sensor New recording starts with: the one chosen in the picker, or else the newest
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
@@ -403,7 +415,7 @@ fun MainScreen(
                 labelAt = { index -> RecordingText.dayAt(itemDays, index)?.let { RecordingText.dayHeading(context, it, today) } },
                 Modifier.align(Alignment.TopEnd),
             )
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
+            AppSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
     }
 }
@@ -415,6 +427,47 @@ enum class JustStarted {
 
     /** By Resume, in the offer or in a notice, or by the app itself after an update. */
     RESUMED,
+}
+
+/**
+ * Says that the recording of the segment at [justStopped], which the user stopped with Stop, has stopped,
+ * once it is among [listed]: "Recording stopped · 2h15m08s", heard with the length in words, with Open, which
+ * does [onOpen] with it, as a start says so; a stop used to say nothing. [onShown] once it has said so, or once
+ * the list has been read since the stop without it ([gone]), as when nothing was recorded and it went to the
+ * bin, which says so itself; it is then never said, so a later Restore does not bring it up.
+ */
+@Composable
+private fun SayStopped(
+    justStopped: String?,
+    listed: List<Recording>,
+    gone: Boolean,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+    onShown: () -> Unit,
+    onOpen: (Recording) -> Unit,
+) {
+    val segment = justStopped?.let(::File)
+    val stopped = segment?.let { file -> listed.firstOrNull { it.holds(file) } }
+    val notListed = segment != null && stopped == null && gone
+    val pageShown = LocalPageShown.current
+    val resources = LocalResources.current
+    val shown by rememberUpdatedState(onShown)
+    val open by rememberUpdatedState(onOpen)
+    LaunchedEffect(stopped?.id, notListed, pageShown) {
+        if (!pageShown) return@LaunchedEffect
+        if (stopped != null) {
+            val said = SpokenSnackbar(
+                message = resources.getString(R.string.main_recording_stopped, Durations.short(resources, stopped.durationMs)),
+                spoken = resources.getString(R.string.main_recording_stopped_heard, Durations.spoken(resources, stopped.durationMs)),
+                actionLabel = resources.getString(R.string.notice_open),
+            )
+            // In a scope of its own, as the start's is: letting the mark go cancels this effect.
+            scope.launch { if (snackbar.showSnackbar(said) == SnackbarResult.ActionPerformed) open(stopped) }
+            shown()
+        } else if (notListed) {
+            shown()
+        }
+    }
 }
 
 /** One of the items of Main's list, by its [key], with the [day] the fast scroller's bubble names for it. */

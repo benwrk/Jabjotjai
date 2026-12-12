@@ -38,9 +38,10 @@ when zero ("2h15m", "1h"), and a zero between two units is kept ("1h00m08s"). A 
 while it is watched, as the running recording's on Main and in its notification, keeps the zeros at
 its end too ("2h15m00s", `Durations.counting`), so it does not shorten for a second at each whole
 minute. With no space, a duration never breaks across two lines. Give a screen reader its spoken form
-(`Durations.spoken`), since "4m" can be read as metres. Two kinds of time are not durations and
-keep their own forms. A position on a timeline is a timecode, as the playback bar's "0:00:14" is. A
-physiological interval keeps its clinical unit, as an RR interval keeps ms.
+(`Durations.spoken`), since "4m" can be read as metres, in a snackbar too (`SpokenSnackbar`). Two kinds
+of time are not durations and keep their own forms. A position on a timeline is a timecode, as the
+playback bar's "0:00:14" is. A physiological interval keeps its clinical unit, as an RR interval
+keeps ms.
 
 **Never break an identifier, an address, a timecode, or a number with its unit or percent sign, and
 never cut one short** (decision `0135`): a sensor's id, a Bluetooth address, the playback bar's

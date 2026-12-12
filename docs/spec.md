@@ -1731,3 +1731,8 @@ The current scope.
 21. **A recording resumed is said to be "Recording resumed"**, in place of 0.11 item 2's "Recording started"
     after Resume, which New recording keeps: by Resume in the offer or in a notice, or by the app itself after
     an update. Seen in tests and screenshots on an emulator; not yet on the test phone.
+22. **Stop says so on Main**: once the recording the user stopped with Stop on the monitor is listed, Main
+    says "Recording stopped · 2h15m08s", its length as every length is written, heard with the length in
+    words, with Open, which opens it as a tap on its row does. A start said so and a stop said nothing. A
+    recording in which nothing was recorded goes to the bin, which says so (0.8 item 8), and this is not said
+    of it. Seen in tests and screenshots on an emulator; not yet on the test phone.

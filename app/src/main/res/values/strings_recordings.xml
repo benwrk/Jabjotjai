@@ -22,6 +22,11 @@
     <!-- On Main once a recording started there or in the picker, as its card comes in; and once one was resumed. -->
     <string name="main_recording_started">Recording started</string>
     <string name="main_recording_resumed">Recording resumed</string>
+    <!-- On Main once the recording stopped with Stop is listed: how long it is, such as "2h15m08s", with
+         Open, which opens it as a tap on its row does; and as a screen reader hears it, the length in words. -->
+    <string name="main_recording_stopped">Recording stopped · %1$s</string>
+    <string name="main_recording_stopped_heard">Recording stopped, %1$s</string>
+    <string name="notice_open">Open</string>
     <!-- Main's panel for the running recording: what a screen reader hears for its red live mark, and
          the sensor's battery level beside its icon. -->
     <string name="main_live_mark">Recording now</string>
