@@ -11,6 +11,10 @@ date: 2026-11-27
 
 Amended by: `0059`
 
+Corrected: the keystore now has a backup off the machine, which survives losing it; the last of the
+Consequences below says it has none, as it had none when this entry was written (the backlog's move
+to a new key keeps "the old keystore and its backup").
+
 ## Context
 
 Raw files live in the app's private storage, and nothing exports them yet. Android accepts an
