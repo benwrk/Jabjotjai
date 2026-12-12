@@ -872,7 +872,7 @@ items replaced, are left out. Not seen on a device:
    (With the device's Bluetooth off, each says so instead since item 32; the notice comes after a
    minute, in place of 5 minutes, since item 54; a minute without skin contact is said too since
    item 55, since a sensor off the skin goes on sending; and a minute without any one stream since
-   item 59, naming it.)
+   item 59, naming it. The notification's words replaced by 0.14 item 25.)
 2. **The heart rate can be hidden on the lock screen**: with "Hide heart rate on the lock screen" on
    in the cog menu, off by default, the notification says only that a recording is running and for
    how long while the device is locked or its screen is off, or that it waits for its sensor, and
@@ -1746,3 +1746,7 @@ The current scope.
     Main's card for the running recording, in place of Material's struck-through link, which beside the
     Bluetooth icon read as the connection lost. A screen reader hears the count as before. Seen in screenshots
     on an emulator; not yet on the test phone.
+25. **The notification says what Main's card and the monitor say while a recording waits for its sensor**:
+    "Waiting for the sensor" over "Put the strap on, electrodes moistened", and with Bluetooth off over
+    "Bluetooth is off on this device, turn it on", where it said "Put the strap on to start recording" and
+    "Turn on Bluetooth to record". Seen in tests and screenshots on an emulator; not yet on the test phone.

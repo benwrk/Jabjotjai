@@ -152,6 +152,8 @@ data class NotificationContent(
     fun words(context: Context): NotificationWords {
         val resources = context.resources
         if (readingsGiveWay) {
+            // In the words Main and the monitor use in place of the readings (inPlaceOfReadings), split into a
+            // title and what to do, so the three say one thing.
             val toDo = if (bluetoothOff) R.string.capture_notification_bluetooth_off else R.string.capture_notification_waiting
             return NotificationWords(
                 title = resources.getString(R.string.monitor_waiting),

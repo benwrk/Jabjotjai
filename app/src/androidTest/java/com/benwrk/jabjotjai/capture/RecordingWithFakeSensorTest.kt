@@ -775,7 +775,8 @@ class RecordingWithFakeSensorTest {
         await("the first frame read") { Capture.live.value.snapshot.takeUnless { it.waitingForSensor } }
         sensor.bluetoothOff()
         await("Bluetooth off read from the file") { Capture.live.value.snapshot.takeIf { it.bluetoothOff } }
-        await("the notification to say so") { notificationText()?.takeIf { it == "Turn on Bluetooth to record" } }
+        // In the words Main's card and the monitor use while a recording waits (`docs/spec.md` 0.14 item 25).
+        await("the notification to say so") { notificationText()?.takeIf { it == "Bluetooth is off on this device, turn it on" } }
         assertEquals("Waiting for the sensor", notificationTitle())
 
         sensor.bluetoothOn()

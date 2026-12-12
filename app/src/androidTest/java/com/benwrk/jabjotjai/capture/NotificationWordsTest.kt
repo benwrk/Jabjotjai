@@ -56,20 +56,35 @@ class NotificationWordsTest {
 
     @Test
     fun whileWaitingForTheSensorItSaysSoAndWhatToDoInPlaceOfTheReadings() {
-        val waiting = NotificationWords("Waiting for the sensor", "Put the strap on to start recording", bpm = null)
+        val waiting = NotificationWords("Waiting for the sensor", "Put the strap on, electrodes moistened", bpm = null)
         assertEquals(waiting, content.copy(waiting = true).words(context))
         // As the notification is posted when a recording starts.
         assertEquals(waiting, NotificationContent.STARTING.words(context))
         val left = Formatter.formatShortFileSize(context, 500_000_000)
         assertEquals(
-            "$left left on this device · Put the strap on to start recording",
+            "$left left on this device · Put the strap on, electrodes moistened",
             content.copy(waiting = true, spaceLeftBytes = 500_000_000).words(context).text,
         )
     }
 
+    /**
+     * While it waits for its sensor, the notification says what Main's card and the monitor say in place of the
+     * readings, its title and its text read as one: it said "Put the strap on to start recording" and "Turn on
+     * Bluetooth to record" where they said "put the strap on, electrodes moistened" and "Bluetooth is off on this
+     * device, turn it on".
+     */
+    @Test
+    fun whileItWaitsItSaysWhatMainAndTheMonitorSay() {
+        for (waiting in listOf(content.copy(waiting = true), content.copy(waiting = true, bluetoothOff = true))) {
+            val words = waiting.words(context)
+            // But for the capital that starts the notification's text.
+            assertEquals(context.getString(waiting.inPlaceOfReadings).lowercase(), "${words.title}: ${words.text}".lowercase())
+        }
+    }
+
     @Test
     fun withTheDevicesBluetoothOffItSaysToTurnItOnInPlaceOfTheReadingsAndOfPuttingTheStrapOn() {
-        val off = NotificationWords("Waiting for the sensor", "Turn on Bluetooth to record", bpm = null)
+        val off = NotificationWords("Waiting for the sensor", "Bluetooth is off on this device, turn it on", bpm = null)
         assertEquals(off, content.copy(bluetoothOff = true).words(context))
         assertEquals(off, content.copy(waiting = true, bluetoothOff = true).words(context))
         assertEquals(off, content.copy(bluetoothOff = true, runningFor = RunningFor(60_000, toTheSecond = true)).wordsOnLockScreen(context))
@@ -107,7 +122,7 @@ class NotificationWordsTest {
         )
         // Nothing is being recorded while it waits for its sensor, so it says that alone.
         assertEquals(
-            "Put the strap on to start recording",
+            "Put the strap on, electrodes moistened",
             content.copy(waiting = true, runningFor = RunningFor.of(135 * minuteMs, screenOn = true)).words(context).text,
         )
     }
