@@ -18,8 +18,8 @@ GitHub Release (decision `0011`), but its notes said nothing about what changed.
 
 Every commit is pushed straight to master, and the repository has had no pull requests. GitHub's
 own generator builds notes from merged pull requests, so for `v0.1.0` it produced nothing but a
-"Full Changelog" link (asked through `POST /repos/{owner}/{repo}/releases/generate-notes`,
-2026-11-27).
+"Full Changelog" link (asked through the REST API's `releases/generate-notes` endpoint for this
+repository, 2026-11-27).
 
 The history already used conventional prefixes, `type(scope): description`, on one-line subjects:
 all 35 commits up to `v0.1.0` were in that form. `AGENTS.md` allowed the prefixes but did not

@@ -31,7 +31,7 @@ a medical function.
 - **As is, without warranty or guarantee**, including of the accuracy, completeness or continuity
   of the data recorded, and with no liability for damages, the loss of recordings included.
 - Third-party components keep their own licences.
-- **The copyright line names the owner**, Benjapol Worakan. It is the one
+- **The copyright line names the copyright holder**, Benjapol Worakan. It is the one
   exception to `AGENTS.md`'s rule against personal names in committed files, and that rule now
   says so.
 
@@ -45,7 +45,7 @@ review.
 **Granting nothing at all.** Testers installing a release would then be using it without a
 licence.
 
-**Naming the holder as "the owner of the repository"** to keep within the no-personal-names rule.
+**Naming the holder as "the repository's holder"** to keep within the no-personal-names rule.
 The line gives the holder's name instead.
 
 ## Consequences

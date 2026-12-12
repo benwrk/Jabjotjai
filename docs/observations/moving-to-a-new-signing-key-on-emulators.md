@@ -179,7 +179,7 @@ The same on all three versions:
 
 - **The segment file kept its SHA-256 throughout**, on Android 13 `5451c093…`, on 14 `024794fa…`, on
   17 `39d1e561…`, and so did both planted files and `display.xml`.
-- **The data stayed with its owner**: `run-as … id -u` gave the same user id before and after (10174 on
+- **The data stayed with the same user id**: `run-as … id -u` gave the same one before and after (10174 on
   Android 13, 10192 on 14, 10156 on 17), `firstInstallTime` did not change, and Bluetooth and
   notification permissions stayed granted.
 - **`flags: 17` is hexadecimal**: `PackageSignatures.toString` prints the flags with
