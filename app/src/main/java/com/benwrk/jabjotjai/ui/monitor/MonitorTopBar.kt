@@ -20,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -28,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +56,9 @@ import com.benwrk.jabjotjai.monitor.dropoutsAt
 import com.benwrk.jabjotjai.raw.RawEvents
 import com.benwrk.jabjotjai.ui.components.BatteryGlyph
 import com.benwrk.jabjotjai.ui.components.BatteryMark
+import com.benwrk.jabjotjai.ui.components.DestructiveTextButton
 import com.benwrk.jabjotjai.ui.components.LOW_BATTERY_PERCENTAGE
+import com.benwrk.jabjotjai.ui.components.TextActionButton
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.MonitorColors
 import com.benwrk.jabjotjai.ui.theme.MonitorMono
@@ -737,10 +739,13 @@ object StopQuestion {
     fun isFor(state: CaptureState, askedAbout: File?): Boolean = askedAbout != null && askedAbout == (state as? CaptureState.Running)?.file
 }
 
-/** Stop, after a question, so a stray tap does not end a night's recording. */
+/**
+ * Stop, after a question, so a stray tap does not end a night's recording: Cancel and Stop, as every question
+ * before what cannot be undone is asked (`docs/rules/ui.md`). The question is kept as the device is turned.
+ */
 @Composable
 private fun StopButton(onStop: () -> Unit) {
-    var asking by remember { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
     val askedAbout by StopQuestion.askedAbout.collectAsState()
     val state by Capture.state.collectAsState()
     val askedFromOutside = StopQuestion.isFor(state, askedAbout)
@@ -764,14 +769,12 @@ private fun StopButton(onStop: () -> Unit) {
                 Text(stringResource(R.string.monitor_stop_body))
             },
             confirmButton = {
-                TextButton(onClick = {
+                DestructiveTextButton(stringResource(R.string.stop), onClick = {
                     close()
                     onStop()
-                }) { Text(stringResource(R.string.stop), color = MaterialTheme.colorScheme.error) }
+                })
             },
-            dismissButton = {
-                TextButton(onClick = close) { Text(stringResource(R.string.monitor_stop_keep)) }
-            },
+            dismissButton = { TextActionButton(stringResource(R.string.cancel), onClick = close) },
         )
     }
 }

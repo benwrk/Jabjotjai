@@ -111,10 +111,11 @@ shows a dash when only some are, how many are chosen, and the actions on them. E
 checkbox, its whole row chooses or unchooses it, and its own actions are hidden. Unchoosing the
 last one, the cross, Back or an action ends it. Nothing moves on the screen when it starts.
 
-**Ask first only before what cannot be undone.** Deleting permanently and emptying a bin ask in a
-dialog whose headline names the action, never "Are you sure?", with two buttons: Cancel, and the
-action named as a verb on the outer edge. What can be undone is done at once and says so in a
-snackbar with Undo.
+**Ask first only before what cannot be undone.** Deleting permanently, emptying a bin, stopping a
+recording and restoring the defaults ask in a dialog whose headline names the action, never "Are you
+sure?", with two buttons: Cancel, and the action named as a verb on the outer edge, the app's own
+buttons (`TextActionButton`, and `DestructiveTextButton` for the verb); the question is kept as the device
+is turned (`rememberSaveable`). What can be undone is done at once and says so in a snackbar with Undo.
 
 **A row that opens and closes with a tap has Material's expand icon at its end**, saying which a tap will
 do, and is heard as open or closed (`ExpandIcon`, `openState`), never an arrow drawn in its text.

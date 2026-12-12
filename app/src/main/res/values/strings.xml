@@ -159,7 +159,6 @@
     <string name="monitor_percent">%1$d%%</string>
     <string name="monitor_stop_title">Stop recording?</string>
     <string name="monitor_stop_body">The sensor will be disconnected and this recording will end. Starting again starts a new recording.</string>
-    <string name="monitor_stop_keep">Keep recording</string>
     <string name="monitor_stop_tip">Stop recording</string>
     <string name="monitor_lock_tip">Lock the screen against stray touches</string>
     <string name="monitor_locked">Locked. Slide the lock down to unlock.</string>
@@ -231,7 +230,6 @@
     <string name="display_restore_title">Restore the defaults?</string>
     <string name="display_restore_body">Every display setting goes back to how a new install has it: the traces and their rows, speeds and scales, the beep and the rest. The recording is not affected.</string>
     <string name="display_restore_confirm">Restore</string>
-    <string name="display_restore_keep">Keep my settings</string>
     <!-- The credit on the playback bar, the same in every language (decision 0018), with the
          app's name and version: "Jabjotjai 0.7.0 by benwrk · Made with ♥ in Bangkok". The heart is
          followed by the text presentation selector, U+FE0E, so it is drawn as a glyph in the text's

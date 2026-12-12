@@ -1765,3 +1765,9 @@ The current scope.
 30. **The picker's card says which sensor New recording uses now**, "New recording uses ⦿ A1B2C3D4", heard
     with the sensor's whole name, where New recording has one to start with: the one chosen, or else the
     newest recording's. Seen in tests and screenshots on an emulator; not yet on the test phone.
+31. **Every question before what cannot be undone has Cancel and the action as a verb** (`docs/rules/ui.md`):
+    Stop on the monitor, "Stop recording?", has Cancel and Stop, where it had Keep recording, its buttons the
+    app's own text buttons; Restore defaults has Cancel and Restore, where it had Keep my settings; the bin's
+    already had Cancel. The monitor's Stop and the bin's Delete permanently and Empty the bin keep their
+    question as the device is turned, where it was gone. Seen in tests and screenshots on an emulator; not yet
+    on the test phone.

@@ -189,7 +189,7 @@ fun DisplaySheet(
                             })
                         },
                         dismissButton = {
-                            TextActionButton(stringResource(R.string.display_restore_keep), onClick = { askingToRestore = false })
+                            TextActionButton(stringResource(R.string.cancel), onClick = { askingToRestore = false })
                         },
                     )
                 }

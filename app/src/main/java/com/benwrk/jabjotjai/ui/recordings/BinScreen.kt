@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +84,13 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
     // Only what is still in the bin counts, so one restored or deleted since it was picked drops out.
     val ids = inBin.map { it.id }
     val selection = picked.within(ids)
-    var confirming by remember { mutableStateOf<BinConfirmation?>(null) }
+    // What is asked, by the ids of the recordings it is about, kept as the device is turned: the question
+    // stays, about those of them still in the bin.
+    var asking by rememberSaveable(stateSaver = BinQuestion.SAVER) { mutableStateOf<BinQuestion?>(null) }
+    val confirming = asking?.let { question ->
+        val chosen = inBin.filter { it.id in question.ids }
+        if (question.empty) BinConfirmation.Empty(chosen) else BinConfirmation.Delete(chosen)
+    }
     val spacing = MaterialTheme.spacing
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -123,7 +130,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                     IconActionButton(
                         R.drawable.ic_delete_permanently,
                         stringResource(R.string.bin_selected_delete),
-                        onClick = { confirming = BinConfirmation.Delete(chosen) },
+                        onClick = { asking = BinQuestion.delete(chosen) },
                         destructive = true,
                     )
                 }
@@ -137,7 +144,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                     IconActionButton(
                         R.drawable.ic_delete_sweep,
                         stringResource(R.string.bin_empty_all),
-                        onClick = { confirming = BinConfirmation.Empty(inBin) },
+                        onClick = { asking = BinQuestion.empty(inBin) },
                         destructive = true,
                         unavailable = empty,
                     )
@@ -168,7 +175,7 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
                         selected = entry.id in selection,
                         onToggle = { picked = selection.toggled(entry.id) },
                         onRestore = { restore(listOf(entry)) },
-                        onDelete = { confirming = BinConfirmation.Delete(listOf(entry)) },
+                        onDelete = { asking = BinQuestion.delete(listOf(entry)) },
                     )
                 }
             }
@@ -179,12 +186,12 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
     // Not once the bin gives way to another page, as it does when the running recording ends or the
     // notification's Stop opens the monitor: the question's window is over every page.
     val pageShown = LocalPageShown.current
-    confirming?.takeIf { pageShown }?.let { asked ->
+    confirming?.takeIf { pageShown && it.chosen.isNotEmpty() }?.let { asked ->
         val count = asked.chosen.size
         val empty = asked is BinConfirmation.Empty
         val resources = LocalResources.current
         AlertDialog(
-            onDismissRequest = { confirming = null },
+            onDismissRequest = { asking = null },
             title = { Text(stringResource(if (empty) R.string.bin_confirm_empty_title else R.string.bin_confirm_delete_title)) },
             text = {
                 if (empty) {
@@ -199,12 +206,12 @@ fun BinScreen(viewModel: RecordingsViewModel, onBack: () -> Unit, modifier: Modi
             },
             confirmButton = {
                 DestructiveTextButton(stringResource(if (empty) R.string.bin_empty_all else R.string.bin_delete_permanently), onClick = {
-                    confirming = null
+                    asking = null
                     picked = Selection()
                     viewModel.deletePermanently(asked.chosen)
                 })
             },
-            dismissButton = { TextActionButton(stringResource(R.string.cancel), onClick = { confirming = null }) },
+            dismissButton = { TextActionButton(stringResource(R.string.cancel), onClick = { asking = null }) },
         )
     }
 }
@@ -325,6 +332,28 @@ internal fun deletePermanentlyBody(context: Context, chosen: List<DeletedRecordi
     val one = chosen.singleOrNull() ?: return context.resources.getQuantityString(R.plurals.bin_confirm_delete_body, chosen.size, chosen.size)
     val recording = one.contents.recordings.firstOrNull() ?: return context.getString(R.string.bin_confirm_delete_unreadable)
     return context.getString(R.string.bin_confirm_delete_one, RecordingText.dateAndTime(context, recording.startWallMs), length(recording.durationMs))
+}
+
+/**
+ * What the bin is asking before it acts, by the [ids] of the recordings it is about: whether to [empty] the bin,
+ * or to delete them permanently. Plain values, so the question is kept as the activity is recreated, as when the
+ * device is turned, where the recordings themselves are read again.
+ */
+internal data class BinQuestion(val empty: Boolean, val ids: List<String>) {
+    companion object {
+        fun delete(chosen: List<DeletedRecording>) = BinQuestion(empty = false, ids = chosen.map { it.id })
+
+        fun empty(inBin: List<DeletedRecording>) = BinQuestion(empty = true, ids = inBin.map { it.id })
+
+        /** Kept as one string: what it asks, then each id, a line each. */
+        val SAVER = Saver<BinQuestion?, String>(
+            save = { question -> question?.let { (listOf(if (it.empty) EMPTY else DELETE) + it.ids).joinToString("\n") } },
+            restore = { saved -> saved.lines().let { lines -> BinQuestion(empty = lines.first() == EMPTY, ids = lines.drop(1)) } },
+        )
+
+        private const val EMPTY = "empty"
+        private const val DELETE = "delete"
+    }
 }
 
 /** What the bin asks before it acts, and on which recordings: only what cannot be undone. */
