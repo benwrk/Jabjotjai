@@ -134,7 +134,10 @@ version's meaning.
   different streams are in `mono_ns` order among themselves. From 0.9.0 each stream's frames wait in
   a queue of their own, emptied in turn, so after a hold-up of the writing thread one stream's
   frames can follow another's stamped after them, by up to that hold-up. A reader that needs one
-  order across streams sorts by `mono_ns`.
+  order across streams sorts by `mono_ns`. From app 0.14.0, frames a stream had taken from the SDK,
+  stamped and waiting to be written, when a disconnection reached the thread that writes the file are
+  written before the `disconnected` event, so its dropout starts after them, even any stamped after
+  the event; up to 0.13.0 such frames were dropped, with nothing in the file to show it.
 - **A file's first `ble_power` gives Bluetooth's state as the segment started**, not a switch. Each
   segment registers for the SDK's callbacks, and the SDK answers with the current state: the
   second line of every reference recording made with an H10 and kept from its start is `ble_power`

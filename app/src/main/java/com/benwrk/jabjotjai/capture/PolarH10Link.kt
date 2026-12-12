@@ -18,6 +18,7 @@ import com.polar.sdk.api.model.PolarDeviceInfo
 import com.polar.sdk.api.model.PolarHealthThermometerData
 import com.polar.sdk.api.model.PolarSensorSetting
 import com.polar.sdk.api.model.PolarSensorSetting.SettingType
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -29,6 +30,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
@@ -60,8 +63,11 @@ class PolarH10Link(
     private val intake: CoroutineDispatcher,
 ) {
 
-    /** A stream's collection, and the connection it was started on. */
-    private class RunningStream(val connection: Int, val job: Job)
+    /**
+     * A stream's collection, and the connection it was started on. Completing [closing] has it stop taking
+     * frames from the SDK and write those it took (see [stampedOnArrival]).
+     */
+    private class RunningStream(val connection: Int, val job: Job, val closing: CompletableJob)
 
     private val streams = HashMap<String, RunningStream>()
 
@@ -133,10 +139,13 @@ class PolarH10Link(
     }
 
     /**
-     * Completed by [stop]: every stream stops taking frames from the SDK, and writes those it took
-     * (see [stampedOnArrival]).
+     * Held while what the SDK reported is recorded, and by [stop], so that each is recorded whole and in
+     * the order reported, though a disconnection waits for the streams to write what they took (see
+     * [letGo]) and the capture thread runs other work meanwhile. "The mutex created is fair: lock is
+     * granted in first come, first served order" (`Mutex`, kotlinx.coroutines 1.11.0 sources, read
+     * 2026-12-12), and each report asks for it in the order it reached the capture thread.
      */
-    private val closing = Job()
+    private val reporting = Mutex()
 
     /** When each stream's latest frame arrived, on the device's monotonic clock, set on [intake]. */
     private val arrivedNs = ConcurrentHashMap<String, Long>()
@@ -187,19 +196,31 @@ class PolarH10Link(
      * if the sensor had sent nothing in its last moments. A stream still being set up, or one whose
      * writes keep the capture thread longer, is given [DRAIN_MS], then cancelled. It is not waited
      * for: the SDK can take up to 30 s to notice, and a cancelled stream writes nothing more.
+     *
+     * A report of the SDK's being recorded, as a disconnection waiting for its streams' frames, is
+     * finished first, so the end comes after it; one reported later is not recorded.
      */
-    suspend fun stop(reason: String) {
-        if (stopped) return
+    suspend fun stop(reason: String) = reporting.withLock {
+        if (stopped) return@withLock
         stopped = true
         asking?.cancel()
         reconnecting?.cancel()
         api.setApiCallback(SilentCallback)
         disconnect()
-        closing.complete()
-        withTimeoutOrNull(DRAIN_MS.milliseconds) { streams.values.forEach { it.job.join() } }
-        streams.values.forEach { it.job.cancel() }
+        letGo(streams.values.toList())
         streams.clear()
         segment.end(clock.stamp(), reason)
+    }
+
+    /**
+     * Has each of [ending] stop taking frames from the SDK and write those it took, as they arrived,
+     * waiting up to [DRAIN_MS] for them, then cancels it: a stream still being set up, or one whose writes
+     * keep the capture thread longer, writes nothing more.
+     */
+    private suspend fun letGo(ending: List<RunningStream>) {
+        ending.forEach { it.closing.complete() }
+        withTimeoutOrNull(DRAIN_MS.milliseconds) { ending.forEach { it.job.join() } }
+        ending.forEach { it.job.cancel() }
     }
 
     private fun disconnect() {
@@ -281,10 +302,13 @@ class PolarH10Link(
         reconnectFor(unavailable, clock.monoNs())
     }
 
-    /** Stamps now, on the caller's thread, then runs [block] on the capture thread. */
-    private fun onCaptureThread(block: (Stamp) -> Unit) {
+    /**
+     * Stamps now, on the caller's thread, then runs [block] on the capture thread, after every report
+     * before it has been recorded (see [reporting]), unless the link has stopped by then.
+     */
+    private fun onCaptureThread(block: suspend (Stamp) -> Unit) {
         val stamp = clock.stamp()
-        scope.launch { if (!stopped) block(stamp) }
+        scope.launch { reporting.withLock { if (!stopped) block(stamp) } }
     }
 
     /** A frame as the SDK delivered it, and when it arrived. */
@@ -311,8 +335,10 @@ class PolarH10Link(
      * to the collector as a [StreamFailed] once every frame taken before that is collected, stamped here
      * as the SDK reports it, as a frame is: stamped as it was written, it was late by however long the
      * capture thread was held up.
+     *
+     * Completing [closing], as [stop] and a disconnection do ([letGo]), ends the taking, not the stream.
      */
-    private fun <T> Flow<T>.stampedOnArrival(stream: String): Flow<Arrival<T>> = channelFlow {
+    private fun <T> Flow<T>.stampedOnArrival(stream: String, closing: Job): Flow<Arrival<T>> = channelFlow {
         val taking = launch(intake) {
             try {
                 this@stampedOnArrival.collect { frame ->
@@ -331,8 +357,8 @@ class PolarH10Link(
                 close(StreamFailed(e, clock.stamp()))
             }
         }
-        // [stop] ends the taking, not the stream: the channel then closes once what was taken is
-        // collected, where a cancelled collector would drop it.
+        // The channel then closes once what was taken is collected, where a cancelled collector would
+        // drop it.
         val closer = launch {
             closing.join()
             taking.cancel()
@@ -386,16 +412,23 @@ class PolarH10Link(
         override fun deviceDisconnected(polarDeviceInfo: PolarDeviceInfo, info: PolarBleDisconnectInfo) {
             if (!isThisSensor(polarDeviceInfo)) return
             onCaptureThread {
-                // Cancelled now, while nothing is connected, so cancelling cannot switch off what
-                // the next connection's streams switch on (see [startStream]).
-                streams.values.forEach { running -> running.job.cancel() }
-                streams.clear()
                 // The next connection starts every stream.
                 reconnecting?.cancel()
                 missingSinceNs.clear()
                 silentAloneSinceNs.clear()
                 askAgain(pauseAfterDisconnection(it, info.reason))
+                // Before the streams are let go, so that one ending as it is let go is not taken for
+                // missing (see [startStream]).
                 connected = false
+                // Each stops taking frames and writes those it took before the disconnection is written:
+                // the dropout it opens starts after them, where a frame written after it would read as
+                // the stream back at once. Cancelled, the streams dropped those frames, which can include
+                // any the SDK hands over after reporting the disconnection: it reports the one on a
+                // thread of its own and hands the others over from its own buffer, and does not say in
+                // which order. Ended now, while nothing is connected, so that ending cannot switch off
+                // what the next connection's streams switch on (see [startStream]).
+                letGo(streams.values.toList())
+                streams.clear()
                 segment.disconnected(
                     event(it, RawEvents.DISCONNECTED).copy(
                         reason = info.reason.name,
@@ -475,15 +508,16 @@ class PolarH10Link(
         if (running != null && running.connection == connection) return
         running?.job?.cancel()
         val startedOn = connection
+        val closing = Job()
         streams[stream] = RunningStream(
             startedOn,
             scope.launch {
                 collectUntilMissing(
                     attempt = {
                         when (stream) {
-                            RawStreams.ECG -> streamEcg()
-                            RawStreams.ACC -> streamAcc()
-                            RawStreams.HR -> streamHr()
+                            RawStreams.ECG -> streamEcg(closing)
+                            RawStreams.ACC -> streamAcc(closing)
+                            RawStreams.HR -> streamHr(closing)
                         }
                     },
                     // Stamped as the SDK reported it, where it did; a failure to set the stream up is
@@ -495,17 +529,18 @@ class PolarH10Link(
                     wanted = { !stopped && connected && connection == startedOn },
                 )
             },
+            closing,
         )
     }
 
     private fun streamError(stream: String, message: String, stamp: Stamp = clock.stamp()) =
         event(stamp, RawEvents.STREAM_ERROR).copy(stream = stream, message = message)
 
-    private suspend fun streamEcg() {
+    private suspend fun streamEcg(closing: Job) {
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ECG)
         val selected = StreamSettings.choose(available.settings, preferred = emptyMap())
         recordSettings(RawStreams.ECG, available, selected)
-        api.startEcgStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ECG).collect { (stamp, data) ->
+        api.startEcgStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ECG, closing).collect { (stamp, data) ->
             val samples = data.samples.map {
                 it as? EcgSample ?: throw IllegalStateException("unexpected ECG sample type ${it::class.simpleName}")
             }
@@ -513,11 +548,11 @@ class PolarH10Link(
         }
     }
 
-    private suspend fun streamAcc() {
+    private suspend fun streamAcc(closing: Job) {
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ACC)
         val selected = StreamSettings.choose(available.settings, preferred = ACC_PREFERRED)
         recordSettings(RawStreams.ACC, available, selected)
-        api.startAccStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ACC).collect { (stamp, data) ->
+        api.startAccStreaming(address, PolarSensorSetting(selected)).stampedOnArrival(RawStreams.ACC, closing).collect { (stamp, data) ->
             val samples = data.samples
             stored {
                 segment.frame(
@@ -534,9 +569,9 @@ class PolarH10Link(
         }
     }
 
-    private suspend fun streamHr() {
+    private suspend fun streamHr(closing: Job) {
         stored { segment.event(event(clock.stamp(), RawEvents.STREAM_STARTED).copy(stream = RawStreams.HR)) }
-        api.startHrStreaming(address).stampedOnArrival(RawStreams.HR).collect { (stamp, data) ->
+        api.startHrStreaming(address).stampedOnArrival(RawStreams.HR, closing).collect { (stamp, data) ->
             // Each field by name, not destructured, though the IDE's DestructuringDeclaration
             // inspection offers to: destructuring goes by the SDK's field order, and its sample holds
             // three Ints and three Booleans in a row, so a reordering would still compile and write

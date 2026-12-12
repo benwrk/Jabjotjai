@@ -1688,3 +1688,7 @@ The current scope.
 14. **A stream's failure is timed when the sensor's software reports it** (`docs/raw-format.md`,
     "Notes for a reader"). A `stream_error` was timed when it came to be written, after the frames
     before it, so a slow write made it late by as much. Seen in a unit test.
+15. **Frames that arrived just before a disconnection are kept.** Frames taken from the sensor's
+    software and waiting to be written when a disconnection was reported were thrown away with no
+    trace in the file. They are now written, before the disconnection, so its dropout starts after
+    them. Seen in a unit test; not yet with the sensor.

@@ -268,6 +268,49 @@ class PolarH10LinkTest {
     }
 
     /**
+     * Frames a stream has taken from the SDK by the time a disconnection reaches the capture thread are
+     * written, and before the disconnection, so that the dropout it opens starts after them. They were
+     * stamped and waiting, and the disconnection cancelled the streams' collections with them, so they
+     * were lost: here the frames the SDK hands over after it has reported the disconnection, as it can
+     * from its own buffer, while a write holds the capture thread up. Written after the disconnection,
+     * the first of them would have read as the stream back at once, and the time until the sensor came
+     * back as no dropout at all.
+     */
+    @Test
+    fun framesTakenWhenADisconnectionIsReportedAreWrittenBeforeIt() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val ecg = sensor.awaitEcgCollection(1)
+        sensor.awaitAccCollection(1)
+        ecg.send(ecgFrame(0))
+        awaitEcgLines(linked.file, 1)
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        captureExecutor.execute {
+            holding.countDown()
+            release.await()
+        }
+        assertTrue("the capture thread was never held", holding.await(5, TimeUnit.SECONDS))
+        sensor.disconnect()
+        val sent = (1..10).toList()
+        sent.forEach { ecg.send(ecgFrame(it)) }
+        assertTrue("the intake did not take every frame", clock.awaitIntakeStamps(1 + sent.size, timeoutMs = 5_000))
+        release.countDown()
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (linked.file.readLines().none { DISCONNECTED_EVENT in it } && System.nanoTime() < deadline) Thread.sleep(10)
+        linked.stop()
+
+        val ofEcg = written(linked.file).filter { it is EcgRecord || (it as? EventRecord)?.event == RawEvents.DISCONNECTED }
+        assertEquals(
+            (0..10).map { "ecg [$it]" } + RawEvents.DISCONNECTED,
+            ofEcg.map { if (it is EcgRecord) "ecg ${it.tNs}" else (it as EventRecord).event },
+        )
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
+    /**
      * A stream started on an earlier connection is replaced when the sensor connects again, even with
      * no disconnection reported in between, rather than taken for one already running on this one.
      */
@@ -1052,6 +1095,7 @@ class PolarH10LinkTest {
         const val ECG_LINE = "{\"type\":\"ecg\""
         const val HR_LINE = "{\"type\":\"hr\""
         const val STREAM_ERROR_EVENT = "\"event\":\"stream_error\""
+        const val DISCONNECTED_EVENT = "\"event\":\"disconnected\""
 
         /**
          * How long to wait for a disconnection that a stream delivering again should have called off: the
