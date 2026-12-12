@@ -1759,3 +1759,6 @@ The current scope.
     closed**, as a recording's files on its page were: Main's row of data that cannot be read and the cog
     menu's traces, which had "▸" and "▾" before them. Seen in tests and screenshots on an emulator; not yet on
     the test phone.
+29. **In the bin, when a recording was moved there stands in line with its row**, while selecting too, where it
+    stayed at the panel's edge under the checkbox. Seen in tests and screenshots on an emulator; not yet on the
+    test phone.

@@ -734,7 +734,8 @@ internal fun MainEntry(
  * [leading] goes before it and [trailing] at its end, as Main puts its menu there and the bin its
  * buttons, and both a checkbox before it while selecting; or, where the row is too narrow beside
  * [trailing] for its date, its times or its length whole, [trailing] goes under it, at the row's end
- * (see [RowOrEndUnder]). It draws no panel of its own: Main and the bin each put it on theirs.
+ * (see [RowOrEndUnder]). [footer] goes under what it says, in line with it, as the bin puts when a recording
+ * was moved there. It draws no panel of its own: Main and the bin each put it on theirs.
  */
 @Composable
 internal fun RecordingRow(
@@ -747,6 +748,7 @@ internal fun RecordingRow(
     onLongClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -805,6 +807,7 @@ internal fun RecordingRow(
             lines.lost?.let { lost ->
                 Text(lost, style = detailsStyle, modifier = Modifier.semantics { lines.lostSpoken?.let { contentDescription = it } })
             }
+            footer?.invoke()
         }
     }
 }

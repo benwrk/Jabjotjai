@@ -274,7 +274,22 @@ internal fun BinEntry(
             Modifier
         },
     )
-    Panel(panel, contentPadding = PaddingValues(bottom = spacing.small)) {
+    // When it was moved to the bin and until when it is kept, under what the row says and in line with it, so
+    // that while selecting it moves in with the row beside the checkbox; it stood at the panel's edge, under
+    // the checkbox.
+    val binned: @Composable () -> Unit = {
+        Text(
+            stringResource(
+                R.string.bin_entry,
+                RecordingText.dateAndTime(context, entry.deletedWallMs),
+                RecordingText.dateAndTime(context, keptUntilWallMs),
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = spacing.small),
+        )
+    }
+    Panel(panel, contentPadding = PaddingValues()) {
         if (recording != null) {
             RecordingRow(
                 recording,
@@ -285,28 +300,18 @@ internal fun BinEntry(
                 onLongClick = onToggle,
                 leading = checkbox,
                 trailing = actions,
+                footer = binned,
             )
         } else {
             Row(onTap?.let { Modifier.combinedClickable(onLongClick = onToggle, onClick = it) } ?: Modifier, verticalAlignment = Alignment.CenterVertically) {
                 checkbox?.invoke()
-                Text(
-                    stringResource(R.string.bin_unreadable),
-                    color = MaterialTheme.clinicalColors.warning,
-                    modifier = Modifier.weight(1f).padding(horizontal = spacing.medium, vertical = spacing.small),
-                )
+                Column(Modifier.weight(1f).padding(horizontal = spacing.medium, vertical = spacing.small)) {
+                    Text(stringResource(R.string.bin_unreadable), color = MaterialTheme.clinicalColors.warning)
+                    binned()
+                }
                 actions?.invoke(this)
             }
         }
-        Text(
-            stringResource(
-                R.string.bin_entry,
-                RecordingText.dateAndTime(context, entry.deletedWallMs),
-                RecordingText.dateAndTime(context, keptUntilWallMs),
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(horizontal = spacing.medium),
-        )
     }
 }
 
