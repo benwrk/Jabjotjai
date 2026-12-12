@@ -136,6 +136,12 @@ more of them.
   09:27:02 to 09:35:20, among five dropouts of 24 to 51 s with their records, across three of which the
   sensor's clock went back. No stretched ECG frame has a dropout record or a connection event within
   15 s of it.
+- **`a207`**, 12 December from 20:13:07 to 20:14:22 (seen on 2026-12-12, schema 4.0): 10 ECG holes
+  (11.3 s) and 14 accelerometer holes (35.4 s), with no `disconnected` or `stream_error` record, which
+  the app's dropout rule, restated outside the app, counts as 3 dropouts of 41.2 s in all. It fell
+  between a strength session and a run, when the wearer is remembered to have walked to a locker room.
+  Distance or walls between the sensor and the phone would fit; mechanism unconfirmed. The two other
+  0.13.0 runs read lost no frame.
 - **Frames came late before each hole.** Measured against the least delay between a frame's last
   sample and its receipt in the minute before, frames arrived up to 9.1 s late in `ea1f`, 29.0 s in
   `e9b0` before 09:27 and 24.6 s in `5946` before the first hole, and the frame after each hole 3.7 to
