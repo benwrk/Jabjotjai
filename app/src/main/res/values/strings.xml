@@ -235,6 +235,13 @@
          followed by the text presentation selector, U+FE0E, so it is drawn as a glyph in the text's
          colour rather than as a red emoji, which is how the test phone drew it without one. -->
     <string name="credit" translatable="false">%1$s %2$s by benwrk · Made with ♥&#xFE0E; in Bangkok</string>
+    <!-- The headings the cog menu's settings are grouped under, after the traces: how the chart draws, the
+         screen, what locking the monitor also does, and what the running recording does away from the
+         monitor, which a finished recording's playback leaves out. -->
+    <string name="display_group_chart">Chart</string>
+    <string name="display_group_screen">Screen</string>
+    <string name="display_group_lock">Lock</string>
+    <string name="display_group_recording">Beep and notification</string>
     <string name="display_traces">Traces</string>
     <plurals name="display_traces_hint">
         <item quantity="one">Top to bottom; tap one to set it. A trace of two or more rows runs on from one row into the next, with one cursor. Each row\'s height is its share of the chart. At most %1$d row in all.</item>

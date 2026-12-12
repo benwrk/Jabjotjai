@@ -1771,3 +1771,9 @@ The current scope.
     already had Cancel. The monitor's Stop and the bin's Delete permanently and Empty the bin keep their
     question as the device is turned, where it was gone. Seen in tests and screenshots on an emulator; not yet
     on the test phone.
+32. **The cog menu's settings stand in groups under headings**, after the traces: Chart, the calibration pulse
+    and how the heart-rate and RR rows scale; Screen, the space around the camera and keeping the screen on;
+    Lock, what locking also does; and Beep and notification, the beep in the background and the heart rate
+    hidden on the lock screen. Playing back a finished recording leaves that last group out, since neither
+    touches playback. Restore defaults still puts every setting back. Seen in tests and screenshots on an
+    emulator; not yet on the test phone.

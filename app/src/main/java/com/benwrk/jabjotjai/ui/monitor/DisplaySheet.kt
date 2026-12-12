@@ -3,6 +3,7 @@ package com.benwrk.jabjotjai.ui.monitor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.DisplaySettings
 import com.benwrk.jabjotjai.monitor.RR_CEILINGS_MS
@@ -44,11 +47,15 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
 /**
- * The monitor's display controls, the cog menu: the chart's traces (see [TracesEditor]), then the
- * settings for the whole monitor on one panel, each on/off setting a switch, as a bedside monitor's
- * setup window lists them. Restore defaults, the least used, is a text button that asks first. The licences
- * are on the settings page reached from Main (decision `0141`).
- * Whatever is greyed says why in a snackbar at the sheet's foot when tapped.
+ * The monitor's display controls, the cog menu: the chart's traces (see [TracesEditor]), then the settings
+ * for the whole monitor, each on/off setting a switch, as a bedside monitor's setup window lists them, in
+ * groups under headings, each group a panel: how the chart draws, the screen, what locking the monitor also
+ * does, and what the running recording does away from the monitor, its beep in the background and its
+ * notification on the lock screen. Playing back a finished recording ([playback]) leaves that last group
+ * out: neither setting touches playback, whose beep follows it only while it is on screen (`beepFollows`) and
+ * which has no notification. Restore defaults, the least used, is a text button that asks first, and puts
+ * every setting back, those left out of playback too. Whatever is greyed says why in a snackbar at the
+ * sheet's foot when tapped. The licences are on the settings page reached from Main (decision `0141`).
  *
  * @param stepInUse the gain step each waveform trace is drawn at now, by its place in the chart
  * @param rangeInUse the range each heart-rate or RR trace is drawn across now, by its place
@@ -61,6 +68,7 @@ fun DisplaySheet(
     rangeInUse: (Int) -> Pair<Int, Int>?,
     onChange: ((DisplaySettings) -> DisplaySettings) -> Unit,
     onDismiss: () -> Unit,
+    playback: Boolean = false,
 ) {
     val spacing = MaterialTheme.spacing
     val snackbar = remember { SnackbarHostState() }
@@ -88,23 +96,12 @@ fun DisplaySheet(
 
                 TracesEditor(settings.traces, stepInUse, rangeInUse, explain) { traces -> onChange { it.copy(traces = traces) } }
 
-                Panel(
-                    Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentPadding = PaddingValues(horizontal = spacing.medium, vertical = spacing.extraSmall),
-                ) {
+                SettingsGroup(stringResource(R.string.display_group_chart)) {
                     SwitchRow(
                         title = stringResource(R.string.display_pulse),
                         hint = stringResource(R.string.display_pulse_hint),
                         checked = settings.calibrationPulse,
                         onCheckedChange = { shown -> onChange { it.copy(calibrationPulse = shown) } },
-                    )
-                    HorizontalDivider()
-                    SwitchRow(
-                        title = stringResource(R.string.display_under_cutout),
-                        hint = stringResource(R.string.display_under_cutout_hint),
-                        checked = settings.chartUnderCutout,
-                        onCheckedChange = { under -> onChange { it.copy(chartUnderCutout = under) } },
                     )
                     HorizontalDivider()
                     // How the heart-rate and RR traces treat values that would mislead them; the raw file keeps all.
@@ -130,21 +127,14 @@ fun DisplaySheet(
                             onSelect = { ceiling -> onChange { it.copy(rrCeilingMs = ceiling) } },
                         )
                     }
-                    HorizontalDivider()
-                    // The beep itself is switched on and its volume set on the playback bar.
+                }
+
+                SettingsGroup(stringResource(R.string.display_group_screen)) {
                     SwitchRow(
-                        title = stringResource(R.string.display_beep_background),
-                        hint = stringResource(R.string.display_beep_background_hint),
-                        checked = settings.beepInBackground,
-                        onCheckedChange = { keep -> onChange { it.copy(beepInBackground = keep) } },
-                        unavailable = if (settings.beep) null else unavailableBecause(stringResource(R.string.display_unavailable_beep), explain),
-                    )
-                    HorizontalDivider()
-                    SwitchRow(
-                        title = stringResource(R.string.display_hide_heart_rate),
-                        hint = stringResource(R.string.display_hide_heart_rate_hint),
-                        checked = settings.hideHeartRateOnLockScreen,
-                        onCheckedChange = { hide -> onChange { it.copy(hideHeartRateOnLockScreen = hide) } },
+                        title = stringResource(R.string.display_under_cutout),
+                        hint = stringResource(R.string.display_under_cutout_hint),
+                        checked = settings.chartUnderCutout,
+                        onCheckedChange = { under -> onChange { it.copy(chartUnderCutout = under) } },
                     )
                     HorizontalDivider()
                     SwitchRow(
@@ -153,8 +143,11 @@ fun DisplaySheet(
                         checked = settings.keepScreenOn,
                         onCheckedChange = { keep -> onChange { it.copy(keepScreenOn = keep) } },
                     )
-                    HorizontalDivider()
-                    // What locking the monitor also does; the lock itself is beside Stop on the top bar.
+                }
+
+                // What locking the monitor also does; the lock itself is beside Stop on the top bar, and in
+                // playback too.
+                SettingsGroup(stringResource(R.string.display_group_lock)) {
                     SwitchRow(
                         title = stringResource(R.string.display_lock_dim),
                         hint = stringResource(R.string.display_lock_dim_hint),
@@ -168,6 +161,26 @@ fun DisplaySheet(
                         checked = settings.holdOrientationWhenLocked,
                         onCheckedChange = { hold -> onChange { it.copy(holdOrientationWhenLocked = hold) } },
                     )
+                }
+
+                if (!playback) {
+                    SettingsGroup(stringResource(R.string.display_group_recording)) {
+                        // The beep itself is switched on and its volume set on the playback bar.
+                        SwitchRow(
+                            title = stringResource(R.string.display_beep_background),
+                            hint = stringResource(R.string.display_beep_background_hint),
+                            checked = settings.beepInBackground,
+                            onCheckedChange = { keep -> onChange { it.copy(beepInBackground = keep) } },
+                            unavailable = if (settings.beep) null else unavailableBecause(stringResource(R.string.display_unavailable_beep), explain),
+                        )
+                        HorizontalDivider()
+                        SwitchRow(
+                            title = stringResource(R.string.display_hide_heart_rate),
+                            hint = stringResource(R.string.display_hide_heart_rate_hint),
+                            checked = settings.hideHeartRateOnLockScreen,
+                            onCheckedChange = { hide -> onChange { it.copy(hideHeartRateOnLockScreen = hide) } },
+                        )
+                    }
                 }
 
                 // Asks first: one tap would otherwise lose a layout of traces built up over time, so
@@ -196,6 +209,24 @@ fun DisplaySheet(
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(spacing.large))
         }
+    }
+}
+
+/**
+ * Settings that belong together under their [heading], in the type and place of the traces' heading, on a
+ * panel of their own.
+ */
+@Composable
+private fun SettingsGroup(heading: String, content: @Composable ColumnScope.() -> Unit) {
+    val spacing = MaterialTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+        Text(heading, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Panel(
+            Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentPadding = PaddingValues(horizontal = spacing.medium, vertical = spacing.extraSmall),
+            content = content,
+        )
     }
 }
 

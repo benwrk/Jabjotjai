@@ -25,6 +25,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.benwrk.jabjotjai.R
@@ -87,7 +88,7 @@ fun TracesEditor(
     val spacing = MaterialTheme.spacing
     val chartFull = pluralStringResource(R.plurals.display_unavailable_rows, MAX_CHART_ROWS, MAX_CHART_ROWS)
     Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-        Text(stringResource(R.string.display_traces), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.display_traces), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(
             pluralStringResource(R.plurals.display_traces_hint, MAX_CHART_ROWS, MAX_CHART_ROWS),
             style = MaterialTheme.typography.bodySmall,

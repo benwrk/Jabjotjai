@@ -494,6 +494,7 @@ private fun Monitor(
             rangeInUse = { index -> traces.getOrNull(index)?.let(bands::trendRangeOf) },
             onChange = viewModel::updateDisplaySettings,
             onDismiss = { showDisplaySheet = false },
+            playback = finished,
         )
     }
 }
