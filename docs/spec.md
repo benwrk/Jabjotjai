@@ -1700,3 +1700,9 @@ The current scope.
     another device; the app's settings hold it only while even that file cannot be written, and the
     app moves it, and any an earlier version kept, beside its recording when it next lists them. Seen
     in unit tests and in a test on an emulator with the fake sensor.
+17. **A recording's end is always published when its service stops.** An unexpected failure after the
+    recording had ended, such as a notice the operating system would not take, could leave the app
+    showing the recording as running after its service had stopped. The app also finds the recording a
+    segment belongs to from the segment's own file and the headers beside it, rather than reading the
+    end of every recording, at every Stop and every resume, and moves one in which nothing was recorded
+    to the bin on the one thread Main lists and moves recordings on. Seen in tests.

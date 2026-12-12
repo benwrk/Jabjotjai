@@ -1,6 +1,8 @@
 package com.benwrk.jabjotjai.recordings
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.io.IOException
 
@@ -15,6 +17,13 @@ object RecordingStorage {
     private const val RAW_DIRECTORY = "raw"
     private const val BIN_DIRECTORY = "bin"
     private const val DROPOUTS_DIRECTORY = "dropouts"
+
+    /**
+     * The one thread, of those for reading and writing files, that reads the list of recordings and moves
+     * them, to the bin and back, for Main and for the capture service alike, one thing at a time, so that
+     * a list is never read while a recording is half moved.
+     */
+    val moves: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     fun rawDirectory(context: Context): File = File(context.filesDir, RAW_DIRECTORY)
 

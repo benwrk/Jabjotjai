@@ -78,7 +78,8 @@ val BinListing.listed: List<DeletedRecording> get() = (this as? BinListing.Liste
 
 /**
  * Feeds Main, a recording's page and the bin from the raw directory and the bin. Every read
- * and every move runs on one background thread, one after another, so a list is never read while
+ * and every move runs on one background thread, one after another, the one the capture service moves a
+ * recording to the bin on too ([RecordingStorage.moves]), so a list is never read while
  * a recording is half moved.
  */
 class RecordingsViewModel(application: Application) : AndroidViewModel(application) {
@@ -86,7 +87,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     private val rawDirectory = RecordingStorage.rawDirectory(application)
     private val bin = RecordingStorage.bin(application)
 
-    private val io = Dispatchers.IO.limitedParallelism(1)
+    private val io = RecordingStorage.moves
 
     private val mutableList = MutableStateFlow(RecordingList.EMPTY)
     val list: StateFlow<RecordingList> = mutableList.asStateFlow()

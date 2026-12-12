@@ -20,6 +20,8 @@ import com.benwrk.jabjotjai.raw.RECORDED_STREAMS
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawReader
 import com.benwrk.jabjotjai.recordings.RecordingStorage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +31,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A recording that ended by any way but Stop can be resumed, whatever else fails (decision `0058`). */
 @RunWith(AndroidJUnit4::class)
@@ -317,8 +321,9 @@ class ResumableRecordingTest {
      * its way there: a look while it is being moved finds nothing. It was let go to recovery just before the
      * move, so a look then found it and offered it. The move is held up where it writes the bin's note, by a
      * named pipe put there in its place, which nothing opens to read until the look has been made; the
-     * capture thread is seen to be in the move before the look is made, since a look made before the ending
-     * reached the move would find nothing either way.
+     * thread that moves recordings is seen to be in the move before the look is made, since a look made
+     * before the ending reached the move would find nothing either way. That thread is the one Main's list
+     * is read and moved on ([RecordingStorage.moves]), no longer the capture thread.
      */
     @Test
     fun aRecordingInWhichNothingWasRecordedIsNotOfferedOnItsWayToTheBin() {
@@ -334,7 +339,7 @@ class ResumableRecordingTest {
             val held = File(notes, started)
             try {
                 stopServiceWithoutWaiting()
-                await("the capture thread held up moving the recording to the bin") { true.takeIf { captureThreadIsIn("RecordingBin", "delete") } }
+                await("the move of the recording to the bin held up") { true.takeIf { aThreadIsIn("RecordingBin", "delete") } }
                 val found = CaptureRecovery.find(context)
                 assertFalse("found on its way to the bin: $found", found is Recovery.Found)
             } finally {
@@ -372,6 +377,42 @@ class ResumableRecordingTest {
         awaitRunning()
     }
 
+    /**
+     * The service moves a recording in which nothing was recorded to the bin on the one thread that moves
+     * recordings, which Main's list reads and moves on, so that a list read while it moves never finds it
+     * half moved: the move waits while that thread is busy. It was made on the capture thread, whatever
+     * the list was doing.
+     */
+    @Test
+    fun aRecordingWithNothingRecordedWaitsForTheMoverToGoToTheBin() {
+        RECORDED_STREAMS.forEach(sensor::hold)
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var file: File? = null
+        try {
+            Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+            file = awaitRunning()
+            CoroutineScope(RecordingStorage.moves).launch {
+                holding.countDown()
+                release.await()
+            }
+            assertTrue("the mover was never held", holding.await(5, TimeUnit.SECONDS))
+            Capture.stop(context)
+            // Long enough for a move made at once to have been made: it took milliseconds.
+            SystemClock.sleep(SAID_AGAIN_WAIT_MS)
+            assertTrue("moved while the mover was held", file.exists())
+            assertTrue("ended without waiting for the mover", Capture.state.value is CaptureState.Running)
+        } finally {
+            release.countDown()
+            RECORDED_STREAMS.forEach(sensor::release)
+        }
+        await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        assertEquals("went to the bin", file.nameWithoutExtension, Capture.nothingRecorded.value)
+        assertFalse("still among the recordings", file.exists())
+        Capture.clearNothingRecorded()
+        File(context.filesDir, "bin/${file.nameWithoutExtension}").deleteRecursively()
+    }
+
     private fun startRecording(): File {
         Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
         val file = awaitRunning()
@@ -392,10 +433,9 @@ class ResumableRecordingTest {
         assertTrue("the service was running", context.stopService(Intent(context, CaptureService::class.java)))
     }
 
-    /** Whether the capture thread is, at this moment, in [method] of the app's class named [simpleName]. */
-    private fun captureThreadIsIn(simpleName: String, method: String): Boolean = Thread.getAllStackTraces().entries
-        .filter { it.key.name == "jabjotjai-capture" }
-        .any { (_, stack) -> stack.any { it.className.substringAfterLast('.') == simpleName && it.methodName.startsWith(method) } }
+    /** Whether any thread is, at this moment, in [method] of the app's class named [simpleName]. */
+    private fun aThreadIsIn(simpleName: String, method: String): Boolean = Thread.getAllStackTraces().values
+        .any { stack -> stack.any { it.className.substringAfterLast('.') == simpleName && it.methodName.startsWith(method) } }
 
     private fun endReason(file: File): String? = RawReader(file).lastLines().firstNotNullOfOrNull {
         ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason

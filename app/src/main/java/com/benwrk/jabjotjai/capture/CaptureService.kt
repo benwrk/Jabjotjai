@@ -157,7 +157,8 @@ class CaptureService : Service() {
 
     /**
      * Whether this service holds [CaptureRecovery] off the segment it is capturing: set on the main
-     * thread when a segment starts, and given up on the capture thread once it has ended.
+     * thread when a segment starts, and taken on the capture thread as its ending begins, which lets
+     * recovery go once the segment has ended.
      */
     private val holdingRecovery = AtomicBoolean(false)
 
@@ -504,58 +505,63 @@ class CaptureService : Service() {
         link = null
         segment = null
         file = null
-        var problem = failure
-        try {
-            if (currentLink != null) {
-                currentLink.stop(reason)
-            } else if (currentSegment != null && !currentSegment.closed) {
-                currentSegment.end(SystemDeviceClock.stamp(), reason)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "could not end the segment", e)
-            problem = problem ?: e.message ?: e.toString()
-        } finally {
-            // What the capture loop's last line did not cover, the closing sync among it.
-            if (currentSegment != null && currentFile != null) logWriteTimes(currentSegment, currentFile)
-            if (holdingRecovery.getAndSet(false)) {
-                val written = currentSegment?.ended == true
-                try {
-                    // While recovery is still held off it: a recording on its way to the bin, released first,
-                    // could be found by a look meanwhile and offered to resume.
-                    if (written && currentFile != null) binIfNothingRecorded(currentFile)
-                } finally {
-                    when {
-                        written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
-                        currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
-                        // A start that failed has nothing of its own to remember, and a segment Stop could
-                        // not end stays remembered, for recovery to note and offer.
-                        else -> CaptureRecovery.release()
+        // Whether this service began a segment: one that did not has nothing of its own to end, and publishes
+        // nothing, which would put over a start's own failure.
+        val holding = holdingRecovery.getAndSet(false)
+        // Not published before the steps below are done, so the screen that replaces the monitor, which looks
+        // for a segment to recover and lists the recordings, finds this one already ended; and not yet, but
+        // once the service has stopped itself (see [ended]).
+        publishEnd(failure, publish = { if (holding) ended.set(it) }) { outcome ->
+            try {
+                if (currentLink != null) {
+                    currentLink.stop(reason)
+                } else if (currentSegment != null && !currentSegment.closed) {
+                    currentSegment.end(SystemDeviceClock.stamp(), reason)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "could not end the segment", e)
+                outcome.problem = outcome.problem ?: e.message ?: e.toString()
+            } finally {
+                // What the capture loop's last line did not cover, the closing sync among it.
+                if (currentSegment != null && currentFile != null) logWriteTimes(currentSegment, currentFile)
+                if (holding) {
+                    val written = currentSegment?.ended == true
+                    try {
+                        // While recovery is still held off it: a recording on its way to the bin, released first,
+                        // could be found by a look meanwhile and offered to resume.
+                        // On the one thread that moves recordings, which Main's list is read and moved on too, so
+                        // that a list is never read while this one is half moved.
+                        if (written && currentFile != null) withContext(RecordingStorage.moves) { binIfNothingRecorded(currentFile) }
+                    } finally {
+                        when {
+                            written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
+                            currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
+                            // A start that failed has nothing of its own to remember, and a segment Stop could
+                            // not end stays remembered, for recovery to note and offer.
+                            else -> CaptureRecovery.release()
+                        }
+                    }
+                    // An end this process saw, Stop's or the app's own, is never put down to battery
+                    // optimisation, so the count kept for that (decision `0120`) goes. One Stop could not write
+                    // stays, for recovery to note.
+                    if (currentFile != null && (written || reason != STOP_BY_USER)) StartUpCounts.forget(this, listOf(currentFile.nameWithoutExtension))
+                    // Why, beside the segment, for the recording's row and any reader of the files (decision `0140`).
+                    if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile, reason, currentSegment?.endedAt)
+                    // This process saw the ending, so the watchdog need not; any end but Stop is said
+                    // here, as the watchdog would say it, a start that failed before its segment was made
+                    // among them (decision `0045`).
+                    Watchdog.disarm(this)
+                    if (reason != STOP_BY_USER) {
+                        val notice = EndedNotice.of(CaptureRecovery.find(this), startFailed = currentSegment == null, continues)
+                        StoppedNotification.ended(this, reason, notice)
+                        // Marked said, as the watchdog and the re-created service mark what they say, so that a
+                        // later start that finds the service gone, the app's on coming on screen or the
+                        // operating system's creating it again, does not say it again (decision `0045`).
+                        notice.resume?.let { CaptureRecovery.stopSaid(this, it) }
                     }
                 }
-                // An end this process saw, Stop's or the app's own, is never put down to battery
-                // optimisation, so the count kept for that (decision `0120`) goes. One Stop could not write
-                // stays, for recovery to note.
-                if (currentFile != null && (written || reason != STOP_BY_USER)) StartUpCounts.forget(this, listOf(currentFile.nameWithoutExtension))
-                // Why, beside the segment, for the recording's row and any reader of the files (decision `0140`).
-                if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile, reason, currentSegment?.endedAt)
-                // This process saw the ending, so the watchdog need not; any end but Stop is said
-                // here, as the watchdog would say it, a start that failed before its segment was made
-                // among them (decision `0045`).
-                Watchdog.disarm(this)
-                if (reason != STOP_BY_USER) {
-                    val notice = EndedNotice.of(CaptureRecovery.find(this), startFailed = currentSegment == null, continues)
-                    StoppedNotification.ended(this, reason, notice)
-                    // Marked said, as the watchdog and the re-created service mark what they say, so that a
-                    // later start that finds the service gone, the app's on coming on screen or the
-                    // operating system's creating it again, does not say it again (decision `0045`).
-                    notice.resume?.let { CaptureRecovery.stopSaid(this, it) }
-                }
-                // Not published before now, so the screen that replaces the monitor, which looks for a
-                // segment to recover and lists the recordings, finds this one already ended; and not yet,
-                // but once the service has stopped itself (see [ended]).
-                ended.set(if (problem == null) CaptureState.Idle else CaptureState.Failed(problem))
             }
         }
     }
@@ -576,11 +582,15 @@ class CaptureService : Service() {
 
     /**
      * Moves the recording that [file] ends to the bin if nothing was recorded in it, and says so
-     * (`docs/spec.md` 0.8 item 8). If whether anything was recorded cannot be told, it stays.
+     * (`docs/spec.md` 0.8 item 8). If whether anything was recorded cannot be told, it stays. The recording
+     * is found from [file]'s header and those beside it, as Main lists it ([RecordingIndex.chainOf]), where
+     * reading the end of every recording on the device would cost far more at every Stop.
      */
     private fun binIfNothingRecorded(file: File) {
         try {
-            val recording = RecordingIndex.read(RecordingStorage.rawDirectory(this)).recordings.firstOrNull { it.holds(file) } ?: return
+            val directory = file.parentFile ?: return
+            val header = RawReader(file).header() ?: return
+            val recording = RecordingIndex.recordingOf(RecordingIndex.chainOf(directory, header), UnwrittenEnds.held(this)) ?: return
             if (!nothingRecorded(recording)) return
             val deleted = RecordingStorage.bin(this).delete(recording)
             Log.i(TAG, "nothing was recorded in ${recording.id}, so it went to the bin")
@@ -942,13 +952,19 @@ class CaptureService : Service() {
 
     /**
      * When the recording whose newest segment is [file], with [header], started: its first segment's
-     * start. Null if that cannot be read.
+     * start, found from the headers beside [file] as Main lists it ([RecordingIndex.chainOf]). Null if
+     * that cannot be read.
      */
     private suspend fun startOfRecording(file: File, header: HeaderRecord): Long? = if (header.continues == null) {
         header.start.wallMs
     } else {
         withContext(Dispatchers.IO) {
-            RecordingIndex.read(RecordingStorage.rawDirectory(this@CaptureService)).recordings.firstOrNull { it.holds(file) }?.startWallMs
+            try {
+                file.parentFile?.let { RecordingIndex.chainOf(it, header).segments.first().second.start.wallMs }
+            } catch (e: IOException) {
+                Log.w(TAG, "cannot find when the recording of ${file.name} started", e)
+                null
+            }
         }
     }
 

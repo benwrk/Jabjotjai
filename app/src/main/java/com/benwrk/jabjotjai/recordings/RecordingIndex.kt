@@ -178,6 +178,15 @@ object RecordingIndex {
         return taken
     }
 
+    /**
+     * The recording [chain] holds, each segment read as [read] reads it, [endedByApp] as for [read]; null if
+     * none of its files holds a complete first line any longer.
+     *
+     * @throws IOException if a file cannot be read
+     */
+    fun recordingOf(chain: SegmentChain, endedByApp: Map<String, String> = emptyMap()): Recording? =
+        chain.segments.mapNotNull { (file, _) -> readSegment(file, endedByApp) }.takeIf { it.isNotEmpty() }?.let(::Recording)
+
     /** Joins segments into recordings by [chains], newest recording first. */
     internal fun join(segments: List<Segment>): List<Recording> = chains(segments, { it.id }, { it.header.continues })
         .map(::Recording)
