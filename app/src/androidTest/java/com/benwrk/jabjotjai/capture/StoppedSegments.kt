@@ -17,9 +17,9 @@ import com.benwrk.jabjotjai.recordings.RecordingStorage
  * short and its ending note saying the operating system ended its process for [exitReason] a second
  * after it began, as recovery finds a segment whose process was killed. Remembered with nothing more
  * than the segment, its file and its sensor, so with no start-up count, as versions up to 0.12
- * remembered one. Returns its id.
+ * remembered one. Its header names [continues] as the segment it continues, if given. Returns its id.
  */
-internal fun rememberStoppedSegment(context: Context, sensor: FakeSensor, exitReason: Int, startedAgoMs: Long = 60_000L): String {
+internal fun rememberStoppedSegment(context: Context, sensor: FakeSensor, exitReason: Int, startedAgoMs: Long = 60_000L, continues: String? = null): String {
     val startWallMs = System.currentTimeMillis() - startedAgoMs
     val segment = SegmentNames.newId(startWallMs)
     val file = SegmentNames.rawFile(RecordingStorage.rawDirectory(context).apply { mkdirs() }, segment)
@@ -33,6 +33,7 @@ internal fun rememberStoppedSegment(context: Context, sensor: FakeSensor, exitRe
         start = start,
         sensor = Sensor(id = sensor.deviceId, name = sensor.name, address = sensor.address),
         sensorEpoch = "2000-01-01",
+        continues = continues,
     )
     file.writeText(RawCodec.encode(header) + "\n")
     val exit = ProcessExit(ExitReasons.name(exitReason), exitReason, wallMs = startWallMs + 1_000)

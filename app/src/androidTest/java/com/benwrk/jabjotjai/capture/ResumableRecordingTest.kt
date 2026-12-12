@@ -152,10 +152,12 @@ class ResumableRecordingTest {
      * The operating system re-creates the service seconds after a crash, with no intent; an intent with no
      * action is taken the same way. What stopped must be said then, not once the watchdog's alarm goes off.
      * The stop is one nothing has said, as a crash leaves it: one the service ended, it has said itself.
+     * It is a crash straight after another, which is offered (decision `0139`); a first crash, which this
+     * test used until then, now resumes by itself.
      */
     @Test
     fun oneThatDoesNotResumeByItselfIsSaidAsSoonAsTheServiceIsCreatedAgain() {
-        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
+        rememberCrashStraightAfterACrash()
         context.startService(Intent(context, CaptureService::class.java))
         await("a notice that it stopped") { stoppedNotices().singleOrNull() }
         assertFalse("nothing was resumed", Capture.state.value is CaptureState.Running)
@@ -169,8 +171,9 @@ class ResumableRecordingTest {
      */
     @Test
     fun aStopSaidByTheReCreatedServiceIsNotSaidAgain() {
-        // As a crash leaves it: nothing has said it.
-        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
+        // As a crash leaves it: nothing has said it. One straight after another, which is not resumed
+        // (decision `0139`), as a first crash, which this test used until then, now is.
+        rememberCrashStraightAfterACrash()
         context.startService(Intent(context, CaptureService::class.java))
         await("a notice that it stopped") { stoppedNotices().singleOrNull() }
         // The service posts the notice, then marks the stop said (`CaptureService.resumeAfterRestart`),
@@ -378,6 +381,69 @@ class ResumableRecordingTest {
     }
 
     /**
+     * The operating system creates the service again seconds after a crash, and the recording resumes by
+     * itself, into a segment that continues the one that crashed (decision `0139`). A crash was offered,
+     * never resumed, so a crash of a screen at night left the recording stopped until morning.
+     */
+    @Test
+    fun aFirstCrashIsResumedByTheServiceCreatedAgain() {
+        val stopped = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH)
+        context.startService(Intent(context, CaptureService::class.java))
+        val resumed = awaitRunning()
+        assertEquals(stopped, RawReader(resumed).header()?.continues)
+    }
+
+    /**
+     * A Stop is remembered before its ending starts, so that a process ended during the ending leaves the
+     * recording stopped by the user (decision `0139`). The ending is held where the recording, in which
+     * nothing was recorded, waits for the one thread that moves recordings to the bin; the mark is looked
+     * for while it waits, as the end of the ending forgets the segment and its mark with it.
+     */
+    @Test
+    fun aStopIsRememberedBeforeItsEndingStarts() {
+        RECORDED_STREAMS.forEach(sensor::hold)
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        var segment: String? = null
+        try {
+            Capture.start(context, sensor.deviceId, sensor.name, sensor.address)
+            segment = awaitRunning().nameWithoutExtension
+            CoroutineScope(RecordingStorage.moves).launch {
+                holding.countDown()
+                release.await()
+            }
+            assertTrue("the mover was never held", holding.await(5, TimeUnit.SECONDS))
+            Capture.stop(context)
+            await("the stop to be remembered") { true.takeIf { RunningCaptureStore.load(context)?.stopRequested == true } }
+            assertTrue("the recording ended before it was looked for", Capture.state.value is CaptureState.Running)
+        } finally {
+            release.countDown()
+            RECORDED_STREAMS.forEach(sensor::release)
+        }
+        await("the recording to end") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        assertEquals("forgotten with its mark once its ending is done", null, RunningCaptureStore.load(context))
+        Capture.clearNothingRecorded()
+        File(context.filesDir, "bin/$segment").deleteRecursively()
+    }
+
+    /**
+     * As a process ended during a Stop's ending leaves it: the segment remembered, marked as stopped by the
+     * user, without its `end` record. Here the operating system ended the process to free memory, a stop
+     * that otherwise resumes by itself. It is neither resumed nor offered, and is forgotten (decision
+     * `0139`); it was resumed, a recording the user had stopped going on by itself.
+     */
+    @Test
+    fun aSegmentWhoseStopWasAskedIsNeitherResumedNorOfferedAfterItsProcessEnded() {
+        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_LOW_MEMORY)
+        RunningCaptureStore.stopRequested(context)
+        // The service the operating system creates again, as after the process ended, looks first.
+        context.startService(Intent(context, CaptureService::class.java))
+        await("the service to look, and forget the segment") { true.takeIf { RunningCaptureStore.load(context) == null } }
+        assertFalse("resumed", Capture.state.value is CaptureState.Running)
+        assertEquals(Recovery.None, CaptureRecovery.find(context))
+    }
+
+    /**
      * The service moves a recording in which nothing was recorded to the bin on the one thread that moves
      * recordings, which Main's list reads and moves on, so that a list read while it moves never finds it
      * half moved: the move waits while that thread is busy. It was made on the capture thread, whatever
@@ -436,6 +502,12 @@ class ResumableRecordingTest {
     /** Whether any thread is, at this moment, in [method] of the app's class named [simpleName]. */
     private fun aThreadIsIn(simpleName: String, method: String): Boolean = Thread.getAllStackTraces().values
         .any { stack -> stack.any { it.className.substringAfterLast('.') == simpleName && it.methodName.startsWith(method) } }
+
+    /** A segment stopped by a crash straight after one stopped by a crash, as recovery finds it. */
+    private fun rememberCrashStraightAfterACrash() {
+        val earlier = rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH, startedAgoMs = 120_000L)
+        rememberStoppedSegment(context, sensor, ApplicationExitInfo.REASON_CRASH, continues = earlier)
+    }
 
     private fun endReason(file: File): String? = RawReader(file).lastLines().firstNotNullOfOrNull {
         ((it.decoded as? RawLine.Record)?.record as? EndRecord)?.reason

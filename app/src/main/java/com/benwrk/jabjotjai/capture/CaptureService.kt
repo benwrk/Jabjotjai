@@ -471,6 +471,11 @@ class CaptureService : Service() {
         }
         running = false
         stopping = true
+        // Remembered before the ending starts, so that a process ended during it leaves the segment stopped
+        // by the user, never resumed or offered; and the watchdog disarmed, so that it does not look while the
+        // segment ends (decision `0139`).
+        RunningCaptureStore.stopRequested(this)
+        Watchdog.disarm(this)
         scope.launch {
             endCapture(reason)
             stopFollowing()
@@ -538,8 +543,9 @@ class CaptureService : Service() {
                         when {
                             written && reason == STOP_BY_USER -> CaptureRecovery.stopped(this)
                             currentSegment != null && reason != STOP_BY_USER -> CaptureRecovery.ended(this, reason)
-                            // A start that failed has nothing of its own to remember, and a segment Stop could
-                            // not end stays remembered, for recovery to note and offer.
+                            // A segment Stop could not end stays remembered, for recovery to note and offer.
+                            currentSegment != null -> CaptureRecovery.stopUnwritten(this)
+                            // A start that failed has nothing of its own to remember.
                             else -> CaptureRecovery.release()
                         }
                     }

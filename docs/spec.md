@@ -124,7 +124,8 @@ properly; it is noted and the recording resumed afterwards instead (decision `00
    says so during a recording, so the user can turn it off before an overnight recording (replaced
    by 0.11 item 5).
 3. **The app offers to resume when someone did**: after Force stop, a stop from the task manager,
-   or a crash, when the app is next opened (a crash is also said at once since 0.13 item 12).
+   or a crash, when the app is next opened (a crash is also said at once since 0.13 item 12, and a
+   first crash resumes by itself since 0.14 item 19).
 4. **A resumed recording goes on in a new segment**, a new file whose header names the segment it
    continues, connecting to the same sensor without a scan. The time between the two segments is
    a gap, an interruption, never stitched across.
@@ -910,7 +911,8 @@ items replaced, are left out. Not seen on a device:
     days ago could go on by itself when the app was opened or updated.
 12. **A stop found when the operating system starts the app's service again, as it does seconds
     after a crash, is announced at once**, with Resume, rather than by the watchdog 4 to 9 minutes
-    later. (Said once, by whichever of the two finds it first, since item 66.)
+    later. (Said once, by whichever of the two finds it first, since item 66. A first crash resumes by
+    itself since 0.14 item 19.)
 13. **A recording that an error ended, or whose service the operating system stopped, can be
     resumed** (decision `0058`), as One UI's Restricted battery setting stops it. It is offered on
     Main and in its notice, with why and when, and never resumes by itself, and the offer does not
@@ -1706,3 +1708,19 @@ The current scope.
     segment belongs to from the segment's own file and the headers beside it, rather than reading the
     end of every recording, at every Stop and every resume, and moves one in which nothing was recorded
     to the bin on the one thread Main lists and moves recordings on. Seen in tests.
+18. **A Stop is remembered before the recording's ending starts** (decision `0139`). Should the app's
+    process end while a Stop is ending the recording, the recording is taken as stopped by the user:
+    never resumed by itself and never offered. It was taken for a stop nobody chose, and one the
+    operating system made resumed by itself, a recording the user had stopped going on alone. A
+    recording whose Stop could not write its end, as on a full device, is still offered. Seen in tests
+    on an emulator; not yet on the test phone.
+19. **A crash or an ANR resumes the recording by itself, once** (decision `0139`). The capture service
+    shares the app's process with the screens, so a crash of any of them, or an ANR closed through
+    Android's dialog, ended the recording, which was then offered and stayed stopped until morning.
+    Now the operating system's starting the service again, seconds later, or the watchdog, resumes it
+    as after a stop to free memory, where the app may start in the background. A crash straight after
+    another, of the segment that resumed after a crash, is offered as before, so a crash that comes
+    back at each start does not loop all night; a later crash, after a segment that ended any other
+    way, resumes again. To end a recording that resumed, tap Stop. After a restart of the device, after
+    an update and on Main, crashes are said and offered as before (0.3 item 3, 0.13 item 12). Seen in
+    tests on an emulator; not yet on the test phone.

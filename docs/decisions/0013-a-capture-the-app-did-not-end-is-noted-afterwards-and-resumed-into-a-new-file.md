@@ -9,7 +9,7 @@ date: 2026-11-27
 
 # 0013 — A capture the app did not end is noted afterwards and resumed into a new file
 
-Amended by: `0058`
+Amended by: `0058`, `0139`
 
 ## Context
 

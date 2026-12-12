@@ -26,10 +26,36 @@ class WatchdogActionTest {
         }
     }
 
+    /**
+     * A crash, a native crash or an ANR is resumed once (decision `0139`), where it was only said, as the
+     * stops below still are: a crash was in this list until then. One straight after another is said, as
+     * the start of a loop, and none is resumed where the app may not start it.
+     */
+    @Test
+    fun aCrashIsResumedOnceButNotStraightAfterAnother() {
+        for (code in listOf(ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR)) {
+            assertEquals(WatchdogAction.Resume(stopped(code)), WatchdogAction.of(found(code), mayStart = true))
+            assertEquals(WatchdogAction.Notify(stopped(code)), WatchdogAction.of(found(code), mayStart = false))
+            val again = stopped(code).copy(continuesCrash = true)
+            assertEquals(WatchdogAction.Notify(again), WatchdogAction.of(Recovery.Found(again), mayStart = true))
+        }
+    }
+
+    /**
+     * A crash whose resume never made its segment, as when the resumed start crashed before its file held
+     * its first line, is said as not resumed, not resumed again: the segment it would continue is the same
+     * one each time, so the rule for a crash straight after another never sees a second, and it looped,
+     * resumed and crashed at each start of the service.
+     */
+    @Test
+    fun aCrashWhoseResumeNeverMadeItsSegmentIsNotResumedAgain() {
+        val failed = stopped(ApplicationExitInfo.REASON_CRASH).let { it.copy(running = it.running.copy(resumeFailed = true)) }
+        assertEquals(WatchdogAction.NotResumed(running.segment), WatchdogAction.of(Recovery.Found(failed), mayStart = true))
+    }
+
     @Test
     fun anyOtherStopIsOnlySaidEvenWhereTheAppMayStartIt() {
         val offered = listOf(
-            ApplicationExitInfo.REASON_CRASH,
             ApplicationExitInfo.REASON_USER_REQUESTED,
             ApplicationExitInfo.REASON_USER_STOPPED,
             ApplicationExitInfo.REASON_PERMISSION_CHANGE,
@@ -55,7 +81,10 @@ class WatchdogActionTest {
     @Test
     fun aStopSaidAlreadyIsNotSaidAgain() {
         fun said(reasonCode: Int?) = Recovery.Found(stopped(reasonCode).let { it.copy(running = it.running.copy(stopSaid = true)) })
-        assertEquals(WatchdogAction.Said, WatchdogAction.of(said(ApplicationExitInfo.REASON_CRASH), mayStart = true))
+        // A crash that does not resume, as straight after another; a first one would be resumed.
+        val again = stopped(ApplicationExitInfo.REASON_CRASH).copy(continuesCrash = true)
+        val crashedAgain = Recovery.Found(again.copy(running = again.running.copy(stopSaid = true)))
+        assertEquals(WatchdogAction.Said, WatchdogAction.of(crashedAgain, mayStart = true))
         assertEquals(WatchdogAction.Said, WatchdogAction.of(said(ApplicationExitInfo.REASON_LOW_MEMORY), mayStart = false))
         assertEquals(WatchdogAction.Said, WatchdogAction.of(Recovery.Failed("the note cannot be read", running.copy(stopSaid = true)), mayStart = true))
     }

@@ -44,6 +44,9 @@ import java.io.IOException
  *   of it next is that it could not be resumed, whether or not its stop had been said. Set on the copy kept
  *   beside the resuming segment as its [previous], so that it holds once recovery remembers that copy
  *   again, and cleared once said ([CaptureRecovery.stopSaid]).
+ * @param stopRequested whether Stop was asked for it, written before its ending started, so that a process
+ *   ended before the ending was done leaves it stopped by the user, never resumed or offered (decision
+ *   `0139`)
  */
 data class RunningCapture(
     val segment: String,
@@ -59,6 +62,7 @@ data class RunningCapture(
     val stopSaid: Boolean = false,
     val previous: RunningCapture? = null,
     val resumeFailed: Boolean = false,
+    val stopRequested: Boolean = false,
 )
 
 /** Remembers the segment being captured in shared preferences, from its start until Stop ends it, or its recording is declined or resumed. */
@@ -85,6 +89,7 @@ object RunningCaptureStore {
     private const val NOTICED_START_UP = "noticed_start_up"
     private const val STOP_SAID = "stop_said"
     private const val RESUME_FAILED = "resume_failed"
+    private const val STOP_REQUESTED = "stop_requested"
 
     /** Before each key of the segment kept as [RunningCapture.previous]. */
     private const val PREVIOUS = "previous_"
@@ -102,6 +107,7 @@ object RunningCaptureStore {
         NOTICED_START_UP,
         STOP_SAID,
         RESUME_FAILED,
+        STOP_REQUESTED,
     )
 
     fun save(context: Context, running: RunningCapture) {
@@ -130,6 +136,7 @@ object RunningCaptureStore {
         running.noticedStartUp?.let { putInt(prefix + NOTICED_START_UP, it) }
         if (running.stopSaid) putBoolean(prefix + STOP_SAID, true)
         if (running.resumeFailed) putBoolean(prefix + RESUME_FAILED, true)
+        if (running.stopRequested) putBoolean(prefix + STOP_REQUESTED, true)
     }
 
     /**
@@ -156,6 +163,14 @@ object RunningCaptureStore {
         }
     }
 
+    /**
+     * Stop was asked for the remembered segment, the one being captured: written at once (commit), before
+     * its ending starts, as the process may end during it (decision `0139`).
+     */
+    fun stopRequested(context: Context) {
+        context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE).edit(commit = true) { putBoolean(STOP_REQUESTED, true) }
+    }
+
     fun load(context: Context): RunningCapture? {
         val preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE)
         return preferences.running(prefix = "")?.copy(previous = preferences.running(prefix = PREVIOUS))
@@ -174,6 +189,7 @@ object RunningCaptureStore {
         noticedStartUp = intOrNull(prefix + NOTICED_START_UP),
         stopSaid = getBoolean(prefix + STOP_SAID, false),
         resumeFailed = getBoolean(prefix + RESUME_FAILED, false),
+        stopRequested = getBoolean(prefix + STOP_REQUESTED, false),
     )
 
     private fun SharedPreferences.intOrNull(key: String): Int? = if (contains(key)) getInt(key, 0) else null
@@ -218,11 +234,12 @@ object ExitReasons {
 
 /**
  * How a segment that Stop did not end was stopped, as far as the operating system's record of the
- * process exit tells, or the `end` record the app wrote itself, and whether it [resumesByItself]: only
- * when the operating system ended the process for its own reasons, or for an update. Everything else
- * (Force stop or removal from Recents, a stopped device user, a crash, a revoked permission, an end
- * the app wrote itself, or no record at all) is offered instead: the user chose it, resuming could
- * repeat it, or the cause is unknown.
+ * process exit tells, or the `end` record the app wrote itself, and whether it [resumesByItself]: when
+ * the operating system ended the process for its own reasons, for an update, and for a crash or an ANR,
+ * which [UncleanEnd.resumesByItself] holds back straight after another (decision `0139`). Everything
+ * else (Force stop or removal from Recents, a stopped device user, a revoked permission, an end the app
+ * wrote itself, or no record at all) is offered instead: the user chose it, resuming could repeat it, or
+ * the cause is unknown.
  */
 enum class StopCause(val resumesByItself: Boolean) {
     /**
@@ -273,8 +290,12 @@ enum class StopCause(val resumesByItself: Boolean) {
      */
     PUT_TO_SLEEP(false),
 
-    /** A crash, a native crash or an ANR. */
-    CRASHED(false),
+    /**
+     * A crash, a native crash or an ANR, which the user may have closed through Android's dialog. It
+     * resumes by itself once, since the screens share the process with capture and a crash of any of them
+     * ends the recording, but not straight after another, which would make a loop (decision `0139`).
+     */
+    CRASHED(true),
 
     /** The app ended the segment itself when capturing failed, such as when a write did. */
     CAPTURING_FAILED(false),
@@ -330,10 +351,18 @@ enum class StopCause(val resumesByItself: Boolean) {
  *
  * @param note the ending note beside the segment's file; for one with its `end` record, which has
  *   none, what that record says in its place, written nowhere ([of])
+ * @param continuesCrash whether the segment it continues ended by a crash or an ANR too, which for one that
+ *   did so itself makes two in a row ([CaptureRecovery.continuesCrash])
  */
-data class UncleanEnd(val running: RunningCapture, val note: EndingNote) {
+data class UncleanEnd(val running: RunningCapture, val note: EndingNote, val continuesCrash: Boolean = false) {
     val cause: StopCause get() = running.endReason?.let(StopCause::ofEnd) ?: StopCause.of(note.exit)
-    val resumesByItself: Boolean get() = cause.resumesByItself
+
+    /**
+     * Whether the app resumes it by itself: as its cause does, but for a crash straight after another, or one
+     * whose resume never made its segment, as when the resumed start crashed too: either would make a loop
+     * (decision `0139`).
+     */
+    val resumesByItself: Boolean get() = cause.resumesByItself && !(cause == StopCause.CRASHED && (continuesCrash || running.resumeFailed))
 
     /**
      * When it is last known to have been captured: at its last line or, while it waited for its sensor
@@ -427,6 +456,16 @@ object CaptureRecovery {
     /** This process captures no segment any more: it did not start one, or [stopped] or [ended] says how it ended. */
     fun release() = guard.release()
 
+    /**
+     * Stop could not write the `end` record of the segment this process captured: it stays remembered, for
+     * [find] to note and offer, as before decision `0139`: its mark that Stop was asked for goes.
+     */
+    fun stopUnwritten(context: Context) = guard.release {
+        // As one this process did not end, not as stopped by the user, which [find] lets go: its ending ran,
+        // and only the `end` record could not be written.
+        RunningCaptureStore.load(context)?.takeIf { it.stopRequested }?.let { RunningCaptureStore.save(context, it.copy(stopRequested = false)) }
+    }
+
     /** Stop ended the segment this process captured, its `end` record written: it is forgotten. */
     fun stopped(context: Context) = guard.release { RunningCaptureStore.clear(context) }
 
@@ -480,6 +519,8 @@ object CaptureRecovery {
         // left by a process killed while it showed, and would pass that recording off as still running.
         StoppedNotification.cancelNothingReceived(context)
         val remembered = segmentRemembered(context) ?: return Recovery.None
+        // Stop was asked for it and its process ended before the ending was done: stopped by the user.
+        if (remembered.stopRequested) return stoppedByUser(context, remembered)
         val startUp = StartUp.count(context)
         val changed = when {
             // Found for the first time. It holds its first line, so nothing need be kept beside it any longer.
@@ -510,7 +551,7 @@ object CaptureRecovery {
 
             is Inspection.Unclean -> {
                 Log.i(TAG, "${running.segment} ended without its end record: ${inspected.note.exit?.reason ?: "no exit record"}")
-                Recovery.Found(UncleanEnd(running, inspected.note))
+                Recovery.Found(unclean(running, inspected.note))
             }
 
             is Inspection.Failed -> {
@@ -542,6 +583,45 @@ object CaptureRecovery {
         RunningCaptureStore.save(context, previous)
         // Kept with nothing beside it, so this looks once more at most.
         return segmentRemembered(context)
+    }
+
+    /**
+     * [running], which ended without its `end` record as [note] says: for a crash or an ANR, with whether
+     * the segment it continues ended by one too ([continuesCrash]), which keeps it from resuming by itself
+     * (decision `0139`).
+     */
+    internal fun unclean(running: RunningCapture, note: EndingNote): UncleanEnd {
+        val stopped = UncleanEnd(running, note)
+        return if (stopped.cause == StopCause.CRASHED) stopped.copy(continuesCrash = continuesCrash(running.file)) else stopped
+    }
+
+    /**
+     * Whether the segment that [file]'s segment continues ended by a crash or an ANR, as the ending note
+     * beside its file says. Not where that cannot be told: the file continues none, the one it continues is
+     * not there or its note cannot be read, or the app ended that one itself, which an `end` record or why
+     * it could not write one says, its note then telling only how the process ended later.
+     */
+    internal fun continuesCrash(file: File): Boolean = try {
+        val continues = RawReader(file).header()?.continues
+        val earlier = continues?.let { File(file.parentFile, it + RawFiles.SUFFIX) }
+        val note = earlier?.takeUnless { RawFiles.unwrittenEnd(it).exists() }?.let(RawFiles::endingNote)?.takeIf { it.isFile }
+        note?.readText()?.trim()?.let(RawCodec::decodeEnding)?.let { StopCause.of(it.exit) == StopCause.CRASHED } == true
+    } catch (e: IOException) {
+        false
+    }
+
+    /**
+     * [remembered], whose Stop was asked for and whose process ended before the Stop's ending was done, as
+     * the user stopped it (decision `0139`): never resumed or offered, but forgotten, as a Stop forgets it,
+     * with the count of start-ups kept for it (decision `0120`). Its file, if it has no `end` record, is
+     * noted as any such file is.
+     */
+    private fun stoppedByUser(context: Context, remembered: RunningCapture): Recovery {
+        val inspected = inspect(remembered.file, remembered.segment, System.currentTimeMillis()) { lastExit(context, it, remembered.pid) }
+        Log.i(TAG, "${remembered.segment} was being stopped by the user when its process ended: ${inspected::class.simpleName}")
+        StartUpCounts.forget(context, listOf(remembered.segment))
+        RunningCaptureStore.clear(context)
+        return Recovery.None
     }
 
     /** What [inspect] found in a remembered segment's file. */

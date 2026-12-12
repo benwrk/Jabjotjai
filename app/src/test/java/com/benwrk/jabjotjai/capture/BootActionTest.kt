@@ -73,6 +73,11 @@ class BootActionTest {
         assertEquals(deviceWallMs - 60_000, waiting.capturedUntilWallMs)
     }
 
+    /**
+     * The boot broadcast resumes only what the restart stopped. A crash just before it is said, as it was
+     * before a first crash resumed by itself (decision `0139`): that is the watchdog's and the re-created
+     * service's to do, and a restart cancels the one and ends the other.
+     */
     @Test
     fun aForceStopOrCrashJustBeforeTheRestartIsSaidNotResumed() {
         for (code in listOf(ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_CRASH)) {

@@ -59,16 +59,21 @@ class ExitReasonsTest {
         assertEquals(StopCause.FORCE_STOPPED, StopCause.of(ProcessExit("LOW_MEMORY", 10, wallMs = 0)))
     }
 
+    /**
+     * A crash, a native crash or an ANR (4, 5, 6) resumes by itself too, once: [UncleanEnd.resumesByItself]
+     * holds back one straight after another (decision `0139`). They were offered until then, and were in
+     * the list below.
+     */
     @Test
-    fun theOperatingSystemStoppingTheAppOrAnUpdateResumesByItself() {
-        for (code in listOf(2, 3, 9, 14, 16, 17, 18)) assertTrue(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
+    fun theOperatingSystemStoppingTheAppAnUpdateOrACrashResumesByItself() {
+        for (code in listOf(2, 3, 4, 5, 6, 9, 14, 16, 17, 18)) assertTrue(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
     }
 
     @Test
-    fun aStopSomeoneChoseACrashOrNoRecordIsOfferedInstead() {
-        // Force stop or removal from Recents, a stopped device user, crashes, a changed permission,
-        // being put to sleep, which lasts until the app is opened, and anything unknown.
-        for (code in listOf(0, 1, 4, 5, 6, 7, 8, 10, 11, 12, 13, 15, 19)) {
+    fun aStopSomeoneChoseOrNoRecordIsOfferedInstead() {
+        // Force stop or removal from Recents, a stopped device user, a changed permission, being put to
+        // sleep, which lasts until the app is opened, and anything unknown.
+        for (code in listOf(0, 1, 7, 8, 10, 11, 12, 13, 15, 19)) {
             assertFalse(ExitReasons.name(code), StopCause.of(exit(code)).resumesByItself)
         }
         assertFalse(StopCause.of(null).resumesByItself)

@@ -119,10 +119,11 @@ sealed interface WatchdogAction {
 
     companion object {
         /**
-         * Resumes only a stop the app would resume by itself (`StopCause.resumesByItself`: the
-         * operating system, an update), and only where it [mayStart] the capture service from the
-         * background; anything else is said, never resumed, since a crash resumed could crash again
-         * and Force stop or removing the app from Recents was usually meant. A stop already said
+         * Resumes only a stop the app would resume by itself (`UncleanEnd.resumesByItself`: the operating
+         * system, an update, a crash or an ANR but not one straight after another, decision `0139`), and only
+         * where it [mayStart] the capture service from the background; anything else is said, never resumed,
+         * since a crash straight after a crash could go on crashing, and Force stop or removing the app from
+         * Recents was usually meant. A stop already said
          * ([RunningCapture.stopSaid]) is not said again: the watchdog and the capture service the
          * operating system re-created can each find it, minutes apart. A resume of it that never made its
          * segment ([RunningCapture.resumeFailed]) is said, said or not, as a resume whose file cannot be
