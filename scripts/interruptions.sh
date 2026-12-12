@@ -80,6 +80,13 @@ is_root() { [ "$(shell whoami)" = root ]; }
 newer_segment_than() { [ -n "$(newest_segment)" ] && [ "$(newest_segment)" != "$1" ]; }
 running() { [ -n "$(shell pidof "$package")" ]; }
 not_running() { ! running; }
+# The app's uid, as the package manager lists it: "package:NAME uid:UID".
+app_uid() { shell cmd package list packages -U "$package" | sed -n "s/^package:$package uid:\([0-9]*\)$/\1/p"; }
+# Whether the operating system no longer counts uid $1 as at the top: whether the state it gives the
+# uid comes after TOP's, 2. It gave "2 (TOP)" with the app's activity in front, and "4
+# (FOREGROUND_SERVICE)" once that had stopped (API 36, 2026-12-12); the command prints a state so in
+# AOSP android16-release and android17-release.
+off_top() { state=$(shell cmd activity get-uid-state "$1") && [ "${state%% *}" -gt 2 ] 2> /dev/null; }
 # Whether the bin holds recording $1 down to its segment $2: segments go there oldest first.
 in_bin() { adb shell ls "$files/bin/$1/$2.jsonl" > /dev/null 2>&1; }
 # Whether a task of the app's own is in recent apps, told by its component, package/activity. The
@@ -272,6 +279,19 @@ third=$(newest_segment)
 
 say "killing its process"
 shell input keyevent KEYCODE_HOME
+# Killed only once the operating system no longer counts the app as at the top, and a second after,
+# as a memory kill finds an app that was left. The app's leaving the top has the operating system look
+# over the apps with a foreground service, and take the service of one whose process has gone out of
+# the foreground, which takes back its right to start there (ActiveServices.updateForegroundApps,
+# AOSP android16-release, read 2026-12-12). Killed a fixed second after Home, on CI's API 36 emulator
+# on 2026-12-12, the app died 11 ms after its activity's stop, 1.3 s after Home, and that look came
+# 64 ms after the death: the service the operating system created again was refused the foreground,
+# and the app offered the recording rather than resuming it, as it does wherever that start is refused
+# (docs/spec.md resumes-by-itself). See
+# docs/observations/the-capture-service-created-again-after-a-kill-on-an-api-36-emulator.md.
+uid=$(app_uid)
+[ -n "$uid" ] || die "the package manager gave no uid for $package"
+wait_for 30 off_top "$uid" || die "the operating system still counts the app as at the top 30 s after Home"
 sleep 1
 process=$(shell pidof "$package") || die "the app is not running to kill"
 shell kill -9 "$process"
