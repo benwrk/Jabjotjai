@@ -124,6 +124,7 @@ says_it_stopped() {
 # Whether the device runs a later start-up than $1, as the kernel names each.
 restarted_since() { boot=$(shell cat /proc/sys/kernel/random/boot_id 2> /dev/null) && [ -n "$boot" ] && [ "$boot" != "$1" ]; }
 as_root() { adb root > /dev/null 2>&1 && is_root 2> /dev/null; }
+bluetooth_on() { [ "$(shell settings get global bluetooth_on)" = 1 ]; }
 
 # UI Automator can fail to dump a screen that is changing ("null root node returned by
 # UiTestAutomationBridge", API 36 and 37, 2026-12-05), and then leaves the last dump in place, so that
@@ -242,6 +243,12 @@ adb install "$apk" > /dev/null
 for permission in BLUETOOTH_CONNECT BLUETOOTH_SCAN POST_NOTIFICATIONS; do
     shell pm grant "$package" "android.permission.$permission"
 done
+# Resume on Main asks for Bluetooth to be turned on where it is off (decision 0061), and the operating
+# system's question then stands in place of the start: with it off, the run stopped at "Resume did not
+# start a segment", "Jabjotjai wants to turn on Bluetooth" on screen (API 36, 2026-12-12). The
+# instrumented tests switch it off and on again, and one cut short leaves it off.
+shell cmd bluetooth_manager enable > /dev/null
+wait_for 20 bluetooth_on || die "Bluetooth did not turn on"
 
 say "starting a recording"
 shell "$start_intent" > /dev/null
