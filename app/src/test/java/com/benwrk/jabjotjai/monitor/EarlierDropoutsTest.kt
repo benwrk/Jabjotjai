@@ -115,8 +115,11 @@ class EarlierDropoutsTest {
 
     /**
      * Segments whose `continues` run in a loop, which the app never writes, are each found once rather
-     * than round and round until the chain is 200 long; so are those of a loop back through the
-     * running segment.
+     * than round and round until the chain is 200 long, and as Main lists them. A running segment that
+     * continues one of the loop's makes that one continued twice, by it and by the loop, so it starts a
+     * recording of its own, as Main lists it: followed back alone, its chain took in the loop, which Main
+     * lists as a recording apart, and counted that recording's dropouts as its own. A loop back through
+     * the running segment is its own recording, read up to it.
      */
     @Test
     fun segmentsWhoseContinuesRunInALoopAreEachCountedOnce() {
@@ -126,8 +129,8 @@ class EarlierDropoutsTest {
         val running = header("20261127T040000Z-000d", startS = 300, continues = c.segment)
         val chain = listOf(a, b, c).map { it.segment }
 
-        assertEquals(EarlierDropouts.Counted(Dropouts(count = 3, lostNs = 27 * s)), earlierDropouts(folder.root, running, counts::of))
-        assertEquals(chain, earlierSegments(folder.root, running).segments.map { it.second.segment })
+        assertEquals(EarlierDropouts.Counted(Dropouts.NONE), earlierDropouts(folder.root, running, counts::of))
+        assertEquals(emptyList<String>(), earlierSegments(folder.root, running).segments.map { it.second.segment })
 
         writeOneDropout(a.segment, startS = 0, continues = running.segment)
         write(running)

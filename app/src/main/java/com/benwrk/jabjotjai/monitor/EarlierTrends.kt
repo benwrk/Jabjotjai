@@ -8,9 +8,11 @@ import com.benwrk.jabjotjai.raw.clockShiftNs
 import com.benwrk.jabjotjai.raw.isWholeObject
 import com.benwrk.jabjotjai.raw.shiftedBy
 import com.benwrk.jabjotjai.recordings.Recording
+import com.benwrk.jabjotjai.recordings.RecordingIndex
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
+import java.io.IOException
 
 /**
  * How far back heart-rate and RR rows can look: six rows of an hour each. Reading that far back
@@ -28,26 +30,38 @@ const val TREND_HISTORY_NS: Long = 6 * 60 * 60_000_000_000L
 data class EarlierChain(val segments: List<Pair<File, HeaderRecord>>, val brokenAt: String? = null)
 
 /**
- * The segments the one in [current] continues: each header's `continues` followed back through
- * [directory] until one started more than [historyNs] before [current], on its clock, or
- * [MAX_EARLIER_SEGMENTS] back (decision `0089`); or, where [historyNs] is null, to the recording's
- * first segment however many there are, as the recording's dropouts are counted. A segment named a
- * second time, as `continues` running in a loop would name one, which the app never writes, ends the
- * chain there, so each segment is found once.
+ * The segments the one in [current] continues, in [directory]: those before it in its recording, as Main
+ * lists the recording ([RecordingIndex.chainOf]), back to the first that started more than [historyNs]
+ * before [current], on its clock, or [MAX_EARLIER_SEGMENTS] back (decision `0089`); or, where [historyNs]
+ * is null, to the recording's first segment however many there are, as the recording's dropouts are
+ * counted. The chain is broken at the segment the recording's first continues if its file is not there,
+ * or its header cannot be read, and the history reaches that far; a [directory] that cannot be listed
+ * breaks it at the segment [current] continues.
  */
 fun earlierSegments(directory: File, current: HeaderRecord, historyNs: Long? = TREND_HISTORY_NS): EarlierChain {
-    val found = mutableListOf<Pair<File, HeaderRecord>>()
-    val named = mutableSetOf(current.segment)
-    var segment = current.continues
-    while (segment != null && named.add(segment) && (historyNs == null || found.size < MAX_EARLIER_SEGMENTS)) {
-        val file = File(directory, "$segment.jsonl")
-        val header = file.takeIf { it.isFile }?.let { runCatching { RawReader(it).header() }.getOrNull() }
-            ?: return EarlierChain(found.reversed(), brokenAt = segment)
-        found += file to header
-        if (historyNs != null && header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) break
-        segment = header.continues
+    val chain = try {
+        RecordingIndex.chainOf(directory, current)
+    } catch (_: IOException) {
+        return EarlierChain(emptyList(), brokenAt = current.continues)
     }
-    return EarlierChain(found.reversed())
+    val earlier = chain.segments.takeWhile { (_, header) -> header !== current }
+    val found = mutableListOf<Pair<File, HeaderRecord>>()
+    // Whether the history stopped short of the recording's first segment.
+    var cut = false
+    for ((file, header) in earlier.asReversed()) {
+        if (historyNs != null && found.size >= MAX_EARLIER_SEGMENTS) {
+            cut = true
+            break
+        }
+        found += file to header
+        if (historyNs != null && header.start.monoNs + clockShiftNs(header, current) < current.start.monoNs - historyNs) {
+            cut = true
+            break
+        }
+    }
+    // Followed back one at a time, the chain stopped at the limit before looking at the segment past it.
+    if (historyNs != null && found.size >= MAX_EARLIER_SEGMENTS) cut = true
+    return EarlierChain(found.reversed(), brokenAt = chain.beginningMissing.takeUnless { cut })
 }
 
 /** How many segments back a running recording's trends and timeline reach at most (decision `0089`). */

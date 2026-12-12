@@ -145,6 +145,47 @@ class EarlierTrendsTest {
         assertEquals(EarlierChain(segments = emptyList(), brokenAt = "b"), earlierSegments(folder.root, c))
     }
 
+    /**
+     * Which segments form a recording is decided in one place, so the segments a running one continues are
+     * those Main lists with it: here a chain, a fork (two segments continuing one), a loop entered from
+     * outside it, a loop alone, and a chain whose beginning is not here. Followed back from the running
+     * segment alone, the chain took in the segment a fork continues, which Main lists as a recording of its
+     * own, and a loop's segments in another order than Main's.
+     */
+    @Test
+    fun theSegmentsARecordingContinuesAreThoseMainListsItWith() {
+        val segments = listOf(
+            "20261127T010000Z-c001" to null,
+            "20261127T011000Z-c002" to "20261127T010000Z-c001",
+            "20261127T012000Z-c003" to "20261127T011000Z-c002",
+            "20261127T020000Z-f000" to null,
+            "20261127T021000Z-f001" to "20261127T020000Z-f000",
+            "20261127T022000Z-f002" to "20261127T020000Z-f000",
+            "20261127T030000Z-l001" to "20261127T032000Z-l003",
+            "20261127T031000Z-l002" to "20261127T030000Z-l001",
+            "20261127T032000Z-l003" to "20261127T031000Z-l002",
+            "20261127T033000Z-l004" to "20261127T032000Z-l003",
+            "20261127T040000Z-p001" to "20261127T041000Z-p002",
+            "20261127T041000Z-p002" to "20261127T040000Z-p001",
+            "20261127T050000Z-m001" to "20261127T045000Z-gone",
+            "20261127T051000Z-m002" to "20261127T050000Z-m001",
+        )
+        segments.forEachIndexed { index, (id, continues) ->
+            write(header(id, wallMs = 1_000_000L + index * 60_000, monoNs = (100L + index * 60) * s, continues = continues), hr((101L + index * 60) * s, 60))
+        }
+
+        val listed = RecordingIndex.read(folder.root).recordings
+        assertEquals("every segment listed once", segments.map { it.first }.toSet(), listed.flatMap { r -> r.segments.map { it.id } }.toSet())
+        for (recording in listed) {
+            for ((index, segment) in recording.segments.withIndex()) {
+                val chain = earlierSegments(folder.root, segment.header, historyNs = null)
+                assertEquals("before ${segment.id}", recording.segments.take(index).map { it.id }, chain.segments.map { it.second.segment })
+                val missing = recording.segments.first().header.continues.takeIf { it == "20261127T045000Z-gone" }
+                assertEquals("where the chain of ${segment.id} breaks", missing, chain.brokenAt)
+            }
+        }
+    }
+
     @Test
     fun progressOnlyRisesAndEndsAtOne() {
         val a = header("a", wallMs = 1_000_000, monoNs = 100 * s)

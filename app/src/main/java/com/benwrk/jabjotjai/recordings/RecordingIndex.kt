@@ -170,33 +170,73 @@ object RecordingIndex {
         return taken
     }
 
+    /** Joins segments into recordings by [chains], newest recording first. */
+    internal fun join(segments: List<Segment>): List<Recording> = chains(segments, { it.id }, { it.header.continues })
+        .map(::Recording)
+        .sortedWith(compareByDescending<Recording> { it.startWallMs }.thenByDescending { it.id })
+
     /**
-     * Joins segments into recordings by the segment each header says it continues, newest recording
-     * first. A segment whose `continues` names one that is not among [segments] starts a recording
-     * of its own, marked as missing its beginning. Two cases the app never writes still lose no
-     * segment: if two segments continue the same one, each starts a recording of its own after it,
-     * rather than one being chosen; and segments whose `continues` run in a loop start one where the
-     * loop is entered.
+     * The recording of the segment [current] heads in [directory], each of its segments' files and
+     * headers, oldest first, by the rule [read] lists recordings by ([chains]), so that the running
+     * recording's earlier segments, its start and what goes to the bin with it are those Main lists it
+     * with. Only each file's header is read, where [read] also reads each file's end and the note beside
+     * it. [current]'s own file need not be there yet; a file whose header cannot be read is left out, as
+     * [read] lists it apart, and a recording that continues it is missing its beginning.
+     *
+     * @throws IOException if [directory] exists but cannot be listed
      */
-    internal fun join(segments: List<Segment>): List<Recording> {
-        val byId = segments.associateBy { it.id }
-        val continuations = segments.filter { it.header.continues in byId }.groupBy { it.header.continues!! }
-        val starts = ArrayDeque(segments.filter { it.header.continues !in byId })
-        val placed = mutableSetOf<String>()
-        val recordings = mutableListOf<Recording>()
-        while (true) {
-            val first = starts.removeFirstOrNull() ?: segments.firstOrNull { it.id !in placed } ?: break
-            if (first.id in placed) continue
-            val chain = mutableListOf<Segment>()
-            var current: Segment? = first
-            while (current != null && placed.add(current.id)) {
-                chain += current
-                val following = continuations[current.id].orEmpty()
-                current = following.singleOrNull()
-                if (following.size > 1) starts.addAll(following)
+    fun chainOf(directory: File, current: HeaderRecord): SegmentChain {
+        val headers = filesIn(directory) { it.isFile && RawFiles.isRawFile(it) }.mapNotNull { file ->
+            try {
+                RawReader(file).header()?.let { file to it }
+            } catch (_: IOException) {
+                null
             }
-            recordings += Recording(chain)
         }
-        return recordings.sortedWith(compareByDescending<Recording> { it.startWallMs }.thenByDescending { it.id })
+        val all = headers.filter { it.second.segment != current.segment } + (File(directory, current.segment + RawFiles.SUFFIX) to current)
+        val chain = chains(all, { it.second.segment }, { it.second.continues }).first { chain -> chain.any { it.second === current } }
+        val ids = all.mapTo(HashSet()) { it.second.segment }
+        return SegmentChain(chain, beginningMissing = chain.first().second.continues?.takeIf { it !in ids })
     }
+}
+
+/**
+ * The segments of one recording, each its file and header, oldest first ([RecordingIndex.chainOf]), and
+ * [beginningMissing], the segment its first continues where that one's file is not there or its header
+ * cannot be read.
+ */
+data class SegmentChain(val segments: List<Pair<File, HeaderRecord>>, val beginningMissing: String?)
+
+/**
+ * Which of [segments] form each recording, each oldest first: the one rule for it, which lists the
+ * recordings ([RecordingIndex.read]) and finds the running one's earlier segments
+ * ([RecordingIndex.chainOf]). A segment continues the recording of the segment its `continues` names
+ * ([id] and [continues] tell them), if that one is among [segments] and no other among them continues it
+ * too. Otherwise it starts a recording of its own: one whose `continues` names a segment that is not
+ * there is missing its beginning. Two cases the app never writes still lose no segment: if two segments
+ * continue the same one, each starts a recording of its own after it, rather than one being chosen; and
+ * segments whose `continues` run in a loop start one where the loop is entered, or at the first of them
+ * by id. Each segment is in exactly one recording, whatever order [segments] come in.
+ */
+internal fun <T> chains(segments: List<T>, id: (T) -> String, continues: (T) -> String?): List<List<T>> {
+    val sorted = segments.sortedBy(id)
+    val byId = sorted.associateBy(id)
+    val continuations = sorted.filter { continues(it) in byId }.groupBy { continues(it)!! }
+    val starts = ArrayDeque(sorted.filter { continues(it) !in byId })
+    val placed = mutableSetOf<String>()
+    val chains = mutableListOf<List<T>>()
+    while (true) {
+        val first = starts.removeFirstOrNull() ?: sorted.firstOrNull { id(it) !in placed } ?: break
+        if (id(first) in placed) continue
+        val chain = mutableListOf<T>()
+        var current: T? = first
+        while (current != null && placed.add(id(current))) {
+            chain += current
+            val following = continuations[id(current)].orEmpty()
+            current = following.singleOrNull()
+            if (following.size > 1) starts.addAll(following)
+        }
+        chains += chain
+    }
+    return chains
 }
