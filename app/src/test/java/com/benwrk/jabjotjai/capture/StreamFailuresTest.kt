@@ -23,7 +23,7 @@ class StreamFailuresTest {
                     attempts++
                     attempt()
                 },
-                onMissing = { told += it },
+                onMissing = { message, _ -> told += message },
                 wanted = { wanted },
             )
         }
@@ -52,7 +52,11 @@ class StreamFailuresTest {
         val told = mutableListOf<String>()
         val thrown = assertThrows(IOException::class.java) {
             runBlocking {
-                collectUntilMissing(attempt = { stored { throw IOException("no space left") } }, onMissing = { told += it }, wanted = { true })
+                collectUntilMissing(
+                    attempt = { stored { throw IOException("no space left") } },
+                    onMissing = { message, _ -> told += message },
+                    wanted = { true },
+                )
             }
         }
         assertEquals("no space left", thrown.message)
@@ -82,7 +86,7 @@ class StreamFailuresTest {
         val told = mutableListOf<String>()
         runBlocking {
             val streaming = launch {
-                collectUntilMissing(attempt = { awaitCancellation() }, onMissing = { told += it }, wanted = { true })
+                collectUntilMissing(attempt = { awaitCancellation() }, onMissing = { message, _ -> told += message }, wanted = { true })
             }
             yield()
             streaming.cancelAndJoin()

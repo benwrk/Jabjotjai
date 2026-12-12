@@ -376,6 +376,46 @@ class PolarH10LinkTest {
         assertEquals(emptyList<Throwable>(), failures.toList())
     }
 
+    /**
+     * A stream that fails, or ends without an error, is stamped when the SDK reports it, on the intake,
+     * as every frame is and as the format says the SDK's reports are. It was stamped only once the capture
+     * thread came to write it, after the frames before it, so a write that held that thread up made its
+     * time late by as much.
+     */
+    @Test
+    fun aStreamsFailureAndItsEndAreStampedWhenTheSdkReportsThemNotWhenTheyAreWritten() {
+        val linked = linked()
+        val sensor = linked.sensor
+        sensor.connect()
+        sensor.ready(PolarBleSdkFeature.FEATURE_POLAR_ONLINE_STREAMING)
+        val ecg = sensor.awaitEcgCollection(1)
+        val acc = sensor.awaitAccCollection(1)
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        captureExecutor.execute {
+            holding.countDown()
+            release.await()
+        }
+        assertTrue("the capture thread was never held", holding.await(5, TimeUnit.SECONDS))
+        ecg.fail(failureFromTheSdk("Stop command from device"))
+        acc.end()
+        // The intake deals with each behind anything before it, each step queued on it in turn.
+        repeat(5) { intakeExecutor.submit {}.get(5, TimeUnit.SECONDS) }
+        val releasedNs = clock.monoNs()
+        release.countDown()
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (linked.file.readLines().count { STREAM_ERROR_EVENT in it } < 2 && System.nanoTime() < deadline) Thread.sleep(10)
+        linked.stop()
+
+        val errors = written(linked.file).filterIsInstance<EventRecord>().filter { it.event == RawEvents.STREAM_ERROR }
+        assertEquals(
+            mapOf(RawStreams.ECG to true, RawStreams.ACC to true),
+            errors.associate { it.stream to (it.monoNs < releasedNs) },
+        )
+        assertEquals(ENDED_WITHOUT_ERROR, errors.single { it.stream == RawStreams.ACC }.message)
+        assertEquals(emptyList<Throwable>(), failures.toList())
+    }
+
     /** The SDK passes the heart rate's failures on as the cancellations they come as, which are failures all the same. */
     @Test
     fun aHeartRateFailureThatComesAsACancellationIsAFailure() {
@@ -866,6 +906,9 @@ class PolarH10LinkTest {
 
             /** Fails the stream while the sensor stays connected, once the frames sent have been delivered. */
             fun fail(error: Exception) = check(frames.close(error)) { "the stream had ended already" }
+
+            /** Ends the stream without an error, once the frames sent have been delivered. */
+            fun end() = check(frames.close()) { "the stream had ended already" }
         }
 
         @Volatile

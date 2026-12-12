@@ -1685,3 +1685,6 @@ The current scope.
     Main, whose own Move to bin puts them with the first. They counted from the first move, so a
     recording finished moving a month later was deleted permanently as soon as it arrived. Each move
     now gives the bin's note the later of the two times. Seen in a unit test.
+14. **A stream's failure is timed when the sensor's software reports it** (`docs/raw-format.md`,
+    "Notes for a reader"). A `stream_error` was timed when it came to be written, after the frames
+    before it, so a slow write made it late by as much. Seen in a unit test.

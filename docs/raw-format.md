@@ -119,7 +119,13 @@ version's meaning.
   earlier was stamped so, and one naming `0.9.0` or later on arrival; one naming `0.8.0` may be
   either, as builds made while 0.9 was being built name the version before
   (`app/src/test/resources/raw-reference/README.md`). Events the SDK reports have been stamped on
-  its thread as it reports them since app 0.1.0.
+  its thread as it reports them since app 0.1.0, but for a `stream_error` for a stream whose flow
+  failed or ended: up to app 0.13.0 that was stamped only when the thread that writes the file came
+  to write it, after the frames the stream had delivered before, so a hold-up of that thread made it
+  late by as much. From 0.14.0 it is stamped on the thread that takes the frames, as the SDK reports
+  it; builds made between the two name 0.13.0, and the header's `build` says which they are. A
+  `stream_error` the app writes for a stream it takes for missing, silent while another delivers or
+  its streaming unavailable, is stamped when the app decides so.
 - **Lines are in the order they were written, which is not always `mono_ns` order.** A stream's
   frames are written in the order they arrived. Events the SDK reports are stamped first and written
   in turn, so they can follow a line stamped after them: in two of the reference recordings made

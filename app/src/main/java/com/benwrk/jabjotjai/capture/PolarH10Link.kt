@@ -307,8 +307,10 @@ class PolarH10Link(
      * memory until it is written; one dropped in the SDK is gone. The arrival is also kept for
      * [checkSilence], so a stream is judged silent by when it delivered, not when it was written.
      *
-     * A stream that fails, as each does when the connection drops, is reported to the collector as a
-     * [StreamFailed] once every frame taken before that is collected.
+     * A stream that fails, as each does when the connection drops, or ends without an error, is reported
+     * to the collector as a [StreamFailed] once every frame taken before that is collected, stamped here
+     * as the SDK reports it, as a frame is: stamped as it was written, it was late by however long the
+     * capture thread was held up.
      */
     private fun <T> Flow<T>.stampedOnArrival(stream: String): Flow<Arrival<T>> = channelFlow {
         val taking = launch(intake) {
@@ -318,12 +320,15 @@ class PolarH10Link(
                     arrivedNs[stream] = stamp.monoNs
                     send(Arrival(stamp, frame))
                 }
+                // Ended by the SDK, not by a cancellation from this side, which would end it by throwing.
+                ensureActive()
+                close(StreamFailed(cause = null, stamp = clock.stamp()))
             } catch (e: Exception) {
                 // A taking cancelled from this side has not failed: it ends by the cancellation.
                 ensureActive()
                 // Sent after the frames, through the same buffer. Thrown here it would cancel the
                 // collector instead, and the frames still waiting to be written would be lost.
-                close(StreamFailed(e))
+                close(StreamFailed(e, clock.stamp()))
             }
         }
         // [stop] ends the taking, not the stream: the channel then closes once what was taken is
@@ -481,8 +486,10 @@ class PolarH10Link(
                             RawStreams.HR -> streamHr()
                         }
                     },
-                    onMissing = { message ->
-                        segment.streamError(streamError(stream, message))
+                    // Stamped as the SDK reported it, where it did; a failure to set the stream up is
+                    // met here, on the capture thread.
+                    onMissing = { message, stamp ->
+                        segment.streamError(streamError(stream, message, stamp ?: clock.stamp()))
                         reconnectFor(listOf(stream), clock.monoNs())
                     },
                     wanted = { !stopped && connected && connection == startedOn },
@@ -491,8 +498,8 @@ class PolarH10Link(
         )
     }
 
-    private fun streamError(stream: String, message: String) =
-        event(clock.stamp(), RawEvents.STREAM_ERROR).copy(stream = stream, message = message)
+    private fun streamError(stream: String, message: String, stamp: Stamp = clock.stamp()) =
+        event(stamp, RawEvents.STREAM_ERROR).copy(stream = stream, message = message)
 
     private suspend fun streamEcg() {
         val available = api.requestStreamSettings(address, PolarDeviceDataType.ECG)

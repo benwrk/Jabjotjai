@@ -1,5 +1,6 @@
 package com.benwrk.jabjotjai.capture
 
+import com.benwrk.jabjotjai.raw.Stamp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -12,10 +13,11 @@ import kotlinx.coroutines.ensureActive
 internal class SegmentWriteFailed(override val cause: Exception) : Exception(cause)
 
 /**
- * A stream's flow in the SDK failing, for [cause]. Never a cancellation, as the SDK's own failures
- * are (see [reasonOf]): passed on as they come, they would read as the collector being cancelled.
+ * A stream's flow in the SDK failing, for [cause], or ending without an error where [cause] is null,
+ * reported to the SDK's side at [stamp]. Never a cancellation, as the SDK's own failures are (see
+ * [reasonOf]): passed on as they come, they would read as the collector being cancelled.
  */
-internal class StreamFailed(override val cause: Exception) : Exception(cause)
+internal class StreamFailed(override val cause: Exception?, val stamp: Stamp) : Exception(cause)
 
 /** Runs [write], turning any failure of it into a [SegmentWriteFailed]. */
 internal inline fun <T> stored(write: () -> T): T = try {
@@ -30,27 +32,30 @@ internal inline fun <T> stored(write: () -> T): T = try {
  * Collects one stream on one connection through [attempt], until it fails or ends without failing.
  * Then, unless the stream is no longer [wanted], which it is not once capturing stops, the connection
  * changes or the link is disconnecting the sensor itself, [onMissing] is told why, for the link to
- * record it and connect the sensor again, which starts every stream (decision `0080`). It is never
- * started again on the same connection. A disconnection also cancels the caller, which records
- * nothing.
+ * record it and connect the sensor again, which starts every stream (decision `0080`), and when the SDK
+ * reported it, where a [StreamFailed] says; null where it did not, as for a failure to set the stream
+ * up. It is never started again on the same connection. A disconnection also ends the caller, which
+ * records nothing.
  *
  * A [SegmentWriteFailed] ends it by throwing its cause: the device could not store the recording,
  * and that ends it rather than being recorded as the stream failing.
  */
-internal suspend fun collectUntilMissing(attempt: suspend () -> Unit, onMissing: (String) -> Unit, wanted: () -> Boolean) {
-    val error = try {
+internal suspend fun collectUntilMissing(attempt: suspend () -> Unit, onMissing: (String, Stamp?) -> Unit, wanted: () -> Boolean) {
+    val (error, stamp) = try {
         attempt()
-        ENDED_WITHOUT_ERROR
+        ENDED_WITHOUT_ERROR to null
     } catch (e: CancellationException) {
         // The SDK can fail a call with one too, as with a time limit of its own.
         currentCoroutineContext().ensureActive()
-        reasonOf(e)
+        reasonOf(e) to null
     } catch (e: SegmentWriteFailed) {
         throw e.cause
+    } catch (e: StreamFailed) {
+        (e.cause?.let(::reasonOf) ?: ENDED_WITHOUT_ERROR) to e.stamp
     } catch (e: Exception) {
-        reasonOf(e)
+        reasonOf(e) to null
     }
-    if (wanted()) onMissing(error)
+    if (wanted()) onMissing(error, stamp)
 }
 
 internal const val ENDED_WITHOUT_ERROR = "the stream ended without an error"
