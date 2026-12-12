@@ -115,3 +115,6 @@ last one, the cross, Back or an action ends it. Nothing moves on the screen when
 dialog whose headline names the action, never "Are you sure?", with two buttons: Cancel, and the
 action named as a verb on the outer edge. What can be undone is done at once and says so in a
 snackbar with Undo.
+
+**A row that opens and closes with a tap has Material's expand icon at its end**, saying which a tap will
+do, and is heard as open or closed (`ExpandIcon`, `openState`), never an arrow drawn in its text.

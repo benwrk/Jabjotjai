@@ -1755,3 +1755,7 @@ The current scope.
 27. **Move to bin is drawn in the controls' own colours**, in a row's ⋮ menu, on the top bar while selecting
     and on a recording's page, where it was red: it can be undone. Red stays for Delete permanently and Empty
     the bin, which cannot. Seen in tests and screenshots on an emulator; not yet on the test phone.
+28. **Every row that opens and closes with a tap has Material's expand icon at its end and is heard as open or
+    closed**, as a recording's files on its page were: Main's row of data that cannot be read and the cog
+    menu's traces, which had "▸" and "▾" before them. Seen in tests and screenshots on an emulator; not yet on
+    the test phone.

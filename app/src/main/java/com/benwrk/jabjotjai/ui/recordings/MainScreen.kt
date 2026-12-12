@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -90,6 +91,7 @@ import com.benwrk.jabjotjai.recordings.SegmentEnding
 import com.benwrk.jabjotjai.recordings.UnreadableFile
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.AppSnackbarHost
+import com.benwrk.jabjotjai.ui.components.ExpandIcon
 import com.benwrk.jabjotjai.ui.components.FastScroller
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
@@ -101,6 +103,7 @@ import com.benwrk.jabjotjai.ui.components.Tooltipped
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.appendSensor
 import com.benwrk.jabjotjai.ui.components.chosenBorder
+import com.benwrk.jabjotjai.ui.components.openState
 import com.benwrk.jabjotjai.ui.components.rememberAppVersion
 import com.benwrk.jabjotjai.ui.components.rememberBackgroundRestricted
 import com.benwrk.jabjotjai.ui.components.rememberBatteryOptimised
@@ -990,13 +993,18 @@ private fun Signature(room: Dp) {
 
 /**
  * Recorded data that could not be read is said so, never left out without a word, in amber; the
- * files it is in are named only once this is tapped (decision `0022`).
+ * files it is in are named only once this is tapped (decision `0022`). It opens and closes as a
+ * recording's files do on its page, with Material's expand icon at its end, heard as open or closed.
  */
 @Composable
 private fun UnreadableRow(unreadable: List<UnreadableFile>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Panel(modifier.fillMaxWidth(), onClick = { open = !open }) {
-        Text((if (open) "▾ " else "▸ ") + stringResource(R.string.main_unreadable), color = MaterialTheme.clinicalColors.warning)
+    val state = openState(open)
+    Panel(modifier.fillMaxWidth().semantics { stateDescription = state }, onClick = { open = !open }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.main_unreadable), color = MaterialTheme.clinicalColors.warning, modifier = Modifier.weight(1f))
+            ExpandIcon(open)
+        }
         if (open) {
             // By name, not destructured as the IDE's DestructuringDeclaration inspection offers:
             // destructuring goes by field order, which a later change to UnreadableFile could move.

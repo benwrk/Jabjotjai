@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.monitor.Baseline
 import com.benwrk.jabjotjai.monitor.ChartTrace
@@ -42,6 +43,7 @@ import com.benwrk.jabjotjai.monitor.TrendSpan
 import com.benwrk.jabjotjai.monitor.chartRows
 import com.benwrk.jabjotjai.ui.Durations
 import com.benwrk.jabjotjai.ui.components.DestructiveActionButton
+import com.benwrk.jabjotjai.ui.components.ExpandIcon
 import com.benwrk.jabjotjai.ui.components.MenuChoice
 import com.benwrk.jabjotjai.ui.components.OutlinedActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
@@ -50,6 +52,7 @@ import com.benwrk.jabjotjai.ui.components.Setting
 import com.benwrk.jabjotjai.ui.components.Stepper
 import com.benwrk.jabjotjai.ui.components.Swatch
 import com.benwrk.jabjotjai.ui.components.TonalActionButton
+import com.benwrk.jabjotjai.ui.components.openState
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.theme.inCells
 import com.benwrk.jabjotjai.ui.theme.signalColors
@@ -92,23 +95,26 @@ fun TracesEditor(
         )
         traces.forEachIndexed { index, trace ->
             val opened = open == index
+            // Opens and closes with a tap, Material's expand icon at its end saying which, heard as open or closed.
+            val state = openState(opened)
             Panel(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentPadding = PaddingValues()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { open = if (opened) null else index }
+                        .semantics { stateDescription = state }
                         .padding(spacing.medium),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.small),
                 ) {
-                    Text(if (opened) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Swatch(trace.signal.colors())
                     val spoken = stringResource(R.string.display_trace_title, index + 1, summary(trace, Durations::spoken))
                     Text(
                         stringResource(R.string.display_trace_title, index + 1, summary(trace, Durations::short)),
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.semantics { contentDescription = spoken },
+                        modifier = Modifier.weight(1f).semantics { contentDescription = spoken },
                     )
+                    ExpandIcon(opened)
                 }
                 if (opened) {
                     HorizontalDivider()

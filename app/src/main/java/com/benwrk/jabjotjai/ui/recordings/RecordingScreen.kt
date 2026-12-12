@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -31,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,10 +41,12 @@ import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureState
 import com.benwrk.jabjotjai.recordings.RecordingDropouts
 import com.benwrk.jabjotjai.ui.Durations
+import com.benwrk.jabjotjai.ui.components.ExpandIcon
 import com.benwrk.jabjotjai.ui.components.HeadlineTopBar
 import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
+import com.benwrk.jabjotjai.ui.components.openState
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
@@ -265,7 +265,7 @@ private val WORD_GAP = Regex("[ \\t\\n]+")
 private fun Files(recording: com.benwrk.jabjotjai.recordings.Recording, isRunning: Boolean, open: Boolean, onToggle: () -> Unit) {
     val context = LocalContext.current
     val spacing = MaterialTheme.spacing
-    val state = stringResource(if (open) R.string.section_open else R.string.section_closed)
+    val state = openState(open)
     Panel(Modifier.fillMaxWidth().semantics { stateDescription = state }, onClick = onToggle) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -274,11 +274,7 @@ private fun Files(recording: com.benwrk.jabjotjai.recordings.Recording, isRunnin
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            ExpandIcon(open)
         }
         if (open) {
             Column(Modifier.padding(top = spacing.small), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
