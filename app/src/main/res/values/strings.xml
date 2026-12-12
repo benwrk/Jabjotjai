@@ -34,6 +34,9 @@
     <!-- After "The last recording stopped:", when a start or resume waiting for an earlier recording's
          ending was dropped because the operating system stopped the service first. -->
     <string name="capture_failed_not_started">the operating system stopped the app\'s service before it could start. Start again.</string>
+    <!-- In the scan's card, the sensor New recording on Main starts with now, its icon and id in place of
+         the mark: "New recording uses ⦿ A1B2C3D4". -->
+    <string name="picker_new_recording_uses">New recording uses %1$s</string>
     <string name="picker_rssi">Signal %1$d\u00A0dBm</string>
 
     <string name="resume_title">The last recording stopped</string>

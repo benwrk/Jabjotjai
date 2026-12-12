@@ -37,12 +37,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.raw.Sensor
 import com.benwrk.jabjotjai.ui.components.CardMainAction
 import com.benwrk.jabjotjai.ui.components.Panel
+import com.benwrk.jabjotjai.ui.components.SENSOR_MARK
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.SensorName
 import com.benwrk.jabjotjai.ui.components.appendSensorIcon
 import com.benwrk.jabjotjai.ui.components.sensorInlineContent
+import com.benwrk.jabjotjai.ui.components.withSensor
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
 import com.benwrk.jabjotjai.ui.theme.liveStyle
 import com.benwrk.jabjotjai.ui.theme.spacing
@@ -60,6 +63,9 @@ import com.benwrk.jabjotjai.ui.theme.spacing
  * All of it scrolls, the card and the heading with the sensors, as Main's list does, so that where the
  * window's height is compact the top bar scrolls away with it (`docs/spec.md` 0.14 item 11). Only the
  * sensors scrolled: in a window 891 by 229 dp the card and the heading left them no height.
+ *
+ * Where New recording has a sensor to start with, [startsWith], the card says which, as New recording names
+ * it: "New recording uses ⦿ A1B2C3D4", heard with the sensor's whole name, so the choice is made knowing it.
  */
 @Composable
 fun DevicePickerScreen(
@@ -67,6 +73,7 @@ fun DevicePickerScreen(
     failure: String?,
     onPick: (FoundSensor) -> Unit,
     modifier: Modifier = Modifier,
+    startsWith: Sensor? = null,
 ) {
     val found by viewModel.found.collectAsState()
     val scanning by viewModel.scanning.collectAsState()
@@ -87,6 +94,15 @@ fun DevicePickerScreen(
                 }
             } else {
                 CardMainAction(AnnotatedString(stringResource(R.string.picker_scan)), onClick = viewModel::scan, main = found.isEmpty())
+            }
+            startsWith?.let { sensor ->
+                val name = SensorName.of(sensor.name)
+                Text(
+                    withSensor(stringResource(R.string.picker_new_recording_uses, SENSOR_MARK), name, name.spokenKind(stringResource(R.string.sensor_spoken))),
+                    inlineContent = sensorInlineContent(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.medium),
+                )
             }
             Text(
                 stringResource(R.string.picker_hint),

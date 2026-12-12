@@ -72,6 +72,7 @@ import com.benwrk.jabjotjai.ui.recordings.MainScreen
 import com.benwrk.jabjotjai.ui.recordings.MainWithPage
 import com.benwrk.jabjotjai.ui.recordings.RecordingScreen
 import com.benwrk.jabjotjai.ui.recordings.RecordingsViewModel
+import com.benwrk.jabjotjai.ui.recordings.sensorToStartWith
 import com.benwrk.jabjotjai.ui.rememberStartQuestions
 import com.benwrk.jabjotjai.ui.settings.SettingsScreen
 import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
@@ -470,6 +471,8 @@ private fun App(
                     DisposableEffect(Unit) { onDispose { if (Page.Picker !in stack.pages) scanViewModel.close() } }
                     // Where the window's height is compact, the top bar scrolls away with the sensors heard.
                     val topBarScroll = rememberPageTopBarScroll()
+                    val chosen by recordingsViewModel.chosenSensor.collectAsState()
+                    val listed by recordingsViewModel.list.collectAsState()
                     Column(clearOfBars.readableWidth(window).topBarScroll(topBarScroll)) {
                         PickerTopBar(onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
                         BluetoothPermissionGate {
@@ -485,6 +488,7 @@ private fun App(
                                         recordingsViewModel.chooseSensor(sensor.id, sensor.name, sensor.address)
                                         stack = stack.closed(page)
                                     },
+                                    startsWith = sensorToStartWith(chosen, listed.recordings),
                                 )
                             }
                         }

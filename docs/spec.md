@@ -1762,3 +1762,6 @@ The current scope.
 29. **In the bin, when a recording was moved there stands in line with its row**, while selecting too, where it
     stayed at the panel's edge under the checkbox. Seen in tests and screenshots on an emulator; not yet on the
     test phone.
+30. **The picker's card says which sensor New recording uses now**, "New recording uses ⦿ A1B2C3D4", heard
+    with the sensor's whole name, where New recording has one to start with: the one chosen, or else the
+    newest recording's. Seen in tests and screenshots on an emulator; not yet on the test phone.

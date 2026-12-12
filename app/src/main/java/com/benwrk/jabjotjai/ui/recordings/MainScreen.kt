@@ -208,7 +208,7 @@ fun MainScreen(
     // The sensor New recording starts with: the one chosen in the picker, or else the newest
     // recording's, when its address is known.
     val chosenSensor by viewModel.chosenSensor.collectAsState()
-    val lastSensor = chosenSensor ?: list.recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
+    val lastSensor = sensorToStartWith(chosenSensor, list.recordings)
     // A restriction in the background (`docs/spec.md` 0.12 item 11): said for as long as it lasts,
     // recording or not, since it ends every recording once the app leaves the screen.
     val backgroundRestricted = rememberBackgroundRestricted()
@@ -436,6 +436,13 @@ enum class JustStarted {
     /** By Resume, in the offer or in a notice, or by the app itself after an update. */
     RESUMED,
 }
+
+/**
+ * The sensor New recording starts with: the one [chosen] in the picker, or else the newest of [recordings]'s,
+ * where its address is known; null where there is none to start with, when New recording opens the picker.
+ */
+internal fun sensorToStartWith(chosen: Sensor?, recordings: List<Recording>): Sensor? =
+    chosen ?: recordings.firstOrNull()?.sensor?.takeIf { it.address != null }
 
 /**
  * Says that the recording of the segment at [justStopped], which the user stopped with Stop, has stopped,
