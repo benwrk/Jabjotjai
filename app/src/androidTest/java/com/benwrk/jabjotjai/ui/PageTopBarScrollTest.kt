@@ -1,12 +1,15 @@
 package com.benwrk.jabjotjai.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,20 +19,29 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.benwrk.jabjotjai.R
+import com.benwrk.jabjotjai.ui.components.HeadlineTopBar
+import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.ScreenTopBar
 import com.benwrk.jabjotjai.ui.components.ShowTopBarWhileSelecting
+import com.benwrk.jabjotjai.ui.components.rememberHeadlineTopBarScroll
 import com.benwrk.jabjotjai.ui.components.rememberPageTopBarScroll
 import com.benwrk.jabjotjai.ui.components.topBarScroll
+import com.benwrk.jabjotjai.ui.theme.JabjotjaiTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +59,9 @@ class PageTopBarScrollTest {
     val rule = createComposeRule()
 
     private var selecting by mutableStateOf(false)
+
+    /** What a top bar keeps clear of above it, in dp, as the test's window has it. */
+    private var barInset = 0f
     private lateinit var list: LazyListState
 
     /** A page of a top bar and a long list, in a window [heightDp] tall. */
@@ -113,8 +128,83 @@ class PageTopBarScrollTest {
         assertEquals(withBar, listTop(), NEAR)
     }
 
+    /**
+     * A recording's page: its medium bar, with Back and two actions, over a long list, in a window [heightDp] tall
+     * and [widthDp] wide.
+     */
+    private fun recordingPage(heightDp: Int, widthDp: Int = 400) {
+        rule.setContent {
+            val window = LocalWindowInfo.current
+            val size = with(LocalDensity.current) { IntSize(widthDp.dp.roundToPx(), heightDp.dp.roundToPx()) }
+            val shaped = object : WindowInfo by window {
+                override val containerSize: IntSize get() = size
+            }
+            CompositionLocalProvider(LocalWindowInfo provides shaped) {
+                // What the bar keeps clear of above it, the status bar where the test's window has one.
+                barInset = with(LocalDensity.current) { TopAppBarDefaults.windowInsets.getTop(this).toDp().value }
+                JabjotjaiTheme {
+                    Box(Modifier.requiredSize(widthDp.dp, heightDp.dp)) {
+                        val scroll = rememberHeadlineTopBarScroll()
+                        Column(Modifier.fillMaxSize().topBarScroll(scroll)) {
+                            HeadlineTopBar(title = TITLE, onBack = {}, scrollBehavior = scroll) {
+                                IconActionButton(R.drawable.ic_monitor, "Open in the monitor", onClick = {})
+                                IconActionButton(R.drawable.ic_delete, "Move to bin", onClick = {})
+                            }
+                            LazyColumn(Modifier.testTag(LIST)) {
+                                items(100) { Text("Item $it", Modifier.height(48.dp)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Where the window's height is compact, a recording's page's medium bar collapses to its first row as the
+     * page is pulled up, and the title stands there whole on one line (decision `0143`): it kept both rows, which
+     * in a window 891 by 305 dp took over half the page. In a window as narrow as 300 dp the title is drawn
+     * smaller to fit beside Back and the two actions, never cut.
+     */
+    @Test
+    fun whereTheHeightIsCompactARecordingsPageBarCollapsesToItsFirstRowWithItsTitleWhole() = collapsesWhole(widthDp = 891)
+
+    @Test
+    fun inANarrowShortWindowTheCollapsedTitleIsDrawnSmallerNotCut() = collapsesWhole(widthDp = 300)
+
+    private fun collapsesWhole(widthDp: Int) {
+        recordingPage(heightDp = 305, widthDp = widthDp)
+        val withBar = listTop()
+        assertTrue("the bar has two rows, the list at $withBar dp", withBar > BAR + NEAR)
+        scrollTheList()
+        scrollTheList()
+        assertEquals("at $widthDp dp", barInset + BAR, listTop(), NEAR)
+        // Material composes the title in both rows; the first row's, shown once collapsed, is on one line and whole.
+        // The second row's, hidden then, may break between the day and the time, as decision 0132 lets it.
+        val layouts = rule.onAllNodes(hasText(TITLE), useUnmergedTree = true).fetchSemanticsNodes().map { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            assertTrue("no layout for the title", node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results))
+            results.single()
+        }
+        assertTrue(
+            "at $widthDp dp no title is on one line and whole: ${layouts.map { "${it.lineCount} lines, overflowing ${it.hasVisualOverflow}" }}",
+            layouts.any { it.lineCount == 1 && !it.hasVisualOverflow },
+        )
+    }
+
+    @Test
+    fun atAPhonesUprightHeightARecordingsPageBarKeepsItsHeight() {
+        recordingPage(heightDp = 480)
+        val withBar = listTop()
+        scrollTheList()
+        assertEquals(withBar, listTop(), NEAR)
+    }
+
     private companion object {
         const val LIST = "list"
+
+        /** A recording's page's title, the day and time it started. */
+        const val TITLE = "Sat, 28/11/2026 22:11"
 
         /** A small top app bar's height, in dp, Material's `TopAppBarDefaults.TopAppBarExpandedHeight`. */
         const val BAR = 64f

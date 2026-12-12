@@ -40,6 +40,18 @@ fun windowHeightIsCompact(): Boolean = with(LocalDensity.current) { LocalWindowI
 fun rememberPageTopBarScroll(canScroll: () -> Boolean = { true }): TopAppBarScrollBehavior? =
     if (windowHeightIsCompact()) TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = canScroll) else null
 
+/**
+ * How a page's medium top app bar, [HeadlineTopBar], answers the scrolling of what is under it (decision
+ * `0143`): where the window's height is compact, it collapses to its first row as the content is pulled up,
+ * its title there on one line, and opens out again once the content is back at its top, Material's
+ * exit-until-collapsed behaviour, which Material pairs with its medium and large flexible bars; otherwise it
+ * keeps its height, as it always has, and this is null. Unlike a small bar it never scrolls away whole: its
+ * first row holds Back and the page's actions.
+ */
+@Composable
+fun rememberHeadlineTopBarScroll(): TopAppBarScrollBehavior? =
+    if (windowHeightIsCompact()) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else null
+
 /** Lets [behavior], where there is one, follow the scrolling of what this holds. */
 fun Modifier.topBarScroll(behavior: TopAppBarScrollBehavior?): Modifier = if (behavior == null) this else nestedScroll(behavior.nestedScrollConnection)
 

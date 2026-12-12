@@ -9,6 +9,9 @@ date: 2026-12-11
 
 # 0137 — In a window too short for the whole monitor the ECG keeps a row and the rest gives way in turn, and where the height is compact a page top bar scrolls away
 
+Amended by: `0143`
+Resolved by: `0143`
+
 ## Context
 
 A check of every page at many window sizes, on the API 37 emulator resized with `wm size`, `wm density` and

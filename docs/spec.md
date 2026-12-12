@@ -1648,7 +1648,7 @@ The current scope.
    of its row." Narrowed to one pane, the page covers the window, as Details always did. In such a window
    the bin, the picker and the licences keep to 640 dp in the middle. A phone, upright or on its side, and
    a foldable's inner screen upright are as before. Seen in tests and screenshots on an emulator; not yet
-   on a large screen.
+   on a large screen. (Every page in any window wider than 640 dp by item 37.)
 9. **The monitor's text is larger in a large window** (decision `0136`): one at least 1200 dp wide and
    900 dp high, as a tablet either way up or a large desktop window. Its labels, numbers, scales and bars'
    words are 1.3 times the size the device's text size gives them, to Android's largest, 200%, and never
@@ -1676,7 +1676,8 @@ The current scope.
     Main, the bin, the licences and the picker go as the content is pulled up and come back as soon as
     it is pulled down, wherever it is, in the same colour. While selecting, the bar stays, and where it
     was away as selecting starts, it comes back as the list moves on by as much, so nothing under the
-    finger moves. A recording's page keeps its bar, and taller windows keep every bar as before.
+    finger moves. A recording's page keeps its bar, and taller windows keep every bar as before. (A
+    recording's page's bar collapses by item 37.)
     Seen in screenshots on an emulator; not yet on the test phone.
 12. **The recording's notification and its notices that nothing is received go on after a failure.**
     Each is kept up by a loop that looks once a second; one failure, such as a notification the
@@ -1794,3 +1795,12 @@ The current scope.
     does, Start without and Allow and start, where they said Not now and Allow, which read as declining the
     recording too. Each does as before; Back or a tap outside it closes it with nothing started, as before
     (decision `0046`). Seen in tests and screenshots on an emulator; not yet on the test phone.
+37. **Every page but the monitor keeps to 640 dp in any window wider than that, and a recording's page's bar
+    collapses where the height is compact** (decision `0143`), in place of item 8's 640 dp only where there
+    is room for two panes, and item 11's recording page keeping its bar. Main on one pane, a recording's page,
+    the bin, the picker, the settings and the licences stand in the middle of a phone on its side or a
+    foldable's inner screen. Where two panes show, those that kept to 640 dp stood at the window's start,
+    and now stand in its middle. Under 480 dp tall, a recording's page's medium bar collapses to its first
+    row as the page is pulled up, its title there on one line, drawn smaller where it would not fit whole,
+    and opens out again at the page's top. Seen in tests and screenshots on an emulator; not yet on a large
+    screen.

@@ -468,7 +468,7 @@ private fun App(
                             modifier = clearOfBars,
                         )
                     } else {
-                        main(clearOfBars, null)
+                        main(clearOfBars.readableWidth(), null)
                     }
                 }
 
@@ -483,7 +483,7 @@ private fun App(
                     SaySettingsNotOpened(snackbar)
                     val chosen by recordingsViewModel.chosenSensor.collectAsState()
                     val listed by recordingsViewModel.list.collectAsState()
-                    Box(clearOfBars.readableWidth(window)) {
+                    Box(clearOfBars.readableWidth()) {
                         Column(Modifier.topBarScroll(topBarScroll)) {
                             PickerTopBar(onBack = { stack = stack.closed(page) }, scrollBehavior = topBarScroll)
                             BluetoothPermissionGate {
@@ -515,7 +515,7 @@ private fun App(
                     onBack = { stack = stack.closed(page) },
                     onOpenMonitor = { stack = stack.withMonitor() },
                     onView = { stack = stack.opened(Page.View(page.recordingId)) },
-                    modifier = clearOfBars,
+                    modifier = clearOfBars.readableWidth(),
                 )
 
                 is Page.View -> {
@@ -541,7 +541,7 @@ private fun App(
                     }
                 }
 
-                Page.Bin -> BinScreen(viewModel = recordingsViewModel, onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth(window))
+                Page.Bin -> BinScreen(viewModel = recordingsViewModel, onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth())
 
                 Page.Monitor -> {
                     // Once its recording has ended, the monitor still shows it as the page leaves.
@@ -563,10 +563,10 @@ private fun App(
                 Page.Settings -> SettingsScreen(
                     onBack = { stack = stack.closed(page) },
                     onOpenLicences = { stack = stack.opened(Page.Licences) },
-                    modifier = clearOfBars.readableWidth(window),
+                    modifier = clearOfBars.readableWidth(),
                 )
 
-                Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth(window))
+                Page.Licences -> LicencesScreen(onBack = { stack = stack.closed(page) }, modifier = clearOfBars.readableWidth())
             }
         }
     }

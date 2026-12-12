@@ -31,10 +31,9 @@ internal enum class HeightClass { Compact, Medium, Expanded }
 internal data class WindowClass(val width: WidthClass, val height: HeightClass) {
 
     /**
-     * Room for two panes: Main's list with a recording's page beside it, and every other page kept to
-     * [READABLE_WIDTH]. An expanded width or wider, as Material 3 recommends two panes from, and not a
-     * compact height, where Android finds two panes impractical: a phone on its side is as wide as an
-     * expanded window but too low.
+     * Room for two panes: Main's list with a recording's page beside it. An expanded width or wider, as
+     * Material 3 recommends two panes from, and not a compact height, where Android finds two panes
+     * impractical: a phone on its side is as wide as an expanded window but too low.
      */
     val twoPanes: Boolean get() = width >= WidthClass.Expanded && height >= HeightClass.Medium
 
@@ -74,9 +73,9 @@ internal data class WindowClass(val width: WidthClass, val height: HeightClass) 
 internal fun currentWindowClass(): WindowClass = LocalWindowInfo.current.containerDpSize.let { WindowClass.of(it.width, it.height) }
 
 /**
- * The widest a page of lists, facts or text is drawn where [WindowClass.twoPanes] holds: Material's own
- * limit for a bottom sheet on a larger screen, which the monitor's cog menu already keeps to, 640 dp in
- * material3 1.5.0. Narrower, a page fills its window as before.
+ * The widest a page of lists, facts or text is drawn, in any window (decision `0143`): Material's own limit
+ * for a bottom sheet on a larger screen, which the monitor's cog menu already keeps to, 640 dp in material3
+ * 1.5.0. Narrower, a page fills its window.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 internal val READABLE_WIDTH: Dp = BottomSheetDefaults.SheetMaxWidth
@@ -88,8 +87,11 @@ internal val READABLE_WIDTH: Dp = BottomSheetDefaults.SheetMaxWidth
 internal val LIST_PANE_WIDTH = 412.dp
 
 /**
- * A page that covers the window kept to [READABLE_WIDTH], in the middle, where [window] has room for
- * two panes; as wide as the window otherwise, as before.
+ * A page that covers the window kept to [READABLE_WIDTH], in the middle, in any window wider than that, as a
+ * phone on its side, a foldable's inner screen or a tablet, where its rows and lines would otherwise run across
+ * the whole window; as wide as the window otherwise (decision `0143`). Where two panes show, a page beside
+ * Main's list keeps to it within its pane ([MainWithPage]). The page is centred across the whole width it is
+ * given first: a page host gives a page no least width, within which alone `wrapContentWidth` centres, and the
+ * page stood at the window's start (a tablet's bin, an emulator, 2026-12-12).
  */
-internal fun Modifier.readableWidth(window: WindowClass): Modifier =
-    if (window.twoPanes) wrapContentWidth().widthIn(max = READABLE_WIDTH).fillMaxWidth() else this
+internal fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = READABLE_WIDTH).fillMaxWidth()

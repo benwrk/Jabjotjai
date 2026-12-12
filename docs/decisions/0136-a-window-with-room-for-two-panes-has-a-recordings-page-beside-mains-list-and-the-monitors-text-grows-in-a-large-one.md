@@ -10,6 +10,7 @@ date: 2026-12-10
 # 0136 — A window with room for two panes has a recording's page beside Main's list, and the monitor's text grows in a large one
 
 Amends: `0054`, `0055`
+Amended by: `0143`
 
 ## Context
 

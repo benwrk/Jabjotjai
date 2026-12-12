@@ -47,7 +47,9 @@ import com.benwrk.jabjotjai.ui.components.IconActionButton
 import com.benwrk.jabjotjai.ui.components.Panel
 import com.benwrk.jabjotjai.ui.components.UnbrokenText
 import com.benwrk.jabjotjai.ui.components.openState
+import com.benwrk.jabjotjai.ui.components.rememberHeadlineTopBarScroll
 import com.benwrk.jabjotjai.ui.components.rememberSecondsClock
+import com.benwrk.jabjotjai.ui.components.topBarScroll
 import com.benwrk.jabjotjai.ui.components.unavailableBecause
 import com.benwrk.jabjotjai.ui.pages.LocalPageShown
 import com.benwrk.jabjotjai.ui.theme.clinicalColors
@@ -100,12 +102,16 @@ fun RecordingScreen(
     val explain: (String) -> Unit = { reason -> scope.launch { snackbar.showSnackbar(reason) } }
     val isRunning = recording != null && running != null && recording.holds(running.file)
     val nothingRecorded = recording != null && recording.id in nothingRecordedIds
+    // Where the window's height is compact, the medium bar collapses to its first row as the facts are
+    // pulled up, and opens out again at their top (decision `0143`).
+    val topBarScroll = rememberHeadlineTopBarScroll()
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().topBarScroll(topBarScroll)) {
             // Named by the day and time it started, whole: a medium top app bar, its title on a row of its own (decision 0132).
             HeadlineTopBar(
                 title = recording?.let { RecordingText.weekdayDateAndTime(context, it.startWallMs) }.orEmpty(),
                 onBack = if (besideList) null else onBack,
+                scrollBehavior = topBarScroll,
             ) {
                 if (recording != null) {
                     IconActionButton(
