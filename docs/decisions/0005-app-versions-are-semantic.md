@@ -9,6 +9,8 @@ date: 2026-11-27
 
 # 0005 — The app is versioned semantically, with versionCode derived from the version
 
+Amended by: `0145`
+
 ## Context
 
 Android has two version settings. `versionName` is shown to users. `versionCode` is an integer

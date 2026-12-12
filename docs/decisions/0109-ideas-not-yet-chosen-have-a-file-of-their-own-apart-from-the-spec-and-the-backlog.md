@@ -9,6 +9,8 @@ date: 2026-12-09
 
 # 0109 — Ideas not yet chosen have a file of their own, apart from the spec and the backlog
 
+Amended by: `0145`
+
 ## Context
 
 `docs/spec.md` says what the app must do, version by version, and `docs/backlog.md` holds work known
