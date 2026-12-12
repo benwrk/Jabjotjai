@@ -756,8 +756,8 @@ device:
     notifications are refused or either channel is turned off, a dialog says what is lost, with
     Allow, which opens Android's dialog while it still shows and the settings otherwise, and Not
     now; either starts the recording. Main shows "Notifications are off", in amber, with what is
-    lost and Turn on, for as long as they are. (Main's panel until they are answered
-    replaced by 0.14 item 27.)
+    lost and Turn on, for as long as they are. (The dialog's words replaced by 0.14 item 36, and Main's
+    panel until they are answered by item 35.)
 11. **Main warns while battery settings restrict the app in the background** (decision `0047`), as
     One UI's Sleeping apps, Deep sleeping apps and a Restricted battery setting do, each of which
     ended a recording on the test phone: Restricted and deep sleep about a minute after the app left
@@ -1789,3 +1789,8 @@ The current scope.
     answered, refused or seen given, with no channel turned off, Main's panel is "Allow notifications", what
     they are for and Allow, in place of 0.12 item 10's warning titled in amber, which follows once they are
     answered. Seen in tests and screenshots on an emulator; not yet on the test phone.
+36. **The question before a recording while notifications are off says the recording starts either way**
+    (decision `0142`): after what is lost, "The recording starts either way.", and its buttons say what each
+    does, Start without and Allow and start, where they said Not now and Allow, which read as declining the
+    recording too. Each does as before; Back or a tap outside it closes it with nothing started, as before
+    (decision `0046`). Seen in tests and screenshots on an emulator; not yet on the test phone.

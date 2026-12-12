@@ -214,12 +214,16 @@
     <string name="notifications_off_running">You won\'t see a recording while it runs.</string>
     <string name="notifications_off_stopped">You won\'t be told if a recording stops.</string>
     <string name="notifications_turn_on">Turn on</string>
+    <!-- Asked before a recording the user starts while notifications are off (decision 0046): what is lost,
+         such as "You won't be told if a recording stops.", then that the recording starts whichever is tapped. -->
+    <string name="notifications_ask_body">%1$s The recording starts either way.</string>
+    <string name="notifications_start_without">Start without</string>
+    <string name="notifications_allow_and_start">Allow and start</string>
     <!-- Main's first step on a new install, in place of the warning that notifications are off, until the
          permission has been refused or a channel turned off: neutral, as nothing has been lost yet. -->
     <string name="notifications_allow_title">Allow notifications</string>
     <string name="notifications_allow_body">They show a recording while it runs, and tell you if one stops.</string>
     <string name="notifications_allow">Allow</string>
-    <string name="notifications_not_now">Not now</string>
     <!-- The warning that the battery settings restrict the app in the background, as One UI's
          Sleeping apps, Deep sleeping apps and a Restricted battery setting do (docs/spec.md 0.12
          item 11). -->

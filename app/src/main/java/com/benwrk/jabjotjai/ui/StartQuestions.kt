@@ -172,7 +172,7 @@ class StartQuestions(private val asking: StartAsking, private val held: Held) {
     }
 
     /**
-     * Allow, in the dialog about notifications: the operating system's dialog for the permission while
+     * Allow and start, in the dialog about notifications: the operating system's dialog for the permission while
      * it still shows it, then the start; otherwise the start, then the settings page for what is off.
      */
     fun allowNotifications() {
@@ -186,12 +186,12 @@ class StartQuestions(private val asking: StartAsking, private val held: Held) {
         asking.openNotificationSettings(off)
     }
 
-    /** Not now, in the dialog about notifications: the start, notifications as they are. */
-    fun notNow() {
+    /** Start without, in the dialog about notifications: the start, notifications as they are. */
+    fun startWithout() {
         finish(waitingOn(StartQuestion.NOTIFICATIONS) ?: return)
     }
 
-    /** The dialog about notifications dismissed: nothing starts. */
+    /** The dialog about notifications dismissed, by Back or a tap outside it: nothing starts (decision `0046`). */
     fun dismiss() {
         if (waitingOn(StartQuestion.NOTIFICATIONS) != null) held.value = null
     }

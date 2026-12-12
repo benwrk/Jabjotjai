@@ -110,7 +110,7 @@ class StartQuestionsTest {
 
         val again = recreated()
         assertEquals(off, again.notificationsAsked)
-        again.notNow()
+        again.startWithout()
         assertEquals(listOf<StartRequest>(sensor), device.started)
     }
 
@@ -202,7 +202,7 @@ class StartQuestionsTest {
         questions.permissionsAnswered()
         questions.bluetoothAnswered()
         questions.notificationPermissionAnswered()
-        questions.notNow()
+        questions.startWithout()
         assertEquals(emptyList<StartRequest>(), device.started)
     }
 }

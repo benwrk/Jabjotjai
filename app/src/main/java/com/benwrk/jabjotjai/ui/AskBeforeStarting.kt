@@ -72,8 +72,9 @@ fun rememberStartQuestions(onRefused: () -> Unit, onStart: (StartRequest) -> Uni
 }
 
 /**
- * Asks about notifications before a recording starts, while any are off (decision `0046`): what is
- * lost, with Allow and Not now; either starts the recording, and dismissing the dialog starts nothing.
+ * Asks about notifications before a recording starts, while any are off (decisions `0046` and `0142`): what
+ * is lost and that the recording starts either way, with Start without and Allow and start, each of which
+ * starts it. Dismissing the dialog, by Back or a tap outside it, starts nothing, as decision `0046` has it.
  */
 @Composable
 fun StartQuestionsDialog(questions: StartQuestions) {
@@ -81,9 +82,9 @@ fun StartQuestionsDialog(questions: StartQuestions) {
     AlertDialog(
         onDismissRequest = questions::dismiss,
         title = { Text(stringResource(R.string.notifications_off_title)) },
-        text = { Text(stringResource(off.loss)) },
-        confirmButton = { TextActionButton(stringResource(R.string.notifications_allow), onClick = questions::allowNotifications) },
-        dismissButton = { TextActionButton(stringResource(R.string.notifications_not_now), onClick = questions::notNow) },
+        text = { Text(stringResource(R.string.notifications_ask_body, stringResource(off.loss))) },
+        confirmButton = { TextActionButton(stringResource(R.string.notifications_allow_and_start), onClick = questions::allowNotifications) },
+        dismissButton = { TextActionButton(stringResource(R.string.notifications_start_without), onClick = questions::startWithout) },
     )
 }
 
