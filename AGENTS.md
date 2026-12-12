@@ -110,13 +110,13 @@ months later.
 - **Never change the app's identity** (application id, signing key) in a way that forces an
   uninstall, which would strand the recordings already stored.
 
-## Working with the owner
+## Working on this project
 
-- The owner designs and verifies; agents implement. Every diff is read, so **show the reasoning
-  behind a change**, not just the change.
+- Agents implement; the design and its verification are decided by whoever directs the work. Every
+  diff is read before it lands, so **show the reasoning behind a change**, not just the change.
 - **Explain non-obvious Android and Kotlin idioms.** Don't explain programming.
 - **Say "I'm not sure" plainly**, especially on timing, protocol and byte-level code, where the
-  owner has no ground truth to check against.
+  reader of the diff has no ground truth to check against.
 - **When a requirement is missing, ask; don't fill it in.** Ask for the use case before giving
   an architecture verdict.
 - **Optimise for first data, fast.** End a session with one obvious next step, not a menu.
@@ -174,9 +174,9 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
 - **No internal planning shorthand**: no task or phase identifiers, no bare issue references.
   Explain the actual reason in place.
 - **No editorialising in comments.** State what the code does and why, plainly.
-- **No date that only says when something was written or decided, and no "the owner's choice"**:
-  git keeps when, a decision's frontmatter has its date and status, and what is accepted is the
-  owner's. Date evidence only, when a source was read (a receipt) or something seen, and name the
+- **No date that only says when something was written or decided, and no "as someone chose"**:
+  git keeps when, a decision's frontmatter has its date and status, and its status says whether it
+  was accepted. Date evidence only, when a source was read (a receipt) or something seen, and name the
   witness only where who saw it is itself the evidence: write a finding as what was seen, heard or
   remembered, without naming who.
 - **Nothing personal or machine-specific**: no personal names, no credentials, no absolute paths
@@ -185,6 +185,10 @@ These apply to code, comments, commit messages, decisions, rules and docs alike.
   "Made with ♥ in Bangkok by benwrk", worded in the app as decisions `0018` and `0038` set, and
   the real recordings in `app/src/test/resources/raw-reference/`, the sensor's identifiers
   replaced, are the exceptions (decisions `0014`, `0018`, `0035`, `0038`).
+- **Never call the person directing the project "the owner"**, nor use the word in the project's
+  own text or names. Say what was decided or seen, or name the role plainly ("the caller", "the
+  copyright holder"). Third-party legal text and third-party API names are the exceptions; the
+  pre-commit and commit-msg hooks warn about it (decision `0138`).
 - **No build or runtime switch added for local convenience.** An option that is harmless while
   unset is still a way for a shipped build to behave differently, and it fails as a missing file
   or a silent behaviour change rather than as a recognisable configuration mistake.

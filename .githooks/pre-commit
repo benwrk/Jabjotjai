@@ -1,13 +1,54 @@
 #!/bin/sh
-# Checks the formatting of the Kotlin in a commit before it is made, so a commit that CI would fail
-# for its formatting fails here first (decision 0032). `./gradlew spotlessApply` formats.
+# Warns about a word the project does not use, then checks the formatting of the Kotlin in a commit
+# before it is made.
 #
-# It runs only when the commit holds a .kt or .kts file. It checks the files as they are in the
-# working tree, which for a file staged only in part is not exactly what is committed; CI checks
-# what was. Without Java to run Gradle with, it says so and lets the commit through, as CI still
-# checks it.
+# The warning: AGENTS.md, "What committed artefacts may not contain", asks that the person directing
+# the project not be called by a role word that names nobody in particular, nor the word be used in
+# the project's own text or names (decision 0138). Each line this commit adds that holds it as a
+# whole word, in any case, is listed, outside the third-party legal texts, this directory, and the
+# AGENTS.md bullet that states the rule. It only warns: the commit goes ahead, as a third-party name
+# may need the word.
 #
-# Installed through git's core.hooksPath, which points at this directory.
+# The formatting: a commit that CI would fail for its formatting fails here first (decision 0032).
+# `./gradlew spotlessApply` formats. It runs only when the commit holds a .kt or .kts file. It checks
+# the files as they are in the working tree, which for a file staged only in part is not exactly what
+# is committed; CI checks what was. Without Java to run Gradle with, it says so and lets the commit
+# through, as CI still checks it.
+#
+# Installed through git's core.hooksPath, which points at this directory. Only POSIX sh, sed, grep
+# and awk, as in commit-msg.
+
+# The word, bracketed so that this file does not hold it.
+word='[o]wner'
+found=$(git diff --cached --no-color --no-ext-diff -U0 --diff-filter=ACMR -- . \
+    ':(exclude)THIRD_PARTY_NOTICES.md' ':(exclude)docs/licenses' ':(exclude)LICENSE' ':(exclude).githooks' |
+    awk -v word="$word" '
+        # A file header is the "+++" line after "diff --git"; one after "@@" is an added line.
+        /^diff --git / { header = 1; next }
+        header && /^\+\+\+ / { path = substr($0, 7); next }
+        /^@@ / {
+            header = 0
+            # "@@ -a,b +c,d @@": the added lines are numbered from c.
+            split($3, added, ",")
+            line = substr(added[1], 2) + 0
+            next
+        }
+        !header && /^\+/ {
+            text = substr($0, 2)
+            if (tolower(text) ~ ("(^|[^a-z0-9_])" word "([^a-z0-9_]|$)") &&
+                !(path == "AGENTS.md" && text ~ /Never call the person directing the project/)) {
+                print "  " path ":" line ": " text
+            }
+            line++
+        }
+    ')
+if [ -n "$found" ]; then
+    echo "pre-commit: warning: these added lines use the role word AGENTS.md asks the project not to use" >&2
+    echo "(\"What committed artefacts may not contain\"); say what was decided or seen, or name the role:" >&2
+    printf '%s\n' "$found" >&2
+    echo "The commit goes ahead." >&2
+fi
+
 git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts' | grep -q . || exit 0
 
 if [ -z "$JAVA_HOME" ] && ! command -v java >/dev/null 2>&1; then

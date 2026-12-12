@@ -11,7 +11,8 @@
 # type(scope): description, since the release notes are generated from subjects
 # (scripts/commits.sh, decision 0012). The subjects git writes for a merge, and the fixup!,
 # squash! and amend! subjects that `git rebase --autosquash` consumes, are let through with
-# whatever follows them.
+# whatever follows them. It warns, and lets the commit through, about a subject that uses a role
+# word AGENTS.md asks the project not to use (decision 0138).
 #
 # Installed through git's core.hooksPath, which points at this directory.
 msg_file="$1"
@@ -49,5 +50,12 @@ if [ "$(printf '%s\n' "$kept" | grep -c -e .)" -gt 1 ]; then
     printf 'A commit message is its subject alone, with no body or trailers (AGENTS.md). Also found:\n' >&2
     printf '%s\n' "$kept" | sed -e '1d' -e 's/^/  /' >&2
     exit 1
+fi
+
+# A warning only, as the pre-commit hook gives for the lines a commit adds: the subject uses the role
+# word AGENTS.md asks the project not to use, bracketed here so that this file does not hold it
+# (decision 0138). The commit goes ahead.
+if printf '%s\n' "$subject" | grep -i -E -q -e '(^|[^[:alnum:]_])[o]wner([^[:alnum:]_]|$)'; then
+    printf 'commit-msg: warning: the subject uses the role word AGENTS.md asks the project not to use ("What committed artefacts may not contain"):\n  %s\n' "$subject" >&2
 fi
 exec sh "$(git rev-parse --show-toplevel)/scripts/commits.sh" check-subject "$subject"
