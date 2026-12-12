@@ -45,8 +45,10 @@ import com.benwrk.jabjotjai.raw.EventRecord
 import com.benwrk.jabjotjai.raw.HeaderRecord
 import com.benwrk.jabjotjai.raw.HrRecord
 import com.benwrk.jabjotjai.raw.RAW_SCHEMA
+import com.benwrk.jabjotjai.raw.RawCodec
 import com.benwrk.jabjotjai.raw.RawDecoders
 import com.benwrk.jabjotjai.raw.RawEvents
+import com.benwrk.jabjotjai.raw.RawFiles
 import com.benwrk.jabjotjai.raw.RawLine
 import com.benwrk.jabjotjai.raw.RawRecord
 import com.benwrk.jabjotjai.raw.RawStreams
@@ -72,6 +74,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -192,7 +195,12 @@ class RecordingWithFakeSensorTest {
             }
 
             assertTrue("the end record was written", records(file).none { it is EndRecord })
-            val listed = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.all(context))
+            // Why, beside the segment, where a reader of the files alone finds it, and not held in the app's
+            // preferences, which a transfer to another device leaves behind (decision `0140`).
+            val beside = RawFiles.unwrittenEnd(file).takeIf { it.isFile }?.readText()?.trim()?.let(RawCodec::decodeUnwrittenEnd)
+            assertEquals(CaptureService.STOP_ON_ERROR, beside?.reason)
+            assertFalse("held in the preferences", file.nameWithoutExtension in UnwrittenEnds.held(context))
+            val listed = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.held(context))
             val ending = listed.recordings.single { it.holds(file) }.ending
             assertEquals(SegmentEnding.Ended(CaptureService.STOP_ON_ERROR), ending)
             val said = RecordingText.ending(context, ending)
@@ -397,7 +405,7 @@ class RecordingWithFakeSensorTest {
         assertEquals(StreamDropouts(dropouts, emptyList()), found(written))
         assertEquals(asA3BuildWroteThem(written), found(written))
         assertEquals(Dropouts(count = 1, lostNs = lost.toNs - lost.fromNs), dropoutsIn(file))
-        val recording = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.all(context)).recordings.single { it.holds(file) }
+        val recording = RecordingIndex.read(RecordingStorage.rawDirectory(context), UnwrittenEnds.held(context)).recordings.single { it.holds(file) }
         val segments = readRecordingTrends(MonitorModel(keepNs = 0), recording).read
         val header = written.first() as HeaderRecord
         assertEquals(listOf(lost), timelineGaps(header.start.monoNs, checkNotNull(recording.segments.single().last).monoNs, segments.map { it.onTimeline() }))
@@ -604,7 +612,7 @@ class RecordingWithFakeSensorTest {
         assertTrue("${found.open}", found.open.all { it.reason == RawEvents.DISCONNECTED && it.toMonoNs == null })
         // As the file holds them: the zone in the header, and no record of a dropout, open or not.
         val lines = file.readLines()
-        assertTrue(lines.first(), lines.first().contains(""""schema":"4.0""""))
+        assertTrue(lines.first(), lines.first().contains(""""schema":"4.1""""))
         assertTrue(lines.first(), lines.first().contains(""""time_zone":"${ZoneId.systemDefault().id}""""))
         assertNoDropoutRecords(file)
         assertEquals(EndRecord::class, written.last()::class)

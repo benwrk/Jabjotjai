@@ -17,4 +17,10 @@ object RawFiles {
 
     /** The ending note beside [rawFile], `<segment>.ending.json`, written for a segment the app did not end. */
     fun endingNote(rawFile: File): File = File(rawFile.parentFile, rawFile.name.removeSuffix(SUFFIX) + ".ending.json")
+
+    /**
+     * Why the app ended the segment of [rawFile], where its `end` record could not be written,
+     * `<segment>.unwritten-end.json` beside it (schema 4.1).
+     */
+    fun unwrittenEnd(rawFile: File): File = File(rawFile.parentFile, rawFile.name.removeSuffix(SUFFIX) + ".unwritten-end.json")
 }

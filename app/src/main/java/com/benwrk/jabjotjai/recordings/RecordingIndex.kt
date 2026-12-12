@@ -17,7 +17,8 @@ import java.io.IOException
 sealed interface SegmentEnding {
     /**
      * Ended by the app itself for [reason], such as `user_stop`: as its `end` record says, or, where a
-     * full device kept that record out, as the app kept it beside what it remembers (decision `0081`).
+     * full device kept that record out, as the file beside it says (decision `0140`), or as the app holds
+     * it until that file can be written (decision `0081`).
      */
     data class Ended(val reason: String) : SegmentEnding
 
@@ -115,7 +116,8 @@ object RecordingIndex {
     /**
      * The recordings in [rawDirectory]. A directory that cannot be listed is itself reported as
      * unreadable, never taken for one that holds no recordings. [endedByApp] gives, by segment id, why
-     * the app ended each segment whose `end` record it could not write (see `UnwrittenEnds`).
+     * the app ended each segment whose `end` record it could not write, where that is still held rather
+     * than beside the segment (see `UnwrittenEnds`).
      */
     fun read(rawDirectory: File, endedByApp: Map<String, String> = emptyMap()): RecordingList {
         val files = try {
@@ -147,10 +149,16 @@ object RecordingIndex {
         val lastRecords = records.takeUntil { it.receivedAt() != null }
         // An `end` record is the last a file holds.
         val end = lastRecords.firstOrNull() as? EndRecord
+        val unwritten = RawFiles.unwrittenEnd(file)
         val note = RawFiles.endingNote(file)
         val ending = when {
             end != null -> SegmentEnding.Ended(end.reason)
-            // Before its note, which a full device let through but which says only how the process ended.
+            // Why the app ended it, beside it where its `end` could not be written (decision `0140`), before its
+            // note, which a full device let through but which says only how the process ended.
+            unwritten.isFile -> RawCodec.decodeUnwrittenEnd(unwritten.readText().trim())?.let { SegmentEnding.Ended(it.reason) }
+                ?: SegmentEnding.NoteUnreadable("${unwritten.name} cannot be read")
+
+            // Held by the app while that file could not be written, until it can be (`UnwrittenEnds`).
             header.segment in endedByApp -> SegmentEnding.Ended(endedByApp.getValue(header.segment))
             note.isFile -> RawCodec.decodeEnding(note.readText().trim())?.let { SegmentEnding.Noted(it) }
                 ?: SegmentEnding.NoteUnreadable("the ending note ${note.name} cannot be read")

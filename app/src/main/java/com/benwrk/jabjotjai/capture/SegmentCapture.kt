@@ -54,6 +54,10 @@ class SegmentCapture(private val writer: RawWriter) {
     var closed: Boolean = false
         private set
 
+    /** When [end] was asked to end the segment, the time its `end` record holds, or would have held. */
+    var endedAt: Stamp? = null
+        private set
+
     fun start(header: HeaderRecord) = write(header)
 
     fun event(event: EventRecord) {
@@ -100,6 +104,7 @@ class SegmentCapture(private val writer: RawWriter) {
      * @throws IOException if the record cannot be written, or the file cannot be closed
      */
     fun end(stamp: Stamp, reason: String) {
+        endedAt = stamp
         try {
             // Closes the writer however the block ends, keeping the write's failure over the close's.
             writer.use {

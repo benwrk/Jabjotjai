@@ -18,9 +18,10 @@ class RawCodecTest {
     fun headerIsWrittenWithTypeFirstAndTheDocumentedFieldNames() {
         // Schema 2.0 renamed 1.x's `session` to `segment` and `phone` to `device` (decision 0022,
         // docs/raw-format.md "Schema 2.0"); a fresh recording leaves out `continues`. Schema 3.0 added
-        // `build` after `app` and `time_zone` after `start` (decisions 0079 and 0103); 4.0 left it as it was.
+        // `build` after `app` and `time_zone` after `start` (decisions 0079 and 0103); 4.0 and 4.1 left it as
+        // it was, but for the version it names.
         assertEquals(
-            """{"type":"header","schema":"4.0","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
+            """{"type":"header","schema":"4.1","segment":"20261127T091530Z-3f9a","app":"0.1.0 (1000)",""" +
                 """"build":{"commit":"0123456789abcdef0123456789abcdef01234567","uncommitted_changes":false},""" +
                 """"sdk":"9.0.0","device":{"make":"samsung","model":"SM-S931B","android":"16","api":36},""" +
                 """"start":{"wall_ms":1795766523219,"mono_ns":81234567890123},"time_zone":"Asia/Bangkok",""" +
@@ -81,13 +82,35 @@ class RawCodecTest {
         )
         val text = RawCodec.encode(note)
         assertEquals(
-            """{"type":"ending","schema":"4.0","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
+            """{"type":"ending","schema":"4.1","segment":"20261127T091530Z-3f9a","noted_wall_ms":1795770000000,""" +
                 """"last_line":{"wall_ms":1795769000000,"mono_ns":81300000000000},""" +
                 """"exit":{"reason":"LOW_MEMORY","reason_code":3,"wall_ms":1795769000500}}""",
             text,
         )
         assertEquals(note, RawCodec.decodeEnding(text))
         assertEquals(null, RawCodec.decodeEnding("""{"type":"header"}"""))
+    }
+
+    /** Why the app ended a segment whose `end` it could not write, beside the segment from schema 4.1 (decision `0140`). */
+    @Test
+    fun anUnwrittenEndIsWrittenWithTheDocumentedFieldNamesAndReadBack() {
+        val end = UnwrittenEnd(
+            segment = "20261127T091530Z-3f9a",
+            reason = "error",
+            ended = Stamp(wallMs = 1795769000000, monoNs = 81300000000000),
+            notedWallMs = 1795769000100,
+        )
+        val text = RawCodec.encode(end)
+        assertEquals(
+            """{"type":"unwritten_end","schema":"4.1","segment":"20261127T091530Z-3f9a","reason":"error",""" +
+                """"ended":{"wall_ms":1795769000000,"mono_ns":81300000000000},"noted_wall_ms":1795769000100}""",
+            text,
+        )
+        assertEquals(end, RawCodec.decodeUnwrittenEnd(text))
+        // One moved from the app's preferences, kept there by 0.13.0 or earlier, has no time of its end.
+        val moved = """{"type":"unwritten_end","schema":"4.1","segment":"20261127T091530Z-3f9a","reason":"error","noted_wall_ms":5}"""
+        assertEquals(end.copy(ended = null, notedWallMs = 5), RawCodec.decodeUnwrittenEnd(moved))
+        assertEquals(null, RawCodec.decodeUnwrittenEnd(RawCodec.encode(EndingNote(segment = "20261127T091530Z-3f9a", notedWallMs = 5))))
     }
 
     @Test

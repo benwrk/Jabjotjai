@@ -18,11 +18,13 @@ object RecordingStorage {
 
     fun rawDirectory(context: Context): File = File(context.filesDir, RAW_DIRECTORY)
 
+    fun binDirectory(context: Context): File = File(context.filesDir, BIN_DIRECTORY)
+
     fun bin(context: Context): RecordingBin = RecordingBin(
         rawDirectory(context),
-        File(context.filesDir, BIN_DIRECTORY),
+        binDirectory(context),
         dropoutCounts(context),
-        endedByApp = { UnwrittenEnds.all(context) },
+        endedByApp = { UnwrittenEnds.held(context) },
         binned = { segments -> StartUpCounts.forget(context, segments) },
     )
 

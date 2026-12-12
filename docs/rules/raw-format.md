@@ -1,13 +1,17 @@
 # Changing the raw format
 
-Applies to: `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`, and the capture code
+Applies to: `app/src/*/java/com/benwrk/jabjotjai/raw/**`, `docs/raw-format.md`, the capture code
 that decides what the records say: `PolarH10Link.kt`, `SegmentCapture.kt`, `CaptureResume.kt` and
 `CaptureService.kt`, which builds every segment's header and holds the reasons an end record
-stores, in `app/src/main/java/com/benwrk/jabjotjai/capture/`
+stores, in `app/src/main/java/com/benwrk/jabjotjai/capture/`, and `UnwrittenEnds.kt` in
+`app/src/main/java/com/benwrk/jabjotjai/recordings/`, which writes why the app ended a segment
+whose end record it could not write
 
 The serialised form of the record classes is the raw file format defined in
-`docs/raw-format.md`. Raw files are kept and never rewritten, so a change that slips through is
-read wrongly by every later reader, and nothing crashes to say so.
+`docs/raw-format.md`, and so is that of the notes beside a segment, `<segment>.<kind>.json`, which
+carry a `schema` of their own: its ending note, and why the app ended it (schema 4.1). Raw files are
+kept and never rewritten, so a change that slips through is read wrongly by every later reader, and
+nothing crashes to say so.
 
 **Change the record classes and `docs/raw-format.md` in the same commit.** A change to a record's
 serialised form without the matching change to the format document is a defect.

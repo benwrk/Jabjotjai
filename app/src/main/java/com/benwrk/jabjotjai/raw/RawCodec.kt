@@ -77,6 +77,16 @@ object RawCodec {
     /** An [EndingNote] as the one line of its file, without a trailing newline. */
     fun encode(note: EndingNote): String = json.encodeToString(EndingNote.serializer(), note)
 
+    /** An [UnwrittenEnd] as the one line of its file, without a trailing newline. */
+    fun encode(end: UnwrittenEnd): String = json.encodeToString(UnwrittenEnd.serializer(), end)
+
+    /** Reads an [UnwrittenEnd]'s line, or returns null if it is not one. */
+    fun decodeUnwrittenEnd(line: String): UnwrittenEnd? = try {
+        json.decodeFromString(UnwrittenEnd.serializer(), line).takeIf { it.type == UnwrittenEnd.TYPE }
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
     /**
      * Reads an ending note's line, of whichever schema wrote it, or returns null if it is not one.
      * Schemas 3.0 and 4.0 changed nothing in the note, so only a 1.x note is renamed.

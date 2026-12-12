@@ -1692,3 +1692,11 @@ The current scope.
     software and waiting to be written when a disconnection was reported were thrown away with no
     trace in the file. They are now written, before the disconnection, so its dropout starts after
     them. Seen in a unit test; not yet with the sensor.
+16. **Why the app ended a recording it could not write the end of is kept beside the recording**
+    (decision `0140`). When a failed write or the operating system's stopping the service ended a
+    recording and the device was too full for its end, the app kept why only in its own settings,
+    which a transfer to another device leaves behind (0.13 item 64). It is now written in a file beside
+    the recording's raw file, schema 4.1 (`docs/raw-format.md`), which goes with it to the bin and to
+    another device; the app's settings hold it only while even that file cannot be written, and the
+    app moves it, and any an earlier version kept, beside its recording when it next lists them. Seen
+    in unit tests and in a test on an emulator with the fake sensor.

@@ -11,6 +11,8 @@ date: 2026-12-08
 
 Amended by: `0099`
 
+Resolved by: `0140`, the second question under Open
+
 ## Context
 
 A write or a sync of the raw file that fails ends the recording with the `end` reason `error`. It stays

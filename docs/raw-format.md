@@ -177,6 +177,10 @@ A segment the app did not end itself, because the operating system stopped its p
 `files/raw/<segment>.ending.json` beside such a file, saying how it ended (see "Schema 1.2"), and
 the file itself stays as it was.
 
+A segment the app ended itself, for any reason but Stop, whose `end` record it could not write, as on a
+device that had filled up, has `files/raw/<segment>.unwritten-end.json` beside it from schema 4.1,
+saying why (see "Schema 4.1").
+
 Only `<segment>.jsonl` is a raw file, a segment's id holding no dot. A file beside a segment and
 named after it, `<segment>.<kind>.<ext>` as its ending note is, is never listed as a segment of its
 own, even if it ends in `.jsonl`, and moves with the segment to the bin and back.
@@ -498,3 +502,37 @@ is known by the names of the file's own schema: a `dropout` or `gap` line in a 4
 does not know, and is skipped as any other.
 
 The ending note is as in 2.0; a 4.0 app writes it with `schema` `"4.0"`.
+
+## Schema 4.1
+
+First written by app 0.14.0. Everything in 4.0, plus a file beside a segment, for a segment the app
+ended itself and could not write the `end` record of (decision `0140`). A 4.0 reader reads a 4.1 file
+as it reads a 4.0 one, and the new file is not one of its raw files (see "Where files live").
+
+### Why the app ended a segment: `<segment>.unwritten-end.json`
+
+Not a record of the raw file: a file of its own beside it, one line of JSON, written when the app
+ended the segment itself, for any reason but Stop, and could not write its `end` record, as on a
+device that had filled up. A raw file with an `end` record has none. Fields:
+
+- **`type`**: `"unwritten_end"`.
+- **`schema`**: the schema version of the app that wrote it.
+- **`segment`**: the `segment` of the raw file it describes.
+- **`reason`**: why the app ended it, as the `end` record's `reason` would have said: `error` or
+  `service_destroyed` (schema 1.0's `end`).
+- **`ended`** (`wall_ms`, `mono_ns`): when the app ended it, the time the `end` record would have
+  held. Absent where the app did not keep it, as for a reason kept by app 0.13 or earlier.
+- **`noted_wall_ms`**: when this file was written, on the device's wall clock: as the segment ended,
+  or, where even this file could not be written then, when the app next started and could.
+
+A segment that has one may also have an ending note, written afterwards as for any segment without an
+`end` record; that note's `exit` says how the app's process ended later, not how the segment did. A
+reader takes the segment's reason from this file, before its ending note.
+
+Up to app 0.13.0, the app kept the reason only in its private preferences (decision `0081`), which a
+transfer to another device does not take. From 0.14.0 it keeps one there only while this file cannot
+be written, and when it next starts it moves each one it kept, an earlier version's included, into
+the file beside its segment, in the bin too; one kept by 0.13.0 or earlier has no `ended`.
+
+A 4.1 header reads as 4.0's, with `"schema":"4.1"`. The ending note is as in 2.0; a 4.1 app writes it
+with `schema` `"4.1"`.

@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * `docs/raw-format.md`. The minor number grows for additive changes, the major number for any
  * change a reader of the previous version would misread.
  */
-const val RAW_SCHEMA: String = "4.0"
+const val RAW_SCHEMA: String = "4.1"
 
 /**
  * One line of a raw file. The serialised form of each subtype is the file format, so within one
@@ -262,6 +262,31 @@ data class EndingNote(
 ) {
     companion object {
         const val TYPE = "ending"
+    }
+}
+
+/**
+ * Why the app ended a segment whose `end` record it could not write, as on a device that had filled up,
+ * written beside its raw file as `<segment>.unwritten-end.json` (schema 4.1, decision `0140`): as the
+ * segment ended, or, where even this could not be written then, when the app next started. Not a record
+ * of the raw file: a file of its own, one line.
+ *
+ * @param reason why the app ended it, as the `end` record's `reason` would have said
+ * @param ended when the app ended it, the time the `end` record would have held; absent where the app did
+ *   not keep it, as for a reason kept by app 0.13.0 or earlier
+ * @param notedWallMs when this was written, on the device's wall clock
+ */
+@Serializable
+data class UnwrittenEnd(
+    val type: String = TYPE,
+    val schema: String = RAW_SCHEMA,
+    val segment: String,
+    val reason: String,
+    val ended: Stamp? = null,
+    @SerialName("noted_wall_ms") val notedWallMs: Long,
+) {
+    companion object {
+        const val TYPE = "unwritten_end"
     }
 }
 

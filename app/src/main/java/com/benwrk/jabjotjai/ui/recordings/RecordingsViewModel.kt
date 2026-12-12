@@ -228,6 +228,9 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Reads the recordings and the bin again, and looks for a recording to offer to resume. */
     fun refresh() = launchIo {
+        // Why the app ended a segment, held while it could not be written beside the segment, goes there
+        // now if it can, before the list reads it (decision `0140`).
+        UnwrittenEnds.moveHeld(getApplication(), rawDirectory, RecordingStorage.binDirectory(getApplication()))
         // Before the list, so the ending note it may write is listed with its recording.
         val found = CaptureRecovery.find(getApplication())
         // Before the offer, so the count kept as its stop was noted is there when the offer shows.
@@ -245,7 +248,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
     fun delete(recordings: List<Recording>) = launchIo {
         val deleted = mutableListOf<DeletedRecording>()
         try {
-            val now = RecordingIndex.read(rawDirectory, UnwrittenEnds.all(getApplication())).recordings.associateBy { it.id }
+            val now = RecordingIndex.read(rawDirectory, UnwrittenEnds.held(getApplication())).recordings.associateBy { it.id }
             // After the read, so that a segment started during it is known, by the segment it continues
             // where the read missed it.
             val running = (Capture.state.value as? CaptureState.Running)?.file
@@ -335,7 +338,7 @@ class RecordingsViewModel(application: Application) : AndroidViewModel(applicati
         // suggestion never reads it without them.
         mutableStartUps.value = StartUpCounts.all(getApplication())
         // With why the app ended a segment whose `end` record a full device kept out (decision `0081`).
-        val read = RecordingIndex.read(rawDirectory, UnwrittenEnds.all(getApplication()))
+        val read = RecordingIndex.read(rawDirectory, UnwrittenEnds.held(getApplication()))
         Log.i(
             TAG,
             "listed ${read.recordings.size} recordings, ${

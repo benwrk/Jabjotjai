@@ -538,8 +538,8 @@ class CaptureService : Service() {
                 // optimisation, so the count kept for that (decision `0120`) goes. One Stop could not write
                 // stays, for recovery to note.
                 if (currentFile != null && (written || reason != STOP_BY_USER)) StartUpCounts.forget(this, listOf(currentFile.nameWithoutExtension))
-                // Kept beside what is remembered, for the recording's row (decision `0081`).
-                if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile.nameWithoutExtension, reason)
+                // Why, beside the segment, for the recording's row and any reader of the files (decision `0140`).
+                if (!written && currentFile != null && reason != STOP_BY_USER) UnwrittenEnds.save(this, currentFile, reason, currentSegment?.endedAt)
                 // This process saw the ending, so the watchdog need not; any end but Stop is said
                 // here, as the watchdog would say it, a start that failed before its segment was made
                 // among them (decision `0045`).
