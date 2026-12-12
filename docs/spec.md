@@ -1742,3 +1742,7 @@ The current scope.
     the cog menu (0.13 item 30), where everything else stays. In a window too narrow for the name beside the
     bin and the cog, as one 229 dp wide, the name is drawn smaller, just enough to fit whole. Seen in tests
     and screenshots on an emulator; not yet on the test phone.
+24. **The dropout count's icon is a trace broken by a gap**, drawn for the app, on the monitor's top bar and
+    Main's card for the running recording, in place of Material's struck-through link, which beside the
+    Bluetooth icon read as the connection lost. A screen reader hears the count as before. Seen in screenshots
+    on an emulator; not yet on the test phone.
