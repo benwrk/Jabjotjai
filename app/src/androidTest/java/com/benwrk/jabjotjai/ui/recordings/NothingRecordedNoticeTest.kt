@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.benwrk.jabjotjai.FakeSensorApplication
 import com.benwrk.jabjotjai.MainActivity
+import com.benwrk.jabjotjai.OpenedApp
 import com.benwrk.jabjotjai.R
 import com.benwrk.jabjotjai.capture.Capture
 import com.benwrk.jabjotjai.capture.CaptureRecovery
@@ -67,6 +68,7 @@ class NothingRecordedNoticeTest {
     @After
     fun stopAnyRecording() {
         StopQuestion.answered()
+        OpenedApp.close()
         if (Capture.state.value is CaptureState.Running) {
             Capture.stop(context)
             await("the recording to stop") { Capture.state.value.takeIf { it !is CaptureState.Running } }
@@ -95,26 +97,28 @@ class NothingRecordedNoticeTest {
 
     /**
      * The monitor's question is answered as its Stop does, from here: the monitor draws a frame whenever one
-     * is due, so Compose's test rule, which waits for the screen to be idle, cannot tap while it shows.
+     * is due, so Compose's test rule, which waits for the screen to be idle, cannot tap while it shows. For
+     * the same reason the app is opened and recreated through [OpenedApp], whose waits are bounded, rather
+     * than `ActivityScenario`, whose waits for the app to be idle are not: opened onto the monitor, they are
+     * what held a shard of CI's instrumented tests until its time ran out (see `NotificationStopTest`).
      */
     @Test
     fun stoppedOnTheMonitorItSaysSoAndStillDoesOnceTheDeviceIsTurned() {
         val file = recordingOfNothing()
         // The notification's Stop: the monitor, asking.
-        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true)).use { scenario ->
-            assertEquals("asked", file, StopQuestion.askedAbout.value)
-            instrumentation.runOnMainSync {
-                StopQuestion.answered()
-                Capture.stop(context)
-            }
-            await("the recording to stop") { Capture.state.value.takeIf { it !is CaptureState.Running } }
-            // Until the monitor has given way to Main.
-            Thread.sleep(PAGE_CHANGE_MS)
-            awaitShown(said, "after Stop on the monitor")
-            rule.onNode(hasText(context.getString(R.string.notice_restore)) and hasClickAction()).assertExists()
-            scenario.recreate()
-            awaitShown(said, "once the activity was recreated")
+        val activity = OpenedApp.open(context, Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_ASK_TO_STOP, true))
+        assertEquals("asked", file, StopQuestion.askedAbout.value)
+        OpenedApp.onMain {
+            StopQuestion.answered()
+            Capture.stop(context)
         }
+        await("the recording to stop") { Capture.state.value.takeIf { it !is CaptureState.Running } }
+        // Until the monitor has given way to Main.
+        Thread.sleep(PAGE_CHANGE_MS)
+        awaitShown(said, "after Stop on the monitor")
+        rule.onNode(hasText(context.getString(R.string.notice_restore)) and hasClickAction()).assertExists()
+        OpenedApp.recreate(activity)
+        awaitShown(said, "once the activity was recreated")
     }
 
     @Test
