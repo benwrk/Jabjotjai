@@ -88,3 +88,6 @@ fetched,path,title,views,unique_visitors
 "2026-12-16","/benwrk/Jabjotjai/releases/tag/v0.10.0","/releases/tag/v0.10.0",1,1
 "2026-12-17","/benwrk/Jabjotjai","Overview",6,5
 "2026-12-17","/benwrk/Jabjotjai/releases","/releases",4,2
+"2026-12-18","/benwrk/Jabjotjai","Overview",6,5
+"2026-12-18","/benwrk/Jabjotjai/releases","/releases",4,2
+"2026-12-18","/benwrk/Jabjotjai/blob/master/docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md","/blob/master/docs/decisions/0011-ci-checks-every-change-and-drafts-a-release-from-version-tags.md",1,1
